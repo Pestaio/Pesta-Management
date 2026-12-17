@@ -91,3 +91,42 @@ export function demoTeam(p: DemoProperty, managerId: string, managerName: string
     vendors,
   };
 }
+
+/** The trades that have an area vendor (handyman work stays with the building's tech). */
+export const VENDOR_TRADES = Object.keys(VENDOR_TAIL);
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** A demo vendor's ID: one vendor per trade and city, like the console's Vendor ID. Trades have no dashes. */
+export function vendorId(city: string, trade: string): string {
+  return `v-${trade}-${slug(city)}`;
+}
+
+export function vendorIdParts(id: string): { trade: string; citySlug: string } | null {
+  const m = /^v-([a-z]+)-([a-z0-9-]+)$/.exec(id);
+  return m && VENDOR_TAIL[m[1]] ? { trade: m[1], citySlug: m[2] } : null;
+}
+export const citySlug = slug;
+
+export type PaperState = "ok" | "soon" | "expired";
+const DAY = 86_400_000;
+
+/**
+ * DEMO DATA. A vendor's insurance and license end dates, counted from today so the demo stays current. Most are good
+ * for months; about one in ten runs out within a month and one in twenty has run out (the Operations template keeps
+ * this as Vendors, Insurance status).
+ */
+export function vendorPapers(city: string, trade: string, now: number): { insurance: { until: number; state: PaperState }; license: { until: number; state: PaperState } } {
+  const r = seeded(`papers:${city}:${trade}`);
+  const today = Math.floor(now / DAY) * DAY;
+  const x = r();
+  const ins = x < 0.05 ? -Math.floor(3 + r() * 40) : x < 0.15 ? Math.floor(4 + r() * 25) : Math.floor(45 + r() * 320);
+  const lic = Math.floor(60 + r() * 640);
+  const state = (d: number): PaperState => (d < 0 ? "expired" : d <= 30 ? "soon" : "ok");
+  return { insurance: { until: today + ins * DAY, state: state(ins) }, license: { until: today + lic * DAY, state: state(lic) } };
+}
+
+/** Whether the office can give this vendor a new job: not when their insurance has run out. */
+export function canTakeNewJobs(city: string, trade: string, now: number): boolean {
+  return vendorPapers(city, trade, now).insurance.state !== "expired";
+}

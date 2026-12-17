@@ -1,7 +1,7 @@
 // DEMO DATA. Made up to show how Pesta World works, for the made-up company "Pesta Property Management".
 // Every name, address, amount and event here is invented. The screens say so wherever this data shows.
 // Seeded, so the same building always has the same homes, residents and history.
-import { WINDOW_CODE, type BillAction, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
+import { WINDOW_CODE, type BillAction, type VendorStep, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
 import { METRO, REGION, REGION_ZONE, rng } from "../places";
 
 export const DEMO_ORG = "demo-org";
@@ -104,6 +104,24 @@ export interface DemoOwnerAnswer {
   by: string;
   at: number;
 }
+/**
+ * A step on a job after the seeded story: the vendor's taps in their portal, and the office's picks after a vendor
+ * said they can't do it. Oldest first.
+ */
+export interface DemoJobStep {
+  step: VendorStep | "picked";
+  /** Who tapped: the vendor's name, or the office person for "picked". */
+  by: string;
+  at: number;
+  /** booked: when the visit is. */
+  visit?: number;
+  /** bill: dollars and the vendor's invoice number. */
+  amount?: number;
+  invoice?: string | null;
+  /** picked: who the office gave it to. */
+  name?: string;
+  role?: "vendor" | "inHouse";
+}
 const shared = globalThis as typeof globalThis & {
   __pestaWorldDemo?: {
     towns: Map<string, DemoTown>;
@@ -112,12 +130,14 @@ const shared = globalThis as typeof globalThis & {
     picks: Map<string, DemoPick>;
     billMarks: Map<string, DemoBillMark[]>;
     ownerAnswers: Map<string, DemoOwnerAnswer[]>;
+    jobSteps: Map<string, DemoJobStep[]>;
   };
 };
-export const demoShared = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map() });
+export const demoShared = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map(), jobSteps: new Map() });
 // A process that started before these existed (dev reloads) gets the new maps too.
 demoShared.billMarks ??= new Map();
 demoShared.ownerAnswers ??= new Map();
+demoShared.jobSteps ??= new Map();
 const cache = demoShared.towns;
 
 export function demoTown(managerId: string): DemoTown | null {

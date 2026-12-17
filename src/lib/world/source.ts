@@ -1,5 +1,5 @@
 import "server-only";
-import type { Assignee, BillAction, OwnerPortal, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { Assignee, BillAction, OwnerPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -89,6 +89,18 @@ export interface OpsSource {
   ownerPortal(orgId: string, ownerId: string): Promise<Loaded<OwnerPortal>>;
   /** The landlord answers something only they can decide: yes, or call me first. Logged and put in the outbox. */
   ownerAnswer(orgId: string, input: { ownerId: string; askId: string; answer: "yes" | "callMe" }): Promise<Saved<{ done: string }>>;
+  /**
+   * The vendor portal: one vendor's jobs, bills and papers. vendorId comes from the viewer on the server
+   * (src/lib/world/viewer.ts), never from the browser alone.
+   */
+  vendorPortal(orgId: string, vendorId: string): Promise<Loaded<VendorPortal>>;
+  /** Every vendor the company works with, for the office (and, on demo data, the portal's "View as"). */
+  vendors(orgId: string): Promise<Loaded<{ id: string; name: string; trade: string; city: string; managerId: string }[]>>;
+  /**
+   * The vendor taps the next step on one of their jobs. Only a step the job offers right now is taken; it is logged on
+   * the job and put in the outbox. bill: amount in dollars, and the invoice number if they have one.
+   */
+  vendorStep(orgId: string, input: { vendorId: string; jobKey: string; step: VendorStep; visit?: number; amount?: number; invoice?: string | null }): Promise<Saved<{ done: string }>>;
   /** Picks and paid bills the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }

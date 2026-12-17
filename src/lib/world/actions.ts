@@ -1,8 +1,8 @@
 "use server";
 
 import { getCurrentUser } from "./current-user";
-import { landlordViewer } from "./viewer";
-import type { Assignee, BillAction, BuildingDetail, NeedItem } from "./model";
+import { landlordViewer, vendorViewer } from "./viewer";
+import type { Assignee, BillAction, BuildingDetail, NeedItem, VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -107,4 +107,19 @@ export async function answerAsLandlord(asOwner: string, askId: string, answer: "
   if (answer !== "yes" && answer !== "callMe") return { ok: false, problem: "Tap Yes, go ahead or Call me first." };
   const source = await getSource();
   return source.ownerAnswer(v.orgId, { ownerId: v.ownerId, askId, answer });
+}
+
+const VENDOR_STEPS: VendorStep[] = ["took", "cantDo", "booked", "onTheWay", "started", "needPart", "backOn", "finished", "bill"];
+
+/** A vendor taps the next step on one of their jobs. Whose jobs they are is decided here, on the server. */
+export async function stepAsVendor(asVendor: string, jobKey: string, step: VendorStep, more: { visit?: number; amount?: number; invoice?: string } = {}): Promise<Saved<{ done: string }>> {
+  const v = await vendorViewer(asVendor);
+  if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
+  if (typeof jobKey !== "string" || jobKey.length === 0 || jobKey.length > 200) return { ok: false, problem: "This job changed. Here are your jobs as they are now." };
+  if (!VENDOR_STEPS.includes(step)) return { ok: false, problem: "Tap one of the buttons on the job." };
+  const visit = typeof more?.visit === "number" ? more.visit : undefined;
+  const amount = typeof more?.amount === "number" ? more.amount : undefined;
+  const invoice = typeof more?.invoice === "string" ? more.invoice.slice(0, 200) : undefined;
+  const source = await getSource();
+  return source.vendorStep(v.orgId, { vendorId: v.vendorId, jobKey, step, visit, amount, invoice });
 }

@@ -3,6 +3,9 @@
 // collects it (GET /world/api/console/outbox), Joy sends the job to that vendor or tech, and the console posts the
 // dispatch step back to /world/api/console, so the request's log carries on from A to Z.
 // When the office marks a vendor bill paid, a notice waits here too, so the agents can tell the vendor.
+// What landlords and vendors tap in their portals waits here as well, for the agents to pass on.
+
+import type { VendorStep } from "../model";
 
 export interface Assignment {
   kind: "assign";
@@ -59,10 +62,49 @@ export interface OwnerAnswer {
   at: number;
 }
 
-export type OutboxItem = Assignment | BillPaid | OwnerAnswer;
+/**
+ * A vendor tapped a step on a job in their portal. The agents pass it on: "on my way" and "booked" to the resident,
+ * "can't do it" to the office, the bill to the office's Vendor Bills.
+ */
+export interface VendorUpdate {
+  kind: "vendorUpdate";
+  id: string;
+  requestId: string | null;
+  jobKey: string;
+  vendor: { id: string; name: string };
+  step: VendorStep;
+  property: Assignment["property"];
+  problem: string;
+  /** booked: when the visit is (milliseconds, UTC). */
+  visit: number | null;
+  /** bill: dollars and the invoice number. */
+  amount: number | null;
+  invoice: string | null;
+  at: number;
+}
+
+export type OutboxItem = Assignment | BillPaid | OwnerAnswer | VendorUpdate;
+
+const VENDOR_STEP_WIRE = { took: "took", cantDo: "cant_do", booked: "booked", onTheWay: "on_the_way", started: "started", needPart: "need_part", backOn: "back_on", finished: "finished", bill: "bill" } as const;
 
 /** The outbox as the console reads it: snake case, ISO times. */
 export function toWire(a: OutboxItem) {
+  if (a.kind === "vendorUpdate") {
+    return {
+      id: a.id,
+      kind: "vendor_update",
+      request_id: a.requestId,
+      job_key: a.jobKey,
+      vendor: a.vendor,
+      step: VENDOR_STEP_WIRE[a.step],
+      property: a.property,
+      problem: a.problem,
+      visit_at: a.visit === null ? null : new Date(a.visit).toISOString(),
+      amount: a.amount,
+      invoice: a.invoice,
+      tapped_at: new Date(a.at).toISOString(),
+    };
+  }
   if (a.kind === "ownerAnswer") {
     return {
       id: a.id,

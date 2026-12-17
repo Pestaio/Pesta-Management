@@ -18,7 +18,26 @@ export interface LandlordViewer {
 export async function landlordViewer(asked: unknown): Promise<LandlordViewer | null> {
   const user = await getCurrentUser();
   if (user.ownerId) return { orgId: user.orgId, ownerId: user.ownerId, demo: false };
+  const id = await demoViewAs(asked);
+  return id ? { orgId: user.orgId, ownerId: id, demo: true } : null;
+}
+
+export interface VendorViewer {
+  orgId: string;
+  vendorId: string;
+  demo: boolean;
+}
+
+/** Whose vendor portal to show: the signed-in vendor's own, or on demo data the one picked with "View as". */
+export async function vendorViewer(asked: unknown): Promise<VendorViewer | null> {
+  const user = await getCurrentUser();
+  if (user.vendorId) return { orgId: user.orgId, vendorId: user.vendorId, demo: false };
+  const id = await demoViewAs(asked);
+  return id ? { orgId: user.orgId, vendorId: id, demo: true } : null;
+}
+
+/** "View as" works on demo data only, and only with a plain ID. */
+async function demoViewAs(asked: unknown): Promise<string | null> {
   const source = await getSource();
-  if (source.name === "demo" && typeof asked === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(asked)) return { orgId: user.orgId, ownerId: asked, demo: true };
-  return null;
+  return source.name === "demo" && typeof asked === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(asked) ? asked : null;
 }

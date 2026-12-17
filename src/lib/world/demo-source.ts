@@ -3,13 +3,14 @@ import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./s
 import { NEED_ORDER, type BuildingDetail, type NeedItem, type WorldManager, type WorldTown } from "./model";
 import { approvalLimit, demoBills, demoDetail, demoNeeds, demoSummary, jobChoices } from "./demo/detail";
 import { ownerPortal, type OwnerHere } from "./demo/owner";
+import { billSentWords, vendorJobsAt, vendorJobView, vendorPortal, visitWords, type VendorHere } from "./demo/vendor";
 import { actDone, billNeed, canAct, type BillPlace } from "./bills";
 import { dateFormat } from "./dates";
-import { TRADE_WORD } from "./demo/team";
+import { areaVendor, citySlug, TRADE_WORD, VENDOR_TRADES, vendorId, vendorIdParts } from "./demo/team";
 import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
 import { billOf, Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
-import type { Assignee, BillAction, OwnerPortal } from "./model";
+import type { Assignee, BillAction, OwnerPortal, VendorPortal, VendorStep } from "./model";
 import { addOwner, addProperty, nextId } from "./demo/store";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -151,6 +152,9 @@ export class DemoSource implements OpsSource {
     if (!to) return { ok: false, problem: "Pick one of the choices shown." };
 
     if (live) journal.add({ eventId: `picked-${now}`, requestId: live.id, at: now, step: "picked", by: input.by, vendor: to.name, pickedRole: to.role }, buildingId);
+    // A job picked before, or one that has moved on in a portal since (a vendor said they can't do it): the new pick is
+    // the next step on the job, after what happened, so its log stays in order.
+    else if (demoShared.picks.has(input.jobKey) || demoShared.jobSteps.has(input.jobKey)) demoShared.jobSteps.set(input.jobKey, [...(demoShared.jobSteps.get(input.jobKey) ?? []), { step: "picked", by: input.by, at: now, name: to.name, role: to.role }]);
     else demoShared.picks.set(input.jobKey, { name: to.name, role: to.role, by: input.by, at: now });
     const pl = p.building.place;
     outbox.push({
@@ -295,6 +299,84 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: { done: ask.kind === "bill" ? `Thank you. ${manager} can pay ${vendor ?? "the vendor"} now.` : `Thank you. ${vendor ?? "The vendor"} can go ahead with the repair.` } };
   }
 
+  async vendors(orgId: string): Promise<Loaded<{ id: string; name: string; trade: string; city: string; managerId: string }[]>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const list: { id: string; name: string; trade: string; city: string; managerId: string }[] = [];
+    for (const m of DEMO_MANAGERS) {
+      const cities = [...new Set((demoTown(m.id)?.town.buildings ?? []).map((b) => b.place.city).filter((c): c is string => !!c))].sort();
+      for (const city of cities) for (const trade of VENDOR_TRADES) list.push({ id: vendorId(city, trade), name: areaVendor(city, trade)!, trade: TRADE_WORD[trade], city, managerId: m.id });
+    }
+    return { ok: true, value: list };
+  }
+
+  async vendorPortal(orgId: string, vendorId: string): Promise<Loaded<VendorPortal>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const here = vendorHere(vendorId);
+    if (!here) return { ok: false, missing: "This vendor is not in the demo data." };
+    return { ok: true, value: vendorPortal(here, Date.now()) };
+  }
+
+  async vendorStep(orgId: string, input: { vendorId: string; jobKey: string; step: VendorStep; visit?: number; amount?: number; invoice?: string | null }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const here = vendorHere(input.vendorId);
+    if (!here) return { ok: false, problem: "This vendor is not in the demo data." };
+    const moved = { ok: false as const, problem: "This job changed. Here are your jobs as they are now." };
+    const buildingId = input.jobKey.slice(0, input.jobKey.lastIndexOf("-w"));
+    const p = here.buildingIds.includes(buildingId) ? demoProperty(buildingId) : null;
+    if (!p) return moved;
+    const now = Date.now();
+
+    // Only a job that is this vendor's now, and only a step it offers now: two taps can never move it twice.
+    const job = vendorJobsAt(p, here, now).find((j) => j.key === input.jobKey);
+    if (!job) return moved;
+    const view = vendorJobView(job, now, here.zone);
+    const action = view.actions.find((a) => a.step === input.step && (a.step !== "booked" || a.visit === input.visit));
+    if (!action) return input.step === "booked" ? { ok: false, problem: "Pick one of the times shown." } : moved;
+
+    let amount: number | null = null;
+    let invoice: string | null = null;
+    if (input.step === "bill") {
+      const a = Number(input.amount);
+      if (!Number.isFinite(a) || a <= 0 || a > 1_000_000) return { ok: false, problem: "Type how much the job cost, in dollars, like 420.50." };
+      amount = Math.round(a * 100) / 100;
+      invoice = typeof input.invoice === "string" ? input.invoice.trim() || null : null;
+      // World never keeps bank or card numbers: a long run of digits is refused before anything is stored.
+      if (invoice && /\d{12,}/.test(invoice.replace(/[\s-]/g, ""))) return { ok: false, problem: "That looks like a bank or card number. Type only the invoice number, or leave it empty." };
+      if (invoice && invoice.length > 24) return { ok: false, problem: "Keep the invoice number short, up to 24 letters and numbers." };
+      if (invoice && !/^[A-Za-z0-9 #/.-]+$/.test(invoice)) return { ok: false, problem: "Use only letters, numbers and dashes for the invoice number." };
+    }
+    demoShared.jobSteps.set(job.key, [...(demoShared.jobSteps.get(job.key) ?? []), { step: input.step, by: here.name, at: now, visit: input.visit, amount: amount ?? undefined, invoice }]);
+
+    const pl = p.building.place;
+    outbox.push({
+      kind: "vendorUpdate",
+      id: crypto.randomUUID(),
+      requestId: null,
+      jobKey: job.key,
+      vendor: { id: here.id, name: here.name },
+      step: input.step,
+      property: { address: p.building.address, city: pl.city, state: pl.state, zip: pl.zip, unit: job.home },
+      problem: job.problem,
+      visit: input.step === "booked" ? input.visit! : null,
+      amount,
+      invoice,
+      at: now,
+    });
+    const who = job.resident ?? "the office";
+    const done: Record<VendorStep, string> = {
+      took: "It's yours. It is in your jobs now.",
+      cantDo: "OK. The office will give it to someone else.",
+      booked: `Booked for ${visitWords(input.visit ?? now, now, here.zone)}. The agents will tell ${who}.`,
+      onTheWay: `Safe trip. The agents will tell ${who} you are on the way.`,
+      started: "Started. Tap Finished when you are done.",
+      needPart: "Got it. Tap The part is here when you are back.",
+      backOn: "Back on the job. Tap Finished when you are done.",
+      finished: "Great work. Now send your bill.",
+      bill: billSentWords(amount ?? 0),
+    };
+    return { ok: true, value: { done: done[input.step] } };
+  }
+
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: outbox.filter((a) => a.at > since) };
@@ -304,6 +386,21 @@ export class DemoSource implements OpsSource {
 /** A demo bill as it stands now. */
 function demoBillNow(p: DemoProperty, zone: string | null, key: string) {
   return demoBills(p, zone).find((b) => b.key === key) ?? null;
+}
+
+/** A vendor in the demo towns: their trade in one city, and every building there, whoever the landlord is. */
+function vendorHere(id: string): VendorHere | null {
+  if (typeof id !== "string") return null;
+  const parts = vendorIdParts(id);
+  if (!parts) return null;
+  for (const m of DEMO_MANAGERS) {
+    const t = demoTown(m.id);
+    const buildings = (t?.town.buildings ?? []).filter((b) => b.place.city && citySlug(b.place.city) === parts.citySlug);
+    if (!t || buildings.length === 0) continue;
+    const city = buildings[0].place.city!;
+    return { id, name: areaVendor(city, parts.trade)!, trade: parts.trade, city, zone: t.town.timeZone ?? null, buildingIds: buildings.map((b) => b.id) };
+  }
+  return null;
 }
 
 /** A landlord in the demo towns, with their town. */

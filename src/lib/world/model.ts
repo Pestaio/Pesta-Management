@@ -284,3 +284,60 @@ export interface OwnerPortal {
   buildings: { id: string; address: string; city: string | null; homes: number; occupied: number; owed: number; openRepairs: number }[];
   repairs: OwnerJob[];
 }
+
+/** What a vendor can tap on a job in their portal, in the order the work happens. */
+export type VendorStep = "took" | "cantDo" | "booked" | "onTheWay" | "started" | "needPart" | "backOn" | "finished" | "bill";
+
+/**
+ * Where a job is, from the vendor's side. offered: sent to them, not taken yet. toBook: theirs, no visit yet.
+ * waitingOwner: the landlord has to OK the cost first. toBill: finished, bill not sent yet.
+ */
+export type VendorStage = "offered" | "toBook" | "waitingOwner" | "booked" | "onTheWay" | "working" | "parts" | "toBill";
+
+/** One button on a vendor's job. main: the one big next step; the rest are small. */
+export interface VendorAction {
+  step: VendorStep;
+  label: string;
+  main: boolean;
+  /** booked: the visit time this button books. */
+  visit?: number;
+}
+
+export interface VendorJob {
+  key: string;
+  address: string;
+  city: string | null;
+  /** The unit, or null for a single home. */
+  home: string | null;
+  problem: string;
+  stage: VendorStage;
+  /** The visit, in plain words ("Today 10 AM"), or null when none is booked. */
+  visit: string | null;
+  /** When the job came in. */
+  opened: string;
+  /** The resident's first name only. null when nobody lives there. */
+  resident: string | null;
+  /** Who to ask for at the building: its maintenance tech. */
+  askFor: string;
+  /** The property manager the job is for. */
+  manager: string;
+  actions: VendorAction[];
+}
+
+export interface VendorPortal {
+  vendor: { id: string; name: string; trade: string; city: string };
+  company: string;
+  papers: {
+    insurance: { until: string; state: "ok" | "soon" | "expired" };
+    license: { until: string; state: "ok" | "soon" | "expired" };
+  };
+  offered: VendorJob[];
+  today: VendorJob[];
+  /** Taken, with no visit booked yet: the vendor picks a time. */
+  toBook: VendorJob[];
+  toBill: VendorJob[];
+  later: VendorJob[];
+  /** Jobs finished in the last two weeks. */
+  finished: number;
+  bills: { toBePaid: number; paid: number; list: { key: string; job: string; address: string; amount: number; status: BillStatus; next: string }[] };
+}

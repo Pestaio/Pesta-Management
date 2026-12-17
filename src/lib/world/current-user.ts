@@ -11,8 +11,10 @@ export interface WorldUser {
   staffId: string | null;
   /** The Owner ID when this person is a landlord with portal access (docs/console-asks.md item 9). They see only theirs. */
   ownerId: string | null;
+  /** The Vendor ID when this person is a vendor with portal access (item 9). They see only their own jobs and bills. */
+  vendorId: string | null;
 }
 
 export async function getCurrentUser(): Promise<WorldUser> {
-  return { id: "demo-user", name: "Demo user", orgId: "demo-org", role: "org-user", staffId: null, ownerId: null };
+  return { id: "demo-user", name: "Demo user", orgId: "demo-org", role: "org-user", staffId: null, ownerId: null, vendorId: null };
 }
