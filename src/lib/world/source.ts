@@ -2,6 +2,7 @@ import "server-only";
 import type { BuildingDetail, WorldManager, WorldTown } from "./model";
 
 // The one door to data. The UI never calls Google or any API directly.
+//   DemoSource:    made-up data for Pesta Property Management, until the contract files arrive (now)
 //   FixtureSource: the template and the 25K demo JSON, writes in memory (now)
 //   SheetSource:   a real Operations sheet over Sheets API v4, server only (next)
 //   ConsoleSource: the console's own API and database (at merge)
@@ -14,7 +15,9 @@ import type { BuildingDetail, WorldManager, WorldTown } from "./model";
 export type Loaded<T> = { ok: true; value: T } | { ok: false; missing: string };
 
 export interface OpsSource {
-  readonly name: "fixture" | "sheet" | "console";
+  readonly name: "demo" | "fixture" | "sheet" | "console";
+  /** Said on every screen when set, for example that the data is made up. */
+  readonly notice?: string;
   managers(orgId: string): Promise<Loaded<WorldManager[]>>;
   town(orgId: string, managerId: string): Promise<Loaded<WorldTown>>;
   /** One building's card details. */
@@ -23,5 +26,8 @@ export interface OpsSource {
 
 export async function getSource(): Promise<OpsSource> {
   const { FixtureSource } = await import("./fixture-source");
-  return new FixtureSource();
+  const fixture = new FixtureSource();
+  if (fixture.ready()) return fixture;
+  const { DemoSource } = await import("./demo-source");
+  return new DemoSource();
 }

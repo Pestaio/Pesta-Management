@@ -8,6 +8,7 @@ The plan is in `docs/plan.md`. Things the console must add are in `docs/console-
 
 ## Hard rules
 - Real data only. Never invent a number, a score or an event. Missing data shows as missing.
+  The one exception is `src/lib/world/demo/` (made-up demo data, asked for until the contract arrives): it is labelled on every screen.
 - Column names and status words come only from `src/contracts/ops.ts`, generated from `contracts/pesta-ops/operations-schema.json`
   by `scripts/gen-types.ts`. `contracts/pesta-ops/` is read-only (owned by the console).
 - Never store or show SSNs, bank or card numbers, passwords, door or gate codes. No Pesta or plan prices.

@@ -13,7 +13,8 @@ const NOT_LOADED = "The demo data is not loaded yet. It needs the Operations con
 export class FixtureSource implements OpsSource {
   readonly name = "fixture" as const;
 
-  private ready(): boolean {
+  /** True once scripts/demo-to-json.ts has written the 25K demo. Until then the made-up DemoSource is used. */
+  ready(): boolean {
     return existsSync(path.join(DEMO_DIR, "Properties.json"));
   }
 

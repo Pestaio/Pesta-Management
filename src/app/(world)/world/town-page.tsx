@@ -24,13 +24,13 @@ export async function TownPage({ pm, view }: { pm: string | undefined; view: Wor
       towns.push(t.value);
     }
     const all = companyTown(towns, user.orgId);
-    return <MapScreen town={all} map={portfolioMap(towns)} links={screenLinks("/world", managers.value, ALL_MANAGERS, "map")} theme={theme} company />;
+    return <MapScreen town={all} map={portfolioMap(towns)} links={screenLinks("/world", managers.value, ALL_MANAGERS, "map")} theme={theme} company notice={source.notice} />;
   }
 
   const current = managers.value.find((m) => m.id === pm) ?? managers.value.find((m) => m.id === user.staffId) ?? managers.value[0];
   const town = await source.town(user.orgId, current.id);
   if (!town.ok) return <Missing title={`Town of ${current.name}`} detail={town.missing} />;
   const links = screenLinks("/world", managers.value, current.id, view);
-  if (view === "map") return <MapScreen town={town.value} map={portfolioMap([town.value])} links={links} theme={theme} company={false} />;
-  return <TownScreen town={town.value} view={view} links={links} theme={theme} />;
+  if (view === "map") return <MapScreen town={town.value} map={portfolioMap([town.value])} links={links} theme={theme} company={false} notice={source.notice} />;
+  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={source.notice} />;
 }

@@ -1,0 +1,161 @@
+// DEMO DATA. Made up to show how Pesta World works, for the made-up company "Pesta Property Management".
+// Every name, address, amount and event here is invented. The screens say so wherever this data shows.
+// Seeded, so the same building always has the same homes, residents and history.
+import { WINDOW_CODE, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
+import { METRO, REGION, REGION_ZONE, rng } from "../places";
+
+export const DEMO_ORG = "demo-org";
+export const DEMO_COMPANY = "Pesta Property Management";
+
+/** 5 managers, 100 landlords, 3,811 properties and about 25,000 homes in all, as in the brief. */
+export const DEMO_MANAGERS: WorldManager[] = [
+  { id: "pm-1", name: DEMO_COMPANY },
+  { id: "pm-2", name: "Dana Brooks" },
+  { id: "pm-3", name: "Marcus Reed" },
+  { id: "pm-4", name: "Priya Nair" },
+  { id: "pm-5", name: "Owen Castillo" },
+];
+const PROPERTIES = [763, 762, 762, 762, 762];
+const DOORS = 5000;
+const LANDLORDS = 20;
+
+const LANDLORD_A = ["Cedar", "Harbor", "Juniper", "Summit", "Willow", "Granite", "Bayside", "Meadow", "Copper", "Northgate", "Sierra", "Lakeview", "Redwood", "Stonebridge", "Magnolia", "Silver Oak", "Bluebird", "Highland", "Sunset", "Ironwood"];
+const LANDLORD_B = ["Holdings", "Homes", "Rentals", "Property Group", "Family Trust", "Residential", "Investments", "Living", "Estates", "Partners"];
+const STREETS = ["Maple", "Oak", "Pine", "Elm", "Cedar", "Walnut", "Birch", "Laurel", "Sycamore", "Hillcrest", "Park", "Lake", "River", "Sunset", "Mission", "Grand", "Lincoln", "Jefferson", "Franklin", "Highland", "Orchard", "Willow", "Spring", "Valley", "Ridge"];
+const SUFFIX = ["St", "Ave", "Blvd", "Dr", "Ln", "Way", "Ct", "Pl", "Rd"];
+const FIRST = ["Ava", "Liam", "Mia", "Noah", "Zoe", "Ethan", "Leah", "Mateo", "Nora", "Caleb", "Ivy", "Jonah", "Elena", "Owen", "Grace", "Diego", "Hannah", "Isaac", "Maya", "Lucas", "Ruby", "Andre", "Clara", "Theo", "Sofia", "Malik", "Julia", "Ezra", "Naomi", "Felix"];
+const LAST = ["Alvarez", "Bennett", "Chen", "Dawson", "Ellis", "Foster", "Garcia", "Hughes", "Ibarra", "Jensen", "Kim", "Lawson", "Morales", "Nguyen", "Okafor", "Patel", "Quinn", "Ramirez", "Shah", "Turner", "Underwood", "Vasquez", "Whitaker", "Young", "Zimmer", "Brooks", "Carter", "Delgado", "Monroe", "Sato"];
+
+export const pick = <T>(r: () => number, a: readonly T[]): T => a[Math.floor(r() * a.length)];
+export const personName = (r: () => number) => `${pick(r, FIRST)} ${pick(r, LAST)}`;
+
+function hash(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+export const seeded = (key: string) => rng(hash(key));
+
+export interface DemoUnit {
+  label: string;
+  state: WindowState;
+  beds: number;
+  rent: number;
+}
+
+export interface DemoProperty {
+  building: WorldBuilding;
+  landlord: string;
+  units: DemoUnit[];
+}
+
+/** Units for one property: labels, beds, rent and status, all from the property's own seed. */
+function makeUnits(id: string, kind: PropertyKind, count: number, baseRent: number): DemoUnit[] {
+  const r = seeded(`units:${id}`);
+  const perFloor = count <= 4 ? count : Math.min(12, Math.max(4, Math.ceil(count / Math.max(3, Math.ceil(count / 10)))));
+  const out: DemoUnit[] = [];
+  for (let i = 0; i < count; i++) {
+    const label =
+      kind === "singleFamily" ? "Home" : kind === "smallMultifamily" ? String.fromCharCode(65 + i) : kind === "townhomes" ? String(i + 1) : `${Math.floor(i / perFloor) + 1}${String((i % perFloor) + 1).padStart(2, "0")}`;
+    const beds = kind === "singleFamily" ? 3 + Math.floor(r() * 2) : kind === "townhomes" ? 2 + Math.floor(r() * 2) : 1 + Math.floor(r() * 3);
+    const rent = Math.round((baseRent * (0.75 + beds * 0.18) * (0.92 + r() * 0.16)) / 25) * 25;
+    const s = r();
+    const state: WindowState = s < 0.928 ? "occupied" : s < 0.966 ? "forRent" : s < 0.982 ? "movingIn" : s < 0.996 ? "down" : "unknown";
+    out.push({ label, state, beds, rent });
+  }
+  return out;
+}
+
+const RENT_BASE: Record<string, number> = { CA: 2300, TX: 1450, GA: 1500, NC: 1400, TN: 1450, FL: 1800, AZ: 1450, CO: 1750, NV: 1450, UT: 1500, WA: 2000, NY: 2900, MA: 2600, PA: 1600, IL: 1650, OH: 1150 };
+
+interface DemoTown {
+  town: WorldTown;
+  byId: Map<string, DemoProperty>;
+}
+const cache = new Map<string, DemoTown>();
+
+export function demoTown(managerId: string): DemoTown | null {
+  const hit = cache.get(managerId);
+  if (hit) return hit;
+  const n = DEMO_MANAGERS.findIndex((m) => m.id === managerId);
+  if (n < 0) return null;
+  const r = seeded(`town:${managerId}`);
+  const region = REGION[n % REGION.length];
+
+  // Landlords: a few big, many small.
+  const weights = Array.from({ length: LANDLORDS }, (_, i) => 1 / Math.pow(i + 1, 0.75));
+  const wsum = weights.reduce((a, b) => a + b, 0);
+  const counts = weights.map((w) => Math.max(3, Math.round((w / wsum) * PROPERTIES[n])));
+  counts[0] += PROPERTIES[n] - counts.reduce((a, b) => a + b, 0);
+
+  // Property shapes first, so the door total can be nudged to the target before units are made.
+  const plan: { kind: PropertyKind; doors: number; district: number }[] = [];
+  counts.forEach((c, di) => {
+    for (let i = 0; i < c; i++) {
+      const k = r();
+      let kind: PropertyKind;
+      let doors: number;
+      if (k < 0.6) [kind, doors] = ["singleFamily", 1];
+      else if (k < 0.78) [kind, doors] = ["smallMultifamily", 2 + Math.floor(r() * 3)];
+      else if (k < 0.85) [kind, doors] = ["townhomes", 4 + Math.floor(r() * 7)];
+      else if (k < 0.955) [kind, doors] = ["multifamily", 5 + Math.floor(r() * 20)];
+      else if (k < 0.99) [kind, doors] = ["multifamily", 25 + Math.floor(r() * 60)];
+      else [kind, doors] = ["multifamily", 100 + Math.floor(r() * 180)];
+      plan.push({ kind, doors, district: di });
+    }
+  });
+  // Nudge apartment buildings (never below 5 homes) until the town has exactly its share of doors.
+  let diff = DOORS - plan.reduce((a, p) => a + p.doors, 0);
+  const apts = plan.filter((p) => p.kind === "multifamily").sort((a, b) => b.doors - a.doors);
+  for (let guard = 0; diff !== 0 && guard < 100_000; guard++) {
+    const p = apts[guard % apts.length];
+    const step = diff > 0 ? Math.min(diff, 5) : -Math.min(-diff, 5, p.doors - 5);
+    p.doors += step;
+    diff -= step;
+  }
+
+  // Every landlord in a town starts with a different word.
+  const firsts = [...LANDLORD_A].sort(() => r() - 0.5);
+  const districts: WorldDistrict[] = counts.map((_, di) => ({ id: `${managerId}-l${di + 1}`, name: `${firsts[di % firsts.length]} ${pick(r, LANDLORD_B)}`, buildingIds: [] }));
+
+  const byId = new Map<string, DemoProperty>();
+  const buildings: WorldBuilding[] = [];
+  const used = new Set<string>();
+  plan.forEach((p, i) => {
+    const d = districts[p.district];
+    const home = region[p.district % region.length];
+    const metroKey = r() < 0.85 ? home : pick(r, region);
+    const [city, state, zips] = METRO[metroKey];
+    let address = "";
+    do address = `${100 + Math.floor(r() * 9800)} ${pick(r, STREETS)} ${pick(r, SUFFIX)}`;
+    while (used.has(`${address}|${city}`));
+    used.add(`${address}|${city}`);
+    const id = `${managerId}-p${i + 1}`;
+    const yearBuilt = p.kind === "multifamily" && p.doors > 60 ? 1985 + Math.floor(r() * 38) : 1925 + Math.floor(r() * 98);
+    const units = makeUnits(id, p.kind, p.doors, RENT_BASE[state] ?? 1500);
+    const building: WorldBuilding = {
+      id,
+      districtId: d.id,
+      kind: p.kind,
+      address,
+      place: { city, state, zip: pick(r, zips), lat: null, lng: null },
+      windows: units.map((u) => WINDOW_CODE[u.state]).join(""),
+      yearBuilt,
+    };
+    d.buildingIds.push(id);
+    buildings.push(building);
+    byId.set(id, { building, landlord: d.name, units });
+  });
+
+  const out: DemoTown = {
+    town: { orgId: DEMO_ORG, manager: DEMO_MANAGERS[n], timeZone: REGION_ZONE[n % REGION_ZONE.length], districts, buildings },
+    byId,
+  };
+  cache.set(managerId, out);
+  return out;
+}
+
+export function demoProperty(propertyId: string): DemoProperty | null {
+  const managerId = propertyId.split("-p")[0];
+  return demoTown(managerId)?.byId.get(propertyId) ?? null;
+}

@@ -36,7 +36,13 @@
    batches of 1,000). Only a confident match on the address itself counts. It is ready for "Add a building" (step 5)
    and for filling Latitude and Longitude, but nothing calls it yet: where positions are stored is the console's call
    (docs/console-asks.md items 4 and 5).
-4. **Building card.**
+3d. **Demo data** (asked for on 2026-12-17, until the contract files arrive): `src/lib/world/demo/` makes up a whole
+   portfolio for "Pesta Property Management": 5 managers (the first is Pesta Property Management itself), 100 landlords,
+   3,811 properties, 25,000 homes, with residents, leases, open work orders, emergencies, this month's rent and recent
+   activity by the agents (Joy: maintenance calls, Sarah: leasing and leads, Mike: emergencies). Seeded, so it is the same
+   every time; dates count back from today. `getSource()` uses it until `fixtures/demo/` exists, and every screen then says
+   "Demo data. Everything here is made up to show how Pesta World works."
+4. **Building card.** Done: one card for the board and the list, opened by `?b=` in the address.
 5. **Add a building, add a landlord.**
 6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.
 7. **Company view:** every PM's town as an island.
