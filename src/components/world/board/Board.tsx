@@ -5,10 +5,11 @@
 //   far:  each district is one slab with its totals
 //   mid:  buildings, no windows
 //   near: windows, only for buildings near the camera
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { layoutTown, SpatialIndex, iso, TILE, SIDEWALK, type Box, type CityBlock, type LaidBuilding, type TownLayout } from "@/lib/world/layout";
 import type { WindowCounts, WorldBuilding, WorldDistrict } from "@/lib/world/model";
 import { boxFaces, poly, shell, windowPaths } from "./geometry";
+import { Traffic } from "./Traffic";
 import { fmt, homes } from "./words";
 
 export interface BoardTown {
@@ -33,6 +34,20 @@ function fitView(b: Box, w: number, h: number, pad = 24): View {
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// Cars drive unless the device asks for less motion or the person paused them. The choice is remembered.
+const trafficMoving = () => (window.localStorage.getItem("w-traffic") ?? (reducedMotion() ? "off" : "on")) === "on";
+function onTrafficChange(cb: () => void) {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  window.addEventListener("w-traffic", cb);
+  window.addEventListener("storage", cb);
+  mq.addEventListener("change", cb);
+  return () => {
+    window.removeEventListener("w-traffic", cb);
+    window.removeEventListener("storage", cb);
+    mq.removeEventListener("change", cb);
+  };
+}
+
 export function Board({ town, label }: { town: BoardTown; label: string }) {
   const layout = useMemo(() => layoutTown(town), [town]);
   const byId = useMemo(() => new Map(town.buildings.map((b) => [b.id, b])), [town]);
@@ -51,12 +66,27 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
   const index = useMemo(() => new SpatialIndex(items.map((it) => it.box)), [items]);
 
   const wrapRef = useRef<HTMLDivElement>(null);
+  // Three stacked drawings share one camera: the ground, the cars, and the buildings on top. The cars repaint every
+  // frame, so they get their own layer; the town around them is not repainted for them.
   const camRef = useRef<SVGGElement>(null);
+  const carCamRef = useRef<SVGGElement>(null);
+  const topCamRef = useRef<SVGGElement>(null);
+  const setCamera = useCallback((v: View) => {
+    const t = `translate(${v.x} ${v.y}) scale(${v.k})`;
+    camRef.current?.setAttribute("transform", t);
+    carCamRef.current?.setAttribute("transform", t);
+    topCamRef.current?.setAttribute("transform", t);
+  }, []);
   const viewRef = useRef<View>({ x: 0, y: 0, k: 1 });
   const commitRef = useRef<number | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  const moving = useSyncExternalStore(onTrafficChange, trafficMoving, () => false);
+  const toggleTraffic = () => {
+    window.localStorage.setItem("w-traffic", moving ? "off" : "on");
+    window.dispatchEvent(new Event("w-traffic"));
+  };
 
   // The last view React drew, and the stage size, for deciding when a pan needs a new draw.
   const drawnRef = useRef<View | null>(null);
@@ -69,17 +99,20 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
     setView(drawnRef.current);
   }, []);
 
+  // While the camera moves, cars hold still for a moment, so panning keeps every frame.
+  const cameraBusy = useRef(0);
   const applyCamera = useCallback(
     (v: View) => {
+      cameraBusy.current = performance.now() + 180;
       viewRef.current = v;
-      camRef.current?.setAttribute("transform", `translate(${v.x} ${v.y}) scale(${v.k})`);
+      setCamera(v);
       // A pan inside the drawn margin needs no new draw: the buildings around the screen are already there.
       const d = drawnRef.current;
       const z = sizeRef.current;
       if (d && z && Math.abs(v.k / d.k - 1) < 0.01 && Math.abs(v.x - d.x) < z.w * 0.3 && Math.abs(v.y - d.y) < z.h * 0.3) return;
       if (commitRef.current == null) commitRef.current = window.setTimeout(commit, COMMIT_MS);
     },
-    [commit],
+    [commit, setCamera],
   );
 
   // Measure, and fit the whole town on first sight.
@@ -107,7 +140,7 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
   // After every render, the camera shows the newest view, not the committed one.
   useLayoutEffect(() => {
     const v = viewRef.current;
-    camRef.current?.setAttribute("transform", `translate(${v.x} ${v.y}) scale(${v.k})`);
+    setCamera(v);
   });
 
   const zoomAt = useCallback(
@@ -246,19 +279,32 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
   // What to draw for the committed view.
   const k = view?.k ?? 0.2;
   const lod = !view ? "far" : k < FAR ? "far" : k < NEAR ? "mid" : "near";
-  const visible = useMemo(() => {
-    if (!view || !size || lod === "far") return [];
+  // The drawn area: the screen plus half a screen each way, so a short pan needs no new draw.
+  const drawnBox = useMemo<Box | null>(() => {
+    if (!view || !size) return null;
     const mx = size.w * 0.5;
     const my = size.h * 0.5;
-    const v: Box = { x0: (-view.x - mx) / view.k, y0: (-view.y - my) / view.k, x1: (size.w - view.x + mx) / view.k, y1: (size.h - view.y + my) / view.k };
-    const set = index.query(v);
+    return { x0: (-view.x - mx) / view.k, y0: (-view.y - my) / view.k, x1: (size.w - view.x + mx) / view.k, y1: (size.h - view.y + my) / view.k };
+  }, [view, size]);
+  // Cars only near the screen: a pan of more than a third of the screen redraws anyway.
+  const trafficBox = useMemo<Box | null>(() => {
+    if (!view || !size) return null;
+    const mx = size.w * 0.2;
+    const my = size.h * 0.2;
+    return { x0: (-view.x - mx) / view.k, y0: (-view.y - my) / view.k, x1: (size.w - view.x + mx) / view.k, y1: (size.h - view.y + my) / view.k };
+  }, [view, size]);
+  const visible = useMemo(() => {
+    if (!drawnBox || lod === "far") return [];
+    const set = index.query(drawnBox);
     return items.filter((_, i) => set.has(i));
-  }, [view, size, lod, index, items]);
+  }, [drawnBox, lod, index, items]);
 
   const sel = selected != null ? layout.buildings[selected] : null;
   const selData = sel ? byId.get(sel.id) : null;
   const B = layout.bounds;
   const s = 1 / k; // board units per screen pixel, for text that keeps its size
+  const viewBox = size && view ? `0 0 ${size.w} ${size.h}` : `${B.x0 - 20} ${B.y0 - 20} ${B.x1 - B.x0 + 40} ${B.y1 - B.y0 + 40}`;
+  const camera = view ? `translate(${view.x} ${view.y}) scale(${view.k})` : undefined;
 
   return (
     <div className="wb">
@@ -275,16 +321,10 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
       >
-        <svg
-          className="wb-svg"
-          viewBox={size && view ? `0 0 ${size.w} ${size.h}` : `${B.x0 - 20} ${B.y0 - 20} ${B.x1 - B.x0 + 40} ${B.y1 - B.y0 + 40}`}
-          preserveAspectRatio="xMidYMid meet"
-          aria-hidden={false}
-        >
-          <g ref={camRef} transform={view ? `translate(${view.x} ${view.y}) scale(${view.k})` : undefined}>
+        <svg className="wb-svg" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden={false}>
+          <g ref={camRef} transform={camera}>
             <Ground w={layout.width} d={layout.depth} />
             {lod !== "far" && <Markings layout={layout} />}
-            <CivicBlock b={layout.hall} lod={lod} s={s} />
             {layout.districts.map((d, di) => (
               <g key={d.id} className={`wd${d.color}`}>
                 {d.blocks.map((k) => (
@@ -293,6 +333,16 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
                 {lod === "far" && <DistrictCard d={d} di={di} s={s} />}
               </g>
             ))}
+          </g>
+        </svg>
+        <svg className="wb-svg wb-cars" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden>
+          <g ref={carCamRef} transform={camera}>
+            {lod !== "far" && trafficBox && <Traffic layout={layout} view={trafficBox} moving={moving} busy={cameraBusy} />}
+          </g>
+        </svg>
+        <svg className="wb-svg wb-top" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden={false}>
+          <g ref={topCamRef} transform={camera}>
+            <CivicBlock b={layout.hall} lod={lod} s={s} />
             {visible.map((it) =>
               it.t === "t" ? (
                 <Tree key={`t${it.x},${it.y}`} x={it.x} y={it.y} />
@@ -313,6 +363,9 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1.4)} aria-label="Zoom in">+</button>
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1 / 1.4)} aria-label="Zoom out">−</button>
         <button type="button" onClick={fitAll} aria-label="Show the whole town" className="wb-fit">Whole town</button>
+        <button type="button" onClick={toggleTraffic} aria-pressed={!moving} className="wb-fit" title={moving ? "Pause the cars" : "Let the cars drive"}>
+          {moving ? "Pause cars" : "Play cars"}
+        </button>
       </div>
 
       <Legend />

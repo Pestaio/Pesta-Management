@@ -13,6 +13,8 @@ const BUDGET_P95_MS = 1000 / 60 + 4; // allow a little jitter over 16.7 ms
 const RUNS = [
   { name: "mid zoom", presses: 3 },
   { name: "near zoom", presses: 6 },
+  // No dragging: the cars drive and the lights change, nothing else moves.
+  { name: "near zoom, cars driving", presses: 6, still: true },
 ];
 
 const browser = await chromium.launch();
@@ -39,6 +41,12 @@ for (const run of RUNS) {
     };
     requestAnimationFrame(tick);
   });
+  if (run.still) {
+    const moved = () => page.evaluate(() => [...document.querySelectorAll(".wc-layer > use")].filter((g) => g.getAttribute("visibility") !== "hidden").map((g) => g.getAttribute("transform")).join());
+    const a = await moved();
+    await page.waitForTimeout(2000);
+    if (a === (await moved())) throw new Error("No car moved: the street life is not running, so frame times mean nothing.");
+  } else {
   // Drag around for about two seconds.
   await page.mouse.move(200, 500);
   await page.mouse.down();
@@ -50,6 +58,7 @@ for (const run of RUNS) {
   await page.mouse.up();
   // A pass only counts if the board really moved.
   if ((await camera()) === before) throw new Error("The camera did not move: the board is not interactive, so frame times mean nothing.");
+  }
   const frames = await page.evaluate(() => window.__frames);
   const gaps = frames.slice(1).map((t, i) => t - frames[i]).sort((a, b) => a - b);
   const p = (q) => gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))];

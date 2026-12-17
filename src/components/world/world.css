@@ -352,3 +352,33 @@
 .wg-street .mapboxgl-ctrl-group { border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px -10px rgba(10, 21, 48, 0.35); }
 .wg-street .mapboxgl-ctrl-group button { width: 40px; height: 40px; }
 @media (max-width: 760px) { .wg-mode { top: 10px; right: 10px; } .wg-mode button { height: 30px; padding: 0 11px; } }
+
+/* Street life: cars on the board. Scenery only, never data. */
+.wc-layer { pointer-events: none; }
+.wc { --ct: #f4f5f7; --cl: #d6dbe4; --cr: #c3c9d4; }
+.wc0 { --ct: #f6f7f9; --cl: #dadee6; --cr: #c6ccd7; }   /* pearl white */
+.wc1 { --ct: #c9ced8; --cl: #aab1be; --cr: #98a0ae; }   /* silver */
+.wc2 { --ct: #23447f; --cl: #183464; --cr: #122a53; }   /* midnight navy */
+.wc3 { --ct: #3b4251; --cl: #2c323e; --cr: #232833; }   /* graphite */
+.wc4 { --ct: #f6f7f9; --cl: #dadee6; --cr: #c6ccd7; }   /* pearl white, the most common */
+.wc5 { --ct: #fdac0f; --cl: #dc930a; --cr: #c4830a; }   /* Pesta gold, now and then */
+.wc-t { fill: var(--ct); }
+.wc-l { fill: var(--cl); }
+.wc-r { fill: var(--cr); }
+.wc-gt { fill: var(--wc-glass, #1b2740); }
+.wc-gl { fill: #2b3956; }
+.wc-gr { fill: #22304b; }
+.wc-shadow { fill: var(--wc-shadow, rgba(16, 30, 64, 0.16)); }
+.wc-head { fill: #fff6dc; }
+.wc-tail { fill: #c8372d; }
+/* Cars are drawn once and reused, so theme rules reach them only through inherited settings like these. */
+.wc-beam { fill: #fff1cc; opacity: var(--wc-beam, 0); }
+.world[data-theme="dark"] { --wc-beam: 0.2; --wc-shadow: rgba(0, 0, 0, 0.35); --wc-glass: #0b1226; }
+@media (prefers-color-scheme: dark) {
+  .world[data-theme="auto"] { --wc-beam: 0.2; --wc-shadow: rgba(0, 0, 0, 0.35); --wc-glass: #0b1226; }
+}
+/* The board is three stacked drawings with one camera: ground, cars, buildings. */
+.wb-svg + .wb-svg { position: absolute; inset: 0; }
+.wb-cars { pointer-events: none; will-change: transform; }
+.wb-top { pointer-events: none; }
+.wb-top > g { pointer-events: visiblePainted; }
