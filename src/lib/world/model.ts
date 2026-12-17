@@ -158,7 +158,8 @@ export interface RequestLogEntry {
 
 export interface RequestView {
   id: string;
-  channel: RequestChannel;
+  /** null when the console has not said yet. */
+  channel: RequestChannel | null;
   kind: RequestKind;
   status: RequestStatus;
   /** One line: what it is about. */

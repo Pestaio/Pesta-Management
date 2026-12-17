@@ -91,7 +91,7 @@ export function demoDetail(p: DemoProperty, zone: string | null, now = Date.now(
   const requests: (RequestView & { at: number })[] = [];
   const add = (q: Omit<RequestView, "id" | "opened" | "log" | "media"> & { at: number; log: [number, string, string][] }) => {
     const log: RequestLogEntry[] = q.log.sort((a, b) => a[0] - b[0]).map(([t, who, what]) => ({ when: when(t), who, what }));
-    requests.push({ ...q, id: `q${requests.length}`, opened: when(q.at), media: MEDIA[q.channel] ? [MEDIA[q.channel]!] : [], log });
+    requests.push({ ...q, id: `q${requests.length}`, opened: when(q.at), media: q.channel && MEDIA[q.channel] ? [MEDIA[q.channel]!] : [], log });
   };
 
   // Maintenance: open work orders (about one for every twelve homes, more in older buildings) and some finished ones.

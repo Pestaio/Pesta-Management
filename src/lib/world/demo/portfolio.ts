@@ -171,6 +171,19 @@ export function managerOf(propertyId: string): string {
   return addedOwner.get(propertyId) ?? propertyId.split("-p")[0];
 }
 
+const plain = (s: string) => s.toLowerCase().replace(/[.,#]/g, " ").replace(/\s+/g, " ").trim();
+
+/** A building by its street address and ZIP code, in any of the demo towns. */
+export function findDemoProperty(address: string, zip: string): DemoProperty | null {
+  const a = plain(address);
+  const z = zip.trim().slice(0, 5);
+  for (const m of DEMO_MANAGERS) {
+    const b = demoTown(m.id)?.town.buildings.find((x) => (x.place.zip ?? "").slice(0, 5) === z && plain(x.address) === a);
+    if (b) return demoProperty(b.id);
+  }
+  return null;
+}
+
 export function demoProperty(propertyId: string): DemoProperty | null {
   return demoTown(managerOf(propertyId))?.byId.get(propertyId) ?? null;
 }

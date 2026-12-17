@@ -37,7 +37,7 @@ export function Requests({ requests }: { requests: RequestView[] }) {
                     <span className="wq-status">{REQUEST_STATUS_LABEL[q.status]}</span>
                   </span>
                   <span className="wq-meta">
-                    {CHANNEL_LABEL[q.channel]} · {q.from ?? "Did not say who"} · {q.home && q.home !== "Home" ? `Unit ${q.home} · ` : ""}
+                    {q.channel ? CHANNEL_LABEL[q.channel] : "Channel not given"} · {q.from ?? "Did not say who"} · {q.home && q.home !== "Home" ? `Unit ${q.home} · ` : ""}
                     <span className="w-num">{q.opened}</span>
                   </span>
                 </summary>

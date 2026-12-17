@@ -1,5 +1,6 @@
 import "server-only";
 import type { BuildingDetail, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { ConsoleEvent } from "./requests/intake";
 
 // The one door to data. The UI never calls Google or any API directly.
 //   DemoSource:    made-up data for Pesta Property Management, until the contract files arrive (now)
@@ -55,6 +56,12 @@ export interface OpsSource {
   addOwner(orgId: string, input: NewOwner): Promise<Saved<{ id: string }>>;
   /** Adds the property and its homes. */
   addProperty(orgId: string, input: NewProperty): Promise<Saved<{ id: string }>>;
+
+  /**
+   * One step from the Pesta voice console (see src/lib/world/requests/intake.ts). Kept in the request's log.
+   * matched: the request was matched to a building by address and ZIP. duplicate: the same event came before.
+   */
+  recordConsoleEvent(orgId: string, event: ConsoleEvent): Promise<Saved<{ matched: boolean; duplicate: boolean }>>;
 }
 
 export async function getSource(): Promise<OpsSource> {

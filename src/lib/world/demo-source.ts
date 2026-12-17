@@ -2,12 +2,16 @@ import "server-only";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import type { BuildingDetail, WorldManager, WorldTown } from "./model";
 import { demoDetail } from "./demo/detail";
-import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoTown, managerOf } from "./demo/portfolio";
+import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoTown, findDemoProperty, managerOf } from "./demo/portfolio";
+import { Journal, toRequestView, type ConsoleEvent } from "./requests/intake";
 import { addOwner, addProperty, nextId } from "./demo/store";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
 const WRONG_ORG = "This company has no demo data.";
+
+/** What the voice console sent while the app runs. Kept in memory, like everything added on demo data. */
+const journal = new Journal();
 
 export class DemoSource implements OpsSource {
   readonly name = "demo" as const;
@@ -33,7 +37,10 @@ export class DemoSource implements OpsSource {
     const p = demoProperty(propertyId);
     if (!p) return { ok: false, missing: "This building is not in the demo data." };
     const zone = demoTown(managerOf(propertyId))?.town.timeZone ?? null;
-    return { ok: true, value: demoDetail(p, zone) };
+    const d = demoDetail(p, zone);
+    // What the console sent comes first: it is the newest.
+    const live = journal.forProperty(propertyId).map((r) => toRequestView(r, zone)).reverse();
+    return { ok: true, value: { ...d, requests: [...live, ...(d.requests ?? [])] } };
   }
 
   async nextId(orgId: string, tab: IdTab): Promise<string> {
@@ -49,5 +56,12 @@ export class DemoSource implements OpsSource {
   async addProperty(orgId: string, input: NewProperty): Promise<Saved<{ id: string }>> {
     if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
     return addProperty(input, "Demo user");
+  }
+
+  async recordConsoleEvent(orgId: string, event: ConsoleEvent): Promise<Saved<{ matched: boolean; duplicate: boolean }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const p = event.property ? findDemoProperty(event.property.address, event.property.zip) : null;
+    const { duplicate, record } = journal.add(event, p?.building.id ?? null);
+    return { ok: true, value: { matched: record.propertyId !== null, duplicate } };
   }
 }

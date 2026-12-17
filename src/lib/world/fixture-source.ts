@@ -2,6 +2,7 @@ import "server-only";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
+import type { ConsoleEvent } from "./requests/intake";
 import type { BuildingDetail, WorldManager, WorldTown } from "./model";
 
 // Reads fixtures/demo/*.json, written by scripts/demo-to-json.ts from the 25K demo workbook.
@@ -50,6 +51,11 @@ export class FixtureSource implements OpsSource {
   async addProperty(orgId: string, input: NewProperty): Promise<Saved<{ id: string }>> {
     void orgId;
     void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
+  async recordConsoleEvent(orgId: string, event: ConsoleEvent): Promise<Saved<{ matched: boolean; duplicate: boolean }>> {
+    void orgId;
+    void event;
     return { ok: false, problem: NOT_LOADED };
   }
 }
