@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { LandlordScreen, PortalHead } from "@/components/world/landlord/LandlordScreen";
+import { Missing } from "@/components/world/Missing";
+import { getCurrentUser } from "@/lib/world/current-user";
+import { countWindows } from "@/lib/world/model";
+import { themeChoice } from "@/lib/world/screen";
+import { getSource } from "@/lib/world/source";
+import { landlordViewer } from "@/lib/world/viewer";
+import { fmt } from "@/components/world/board/words";
+
+// The landlord portal (docs/portals.md). A signed-in landlord lands on their own. On demo data, which has no sign-ins,
+// this page first lists the demo landlords to look at the portal as one of them.
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Landlord portal · Pesta World", robots: { index: false } };
+
+export default async function LandlordPage({ searchParams }: { searchParams: Promise<{ as?: string }> }) {
+  const { as } = await searchParams;
+  const theme = await themeChoice();
+  const source = await getSource();
+  const viewer = await landlordViewer(as);
+
+  if (viewer) {
+    const portal = await source.ownerPortal(viewer.orgId, viewer.ownerId);
+    if (!portal.ok) return <Missing title="Landlord portal" detail={portal.missing} />;
+    return <LandlordScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asOwner: viewer.ownerId } : null} />;
+  }
+  if (source.name !== "demo") return <Missing title="Landlord portal" detail="Sign in with the link your property manager sent you." />;
+
+  // Demo only: pick a landlord to see the portal as them.
+  const user = await getCurrentUser();
+  const managers = await source.managers(user.orgId);
+  if (!managers.ok) return <Missing title="Landlord portal" detail={managers.missing} />;
+  const towns = [];
+  for (const m of managers.value) {
+    const t = await source.town(user.orgId, m.id);
+    if (!t.ok) continue;
+    const homes = new Map(t.value.buildings.map((b) => [b.id, countWindows(b.windows).total]));
+    towns.push({
+      manager: m.name,
+      landlords: [...t.value.districts]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((d) => ({ id: d.id, name: d.name, buildings: d.buildingIds.length, homes: d.buildingIds.reduce((a, id) => a + (homes.get(id) ?? 0), 0) })),
+    });
+  }
+  return (
+    <div className="wo">
+      <PortalHead role="Landlord" theme={theme} />
+      <p className="ws-notice">
+        {source.notice} Pick a landlord to see the portal the way they will. A real landlord signs in with their own link and only ever sees theirs.{" "}
+        <Link href="/world">Back to the property manager</Link>
+      </p>
+      <main className="wo-main">
+        <section className="wo-hero">
+          <p className="wo-kicker">Demo</p>
+          <h1 className="w-play">See the landlord portal</h1>
+        </section>
+        {towns.map((t) => (
+          <section key={t.manager} className="wo-sec" aria-label={`Landlords of ${t.manager}`}>
+            <h2 className="w-head">Landlords of {t.manager}</h2>
+            <ul className="wo-pick">
+              {t.landlords.map((l) => (
+                <li key={l.id}>
+                  <Link href={`/world/landlord?as=${encodeURIComponent(l.id)}`}>
+                    <b>{l.name}</b>
+                    <span>
+                      <span className="w-num">{fmt(l.buildings)}</span> {l.buildings === 1 ? "building" : "buildings"}, <span className="w-num">{fmt(l.homes)}</span> homes
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </main>
+    </div>
+  );
+}

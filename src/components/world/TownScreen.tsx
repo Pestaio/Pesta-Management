@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { WorldTown } from "@/lib/world/model";
 import { Suspense } from "react";
 import { Board } from "./board/Board";
@@ -10,7 +11,11 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false }:
   return (
     <div className={`ws ws-${view}`}>
       <TownHeader town={town} view={view} links={links} theme={theme} canAdd={canAdd} />
-      {notice && <p className="ws-notice">{notice}</p>}
+      {notice && (
+        <p className="ws-notice">
+          {notice} <Link href="/world/landlord">See the landlord portal</Link>
+        </p>
+      )}
       <main className="ws-main">
         {view === "board" ? (
           <Board town={{ districts: town.districts, buildings: town.buildings }} label={`Town of ${town.manager.name}`} />

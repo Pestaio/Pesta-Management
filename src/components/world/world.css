@@ -637,3 +637,105 @@
 @media (prefers-color-scheme: dark) {
   .world[data-theme="auto"] .wn-bulk, .world[data-theme="auto"] .wn-confirm { border-color: var(--w-gold); color: var(--w-ink); }
 }
+
+/* Portals (docs/portals.md). One column on a phone, two on a laptop. Same tokens, fonts and buttons as the PM's World. */
+.wo { min-height: 100dvh; background: var(--w-ground); color: var(--w-ink); }
+.wo-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--w-panel); border-bottom: 1px solid var(--w-hair); }
+.wo-head .wt-brand { margin-right: auto; }
+.wo-role { padding: 4px 12px; border-radius: 999px; background: var(--w-navy); color: #fff; font: 600 0.8rem var(--w-font-text), sans-serif; }
+.wo-main { max-width: 1080px; margin: 0 auto; padding: 18px 16px 48px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.wo-hero h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.1; color: var(--w-navy); }
+.wo-kicker { margin: 0 0 2px; font: 600 0.8rem var(--w-font-text), sans-serif; color: var(--w-gold-ink); text-transform: uppercase; letter-spacing: 0.06em; }
+.wo-sec { background: var(--w-panel); border: 1px solid var(--w-hair); border-radius: 18px; padding: 16px; box-shadow: var(--w-shadow); min-width: 0; }
+.wo-sec h2 { margin: 0 0 10px; font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
+.wo-hint { margin: -4px 0 10px; font-size: 0.85rem; color: var(--w-ink-soft); }
+.wo-foot { margin: 0; font-size: 0.85rem; color: var(--w-ink-soft); }
+.wo-main ul { margin: 0; padding: 0; list-style: none; }
+
+/* Needs your OK */
+.wo-asks { border: 2px solid var(--w-gold); }
+.wo-asklist { display: grid; gap: 10px; }
+.wo-ask { display: grid; gap: 6px; padding: 14px; border-radius: 14px; border: 1px solid var(--w-hair); background: var(--w-panel-2); }
+.wo-ask p { margin: 0; }
+.wo-ask-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.wo-tag { font: 600 0.72rem var(--w-font-text), sans-serif; text-transform: uppercase; letter-spacing: 0.06em; color: var(--w-ink-soft); }
+.wo-ask-amt { font-size: 1.6rem; font-weight: 600; }
+.wo-ask-addr { font-size: 1rem; }
+.wo-ask-do { display: grid; gap: 6px; margin-top: 4px; }
+.wo-called { margin: 0; font-size: 0.85rem; color: var(--w-ink-soft); font-weight: 600; }
+.wo-said { display: grid; gap: 6px; margin-bottom: 10px !important; }
+.wo-said:focus { outline: none; }
+
+/* This month */
+.wo-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wo-tile { display: grid; gap: 2px; align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--w-panel-2); min-width: 0; }
+.wo-wide { grid-column: 1 / -1; }
+.wo-label { font: 600 0.8rem var(--w-font-text), sans-serif; color: var(--w-ink-soft); }
+.wo-big { font-size: 1.5rem; font-weight: 600; line-height: 1.2; }
+.wo-big small { font-size: 0.9rem; color: var(--w-ink-soft); }
+.wo-sub { font-size: 0.82rem; color: var(--w-ink-soft); }
+.wo-bar { display: block; height: 10px; margin-top: 6px; border-radius: 99px; background: var(--w-hair); overflow: hidden; }
+.wo-bar span { display: block; height: 100%; border-radius: 99px; background: var(--w-good); }
+
+/* Buildings, repairs, bills */
+.wo-bldgs { display: grid; gap: 0; }
+.wo-bldgs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--w-hair); font-size: 0.85rem; }
+.wo-bldgs li:last-child { border-bottom: 0; }
+.wo-addr { display: grid; grid-column: 1 / -1; }
+.wo-addr b { font-size: 0.95rem; }
+.wo-addr span { color: var(--w-ink-soft); }
+.wo-fact { color: var(--w-ink-soft); }
+.wo-fact.is-owed { color: var(--w-crit); font-weight: 600; }
+.wo-jobs { display: grid; gap: 8px; }
+.wo-job { border: 1px solid var(--w-hair); border-radius: 12px; background: var(--w-panel); }
+.wo-job > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 12px; cursor: pointer; list-style: none; }
+.wo-job > summary::-webkit-details-marker { display: none; }
+.wo-job > summary:focus-visible, .wo-more > summary:focus-visible, .wo-pick a:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; border-radius: 12px; }
+.wo-job-what { display: grid; min-width: 0; }
+.wo-job-what span { font-size: 0.82rem; color: var(--w-ink-soft); }
+.wo-job-meta { grid-column: 1 / -1; font-size: 0.78rem; color: var(--w-ink-soft); }
+.wo-chip { align-self: start; justify-self: end; padding: 2px 10px; border-radius: 999px; font: 600 0.75rem var(--w-font-text), sans-serif; background: var(--w-panel-2); color: var(--w-ink); white-space: nowrap; }
+.wo-chip.is-new { background: rgba(107, 122, 153, 0.16); }
+.wo-chip.is-on { background: rgba(19, 66, 148, 0.12); color: var(--w-navy); }
+.wo-chip.is-wait { background: rgba(138, 106, 70, 0.16); }
+.wo-chip.is-you { background: var(--w-gold); color: #111a2e; }
+.wo-chip.is-done { background: rgba(26, 107, 74, 0.14); color: var(--w-good); }
+.wo-more { margin-top: 10px; }
+.wo-showall { margin-top: 12px; width: 100%; }
+.wo-more > summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; color: var(--w-navy); padding: 6px 0; }
+.wo-more > .wo-jobs, .wo-more > .wo-billist { margin-top: 8px; }
+.wo-billist { display: grid; }
+.wo-billist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--w-hair); align-items: start; }
+.wo-billist li:last-child { border-bottom: 0; }
+.wo-amt { font-weight: 600; }
+.wo-billist .wo-chip { grid-column: 1 / -1; justify-self: start; }
+
+/* Demo: pick a landlord */
+.wo-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.wo-pick a { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink); text-decoration: none; }
+.wo-pick a:hover { border-color: var(--w-navy); }
+.wo-pick span { font-size: 0.82rem; color: var(--w-ink-soft); }
+
+@media (min-width: 900px) {
+  .wo-main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .wo-hero, .wo-foot { grid-column: 1 / -1; }
+  .wo-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wo-wide { grid-column: span 2; }
+  .wo-bldgs li { grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: baseline; }
+  .wo-addr { grid-column: auto; }
+}
+
+.world[data-theme="dark"] .wo-role { background: var(--w-gold); color: #111a2e; }
+.world[data-theme="dark"] .wo-hero h1 { color: var(--w-ink); }
+.world[data-theme="dark"] .wo-kicker { color: var(--w-gold); }
+.world[data-theme="dark"] .wo-chip.is-done { color: #8fd6b2; }
+.world[data-theme="dark"] .wo-fact.is-owed { color: #ffb4ab; }
+.world[data-theme="dark"] .wo-bar span { background: #8fd6b2; }
+@media (prefers-color-scheme: dark) {
+  .world[data-theme="auto"] .wo-role { background: var(--w-gold); color: #111a2e; }
+  .world[data-theme="auto"] .wo-hero h1 { color: var(--w-ink); }
+  .world[data-theme="auto"] .wo-kicker { color: var(--w-gold); }
+  .world[data-theme="auto"] .wo-chip.is-done { color: #8fd6b2; }
+  .world[data-theme="auto"] .wo-fact.is-owed { color: #ffb4ab; }
+  .world[data-theme="auto"] .wo-bar span { background: #8fd6b2; }
+}
