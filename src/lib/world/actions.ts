@@ -2,14 +2,54 @@
 
 import { getCurrentUser } from "./current-user";
 import type { BuildingDetail } from "./model";
-import { getSource, type Loaded } from "./source";
+import { getSource, type Loaded, type Saved } from "./source";
+import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
 // Server functions the screens call. Each one finds the person's organization itself: the browser never says which
-// organization it is, so it cannot ask for another one's data.
+// organization it is, so it cannot ask for or change another one's data.
 
 export async function loadBuilding(propertyId: string): Promise<Loaded<BuildingDetail>> {
   if (typeof propertyId !== "string" || propertyId.length === 0 || propertyId.length > 200) return { ok: false, missing: "That building is not in the data." };
   const user = await getCurrentUser();
   const source = await getSource();
   return source.property(user.orgId, propertyId);
+}
+
+type Problem = { ok: false; problem: string; field?: string };
+
+/** The manager must be one of this organization's. */
+async function ready(managerId: unknown) {
+  const user = await getCurrentUser();
+  const source = await getSource();
+  if (!source.canWrite) return { problem: "Adding is not open yet for this data." } as const;
+  const managers = await source.managers(user.orgId);
+  if (!managers.ok || typeof managerId !== "string" || !managers.value.some((m) => m.id === managerId)) return { problem: "Pick a property manager first." } as const;
+  return { user, source, managerId } as const;
+}
+
+export async function addLandlord(managerId: string, name: string): Promise<Saved<{ id: string; name: string }> | Problem> {
+  const r = await ready(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  const n = checkLandlordName(name);
+  if (!n.ok) return n;
+  const saved = await r.source.addOwner(r.user.orgId, { managerId: r.managerId, name: n.value });
+  return saved.ok ? { ok: true, value: { id: saved.value.id, name: n.value } } : saved;
+}
+
+export type LandlordChoice = { id: string } | { newName: string };
+
+export async function addBuilding(managerId: string, landlord: LandlordChoice, form: BuildingForm): Promise<Saved<{ id: string }> | Problem> {
+  const r = await ready(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  const b = checkBuilding(form);
+  if (!b.ok) return b;
+  let ownerId: string;
+  if (landlord && "newName" in landlord) {
+    const added = await addLandlord(managerId, landlord.newName);
+    if (!added.ok) return { ...added, field: "landlord" };
+    ownerId = added.value.id;
+  } else if (landlord && typeof landlord.id === "string") {
+    ownerId = landlord.id;
+  } else return { ok: false, problem: "Pick a landlord.", field: "landlord" };
+  return r.source.addProperty(r.user.orgId, { managerId: r.managerId, ownerId, ...b.value });
 }

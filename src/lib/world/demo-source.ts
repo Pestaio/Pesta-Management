@@ -1,8 +1,9 @@
 import "server-only";
-import type { Loaded, OpsSource } from "./source";
+import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import type { BuildingDetail, WorldManager, WorldTown } from "./model";
 import { demoDetail } from "./demo/detail";
-import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoTown } from "./demo/portfolio";
+import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoTown, managerOf } from "./demo/portfolio";
+import { addOwner, addProperty, nextId } from "./demo/store";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
@@ -10,7 +11,8 @@ const WRONG_ORG = "This company has no demo data.";
 
 export class DemoSource implements OpsSource {
   readonly name = "demo" as const;
-  readonly notice = "Demo data. Everything here is made up to show how Pesta World works.";
+  readonly notice = "Demo data. Everything here is made up to show how Pesta World works. What you add is kept until the app restarts.";
+  readonly canWrite = true;
 
   async managers(orgId: string): Promise<Loaded<WorldManager[]>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
@@ -20,14 +22,32 @@ export class DemoSource implements OpsSource {
   async town(orgId: string, managerId: string): Promise<Loaded<WorldTown>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const t = demoTown(managerId);
-    return t ? { ok: true, value: t.town } : { ok: false, missing: "This property manager is not in the demo data." };
+    if (!t) return { ok: false, missing: "This property manager is not in the demo data." };
+    // A fresh copy, so screens see what was added since the last read.
+    const town = t.town;
+    return { ok: true, value: { ...town, districts: town.districts.map((d) => ({ ...d, buildingIds: [...d.buildingIds] })), buildings: [...town.buildings] } };
   }
 
   async property(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const p = demoProperty(propertyId);
     if (!p) return { ok: false, missing: "This building is not in the demo data." };
-    const zone = demoTown(p.building.id.split("-p")[0])?.town.timeZone ?? null;
+    const zone = demoTown(managerOf(propertyId))?.town.timeZone ?? null;
     return { ok: true, value: demoDetail(p, zone) };
+  }
+
+  async nextId(orgId: string, tab: IdTab): Promise<string> {
+    if (orgId !== DEMO_ORG) throw new Error(WRONG_ORG);
+    return nextId(tab);
+  }
+
+  async addOwner(orgId: string, input: NewOwner): Promise<Saved<{ id: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    return addOwner(input);
+  }
+
+  async addProperty(orgId: string, input: NewProperty): Promise<Saved<{ id: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    return addProperty(input, "Demo user");
   }
 }

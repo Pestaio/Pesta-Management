@@ -1,7 +1,7 @@
 import "server-only";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type { Loaded, OpsSource } from "./source";
+import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import type { BuildingDetail, WorldManager, WorldTown } from "./model";
 
 // Reads fixtures/demo/*.json, written by scripts/demo-to-json.ts from the 25K demo workbook.
@@ -35,5 +35,21 @@ export class FixtureSource implements OpsSource {
     void orgId;
     void propertyId;
     return { ok: false, missing: NOT_LOADED };
+  }
+
+  readonly canWrite = false;
+  async nextId(orgId: string, tab: IdTab): Promise<string> {
+    void orgId;
+    throw new Error(`No IDs for ${tab} until the demo data is loaded`);
+  }
+  async addOwner(orgId: string, input: NewOwner): Promise<Saved<{ id: string }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
+  async addProperty(orgId: string, input: NewProperty): Promise<Saved<{ id: string }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
   }
 }

@@ -47,16 +47,25 @@ export interface DemoProperty {
   building: WorldBuilding;
   landlord: string;
   units: DemoUnit[];
+  /** Set when someone added it in the app: only what they entered is shown, nothing made up. */
+  added?: { at: number; by: string };
+}
+
+/** Home labels the way buildings number them: Home, A to D, 1 to n, or floor and door (101, 102, 201). */
+export function unitLabels(kind: PropertyKind, count: number): string[] {
+  const perFloor = count <= 4 ? count : Math.min(12, Math.max(4, Math.ceil(count / Math.max(3, Math.ceil(count / 10)))));
+  return Array.from({ length: count }, (_, i) =>
+    kind === "singleFamily" ? "Home" : kind === "smallMultifamily" ? String.fromCharCode(65 + i) : kind === "townhomes" ? String(i + 1) : `${Math.floor(i / perFloor) + 1}${String((i % perFloor) + 1).padStart(2, "0")}`,
+  );
 }
 
 /** Units for one property: labels, beds, rent and status, all from the property's own seed. */
 function makeUnits(id: string, kind: PropertyKind, count: number, baseRent: number): DemoUnit[] {
   const r = seeded(`units:${id}`);
-  const perFloor = count <= 4 ? count : Math.min(12, Math.max(4, Math.ceil(count / Math.max(3, Math.ceil(count / 10)))));
+  const labels = unitLabels(kind, count);
   const out: DemoUnit[] = [];
   for (let i = 0; i < count; i++) {
-    const label =
-      kind === "singleFamily" ? "Home" : kind === "smallMultifamily" ? String.fromCharCode(65 + i) : kind === "townhomes" ? String(i + 1) : `${Math.floor(i / perFloor) + 1}${String((i % perFloor) + 1).padStart(2, "0")}`;
+    const label = labels[i];
     const beds = kind === "singleFamily" ? 3 + Math.floor(r() * 2) : kind === "townhomes" ? 2 + Math.floor(r() * 2) : 1 + Math.floor(r() * 3);
     const rent = Math.round((baseRent * (0.75 + beds * 0.18) * (0.92 + r() * 0.16)) / 25) * 25;
     const s = r();
@@ -155,7 +164,13 @@ export function demoTown(managerId: string): DemoTown | null {
   return out;
 }
 
+/** Which manager's town a property is in. Added properties are recorded when they are added. */
+export const addedOwner = new Map<string, string>();
+
+export function managerOf(propertyId: string): string {
+  return addedOwner.get(propertyId) ?? propertyId.split("-p")[0];
+}
+
 export function demoProperty(propertyId: string): DemoProperty | null {
-  const managerId = propertyId.split("-p")[0];
-  return demoTown(managerId)?.byId.get(propertyId) ?? null;
+  return demoTown(managerOf(propertyId))?.byId.get(propertyId) ?? null;
 }

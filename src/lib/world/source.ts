@@ -1,5 +1,5 @@
 import "server-only";
-import type { BuildingDetail, WorldManager, WorldTown } from "./model";
+import type { BuildingDetail, PropertyKind, WorldManager, WorldTown } from "./model";
 
 // The one door to data. The UI never calls Google or any API directly.
 //   DemoSource:    made-up data for Pesta Property Management, until the contract files arrive (now)
@@ -14,6 +14,31 @@ import type { BuildingDetail, WorldManager, WorldTown } from "./model";
 /** A read either has the data or says plainly why not. Never a made-up stand-in. */
 export type Loaded<T> = { ok: true; value: T } | { ok: false; missing: string };
 
+/** A write either saved or says in plain words what to fix. */
+export type Saved<T> = { ok: true; value: T } | { ok: false; problem: string };
+
+export type IdTab = "owners" | "properties" | "units";
+
+export interface NewOwner {
+  managerId: string;
+  name: string;
+}
+
+export interface NewProperty {
+  managerId: string;
+  ownerId: string;
+  address: string;
+  city: string;
+  /** Two letter state code. */
+  state: string;
+  zip: string;
+  kind: PropertyKind;
+  homes: number;
+  /** How many of the homes have a resident now. The rest are for rent. */
+  rented: number;
+  yearBuilt: number | null;
+}
+
 export interface OpsSource {
   readonly name: "demo" | "fixture" | "sheet" | "console";
   /** Said on every screen when set, for example that the data is made up. */
@@ -22,6 +47,14 @@ export interface OpsSource {
   town(orgId: string, managerId: string): Promise<Loaded<WorldTown>>;
   /** One building's card details. */
   property(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>>;
+
+  /** Writes. A source that cannot write yet says so (SheetSource until the console offers an ID endpoint). */
+  readonly canWrite: boolean;
+  /** The next free ID for a tab. Never "last row + 1" on the client. */
+  nextId(orgId: string, tab: IdTab): Promise<string>;
+  addOwner(orgId: string, input: NewOwner): Promise<Saved<{ id: string }>>;
+  /** Adds the property and its homes. */
+  addProperty(orgId: string, input: NewProperty): Promise<Saved<{ id: string }>>;
 }
 
 export async function getSource(): Promise<OpsSource> {

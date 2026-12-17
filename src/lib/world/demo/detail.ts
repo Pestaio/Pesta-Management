@@ -23,6 +23,7 @@ const DOWN_REASONS = ["make ready after move out", "water damage repair", "renov
 /** zone: the town's time zone, so times read as local time there. */
 export function demoDetail(p: DemoProperty, zone: string | null, now = Date.now()): BuildingDetail {
   const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone ?? "UTC" });
+  if (p.added) return addedDetail(p, when(p.added.at), p.added.by);
   const r = seeded(`detail:${p.building.id}`);
   const today = Math.floor(now / DAY) * DAY;
   const units = p.units.map((u) => {
@@ -120,4 +121,25 @@ export function demoDetail(p: DemoProperty, zone: string | null, now = Date.now(
   };
 
   return { sections: [emergencies, workOrders, rent, unitsSection, leases, activity] };
+}
+
+/** A building someone added in the app: only what they entered. Residents, leases and rent come in later. */
+function addedDetail(p: DemoProperty, at: string, by: string): BuildingDetail {
+  const none = (key: DetailSection["key"], title: string, empty: string): DetailSection => ({ key, title, columns: [], rows: [], empty });
+  return {
+    sections: [
+      none("emergencies", "Emergencies", "No open emergencies"),
+      none("workOrders", "Open Work Orders", "No open work orders"),
+      none("rent", "Rent Ledger", "No rent entered yet"),
+      {
+        key: "units",
+        title: "Homes and residents",
+        columns: [{ label: "Home" }, { label: "Status" }, { label: "Resident" }],
+        rows: p.units.map((u, i) => ({ id: `u${i}`, cells: [u.label, STATE_WORD[u.state], u.state === "occupied" ? "Not entered yet" : "No resident"] })),
+        empty: "No homes in this building",
+      },
+      none("leases", "Leases", "No leases entered yet"),
+      { key: "activity", title: "Recent activity", columns: [{ label: "When", numeric: true }, { label: "What happened" }], rows: [{ id: "a0", cells: [at, `Added to the town by ${by}.`] }], empty: "" },
+    ],
+  };
 }
