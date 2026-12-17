@@ -75,6 +75,11 @@ export class FixtureSource implements OpsSource {
     void input;
     return { ok: false, problem: NOT_LOADED };
   }
+  async approveBills(orgId: string, input: unknown): Promise<Saved<{ approved: number; amount: number; skipped: number }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     void orgId;
     void since;

@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { actOnBill, assignJob, loadNeeds } from "@/lib/world/actions";
+import { actOnBill, approveBills, assignJob, loadNeeds } from "@/lib/world/actions";
+import { amount } from "@/lib/world/dates";
 import { NEED_ORDER, type Assignee, type NeedItem, type NeedKind } from "@/lib/world/model";
 import type { Loaded } from "@/lib/world/source";
 import { fmt } from "../board/words";
@@ -35,7 +36,7 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
   const headRef = useRef<HTMLHeadingElement>(null);
 
   const refresh = useCallback(() => {
-    loadNeeds(managerId).then(
+    return loadNeeds(managerId).then(
       (value) => setData({ managerId, value }),
       () => setData({ managerId, value: { ok: false, missing: "The list could not be loaded. Try again in a moment." } }),
     );
@@ -138,6 +139,20 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
             {active && (
               <div className="wn-list" aria-live="polite">
                 <p className="wn-hint">{GROUP[active].hint}</p>
+                {active === "billToOk" && list.length >= 2 && (
+                  <BulkOk
+                    key={list.length}
+                    managerId={managerId}
+                    bills={list}
+                    onDone={(words) => {
+                      // The bills went to Bills to pay: go there with them, and say what happened once the list is back.
+                      setDone(words);
+                      setGroup("billToPay");
+                      setShown(PAGE);
+                      refresh().then(() => requestAnimationFrame(() => doneRef.current?.focus()));
+                    }}
+                  />
+                )}
                 {done && (
                   <p ref={doneRef} tabIndex={-1} className="wn-done" role="status">
                     {done}
@@ -160,7 +175,7 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
                         setDone(words);
                         requestAnimationFrame(() => doneRef.current?.focus());
                         // A bill the office OKed moves on to Bills to pay: read the list again so the tiles count it.
-                        if (n.act?.action !== "paid") refresh();
+                        if (n.act?.action !== "paid") refresh().then(() => requestAnimationFrame(() => doneRef.current?.focus()));
                       }}
                     />
                   ))}
@@ -176,6 +191,62 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
         )}
       </section>
     </>
+  );
+}
+
+/**
+ * OK every bill in Bills to OK at once. Two taps, never one: the first says how many and how much, the second does it.
+ * Every bill here is already within its landlord's limit; bills over a limit are in Waiting for a landlord.
+ */
+function BulkOk({ managerId, bills, onDone }: { managerId: string; bills: NeedItem[]; onDone: (words: string) => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const askRef = useRef<HTMLParagraphElement>(null);
+  const total = bills.reduce((a, n) => a + (n.act?.amount ?? 0), 0);
+  const n = bills.length;
+
+  useEffect(() => {
+    if (asking) askRef.current?.focus();
+  }, [asking]);
+
+  const go = async () => {
+    setBusy(true);
+    setProblem("");
+    const r = await approveBills(managerId, bills.map((b) => b.id)).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    setBusy(false);
+    if (!r.ok) return setProblem(r.problem);
+    const { approved, skipped } = r.value;
+    const moved = skipped === 0 ? "" : ` ${fmt(skipped)} ${skipped === 1 ? "bill had" : "bills had"} already moved on.`;
+    onDone(approved === 0 ? `Nothing to OK.${moved}` : `OK. ${fmt(approved)} ${approved === 1 ? "bill" : "bills"} for ${amount(r.value.amount)} ${approved === 1 ? "is" : "are"} ready to pay.${moved}`);
+    setAsking(false);
+  };
+
+  if (!asking) {
+    return (
+      <button type="button" className="wn-bulk" onClick={() => setAsking(true)}>
+        OK all {fmt(n)} bills
+        <small>
+          <span className="w-num">{amount(total)}</span> in all. Each one is within its landlord&apos;s limit.
+        </small>
+      </button>
+    );
+  }
+  return (
+    <div className="wn-confirm" role="group" aria-labelledby="wn-ask">
+      <p id="wn-ask" ref={askRef} tabIndex={-1}>
+        OK {fmt(n)} bills for <span className="w-num">{amount(total)}</span>? They move to Bills to pay.
+      </p>
+      <div className="wn-confirm-row">
+        <button type="button" className="wn-give" disabled={busy} onClick={go}>
+          {busy ? "Working on it" : `Yes, OK all ${fmt(n)}`}
+        </button>
+        <button type="button" className="wn-other" disabled={busy} onClick={() => setAsking(false)}>
+          Not now
+        </button>
+      </div>
+      {problem && <p className="wa-problem">{problem}</p>}
+    </div>
   );
 }
 

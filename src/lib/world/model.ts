@@ -215,7 +215,7 @@ export interface NeedItem {
   /** For a job nobody has: who can take it, the best choice first. */
   choices?: Assignee[];
   /** One tap that settles this item, with the words for its button. */
-  act?: { action: BillAction; label: string; note: string };
+  act?: { action: BillAction; label: string; note: string; amount?: number };
   /** For a job: what it is, for the agents who send it. trade is the console's trade key. */
   job?: { problem: string; home: string | null; trade: string | null };
 }

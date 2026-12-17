@@ -64,7 +64,7 @@ export function billNeed(b: Bill, at: BillPlace, now: number): NeedItem | null {
       kind: "billToOk",
       what: `${b.vendor} sent a bill for ${amount(b.amount)}. ${job}.`,
       since: `Due ${at.day(b.due)}`,
-      act: { action: "approve", label: "OK the bill", note: at.limit === null ? "The landlord said yes" : `Within ${whose(at.landlord)} ${money(at.limit)} limit` },
+      act: { action: "approve", label: "OK the bill", amount: b.amount, note: at.limit === null ? "The landlord said yes" : `Within ${whose(at.landlord)} ${money(at.limit)} limit` },
     };
   }
   if (b.status === "Approved") {

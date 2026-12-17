@@ -122,3 +122,30 @@ describe("vendor bills", () => {
     expect((await outbox()).find((a) => a.bill_key === key)).toMatchObject({ kind: "bill_paid", request_id: "bil-1", amount: 2480.5, invoice: "INV 2207" });
   });
 });
+
+describe("OK all bills", () => {
+  it("OKs every bill still waiting, skips the ones that moved on, and adds up what it OKed", async () => {
+    const before = await needsOf("pm-4");
+    const toOk = before.filter((n) => n.kind === "billToOk");
+    const toPay = before.filter((n) => n.kind === "billToPay").length;
+    expect(toOk.length).toBeGreaterThan(20);
+    expect(toOk.every((n) => typeof n.act?.amount === "number")).toBe(true);
+    // One was OKed by someone else first, one is not a bill at all.
+    expect((await src.billAction("demo-org", { managerId: "pm-4", billKey: toOk[0].id, action: "approve", by: "Ben" })).ok).toBe(true);
+    const keys = [...toOk.map((n) => n.id), "pm-4-nothing-w9-b", toOk[1].id];
+
+    const r = await src.approveBills("demo-org", { managerId: "pm-4", billKeys: keys, by: "Ana" });
+    if (!r.ok) throw new Error(r.problem);
+    expect(r.value.approved).toBe(toOk.length - 1);
+    expect(r.value.skipped).toBe(2);
+    expect(r.value.amount).toBe(toOk.slice(1).reduce((a, n) => a + n.act!.amount!, 0));
+
+    const after = await needsOf("pm-4");
+    expect(after.filter((n) => n.kind === "billToOk")).toHaveLength(0);
+    expect(after.filter((n) => n.kind === "billToPay")).toHaveLength(toPay + toOk.length);
+    // Bills over a landlord's limit were never in the list, and still wait for the landlord.
+    expect(after.filter((n) => n.kind === "landlordOk" && n.act).length).toBe(before.filter((n) => n.kind === "landlordOk" && n.act).length);
+    // Another town's bills are never OKed from here.
+    expect(await src.approveBills("demo-org", { managerId: "pm-2", billKeys: [toOk[2].id], by: "Ana" })).toEqual({ ok: true, value: { approved: 0, amount: 0, skipped: 1 } });
+  });
+});

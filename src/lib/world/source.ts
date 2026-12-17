@@ -77,6 +77,11 @@ export interface OpsSource {
    * goes in the outbox so the agents tell the vendor.
    */
   billAction(orgId: string, input: { managerId: string; billKey: string; action: BillAction; by: string }): Promise<Saved<{ done: string }>>;
+  /**
+   * OK many bills in one go: each one still has to be waiting for the office's OK and within its landlord's limit,
+   * exactly as one tap would check. Bills that moved on since the list was read are skipped and counted.
+   */
+  approveBills(orgId: string, input: { managerId: string; billKeys: string[]; by: string }): Promise<Saved<{ approved: number; amount: number; skipped: number }>>;
   /** Picks and paid bills the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }

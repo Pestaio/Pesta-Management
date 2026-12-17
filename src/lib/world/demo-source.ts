@@ -213,6 +213,29 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: { done: actDone(after, input.action, p.landlord) } };
   }
 
+  async approveBills(orgId: string, input: { managerId: string; billKeys: string[]; by: string }): Promise<Saved<{ approved: number; amount: number; skipped: number }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const t = demoTown(input.managerId);
+    if (!t) return { ok: false, problem: "This property manager is not in the demo data." };
+    const zone = t.town.timeZone ?? null;
+    let approved = 0;
+    let amount = 0;
+    let skipped = 0;
+    for (const key of new Set(input.billKeys)) {
+      const r = await this.billAction(orgId, { managerId: input.managerId, billKey: key, action: "approve", by: input.by });
+      if (!r.ok) {
+        skipped++;
+        continue;
+      }
+      approved++;
+      const live = key.startsWith("live-") ? journal.get(key.slice(5, -5)) : null;
+      const p = demoProperty(live ? live.propertyId! : key.slice(0, key.lastIndexOf("-w")));
+      const bill = live ? billOf(live) : p ? demoBillNow(p, zone, key) : null;
+      amount += bill?.amount ?? 0;
+    }
+    return { ok: true, value: { approved, amount, skipped } };
+  }
+
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: outbox.filter((a) => a.at > since) };

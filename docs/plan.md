@@ -70,6 +70,9 @@
      the job's request; a paid bill goes in the outbox for the agents to tell the vendor. Net 30 due dates. The console's
      `bill` step lands the same way. Rules live in `src/lib/world/bills.ts`. Not yet: payment method, disputes, the
      report, proof photos.
+     **OK all bills** (2026-12-17): one wide button over Bills to OK, then a question with the count and the total
+     ("OK 157 bills for $52,995?"), then one tap. Each bill gets the same check and log as a single tap; bills that
+     moved on meanwhile are skipped and counted. Only bills within the landlord's limit are ever in that list.
    - Report: jobs finished, bills received and paid, per landlord, added to the Activity Report and the landlord's view.
    - Safety: a vendor whose insurance has expired (Vendors, Insurance status) is not offered in one tap assign.
    - Needs from the console: `docs/console-asks.md` item 8 (the bill step, proof photos, a Vendor Bills tab).

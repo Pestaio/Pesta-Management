@@ -81,3 +81,16 @@ export async function actOnBill(managerId: string, billKey: string, action: Bill
   if (!BILL_ACTIONS.includes(action)) return { ok: false, problem: "That is not something a bill can do." };
   return r.source.billAction(r.user.orgId, { managerId: r.managerId, billKey, action, by: r.user.name });
 }
+
+/** The most bills one "OK all" can cover. A town lists far fewer at a time. */
+const MAX_BULK = 2000;
+
+/** OK every bill in the list that is still waiting for the office's OK and within its landlord's limit. */
+export async function approveBills(managerId: string, billKeys: string[]): Promise<Saved<{ approved: number; amount: number; skipped: number }>> {
+  const r = await ready(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (!Array.isArray(billKeys) || billKeys.length === 0) return { ok: false, problem: "There are no bills to OK." };
+  if (billKeys.length > MAX_BULK) return { ok: false, problem: `That is more than ${MAX_BULK.toLocaleString("en-US")} bills. OK them in smaller groups.` };
+  if (!billKeys.every((k) => typeof k === "string" && k.length > 0 && k.length <= 200)) return { ok: false, problem: "Some of those bills are not in the data." };
+  return r.source.approveBills(r.user.orgId, { managerId: r.managerId, billKeys, by: r.user.name });
+}
