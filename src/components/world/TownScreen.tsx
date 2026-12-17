@@ -1,5 +1,7 @@
 import type { WorldTown } from "@/lib/world/model";
+import { Suspense } from "react";
 import { Board } from "./board/Board";
+import { BuildingCardHost } from "./card/BuildingCardHost";
 import { TownHeader, type ScreenLinks } from "./TownHeader";
 import { TownList } from "./TownList";
 import type { ThemeChoice } from "./ThemeToggle";
@@ -15,6 +17,9 @@ export function TownScreen({ town, view, links, theme, notice }: { town: WorldTo
         ) : (
           <TownList town={town} />
         )}
+        <Suspense fallback={null}>
+          <BuildingCardHost town={{ districts: town.districts, buildings: town.buildings, manager: town.manager }} />
+        </Suspense>
       </main>
     </div>
   );

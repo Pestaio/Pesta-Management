@@ -1,5 +1,6 @@
 import { countWindows, type WorldTown } from "@/lib/world/model";
 import { fmt } from "./board/words";
+import { OpenBuilding } from "./card/OpenBuilding";
 
 // The plain list: same town, same numbers as the board. For power users, screen readers and very large portfolios.
 export function TownList({ town }: { town: WorldTown }) {
@@ -38,7 +39,7 @@ export function TownList({ town }: { town: WorldTown }) {
                     const c = countWindows(b.windows);
                     return (
                       <tr key={b.id}>
-                        <th scope="row">{b.address}</th>
+                        <th scope="row"><OpenBuilding id={b.id} address={b.address} /></th>
                         <td className="w-num">{fmt(c.total)}</td>
                         <td className="w-num">{fmt(c.occupied)}</td>
                         <td className="w-num">{fmt(c.forRent)}</td>

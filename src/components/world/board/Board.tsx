@@ -9,6 +9,8 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { layoutTown, SpatialIndex, iso, TILE, SIDEWALK, type Box, type CityBlock, type LaidBuilding, type TownLayout } from "@/lib/world/layout";
 import type { WindowCounts, WorldBuilding, WorldDistrict } from "@/lib/world/model";
 import { boxFaces, poly, shell, windowPaths } from "./geometry";
+import { useSearchParams } from "next/navigation";
+import { closeBuilding, openBuilding } from "../card/url";
 import { Traffic } from "./Traffic";
 import { fmt, homes } from "./words";
 
@@ -81,7 +83,8 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
   const commitRef = useRef<number | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [view, setView] = useState<View | null>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+  // The open building lives in the address (?b=...), shared with the list and the card.
+  const openId = useSearchParams().get("b");
   const moving = useSyncExternalStore(onTrafficChange, trafficMoving, () => false);
   const toggleTraffic = () => {
     window.localStorage.setItem("w-traffic", moving ? "off" : "on");
@@ -237,9 +240,9 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
       return;
     }
     const hit = gesture.current.target?.closest("[data-b],[data-d]");
-    if (!hit) return setSelected(null);
+    if (!hit) return closeBuilding();
     const b = hit.getAttribute("data-b");
-    if (b != null) setSelected(Number(b));
+    if (b != null) openBuilding(layout.buildings[Number(b)].id);
     const d = hit.getAttribute("data-d");
     if (d != null) focusDistrict(Number(d));
   };
@@ -253,7 +256,7 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
     if ((key === "Enter" || key === " ") && t !== wrapRef.current) {
       const b = t.getAttribute("data-b");
       const d = t.getAttribute("data-d");
-      if (b != null) setSelected(Number(b));
+      if (b != null) openBuilding(layout.buildings[Number(b)].id);
       if (d != null) focusDistrict(Number(d));
       e.preventDefault();
       return;
@@ -272,7 +275,7 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
       fitAll();
       e.preventDefault();
     } else if (key === "Escape") {
-      setSelected(null);
+      closeBuilding();
     }
   };
 
@@ -299,8 +302,6 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
     return items.filter((_, i) => set.has(i));
   }, [drawnBox, lod, index, items]);
 
-  const sel = selected != null ? layout.buildings[selected] : null;
-  const selData = sel ? byId.get(sel.id) : null;
   const B = layout.bounds;
   const s = 1 / k; // board units per screen pixel, for text that keeps its size
   const viewBox = size && view ? `0 0 ${size.w} ${size.h}` : `${B.x0 - 20} ${B.y0 - 20} ${B.x1 - B.x0 + 40} ${B.y1 - B.y0 + 40}`;
@@ -347,7 +348,7 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
               it.t === "t" ? (
                 <Tree key={`t${it.x},${it.y}`} x={it.x} y={it.y} />
               ) : (
-                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={it.i === selected} s={s} color={layout.districts[layout.buildings[it.i].district].color} />
+                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} />
               ),
             )}
             {lod !== "far" &&
@@ -370,16 +371,6 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
 
       <Legend />
 
-      {sel && selData && (
-        <div className="wb-pick" role="status">
-          <div>
-            <div className="w-head wb-pick-title">{selData.address}</div>
-            <div className="wb-pick-sub">{layout.districts[sel.district].name}{selData.yearBuilt ? <> · built <span className="w-num">{selData.yearBuilt}</span></> : null}</div>
-            <CountLine c={sel.counts} />
-          </div>
-          <button type="button" onClick={() => setSelected(null)} aria-label="Close">×</button>
-        </div>
-      )}
     </div>
   );
 }
@@ -576,31 +567,6 @@ const Building = memo(function Building({ i, b, data, near, selected, s, color }
     </g>
   );
 });
-
-function CountLine({ c }: { c: WindowCounts }) {
-  const parts: [number, string, string][] = [
-    [c.occupied, "occupied", "lit"],
-    [c.forRent, "for rent", "rent"],
-    [c.movingIn, "moving in", "move"],
-    [c.down, "down", "down"],
-    [c.unknown, "no status", "unk"],
-  ];
-  return (
-    <ul className="wb-counts">
-      <li>
-        <span className="w-num">{fmt(c.total)}</span> homes
-      </li>
-      {parts
-        .filter(([n]) => n > 0)
-        .map(([n, word, cls]) => (
-          <li key={word}>
-            <i className={`wb-sw wb-sw-${cls}`} aria-hidden />
-            <span className="w-num">{fmt(n)}</span> {word}
-          </li>
-        ))}
-    </ul>
-  );
-}
 
 function Legend() {
   return (
