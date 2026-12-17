@@ -97,3 +97,27 @@ export function addCounts(a: WindowCounts, b: WindowCounts): WindowCounts {
 }
 
 export const EMPTY_COUNTS: WindowCounts = { occupied: 0, forRent: 0, movingIn: 0, down: 0, unknown: 0, total: 0 };
+
+/**
+ * A building's card details: units and residents, leases, work orders, emergencies, rent ledger, recent activity.
+ * Each part is a plain table the source fills from its own records, with words already in plain English. A part the
+ * data does not have stays out of the list; the card then says what is missing. Never a made-up row.
+ */
+export interface DetailColumn {
+  label: string;
+  /** Numbers, amounts and dates: drawn in the number font and right aligned. */
+  numeric?: boolean;
+}
+
+export interface DetailSection {
+  key: "units" | "leases" | "workOrders" | "emergencies" | "rent" | "activity";
+  title: string;
+  columns: DetailColumn[];
+  rows: { id: string; cells: (string | null)[] }[];
+  /** What to say when there are no rows, for example "No open work orders". */
+  empty: string;
+}
+
+export interface BuildingDetail {
+  sections: DetailSection[];
+}

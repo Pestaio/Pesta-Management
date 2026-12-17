@@ -1,5 +1,5 @@
 import "server-only";
-import type { WorldManager, WorldTown } from "./model";
+import type { BuildingDetail, WorldManager, WorldTown } from "./model";
 
 // The one door to data. The UI never calls Google or any API directly.
 //   FixtureSource: the template and the 25K demo JSON, writes in memory (now)
@@ -17,6 +17,8 @@ export interface OpsSource {
   readonly name: "fixture" | "sheet" | "console";
   managers(orgId: string): Promise<Loaded<WorldManager[]>>;
   town(orgId: string, managerId: string): Promise<Loaded<WorldTown>>;
+  /** One building's card details. */
+  property(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>>;
 }
 
 export async function getSource(): Promise<OpsSource> {
