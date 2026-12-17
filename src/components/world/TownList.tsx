@@ -1,0 +1,59 @@
+import { countWindows, type WorldTown } from "@/lib/world/model";
+import { fmt } from "./board/words";
+
+// The plain list: same town, same numbers as the board. For power users, screen readers and very large portfolios.
+export function TownList({ town }: { town: WorldTown }) {
+  const byId = new Map(town.buildings.map((b) => [b.id, b]));
+  const districts = [...town.districts].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return (
+    <div className="wl">
+      <nav className="wl-jump" aria-label="Jump to a landlord">
+        {districts.map((d) => (
+          <a key={d.id} href={`#landlord-${encodeURIComponent(d.id)}`}>{d.name}</a>
+        ))}
+      </nav>
+      {districts.map((d) => {
+        const rows = d.buildingIds
+          .map((id) => byId.get(id))
+          .filter((b) => b !== undefined)
+          .sort((a, b) => a.address.localeCompare(b.address, "en", { numeric: true }));
+        return (
+          <section key={d.id} id={`landlord-${encodeURIComponent(d.id)}`} className="wl-section" aria-labelledby={`h-${d.id}`}>
+            <h2 id={`h-${d.id}`} className="w-head">{d.name}</h2>
+            <div className="wl-scroll">
+              <table className="wl-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Building</th>
+                    <th scope="col">Homes</th>
+                    <th scope="col">Occupied</th>
+                    <th scope="col">For rent</th>
+                    <th scope="col">Moving in</th>
+                    <th scope="col">Down</th>
+                    <th scope="col">No status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((b) => {
+                    const c = countWindows(b.windows);
+                    return (
+                      <tr key={b.id}>
+                        <th scope="row">{b.address}</th>
+                        <td className="w-num">{fmt(c.total)}</td>
+                        <td className="w-num">{fmt(c.occupied)}</td>
+                        <td className="w-num">{fmt(c.forRent)}</td>
+                        <td className="w-num">{fmt(c.movingIn)}</td>
+                        <td className="w-num">{fmt(c.down)}</td>
+                        <td className="w-num">{fmt(c.unknown)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { addCounts, countWindows, EMPTY_COUNTS, type WorldTown } from "@/lib/world/model";
+import { PmSwitcher } from "./PmSwitcher";
+import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
+import { fmt } from "./board/words";
+
+export interface ScreenLinks {
+  board: string;
+  list: string;
+  managers: { id: string; name: string; href: string }[];
+}
+
+export function TownHeader({ town, view, links, theme }: { town: WorldTown | null; view: "board" | "list"; links: ScreenLinks | null; theme: ThemeChoice }) {
+  const c = town ? town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS) : null;
+  return (
+    <header className="wt-head">
+      <div className="wt-row">
+        <span className="w-play wt-brand">
+          <span className="wt-logo" aria-hidden /> Pesta World
+        </span>
+        <div className="wt-actions">
+          {links && (
+            <nav className="wt-seg" aria-label="Choose a view">
+              <Link href={links.board} aria-current={view === "board" ? "page" : undefined}>Board</Link>
+              <Link href={links.list} aria-current={view === "list" ? "page" : undefined}>List</Link>
+            </nav>
+          )}
+          <ThemeToggle initial={theme} />
+        </div>
+      </div>
+      {town && links && c && (
+        <div className="wt-row wt-row-2">
+          <PmSwitcher options={links.managers} current={town.manager.id} />
+          <dl className="wt-stats">
+            <div><dt>Landlords</dt><dd className="w-num">{fmt(town.districts.length)}</dd></div>
+            <div><dt>Buildings</dt><dd className="w-num">{fmt(town.buildings.length)}</dd></div>
+            <div><dt>Homes</dt><dd className="w-num">{fmt(c.total)}</dd></div>
+            <div><dt>Occupied</dt><dd className="w-num">{fmt(c.occupied)}</dd></div>
+          </dl>
+        </div>
+      )}
+    </header>
+  );
+}

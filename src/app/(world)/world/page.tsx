@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import { TownPage } from "./town-page";
 
-// Until a direction is picked, the town page shows the sketches.
-export default function WorldPage() {
-  redirect("/world/directions");
+export default async function WorldBoardPage({ searchParams }: { searchParams: Promise<{ pm?: string }> }) {
+  const { pm } = await searchParams;
+  return <TownPage pm={pm} view="board" />;
 }
