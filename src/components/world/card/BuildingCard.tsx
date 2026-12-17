@@ -5,6 +5,7 @@ import { loadBuilding } from "@/lib/world/actions";
 import { countWindows, KIND_LABEL, type BuildingDetail, type WorldBuilding } from "@/lib/world/model";
 import type { Loaded } from "@/lib/world/source";
 import { fmt } from "../board/words";
+import { Requests, Team } from "./Requests";
 
 // A building's card. The top half is what the town already knows (where, whose, what kind, homes by status).
 // The details below come from the source: units and residents, leases, work orders, emergencies, rent and activity.
@@ -17,7 +18,7 @@ const STATES = [
   { key: "unknown", label: "No status in the data", cls: "wk-unk" },
 ] as const;
 
-const COMING = "Units and residents, leases, work orders, emergencies, the rent ledger and recent activity";
+const COMING = "Requests and their steps, the team, units and residents, leases, work orders, emergencies, the rent ledger and recent activity";
 
 function where(b: WorldBuilding) {
   const p = b.place;
@@ -125,6 +126,7 @@ export function BuildingCard({ building: b, landlord, manager, onClose }: { buil
           <p className="wk-note-sub">{COMING} show here once it is.</p>
         </div>
       )}
+      {d?.ok && d.value.requests && <Requests requests={d.value.requests} />}
       {d?.ok &&
         d.value.sections.map((s) => (
           <section key={s.key} className="wk-sec" aria-labelledby={`wk-${s.key}`}>
@@ -161,6 +163,7 @@ export function BuildingCard({ building: b, landlord, manager, onClose }: { buil
             )}
           </section>
         ))}
+      {d?.ok && d.value.team && <Team team={d.value.team} />}
     </aside>
   );
 }
