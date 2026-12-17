@@ -1,39 +1,47 @@
 import { describe, expect, it } from "vitest";
 import { iso, layoutTown, LOT, shapeFor, SpatialIndex, type Box } from "@/lib/world/layout";
-import { countWindows, sizeOf } from "@/lib/world/model";
+import { countWindows } from "@/lib/world/model";
 import { testTown } from "@/lib/world/dev/synthetic";
 
 const town = testTown("test-pm-1", 760, 20);
 const L = layoutTown(town);
 
 describe("Board Town layout", () => {
-  it("places every building exactly once, in its own landlord's parcel", () => {
+  it("places every building exactly once, on a block its own landlord holds", () => {
     expect(L.buildings).toHaveLength(town.buildings.length);
     expect(new Set(L.buildings.map((b) => b.id)).size).toBe(town.buildings.length);
     const districtOf = new Map(town.buildings.map((b) => [b.id, b.districtId]));
     for (const b of L.buildings) {
       const d = L.districts[b.district];
       expect(districtOf.get(b.id)).toBe(d.id);
-      expect(b.x).toBeGreaterThanOrEqual(d.x);
-      expect(b.y).toBeGreaterThanOrEqual(d.y);
-      expect(b.x + b.foot).toBeLessThanOrEqual(d.x + d.w);
-      expect(b.y + b.foot).toBeLessThanOrEqual(d.y + d.d);
+      const on = d.blocks.map((k) => L.blocks[k]).filter((k) => b.x >= k.x && b.y >= k.y && b.x + b.w <= k.x + k.w && b.y + b.d <= k.y + k.d);
+      expect(on).toHaveLength(1);
     }
   });
 
-  it("never overlaps two parcels or two buildings", () => {
-    const parcels = L.districts.map((d) => ({ x0: d.x, y0: d.y, x1: d.x + d.w, y1: d.y + d.d }));
-    parcels.push({ x0: L.hall.x, y0: L.hall.y, x1: L.hall.x + L.hall.w, y1: L.hall.y + L.hall.d });
+  it("gives every block to one landlord, and Town Hall its own", () => {
+    expect(L.hall.district).toBe(-1);
+    const owners = new Map<number, number>();
+    L.districts.forEach((d, di) => d.blocks.forEach((k) => {
+      expect(owners.has(k)).toBe(false);
+      owners.set(k, di);
+      expect(L.blocks[k].district).toBe(di);
+    }));
+    expect(owners.size + 1).toBe(L.blocks.length);
+  });
+
+  it("never overlaps two blocks or two buildings, and keeps roads between blocks", () => {
+    const parcels = L.blocks.map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.d }));
     const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
     for (let i = 0; i < parcels.length; i++) for (let j = i + 1; j < parcels.length; j++) expect(hit(parcels[i], parcels[j])).toBe(false);
-    const lots = L.buildings.map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.foot, y1: b.y + b.foot }));
+    const lots = L.buildings.map((b) => ({ x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.d }));
     for (let i = 0; i < lots.length; i++) for (let j = i + 1; j < lots.length; j++) expect(hit(lots[i], lots[j])).toBe(false);
   });
 
-  it("keeps every parcel on the board", () => {
-    for (const d of L.districts) {
-      expect(d.x + d.w).toBeLessThanOrEqual(L.width);
-      expect(d.y + d.d).toBeLessThanOrEqual(L.depth);
+  it("keeps every block on the board", () => {
+    for (const b of L.blocks) {
+      expect(b.x + b.w).toBeLessThanOrEqual(L.width);
+      expect(b.y + b.d).toBeLessThanOrEqual(L.depth);
     }
   });
 
@@ -47,8 +55,11 @@ describe("Board Town layout", () => {
 
   it("draws one window per home, and tags any home that does not fit", () => {
     for (const b of L.buildings) {
-      const drawn = Math.min(b.counts.total, b.floors * b.cols * 2);
-      expect(drawn + b.overflow).toBe(b.counts.total);
+      expect(b.shown + b.overflow).toBe(b.counts.total);
+      // Every shown home has a window slot: apartments one per slot, plexes and rows one column each, a house its one home.
+      if (b.arch === "walkup" || b.arch === "midrise" || b.arch === "highrise") expect(b.shown).toBeLessThanOrEqual(b.floors * (b.colsL + b.colsR));
+      if (b.arch === "plex" || b.arch === "row") expect(b.shown).toBe(Math.max(b.colsL, b.colsR));
+      if (b.arch === "house") expect(b.shown).toBeLessThanOrEqual(1);
     }
   });
 
@@ -60,7 +71,7 @@ describe("Board Town layout", () => {
     for (let i = 1; i < L.paintOrder.length; i++) {
       const a = L.buildings[L.paintOrder[i - 1]];
       const b = L.buildings[L.paintOrder[i]];
-      expect(a.x + a.y).toBeLessThanOrEqual(b.x + b.y);
+      expect(a.x + a.w / 2 + a.y + a.d / 2).toBeLessThanOrEqual(b.x + b.w / 2 + b.y + b.d / 2);
     }
   });
 
@@ -81,16 +92,30 @@ describe("Board Town layout", () => {
 });
 
 describe("building sizes", () => {
-  it("follows the unit count", () => {
-    expect(sizeOf(1)).toBe("house");
-    expect(sizeOf(4)).toBe("house");
-    expect(sizeOf(5)).toBe("block");
-    expect(sizeOf(49)).toBe("block");
-    expect(sizeOf(50)).toBe("tower");
-    expect(shapeFor(2).floors).toBe(1);
-    expect(shapeFor(4).floors).toBe(2);
-    expect(shapeFor(300).overflow).toBe(0);
+  it("draws each kind of property as its own kind of building", () => {
+    expect(shapeFor(1, "singleFamily").arch).toBe("house");
+    expect(shapeFor(2, "smallMultifamily").arch).toBe("plex");
+    expect(shapeFor(4, null).arch).toBe("plex");
+    expect(shapeFor(8, "townhomes").arch).toBe("row");
+    expect(shapeFor(8, "townhomes").roof).toBeGreaterThan(0);
+    expect(shapeFor(12, "multifamily").arch).toBe("walkup");
+    expect(shapeFor(12, "multifamily").roof).toBe(0);
     expect(LOT).toBe(2);
+  });
+
+  it("grows with the door count, wider and taller, and never shrinks when doors are added", () => {
+    let prev = shapeFor(5, "multifamily");
+    for (let n = 6; n <= 1000; n++) {
+      const s = shapeFor(n, "multifamily");
+      // Bulk is footprint times height: more doors never makes a smaller building.
+      expect(s.w * s.d * s.height + 1e-9).toBeGreaterThanOrEqual(prev.w * prev.d * prev.height * 0.999);
+      prev = s;
+    }
+    expect(shapeFor(12, "multifamily").floors).toBeLessThanOrEqual(3);
+    expect(shapeFor(100, "multifamily").arch).toBe("midrise");
+    expect(shapeFor(400, "multifamily").arch).toBe("highrise");
+    expect(shapeFor(400, "multifamily").lots).toBe(2);
+    expect(shapeFor(400, "multifamily").overflow).toBe(0);
   });
 
   it("counts windows by state", () => {

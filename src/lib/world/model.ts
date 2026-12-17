@@ -10,11 +10,29 @@ export const WINDOW_STATES: readonly WindowState[] = ["occupied", "forRent", "mo
 export const WINDOW_CODE: Record<WindowState, string> = { occupied: "o", forRent: "r", movingIn: "m", down: "d", unknown: "u" };
 export const CODE_WINDOW: Record<string, WindowState> = { o: "occupied", r: "forRent", m: "movingIn", d: "down", u: "unknown" };
 
-export type BuildingSize = "house" | "block" | "tower";
+/**
+ * What kind of property it is, as the data says. null when the data does not say: the board then draws it by door count
+ * alone and the card says the type is missing, never a guess. The sheet's own words map to these in src/lib/world/map/.
+ */
+export type PropertyKind = "singleFamily" | "smallMultifamily" | "townhomes" | "multifamily";
+
+export const KIND_LABEL: Record<PropertyKind, string> = {
+  singleFamily: "Single family",
+  smallMultifamily: "Duplex to fourplex",
+  townhomes: "Townhomes",
+  multifamily: "Multifamily",
+};
+
+/**
+ * How a building is drawn. Picked from the kind and the door count, so the size on the board always matches the doors:
+ * house (1 door), plex (2 to 4), row (townhomes), walkup (up to 4 floors), midrise (5 to 12), highrise (13 and up).
+ */
+export type Archetype = "house" | "plex" | "row" | "walkup" | "midrise" | "highrise";
 
 export interface WorldBuilding {
   id: string;
   districtId: string;
+  kind: PropertyKind | null;
   /** Street address as written in the data. */
   address: string;
   /** One character per unit, in unit order: see WINDOW_CODE. */
@@ -64,10 +82,3 @@ export function addCounts(a: WindowCounts, b: WindowCounts): WindowCounts {
 }
 
 export const EMPTY_COUNTS: WindowCounts = { occupied: 0, forRent: 0, movingIn: 0, down: 0, unknown: 0, total: 0 };
-
-/** A house holds up to 4 homes, a block up to 49, a tower 50 or more. */
-export function sizeOf(units: number): BuildingSize {
-  if (units <= 4) return "house";
-  if (units < 50) return "block";
-  return "tower";
-}

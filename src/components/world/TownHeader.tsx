@@ -15,8 +15,13 @@ export function TownHeader({ town, view, links, theme }: { town: WorldTown | nul
   return (
     <header className="wt-head">
       <div className="wt-row">
-        <span className="w-play wt-brand">
-          <span className="wt-logo" aria-hidden /> Pesta World
+        <span className="wt-brand">
+          {/* The official Pesta logo, unchanged (public/brand/README.md). The theme picks the light or dark version. */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- fixed-size static brand files */}
+          <img className="wt-logo wt-logo-std" src="/brand/pesta-logo-trimmed.png" alt="Pesta" width={91} height={32} />
+          {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
+          <img className="wt-logo wt-logo-rev" src="/brand/pesta-logo-reversed.png" alt="Pesta" width={91} height={32} />
+          <span className="w-play wt-brand-word">World</span>
         </span>
         <div className="wt-actions">
           {links && (

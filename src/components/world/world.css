@@ -78,25 +78,34 @@
 
 /* Board Town */
 .world {
-  --wb-wall-l: #ffffff; --wb-wall-r: #e4e9f2; --wb-line: rgba(17, 26, 46, 0.12);
-  --wb-lit: #f6c453; --wb-dark: #3a4a6e; --wb-forrent: #ffffff; --wb-board: #b39a7c; --wb-board-x: #6e5538; --wb-unknown: #9aa3b5;
+  --wb-wall-l: #fbfaf7; --wb-wall-r: #e6e8ee; --wb-line: rgba(17, 26, 46, 0.12);
+  --wb-glass-l: #cfdaeb; --wb-glass-r: #b4c3dc; --wb-glass-cap: #e9eef6; --wb-roof-flat: #eef0f4;
+  --wb-cornice: #dde1e8; --wb-floorline: rgba(19, 66, 148, 0.08); --wb-slate: #56647f; --wb-slate-back: #6f7c95; --wb-plant: #e2e5eb;
+  --wb-lit: #f7c35c; --wb-dark: #1d3561; --wb-forrent: #ffffff; --wb-board: #b39a7c; --wb-board-x: #6e5538; --wb-unknown: #9aa3b5;
   --wb-side-l: #dfe5ef; --wb-side-r: #cfd7e5; --wb-plaza: #f7ecd2; --wb-gold-shade: #d99a12; --wb-pole: #6b5a44;
-  --wb-shadow: rgba(19, 40, 90, 0.1); --wb-leaf: #9cc59a; --wb-leaf-hi: #b9d9b3; --wb-trunk: #b49a7a;
+  --wb-shadow: rgba(19, 40, 90, 0.09); --wb-leaf: #9cc59a; --wb-leaf-hi: #b9d9b3; --wb-trunk: #b49a7a;
+  --wb-asphalt: #dde2ea; --wb-lane: #ffffff; --wb-zebra: rgba(255, 255, 255, 0.95); --wb-sidewalk: #f3f5f8; --wb-curb-l: #c3cad6; --wb-curb-r: #b3bccb;
   --wb-stage: radial-gradient(120% 90% at 50% 20%, #f8fafd 0%, #eaf0f7 100%);
 }
 .world[data-theme="dark"] {
-  --wb-wall-l: #3a4c74; --wb-wall-r: #2a3a5f; --wb-line: rgba(0, 0, 0, 0.3);
+  --wb-wall-l: #2c3c62; --wb-wall-r: #213052; --wb-line: rgba(0, 0, 0, 0.3);
+  --wb-glass-l: #1d3460; --wb-glass-r: #162a50; --wb-glass-cap: #2a4272; --wb-roof-flat: #33446b;
+  --wb-cornice: #3a4c76; --wb-floorline: rgba(255, 255, 255, 0.06); --wb-slate: #18233d; --wb-slate-back: #22304f; --wb-plant: #3b4d78;
   --wb-lit: #ffd36b; --wb-dark: #101a33; --wb-forrent: #9dbefa; --wb-board: #7a6248; --wb-board-x: #d9b98f; --wb-unknown: #7f8fb0;
   --wb-side-l: #13244a; --wb-side-r: #0e1b3a; --wb-plaza: #3a3317; --wb-gold-shade: #c98a00; --wb-pole: #c9b69a;
   --wb-shadow: rgba(0, 0, 0, 0.28); --wb-leaf: #4f8a62; --wb-leaf-hi: #67a27a; --wb-trunk: #6d5a44;
+  --wb-asphalt: #0f1b36; --wb-lane: rgba(255, 255, 255, 0.35); --wb-zebra: rgba(255, 255, 255, 0.22); --wb-sidewalk: #24345a; --wb-curb-l: #0b1530; --wb-curb-r: #081127;
   --wb-stage: radial-gradient(120% 90% at 50% 20%, #13234a 0%, #0a1530 100%);
 }
 @media (prefers-color-scheme: dark) {
   .world[data-theme="auto"] {
-    --wb-wall-l: #3a4c74; --wb-wall-r: #2a3a5f; --wb-line: rgba(0, 0, 0, 0.3);
+    --wb-wall-l: #2c3c62; --wb-wall-r: #213052; --wb-line: rgba(0, 0, 0, 0.3);
+  --wb-glass-l: #1d3460; --wb-glass-r: #162a50; --wb-glass-cap: #2a4272; --wb-roof-flat: #33446b;
+  --wb-cornice: #3a4c76; --wb-floorline: rgba(255, 255, 255, 0.06); --wb-slate: #18233d; --wb-slate-back: #22304f; --wb-plant: #3b4d78;
     --wb-lit: #ffd36b; --wb-dark: #101a33; --wb-forrent: #9dbefa; --wb-board: #7a6248; --wb-board-x: #d9b98f; --wb-unknown: #7f8fb0;
     --wb-side-l: #13244a; --wb-side-r: #0e1b3a; --wb-plaza: #3a3317; --wb-gold-shade: #c98a00; --wb-pole: #c9b69a;
     --wb-shadow: rgba(0, 0, 0, 0.28); --wb-leaf: #4f8a62; --wb-leaf-hi: #67a27a; --wb-trunk: #6d5a44;
+  --wb-asphalt: #0f1b36; --wb-lane: rgba(255, 255, 255, 0.35); --wb-zebra: rgba(255, 255, 255, 0.22); --wb-sidewalk: #24345a; --wb-curb-l: #0b1530; --wb-curb-r: #081127;
     --wb-stage: radial-gradient(120% 90% at 50% 20%, #13234a 0%, #0a1530 100%);
   }
 }
@@ -158,8 +167,16 @@
 .wt-head { padding: 10px 14px; background: var(--w-panel); border-bottom: 1px solid var(--w-hair); position: relative; z-index: 2; }
 .wt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .wt-row-2 { margin-top: 8px; }
-.wt-brand { font-size: 1.25rem; font-weight: 800; color: var(--w-navy); display: flex; align-items: center; gap: 7px; }
-.wt-logo { width: 20px; height: 18px; border-radius: 7px 7px 7px 2px; background: var(--w-gold); }
+.wt-brand { display: flex; align-items: center; gap: 4px; }
+.wt-logo { height: 32px; width: auto; display: block; }
+.wt-logo-rev { display: none; }
+.world[data-theme="dark"] .wt-logo-std { display: none; }
+.world[data-theme="dark"] .wt-logo-rev { display: block; }
+@media (prefers-color-scheme: dark) {
+  .world[data-theme="auto"] .wt-logo-std { display: none; }
+  .world[data-theme="auto"] .wt-logo-rev { display: block; }
+}
+.wt-brand-word { font-size: 1.3rem; font-weight: 700; color: var(--w-navy); line-height: 1; padding-top: 2px; }
 .wt-actions { display: flex; gap: 8px; align-items: center; }
 .wt-seg { display: flex; padding: 3px; border-radius: 99px; background: var(--w-panel-2); }
 .wt-seg a { min-height: 36px; display: grid; place-items: center; padding: 0 14px; border-radius: 99px; font-size: 0.85rem; font-weight: 600; color: var(--w-ink-soft); text-decoration: none; }
@@ -202,10 +219,27 @@
 .wm { max-width: 560px; margin: 12vh auto; padding: 28px; background: var(--w-panel); border: 1px solid var(--w-hair); border-radius: 22px; box-shadow: var(--w-shadow); }
 .wm h1 { margin: 0 0 8px; font-size: 1.6rem; color: var(--w-navy); }
 .wm p { margin: 0; color: var(--w-ink-soft); }
-.wb-roof { fill: var(--dr); }
+.wb-roof { fill: color-mix(in oklab, var(--de) 9%, var(--wb-roof-flat)); }
 .wb-roof-shade { fill: color-mix(in oklch, var(--dr) 78%, #000); }
 .wb-slab-top { fill: color-mix(in oklch, var(--dr) 40%, var(--df)); }
 .wb-wall-l { fill: var(--wb-wall-l); }
+.wb-glass-l { fill: var(--wb-glass-l); }
+.wb-glass-r { fill: var(--wb-glass-r); }
+.wb-floorline { stroke: var(--wb-floorline); stroke-width: 0.6; fill: none; }
+.wb-cornice { fill: var(--wb-cornice); }
+.wb-highrise .wb-cornice { fill: var(--wb-glass-cap); }
+.wb-roof-back { fill: var(--wb-slate-back); }
+.wb-roof-front { fill: var(--wb-slate); }
+.wb-gable { fill: var(--wb-wall-r); }
+.wb-door { fill: var(--w-navy); }
+.wb-plant-top { fill: var(--wb-plant); }
+.wb-w-lit { fill: var(--wb-lit); }
+.wb-w-rent { fill: var(--wb-dark); stroke: var(--wb-forrent); stroke-width: 0.6; }
+.wb-w-move { fill: var(--wb-dark); }
+.wb-w-ribbon { fill: var(--w-gold); }
+.wb-w-down { fill: var(--wb-board); }
+.wb-w-boards { stroke: var(--wb-board-x); stroke-width: 0.9; fill: none; }
+.wb-w-unknown { fill: none; stroke: var(--wb-unknown); stroke-width: 0.7; stroke-dasharray: 1.5 1; }
 .wb-wall-r { fill: var(--wb-wall-r); }
 .wb-shadow { fill: var(--wb-shadow); }
 .wb-tile-l { fill: color-mix(in oklch, var(--df) 82%, #6b7a99); }
@@ -218,3 +252,11 @@
 .wb-sign-bg { fill: var(--w-panel); stroke: var(--w-hair); stroke-width: 1; }
 .wb-sign-shadow { fill: rgba(19, 40, 90, 0.12); }
 .wb-sign:focus-visible .wb-sign-bg { stroke: var(--w-gold); stroke-width: 3; }
+.wb-asphalt { fill: var(--wb-asphalt); }
+.wb-lane { fill: none; stroke: var(--wb-lane); stroke-width: 1.2; stroke-dasharray: 7 7; }
+.wb-zebra { fill: var(--wb-zebra); }
+.wb-sidewalk { fill: var(--wb-sidewalk); }
+.wb-curb-l { fill: var(--wb-curb-l); }
+.wb-curb-r { fill: var(--wb-curb-r); }
+.world[data-theme=dark] .wb-slab-top { fill: color-mix(in oklab, var(--de) 34%, #1a2b52); }
+@media (prefers-color-scheme: dark) { .world[data-theme=auto] .wb-slab-top { fill: color-mix(in oklab, var(--de) 34%, #1a2b52); } }
