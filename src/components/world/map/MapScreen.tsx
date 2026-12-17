@@ -1,4 +1,5 @@
 import type { WorldTown } from "@/lib/world/model";
+import { streetMapConfig } from "@/lib/world/geo/street-map";
 import { packPoints, type PortfolioMap } from "@/lib/world/geo/us-map";
 import { TownHeader, type ScreenLinks } from "../TownHeader";
 import type { ThemeChoice } from "../ThemeToggle";
@@ -7,13 +8,16 @@ import { UsMap } from "./UsMap";
 /** The Map view: every building on a real map of the United States. State shapes render here, on the server. */
 export function MapScreen({ town, map, links, theme, notice, company }: { town: WorldTown; map: PortfolioMap; links: ScreenLinks; theme: ThemeChoice; notice?: string; company: boolean }) {
   const active = new Set(map.states.filter((s) => s.buildings > 0).map((s) => s.code));
+  // Latitude and longitude only travel to the page when the street map can use them.
+  const street = streetMapConfig();
   return (
     <div className="ws ws-map">
       <TownHeader town={town} view="map" links={links} theme={theme} />
       {notice && <p className="ws-notice">{notice}</p>}
       <main className="ws-main">
         <UsMap
-          points={packPoints(map.points)}
+          points={packPoints(map.points, { geo: street !== null })}
+          street={street}
           label={company ? "Map of the whole company" : `Map of ${town.manager.name}'s buildings`}
           side={{ states: map.states.map(({ code, name, at, box, buildings, homes }) => ({ code, name, at, box, buildings, homes })), noLocation: map.noLocation, outside: map.outside, company }}
         >

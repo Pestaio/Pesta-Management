@@ -25,6 +25,17 @@
    code's center (said on the card), otherwise listed under "no location in the data". Never a guess.
    Needs from the data: City, State, ZIP code, and later Latitude and Longitude (docs/console-asks.md item 4).
    Weight: 110 KB gzipped HTML for a 3,800 building company map, 41 KB of map JavaScript.
+3c. **Street map (Mapbox)** (asked for on 2026-12-17): a "States | Streets" switch on the Map view, and "See the street"
+   on a building card. Streets opens a Mapbox map on what the states map showed (or on the picked buildings), with the
+   same dots grouped by Mapbox, sized by homes. A ring instead of a filled dot means the building sits at its ZIP code's
+   center. Light and dark follow the app's theme. Mapbox's code (about 530 KB gzipped) loads only when Streets is
+   opened, so the first screen and the board budget do not change. Latitude and longitude go to the page only when
+   the street map is on (adds about 17 KB gzipped to a 3,800 building company map).
+   Without a key the Streets tab says "Street map is not set up yet". Keys: see `.env.example`.
+   Geocoding: `src/lib/world/geo/geocode.ts` (server only, Mapbox Geocoding v6, permanent results, one address or
+   batches of 1,000). Only a confident match on the address itself counts. It is ready for "Add a building" (step 5)
+   and for filling Latitude and Longitude, but nothing calls it yet: where positions are stored is the console's call
+   (docs/console-asks.md items 4 and 5).
 4. **Building card.**
 5. **Add a building, add a landlord.**
 6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.

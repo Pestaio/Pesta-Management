@@ -1,8 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MapState, PackedPoints } from "@/lib/world/geo/us-map";
 import { fmt } from "../board/words";
+import type { StreetSettings } from "./StreetMap";
+
+// The street map (Mapbox) is a separate download, fetched only when someone opens it.
+const StreetMap = dynamic(() => import("./StreetMap"), { ssr: false, loading: () => <p className="wg-street-msg" role="status">Loading the street map</p> });
 
 // The Map view's moving parts. The state shapes arrive as server rendered children; this only pans, zooms,
 // groups nearby buildings into one dot, and shows what you pick. Dot size follows homes, never anything made up.
@@ -26,7 +31,8 @@ export interface MapSide {
   company: boolean;
 }
 
-export function UsMap({ points: P, side, children, label }: { points: PackedPoints; side: MapSide; children: ReactNode; label: string }) {
+export function UsMap({ points: P, side, children, label, street: streetIn }: { points: PackedPoints; side: MapSide; children: ReactNode; label: string; street: StreetSettings | null }) {
+  const street = streetIn && P.geo ? streetIn : null;
   const count = P.x.length;
   const t = P.tables;
   const detail = (i: number) => ({
@@ -45,6 +51,8 @@ export function UsMap({ points: P, side, children, label }: { points: PackedPoin
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; v: View; moved: number; target: Element } | null>(null);
   const [animate, setAnimate] = useState(false);
+  const [mode, setMode] = useState<"states" | "streets">("states");
+  const [fitTo, setFitTo] = useState<number[]>([]);
 
   // Screen pixels per map unit at k = 1, so dot sizes stay the same on a phone and a desk.
   const [unit, setUnit] = useState(1);
@@ -152,6 +160,23 @@ export function UsMap({ points: P, side, children, label }: { points: PackedPoin
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
+  /** Open the street map on what the states map shows now, or on the given buildings. */
+  const openStreets = (ids?: number[]) => {
+    if (ids) setFitTo(ids);
+    else if (view.k <= 1.01) setFitTo([]);
+    else {
+      const x0 = -view.x / view.k;
+      const y0 = -view.y / view.k;
+      const x1 = x0 + W / view.k;
+      const y1 = y0 + H / view.k;
+      const inView: number[] = [];
+      for (let i = 0; i < count; i++) if (P.x[i] >= x0 && P.x[i] <= x1 && P.y[i] >= y0 && P.y[i] <= y1) inView.push(i);
+      setFitTo(inView);
+    }
+    setMode("streets");
+  };
+  const onStreetPick = useCallback((ids: number[]) => setPicked(ids), []);
+
   const pickedPoints = picked?.map((i) => ({ id: i, ...detail(i) })) ?? null;
   const totalHomes = P.homes.reduce((a, h) => a + h, 0);
   const statesWithHomes = side.states.filter((s) => s.buildings > 0).sort((a, b) => b.homes - a.homes);
@@ -160,11 +185,15 @@ export function UsMap({ points: P, side, children, label }: { points: PackedPoin
   return (
     <div className="wg">
       <div
-        className="wg-stage"
-        tabIndex={0}
+        className={mode === "streets" ? "wg-stage is-streets" : "wg-stage"}
+        tabIndex={mode === "states" ? 0 : -1}
         role="application"
         aria-label={`${label}. Arrow keys move, plus and minus zoom.`}
         onKeyDown={(e) => {
+          if (mode !== "states") {
+            if (e.key === "Escape") setPicked(null);
+            return;
+          }
           const step = 60 / view.k;
           const keys: Record<string, () => void> = {
             ArrowLeft: () => fly({ ...view, x: view.x + step * view.k }),
@@ -249,7 +278,23 @@ export function UsMap({ points: P, side, children, label }: { points: PackedPoin
             </g>
           </g>
         </svg>
-        <div className="wg-tools">
+        {mode === "streets" &&
+          (street ? (
+            <StreetMap settings={street} points={P} fitTo={fitTo} picked={picked ?? []} onPick={onStreetPick} label={label} />
+          ) : (
+            <div className="wg-street wg-street-off">
+              <div className="wg-street-off-card">
+                <h2 className="w-head">Street map is not set up yet</h2>
+                <p>Once it is, you can zoom from the states down to the street each building is on.</p>
+                <button type="button" className="wg-pill" onClick={() => setMode("states")}>Back to the states map</button>
+              </div>
+            </div>
+          ))}
+        <div className="wg-mode" role="group" aria-label="Map type">
+          <button type="button" aria-pressed={mode === "states"} onClick={() => setMode("states")}>States</button>
+          <button type="button" aria-pressed={mode === "streets"} onClick={() => (mode === "streets" ? undefined : openStreets())}>Streets</button>
+        </div>
+        <div className="wg-tools" hidden={mode === "streets"}>
           <button type="button" onClick={() => zoomTo((W / 2 - view.x) / view.k, (H / 2 - view.y) / view.k, view.k * 1.8)} aria-label="Zoom in">+</button>
           <button type="button" onClick={() => zoomTo((W / 2 - view.x) / view.k, (H / 2 - view.y) / view.k, view.k / 1.8)} aria-label="Zoom out">−</button>
           <button type="button" onClick={() => fly({ k: 1, x: 0, y: 0 })}>Whole country</button>
@@ -287,6 +332,11 @@ export function UsMap({ points: P, side, children, label }: { points: PackedPoin
               ))}
             </ul>
             {pickedPoints.length > 40 && <p className="wg-more">And {fmt(pickedPoints.length - 40)} more. Zoom in or use the list.</p>}
+            {street && mode === "states" && (
+              <button type="button" className="wg-pill wg-card-go" onClick={() => openStreets(picked ?? [])}>
+                See the street
+              </button>
+            )}
           </section>
         )}
       </div>
