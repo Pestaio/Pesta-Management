@@ -1,7 +1,7 @@
 "use server";
 
 import { getCurrentUser } from "./current-user";
-import type { BuildingDetail, NeedItem } from "./model";
+import type { Assignee, BuildingDetail, NeedItem } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -60,4 +60,13 @@ export async function addBuilding(managerId: string, landlord: LandlordChoice, f
     ownerId = landlord.id;
   } else return { ok: false, problem: "Pick a landlord.", field: "landlord" };
   return r.source.addProperty(r.user.orgId, { managerId: r.managerId, ownerId, ...b.value });
+}
+
+/** Give a job nobody has to one of its choices: the area vendor or the building's tech. The agents send it. */
+export async function assignJob(managerId: string, jobKey: string, to: Pick<Assignee, "name" | "role">): Promise<Saved<{ name: string }>> {
+  const r = await ready(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (typeof jobKey !== "string" || jobKey.length === 0 || jobKey.length > 200) return { ok: false, problem: "That job is not in the data." };
+  if (!to || typeof to.name !== "string" || (to.role !== "vendor" && to.role !== "inHouse")) return { ok: false, problem: "Pick one of the choices shown." };
+  return r.source.assignJob(r.user.orgId, { managerId: r.managerId, jobKey, to: { name: to.name, role: to.role }, by: r.user.name });
 }

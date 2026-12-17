@@ -207,4 +207,16 @@ export interface NeedItem {
   since: string;
   /** Bigger comes first within its group: days waiting, amount owed. */
   weight: number;
+  /** For a job nobody has: who can take it, the best choice first. */
+  choices?: Assignee[];
+  /** For a job: what it is, for the agents who send it. trade is the console's trade key. */
+  job?: { problem: string; home: string | null; trade: string | null };
+}
+
+/** Someone who can take a job: the area vendor for its trade, or the building's own tech. */
+export interface Assignee {
+  name: string;
+  role: "vendor" | "inHouse";
+  /** Under the name, in plain words: "Plumbing vendor for San Diego". */
+  note: string;
 }

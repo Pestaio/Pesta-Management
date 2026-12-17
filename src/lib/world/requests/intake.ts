@@ -11,7 +11,8 @@ import { dateFormat } from "../dates";
 import type { NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
 
 export const STEPS = ["received", "answered", "work_order", "dispatch", "scheduled", "started", "waiting", "finished", "told", "closed", "note"] as const;
-export type Step = (typeof STEPS)[number];
+/** "picked" is World's own step (the office picked who fixes it). The console cannot send it. */
+export type Step = (typeof STEPS)[number] | "picked";
 
 const WIRE_CHANNEL: Record<string, RequestChannel> = {
   call: "call",
@@ -56,6 +57,8 @@ export interface ConsoleEvent {
   until?: number;
   to?: string;
   text?: string;
+  /** For "picked": who the office picked. */
+  pickedRole?: "vendor" | "inHouse";
 }
 
 export type Parsed = { ok: true; event: ConsoleEvent } | { ok: false; problem: string };
@@ -216,6 +219,10 @@ export class Journal {
     return { duplicate: false, record: r };
   }
 
+  get(requestId: string): RequestRecord | null {
+    return this.byRequest.get(requestId) ?? null;
+  }
+
   forProperty(propertyId: string): RequestRecord[] {
     return [...this.byRequest.values()].filter((r) => r.propertyId === propertyId);
   }
@@ -295,6 +302,11 @@ export function toRequestView(r: RequestRecord, zone: string | null): RequestVie
       case "told":
         what = `Told ${e.to} ${VIA_WORD[e.via!]}${e.text ? `: ${e.text}` : "."}`;
         break;
+      case "picked":
+        status = "inProgress";
+        by = `${e.by}, office`;
+        what = `Picked ${e.vendor} to fix it.`;
+        break;
       case "closed":
         status = "done";
         what = "Closed the request.";
@@ -334,7 +346,14 @@ export function needOf(r: RequestRecord, building: { id: string; address: string
   if (v.kind === "emergency") return { ...base, kind: "emergency", what: `${v.title}${home}. The agents are on it.` };
   const last = [...r.events].reverse().find((e) => e.step !== "note" && e.step !== "told");
   if (last?.step === "waiting" && last.waitingFor === "owner") return { ...base, kind: "landlordOk", what: `${v.title}${home}. The landlord has to say yes to the cost.` };
-  const sent = r.events.some((e) => e.step === "dispatch" && (e.outcome === "sent" || e.outcome === "accepted"));
-  if (v.kind === "maintenance" && !sent) return { ...base, kind: "nobodyOnIt", what: `${v.title}${home}. Pick who fixes it.` };
+  const sent = r.events.some((e) => e.step === "picked" || (e.step === "dispatch" && (e.outcome === "sent" || e.outcome === "accepted")));
+  if (v.kind === "maintenance" && !sent) return { ...base, kind: "nobodyOnIt", what: `${v.title}${home}.` };
   return null;
+}
+
+/** The trade a console work order names, as one of the console's trade keys ("Plumbing" or "plumbing" both give plumbing). */
+export function tradeOf(r: RequestRecord, words: Record<string, string>): string | null {
+  const t = [...r.events].reverse().find((e) => e.step === "work_order" && e.trade)?.trade?.toLowerCase();
+  if (!t) return null;
+  return Object.keys(words).find((k) => k === t || words[k].toLowerCase() === t) ?? null;
 }

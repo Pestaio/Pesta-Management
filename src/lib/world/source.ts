@@ -1,5 +1,6 @@
 import "server-only";
-import type { BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { Assignee, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { Assignment } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
 // The one door to data. The UI never calls Google or any API directly.
@@ -64,6 +65,14 @@ export interface OpsSource {
    * matched: the request was matched to a building by address and ZIP. duplicate: the same event came before.
    */
   recordConsoleEvent(orgId: string, event: ConsoleEvent): Promise<Saved<{ matched: boolean; duplicate: boolean }>>;
+
+  /**
+   * The office picks who fixes a job nobody has. Logged on the request, and put in the outbox for the console,
+   * whose agents send the job. World itself never contacts the vendor or tech.
+   */
+  assignJob(orgId: string, input: { managerId: string; jobKey: string; to: Pick<Assignee, "name" | "role">; by: string }): Promise<Saved<{ name: string }>>;
+  /** Picks the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
+  outbox(orgId: string, since: number): Promise<Loaded<Assignment[]>>;
 }
 
 export async function getSource(): Promise<OpsSource> {

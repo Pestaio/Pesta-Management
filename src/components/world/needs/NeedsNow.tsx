@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadNeeds } from "@/lib/world/actions";
-import { NEED_ORDER, type NeedItem, type NeedKind } from "@/lib/world/model";
+import { assignJob, loadNeeds } from "@/lib/world/actions";
+import { NEED_ORDER, type Assignee, type NeedItem, type NeedKind } from "@/lib/world/model";
 import type { Loaded } from "@/lib/world/source";
 import { fmt } from "../board/words";
 import { openBuilding } from "../card/url";
@@ -27,6 +27,8 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
   const [data, setData] = useState<{ managerId: string; value: Loaded<NeedItem[]> } | null>(null);
   const [group, setGroup] = useState<NeedKind | null>(null);
   const [shown, setShown] = useState(PAGE);
+  const [done, setDone] = useState("");
+  const doneRef = useRef<HTMLParagraphElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
 
@@ -134,30 +136,29 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
             {active && (
               <div className="wn-list" aria-live="polite">
                 <p className="wn-hint">{GROUP[active].hint}</p>
+                {done && (
+                  <p ref={doneRef} tabIndex={-1} className="wn-done" role="status">
+                    {done}
+                  </p>
+                )}
                 <ul>
                   {list.slice(0, shown).map((n) => (
-                    <li key={n.id} className={`wn-item wn-${n.kind}`}>
-                      <div className="wn-text">
-                        <b>{n.address ?? "No building yet"}</b>
-                        <span>{n.what}</span>
-                        <span className="wn-since w-num">{n.since}</span>
-                      </div>
-                      {n.buildingId && (
-                        <button
-                          type="button"
-                          className="wn-go"
-                          aria-label={`Open ${n.address}`}
-                          onClick={() => {
-                            // One thing at a time: the list steps aside for the building, and comes back as it was.
-                            setOpen(false);
-                            if (boardHref) router.push(`${boardHref}${boardHref.includes("?") ? "&" : "?"}b=${encodeURIComponent(n.buildingId!)}`);
-                            else openBuilding(n.buildingId!);
-                          }}
-                        >
-                          Open
-                        </button>
-                      )}
-                    </li>
+                    <NeedRow
+                      key={n.id}
+                      need={n}
+                      managerId={managerId}
+                      onOpen={() => {
+                        // One thing at a time: the list steps aside for the building, and comes back as it was.
+                        setOpen(false);
+                        if (boardHref) router.push(`${boardHref}${boardHref.includes("?") ? "&" : "?"}b=${encodeURIComponent(n.buildingId!)}`);
+                        else openBuilding(n.buildingId!);
+                      }}
+                      onAssigned={(name) => {
+                        setData((cur) => (cur && cur.value.ok ? { ...cur, value: { ok: true, value: cur.value.value.filter((x) => x.id !== n.id) } } : cur));
+                        setDone(`${name} will fix it. The agents send them the job.`);
+                        requestAnimationFrame(() => doneRef.current?.focus());
+                      }}
+                    />
                   ))}
                 </ul>
                 {list.length > shown && (
@@ -171,5 +172,60 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
         )}
       </section>
     </>
+  );
+}
+
+/** One item: what is wrong, and the one thing to do. A job nobody has gets its best choice as one big button. */
+function NeedRow({ need: n, managerId, onOpen, onAssigned }: { need: NeedItem; managerId: string; onOpen: () => void; onAssigned: (name: string) => void }) {
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const choices = n.kind === "nobodyOnIt" ? (n.choices ?? []) : [];
+
+  const give = async (c: Assignee) => {
+    setBusy(true);
+    setProblem("");
+    const r = await assignJob(managerId, n.id, { name: c.name, role: c.role }).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    setBusy(false);
+    if (r.ok) onAssigned(r.value.name);
+    else setProblem(r.problem);
+  };
+
+  return (
+    <li className={`wn-item wn-${n.kind}${choices.length ? " has-pick" : ""}`}>
+      <div className="wn-row">
+        <div className="wn-text">
+          <b>{n.address ?? "No building yet"}</b>
+          <span>{n.what}</span>
+          <span className="wn-since w-num">{n.since}</span>
+        </div>
+        {n.buildingId && (
+          <button type="button" className={choices.length ? "wn-open" : "wn-go"} aria-label={`Open ${n.address}`} onClick={onOpen}>
+            Open
+          </button>
+        )}
+      </div>
+      {choices.length > 0 && (
+        <div className="wn-pick">
+          <button type="button" className="wn-give" disabled={busy} onClick={() => give(choices[0])}>
+            Give it to {choices[0].name}
+            <small>{choices[0].note}</small>
+          </button>
+          {choices.length > 1 && (
+            <button type="button" className="wn-other" aria-expanded={more} disabled={busy} onClick={() => setMore(!more)}>
+              {more ? "Fewer choices" : "Someone else"}
+            </button>
+          )}
+          {more &&
+            choices.slice(1).map((c) => (
+              <button key={c.name} type="button" className="wn-give is-second" disabled={busy} onClick={() => give(c)}>
+                Give it to {c.name}
+                <small>{c.note}</small>
+              </button>
+            ))}
+          {problem && <p className="wa-problem">{problem}</p>}
+        </div>
+      )}
+    </li>
   );
 }

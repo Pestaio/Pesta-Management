@@ -591,3 +591,26 @@
 .wn-go { flex: none; min-height: 44px; min-width: 72px; padding: 0 16px; border-radius: 99px; border: 0; background: var(--w-navy); color: #fff; font: 600 0.9rem var(--w-font-text), sans-serif; cursor: pointer; }
 .world[data-theme="dark"] .wn-go { background: var(--w-gold); color: #111a2e; }
 @media (prefers-color-scheme: dark) { .world[data-theme="auto"] .wn-go { background: var(--w-gold); color: #111a2e; } }
+
+/* One tap assign, inside Needs you now */
+.wn-item { flex-direction: column; align-items: stretch; }
+.wn-row { display: flex; align-items: center; gap: 12px; }
+.wn-pick { display: grid; gap: 6px; margin-top: 10px; }
+.wn-give {
+  display: grid; text-align: left; gap: 1px; padding: 10px 14px; min-height: 52px; border-radius: 14px; border: 0; cursor: pointer;
+  background: var(--w-navy); color: #fff; font: 600 0.95rem var(--w-font-text), sans-serif;
+}
+.wn-give small { font-weight: 500; font-size: 0.76rem; opacity: 0.85; }
+.wn-give.is-second { background: var(--w-panel-2); color: var(--w-ink); }
+.wn-give:disabled, .wn-other:disabled { opacity: 0.6; cursor: progress; }
+.wn-other { justify-self: start; padding: 6px 4px; border: 0; background: none; color: var(--w-ink-soft); font: 600 0.82rem var(--w-font-text), sans-serif; text-decoration: underline; cursor: pointer; }
+.wn-open { flex: none; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font: 600 0.85rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wn-give:focus-visible, .wn-other:focus-visible, .wn-open:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wn-done { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: var(--w-panel-2); font-size: 0.9rem; font-weight: 600; color: var(--w-good); }
+.wn-done:focus { outline: none; }
+.world[data-theme="dark"] .wn-give:not(.is-second) { background: var(--w-gold); color: #111a2e; }
+.world[data-theme="dark"] .wn-done { color: #8fd6b2; }
+@media (prefers-color-scheme: dark) {
+  .world[data-theme="auto"] .wn-give:not(.is-second) { background: var(--w-gold); color: #111a2e; }
+  .world[data-theme="auto"] .wn-done { color: #8fd6b2; }
+}

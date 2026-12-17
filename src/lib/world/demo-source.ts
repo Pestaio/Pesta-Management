@@ -1,9 +1,12 @@
 import "server-only";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import { NEED_ORDER, type BuildingDetail, type NeedItem, type WorldManager, type WorldTown } from "./model";
-import { demoDetail, demoNeeds } from "./demo/detail";
-import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoTown, findDemoProperty, managerOf } from "./demo/portfolio";
-import { Journal, needOf, toRequestView, type ConsoleEvent } from "./requests/intake";
+import { demoDetail, demoNeeds, jobChoices } from "./demo/detail";
+import { TRADE_WORD } from "./demo/team";
+import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
+import { Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
+import type { Assignment } from "./requests/outbox";
+import type { Assignee } from "./model";
 import { addOwner, addProperty, nextId } from "./demo/store";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -14,8 +17,21 @@ const WRONG_ORG = "This company has no demo data.";
  * What the voice console sent while the app runs. Kept in memory, like everything added on demo data.
  * One per server process: Next bundles the intake route and the card's server function apart, so it lives on globalThis.
  */
-const shared = globalThis as typeof globalThis & { __pestaWorldJournal?: Journal };
+const shared = globalThis as typeof globalThis & { __pestaWorldJournal?: Journal; __pestaWorldOutbox?: Assignment[] };
 const journal = (shared.__pestaWorldJournal ??= new Journal());
+/** Picks waiting for the console. */
+const outbox = (shared.__pestaWorldOutbox ??= []);
+
+/** A console request's need, with who can take it when it is a job nobody has. */
+function liveNeed(r: RequestRecord, p: DemoProperty | null, zone: string | null, now: number) {
+  const n = needOf(r, p ? { id: p.building.id, address: p.building.address } : null, zone, now);
+  if (n && p && n.kind === "nobodyOnIt") {
+    const trade = tradeOf(r, TRADE_WORD);
+    const problem = [...r.events].reverse().find((e) => e.step === "work_order")?.problem ?? r.events.find((e) => e.step === "received")?.about ?? "Repair";
+    return { ...n, choices: jobChoices(p, trade), job: { problem, home: r.unit, trade } };
+  }
+  return n;
+}
 
 export class DemoSource implements OpsSource {
   readonly name = "demo" as const;
@@ -58,13 +74,13 @@ export class DemoSource implements OpsSource {
       const p = demoProperty(b.id);
       if (p) items.push(...demoNeeds(p, zone, now));
       for (const r of journal.forProperty(b.id)) {
-        const n = needOf(r, { id: b.id, address: b.address }, zone, now);
+        const n = liveNeed(r, p, zone, now);
         if (n) items.push(n);
       }
     }
     // Requests the console sent that match no building: every town shows them, so nobody misses one.
     for (const r of journal.unmatched()) {
-      const n = needOf(r, null, zone, now);
+      const n = liveNeed(r, null, zone, now);
       if (n) items.push(n);
     }
     items.sort((a, b) => NEED_ORDER.indexOf(a.kind) - NEED_ORDER.indexOf(b.kind) || b.weight - a.weight);
@@ -91,5 +107,45 @@ export class DemoSource implements OpsSource {
     const p = event.property ? findDemoProperty(event.property.address, event.property.zip) : null;
     const { duplicate, record } = journal.add(event, p?.building.id ?? null);
     return { ok: true, value: { matched: record.propertyId !== null, duplicate } };
+  }
+
+  async assignJob(orgId: string, input: { managerId: string; jobKey: string; to: Pick<Assignee, "name" | "role">; by: string }): Promise<Saved<{ name: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const gone = { ok: false as const, problem: "Someone already took care of this job." };
+    const now = Date.now();
+    const live = input.jobKey.startsWith("live-") ? journal.get(input.jobKey.slice(5)) : null;
+    const buildingId = live ? live.propertyId : input.jobKey.slice(0, input.jobKey.lastIndexOf("-w"));
+    if (!buildingId || managerOf(buildingId) !== input.managerId) return { ok: false, problem: "This job is not in this town." };
+    const p = demoProperty(buildingId);
+    const t = demoTown(input.managerId);
+    if (!p || !t) return { ok: false, problem: "This job is not in this town." };
+    const zone = t.town.timeZone ?? null;
+
+    // Only a job that still has nobody, and only one of its own choices.
+    const need = live ? liveNeed(live, p, zone, now) : demoNeeds(p, zone, now).find((n) => n.id === input.jobKey);
+    if (!need || need.kind !== "nobodyOnIt" || !need.job) return gone;
+    const to = need.choices?.find((c) => c.name === input.to.name && c.role === input.to.role);
+    if (!to) return { ok: false, problem: "Pick one of the choices shown." };
+
+    if (live) journal.add({ eventId: `picked-${now}`, requestId: live.id, at: now, step: "picked", by: input.by, vendor: to.name, pickedRole: to.role }, buildingId);
+    else demoShared.picks.set(input.jobKey, { name: to.name, role: to.role, by: input.by, at: now });
+    const pl = p.building.place;
+    outbox.push({
+      id: crypto.randomUUID(),
+      requestId: live?.id ?? null,
+      jobKey: input.jobKey,
+      property: { address: p.building.address, city: pl.city, state: pl.state, zip: pl.zip, unit: need.job.home },
+      problem: need.job.problem,
+      trade: need.job.trade,
+      to: { name: to.name, role: to.role },
+      by: input.by,
+      at: now,
+    });
+    return { ok: true, value: { name: to.name } };
+  }
+
+  async outbox(orgId: string, since: number): Promise<Loaded<Assignment[]>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    return { ok: true, value: outbox.filter((a) => a.at > since) };
   }
 }

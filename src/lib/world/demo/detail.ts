@@ -6,8 +6,8 @@
 // (Joy: front desk and maintenance, Sarah: leasing, Mike: emergencies and after hours), and every step after that is
 // logged: the work order, the vendor for the area, the visit, the resident being told, the close. The work order,
 // emergency and activity tables are views of the same requests, so they always agree.
-import type { BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
-import { demoTown, managerOf, personName, pick, seeded, type DemoProperty } from "./portfolio";
+import type { Assignee, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
+import { demoShared, demoTown, managerOf, personName, pick, seeded, type DemoProperty } from "./portfolio";
 import { dateFormat, money, startOfDayIn } from "../dates";
 import { areaVendor, buildingStaff, demoTeam, TRADE_WORD } from "./team";
 
@@ -35,7 +35,8 @@ const EMERGENCIES: [string, string, string][] = [
   ["Sewage backup", "plumbing", "stop using water and keep away from the drain"],
   ["Front door will not lock", "locks", "stay inside with the chain on until the locksmith comes"],
 ];
-const WO_STATUS = ["New", "Assigned", "Scheduled", "In progress", "Waiting on parts", "Waiting on owner"] as const;
+// The Operations template's work order statuses (Settings tab), word for word.
+const WO_STATUS = ["New", "Assigned", "Scheduled", "In progress", "Waiting on parts", "Waiting on owner approval"] as const;
 const DOWN_REASONS = ["make ready after move out", "water damage repair", "renovation"];
 
 const ASKED: Record<RequestChannel, string> = {
@@ -104,21 +105,25 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
   const age = (p.building.yearBuilt ?? 1990) < 1970 ? 1.5 : 1;
   const openCount = Math.floor(units.length * age * (0.04 + r() * 0.06) + (r() < 0.25 ? 1 : 0));
   const doneCount = Math.floor(units.length * 0.05 + (r() < 0.5 ? 1 : 0));
-  const wos: { home: string; problem: string; status: string; opened: number; days: number; assigned: string }[] = [];
+  const wos: { key: string; home: string; problem: string; trade: string; status: string; opened: number; days: number; assigned: string }[] = [];
   for (let i = 0; i < openCount + doneCount; i++) {
     const done = i >= openCount;
     const u = lived.length ? pick(r, lived) : pick(r, units);
     const [problem, trade] = pick(r, PROBLEMS);
     const days = done ? 2 + Math.floor(r() * 12) : Math.floor(r() * 14);
     const at = Math.min(now - 20 * MIN, today - days * DAY + Math.floor((8 + r() * 11) * HOUR));
-    const status = done ? "Done" : days === 0 ? pick(r, WO_STATUS.slice(0, 2)) : pick(r, WO_STATUS);
+    const drawn = done ? "Completed" : days === 0 ? pick(r, WO_STATUS.slice(0, 2)) : pick(r, WO_STATUS);
+    // A job nobody had, that someone in the app has since picked a vendor or tech for.
+    const key = `${p.building.id}-w${i}`;
+    const picked = drawn === "New" ? demoShared.picks.get(key) : undefined;
+    const status = picked ? "Assigned" : drawn;
     const vendor = areaVendor(city, trade);
     const doer = vendor ?? crew.tech;
     const channel = u.resident ? channelFor(r, "maintenance") : "sms";
     const from = u.resident ? `${u.resident}, resident` : `${crew.tech}, maintenance tech`;
     // The office works the request the day it comes in; the visit is in working hours, local time.
     const step = (n: number) => Math.min(now - (6 - n) * MIN, at + 8 * MIN + n * 35 * MIN + Math.floor(r() * 10 * MIN));
-    const started = status === "In progress" || status === "Waiting on parts" || status === "Done";
+    const started = status === "In progress" || status === "Waiting on parts" || status === "Completed";
     const visit = started
       ? Math.min(now - 50 * MIN, startOfDay(at) + DAY + Math.floor(9 + r() * 6) * HOUR)
       : today + Math.floor(1 + r() * 4) * DAY + Math.floor(9 + r() * 7) * HOUR;
@@ -129,27 +134,31 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     if (u.resident) log.push([at + 6 * MIN, "Joy, agent", `Matched ${u.resident} to ${homeName(u.label)} and an active lease.`]);
     log.push([at + 7 * MIN, "Joy, agent", `Opened a work order: ${problem}. Trade: ${TRADE_WORD[trade].toLowerCase()}.`]);
     if (status === "New") log.push([at + 8 * MIN, "Pesta World", "Waiting for the office to assign it."]);
-    else {
+    else if (picked) {
+      log.push([at + 8 * MIN, "Pesta World", "Waiting for the office to assign it."]);
+      log.push([picked.at, `${picked.by}, office`, `Picked ${picked.name} to fix it.`]);
+      log.push([picked.at + 1000, "Pesta World", `Waiting for the agents to send it to ${picked.name}.`]);
+    } else {
       log.push([step(1), "Joy, agent", vendor ? `Sent it to ${vendor}, the ${TRADE_WORD[trade].toLowerCase()} vendor for ${city || "this area"}, by text.` : `Sent it to ${crew.tech}, the building's maintenance tech.`]);
       log.push([step(2), doer, "Accepted the job."]);
-      if (status === "Waiting on owner") log.push([step(3), manager, `Asked ${p.landlord} to approve the cost.`]);
-      if (status !== "Assigned" && status !== "Waiting on owner") {
+      if (status === "Waiting on owner approval") log.push([step(3), manager, `Asked ${p.landlord} to approve the cost.`]);
+      if (status !== "Assigned" && status !== "Waiting on owner approval") {
         log.push([step(3), doer, `Booked the visit for ${slot(visit)}.`]);
         log.push([step(4), "Joy, agent", `Told ${u.resident ?? "the office"} by text: the visit is ${slot(visit)}.`]);
       }
       if (started) log.push([visit, doer, "Arrived and started the job."]);
       if (status === "Waiting on parts") log.push([Math.min(now - 5 * MIN, visit + 40 * MIN), doer, `Needs a part. It should arrive by ${recent(visit + 3 * DAY)}.`]);
       if (status === "Waiting on parts") log.push([Math.min(now - 4 * MIN, visit + 50 * MIN), "Joy, agent", `Told ${u.resident ?? "the office"} the part is on order.`]);
-      if (status === "Done") {
+      if (status === "Completed") {
         log.push([visit + 90 * MIN, doer, "Finished the job."]);
         log.push([visit + 2 * HOUR, "Joy, agent", `Told ${u.resident ?? "the office"} it is done and asked if all is well.`]);
         if (u.resident) log.push([visit + 4 * HOUR, from, "Said all is well."]);
         log.push([visit + 4 * HOUR + MIN, "Pesta World", "Closed the request."]);
       }
     }
-    const qs: RequestStatus = status === "Done" ? "done" : status === "New" ? "open" : "inProgress";
+    const qs: RequestStatus = status === "Completed" ? "done" : status === "New" ? "open" : "inProgress";
     add({ at, channel, kind: "maintenance", status: qs, title: problem, from: u.resident ? `${u.resident}, resident` : `${crew.tech}, maintenance tech`, home: u.label, log });
-    if (!done) wos.push({ home: u.label, problem, status, opened: at, days, assigned: status === "New" ? "Nobody yet" : vendor ?? `${crew.tech}, in house` });
+    if (!done) wos.push({ key, home: u.label, problem, trade, status, opened: at, days, assigned: status === "New" ? "Nobody yet" : picked ? picked.name : (vendor ?? `${crew.tech}, in house`) });
   }
 
   // Emergencies are rare: about one building in forty has one open. Mike answers, day or night.
@@ -294,8 +303,8 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
   const where = (home: string) => (p.units.length === 1 ? "" : ` in Unit ${home}`);
   const needs: NeedItem[] = [
     ...ems.map((e, i): NeedItem => ({ id: `${id}-e${i}`, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Mike is on it and help is on the way.`, since: when(e.at), weight: now - e.at })),
-    ...wos.filter((w) => w.status === "New").map((w, i): NeedItem => ({ id: `${id}-n${i}`, kind: "nobodyOnIt", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. Pick who fixes it.`, since: waiting(w.days), weight: w.days })),
-    ...wos.filter((w) => w.status === "Waiting on owner").map((w, i): NeedItem => ({ id: `${id}-o${i}`, kind: "landlordOk", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. ${p.landlord} has to say yes to the cost.`, since: waiting(w.days), weight: w.days })),
+    ...wos.filter((w) => w.status === "New").map((w): NeedItem => ({ id: w.key, kind: "nobodyOnIt", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}.`, since: waiting(w.days), weight: w.days, choices: jobChoices(p, w.trade), job: { problem: w.problem, home: p.units.length === 1 ? null : w.home, trade: w.trade } })),
+    ...wos.filter((w) => w.status === "Waiting on owner approval").map((w, i): NeedItem => ({ id: `${id}-o${i}`, kind: "landlordOk", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. ${p.landlord} has to say yes to the cost.`, since: waiting(w.days), weight: w.days })),
   ];
   const owing = ledger.filter((l) => l.balance > 0);
   if (owing.length > 0) {
@@ -304,6 +313,15 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     needs.push({ id: `${id}-r`, kind: "rentOwed", buildingId: id, address: p.building.address, what: `${n === 1 ? (p.units.length === 1 ? "The home" : "1 home") : `${n} homes`} still ${n === 1 ? "owes" : "owe"} ${money(total)} for ${month}.`, since: recent(today), weight: total });
   }
   return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, rent, unitsSection, leases, activity] }, needs };
+}
+
+/** Who can take a job at this building: the area vendor for its trade first, then the building's own tech. */
+export function jobChoices(p: DemoProperty, trade: string | null): Assignee[] {
+  const city = p.building.place.city ?? "";
+  const tech = buildingStaff(p).tech;
+  const inHouse: Assignee = { name: tech, role: "inHouse", note: "This building's maintenance tech" };
+  const vendor = trade ? areaVendor(city, trade) : null;
+  return vendor ? [{ name: vendor, role: "vendor", note: `${TRADE_WORD[trade!]} vendor for ${city || "this area"}` }, inHouse] : [inHouse];
 }
 
 /** A building someone added in the app: only what they entered. Residents, leases and rent come in later. */

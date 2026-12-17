@@ -83,8 +83,17 @@ interface DemoTown {
 }
 // One copy per server process. Next bundles pages, server functions and route handlers apart; on globalThis they all
 // see the same demo towns, so a building added in the app is the same building the voice console's events land on.
-const shared = globalThis as typeof globalThis & { __pestaWorldDemo?: { towns: Map<string, DemoTown>; addedOwner: Map<string, string>; counters: Record<string, number> } };
-export const demoShared = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 } });
+/** Who the office picked for a job, by job key. */
+export interface DemoPick {
+  name: string;
+  role: "vendor" | "inHouse";
+  by: string;
+  at: number;
+}
+const shared = globalThis as typeof globalThis & {
+  __pestaWorldDemo?: { towns: Map<string, DemoTown>; addedOwner: Map<string, string>; counters: Record<string, number>; picks: Map<string, DemoPick> };
+};
+export const demoShared = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map() });
 const cache = demoShared.towns;
 
 export function demoTown(managerId: string): DemoTown | null {

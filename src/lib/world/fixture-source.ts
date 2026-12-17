@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import type { ConsoleEvent } from "./requests/intake";
+import type { Assignment } from "./requests/outbox";
 import type { BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
 
 // Reads fixtures/demo/*.json, written by scripts/demo-to-json.ts from the 25K demo workbook.
@@ -63,5 +64,15 @@ export class FixtureSource implements OpsSource {
     void orgId;
     void event;
     return { ok: false, problem: NOT_LOADED };
+  }
+  async assignJob(orgId: string, input: unknown): Promise<Saved<{ name: string }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
+  async outbox(orgId: string, since: number): Promise<Loaded<Assignment[]>> {
+    void orgId;
+    void since;
+    return { ok: false, missing: NOT_LOADED };
   }
 }

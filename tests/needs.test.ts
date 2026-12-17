@@ -42,7 +42,7 @@ describe("needs you now", () => {
       return r.value.find((n) => n.id === id) ?? null;
     };
     await send({ event_id: "n1", request_id: "needs-1", step: "received", channel: "call", kind: "maintenance", from: { name: "Lee Park", role: "resident" }, about: "Oven will not turn on", property: { address: b.address, zip: b.place.zip, unit: "2" } });
-    expect(await has("live-needs-1")).toMatchObject({ kind: "nobodyOnIt", buildingId: b.id, what: "Oven will not turn on in Unit 2. Pick who fixes it." });
+    expect(await has("live-needs-1")).toMatchObject({ kind: "nobodyOnIt", buildingId: b.id, what: "Oven will not turn on in Unit 2." });
     await send({ event_id: "n2", request_id: "needs-1", step: "dispatch", by: { name: "Joy", agent: true }, vendor: "Sunrise Appliance Repair", via: "sms", outcome: "sent" });
     expect(await has("live-needs-1")).toBeNull();
 
