@@ -7,7 +7,8 @@
 //
 // This file is pure: parse an event, keep events, and turn them into the card's RequestView. No I/O.
 // The contract is written out for the console team in docs/console-asks.md.
-import type { RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
+import { dateFormat } from "../dates";
+import type { NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
 
 export const STEPS = ["received", "answered", "work_order", "dispatch", "scheduled", "started", "waiting", "finished", "told", "closed", "note"] as const;
 export type Step = (typeof STEPS)[number];
@@ -243,8 +244,8 @@ function who(e: ConsoleEvent): string {
 /** The card's view of one request: the whole log in plain words, times in the town's own time zone. */
 export function toRequestView(r: RequestRecord, zone: string | null): RequestView {
   const tz = zone ?? "UTC";
-  const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
-  const slot = (t: number) => new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
+  const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
+  const slot = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
   const first = r.events.find((e) => e.step === "received");
   const from = first?.from ? [first.from.name, ROLE_WORD[first.from.role]].filter(Boolean).join(", ") || null : null;
   let status: RequestStatus = "open";
@@ -317,4 +318,23 @@ export function toRequestView(r: RequestRecord, zone: string | null): RequestVie
     media,
     log,
   };
+}
+
+/**
+ * What a console request still needs from a person. Emergencies until closed; maintenance until someone is sent;
+ * a landlord's OK while waiting for it; and any request World could not place on a building.
+ */
+export function needOf(r: RequestRecord, building: { id: string; address: string } | null, zone: string | null, now = Date.now()): NeedItem | null {
+  const v = toRequestView(r, zone);
+  if (v.status === "done") return null;
+  const first = r.events[0];
+  const base = { id: `live-${r.id}`, buildingId: building?.id ?? null, address: building?.address ?? null, since: v.opened, weight: now - first.at };
+  const home = v.home ? ` in Unit ${v.home}` : "";
+  if (!building) return { ...base, kind: "noBuilding", what: `${v.from ?? "Someone"} asked: ${v.title}. Find the building in the console.` };
+  if (v.kind === "emergency") return { ...base, kind: "emergency", what: `${v.title}${home}. The agents are on it.` };
+  const last = [...r.events].reverse().find((e) => e.step !== "note" && e.step !== "told");
+  if (last?.step === "waiting" && last.waitingFor === "owner") return { ...base, kind: "landlordOk", what: `${v.title}${home}. The landlord has to say yes to the cost.` };
+  const sent = r.events.some((e) => e.step === "dispatch" && (e.outcome === "sent" || e.outcome === "accepted"));
+  if (v.kind === "maintenance" && !sent) return { ...base, kind: "nobodyOnIt", what: `${v.title}${home}. Pick who fixes it.` };
+  return null;
 }

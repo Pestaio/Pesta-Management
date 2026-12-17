@@ -1,9 +1,9 @@
 import "server-only";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
-import type { BuildingDetail, WorldManager, WorldTown } from "./model";
-import { demoDetail } from "./demo/detail";
+import { NEED_ORDER, type BuildingDetail, type NeedItem, type WorldManager, type WorldTown } from "./model";
+import { demoDetail, demoNeeds } from "./demo/detail";
 import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoTown, findDemoProperty, managerOf } from "./demo/portfolio";
-import { Journal, toRequestView, type ConsoleEvent } from "./requests/intake";
+import { Journal, needOf, toRequestView, type ConsoleEvent } from "./requests/intake";
 import { addOwner, addProperty, nextId } from "./demo/store";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -45,6 +45,30 @@ export class DemoSource implements OpsSource {
     // What the console sent comes first: it is the newest.
     const live = journal.forProperty(propertyId).map((r) => toRequestView(r, zone)).reverse();
     return { ok: true, value: { ...d, requests: [...live, ...(d.requests ?? [])] } };
+  }
+
+  async needs(orgId: string, managerId: string): Promise<Loaded<NeedItem[]>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const t = demoTown(managerId);
+    if (!t) return { ok: false, missing: "This property manager is not in the demo data." };
+    const zone = t.town.timeZone ?? null;
+    const now = Date.now();
+    const items: NeedItem[] = [];
+    for (const b of t.town.buildings) {
+      const p = demoProperty(b.id);
+      if (p) items.push(...demoNeeds(p, zone, now));
+      for (const r of journal.forProperty(b.id)) {
+        const n = needOf(r, { id: b.id, address: b.address }, zone, now);
+        if (n) items.push(n);
+      }
+    }
+    // Requests the console sent that match no building: every town shows them, so nobody misses one.
+    for (const r of journal.unmatched()) {
+      const n = needOf(r, null, zone, now);
+      if (n) items.push(n);
+    }
+    items.sort((a, b) => NEED_ORDER.indexOf(a.kind) - NEED_ORDER.indexOf(b.kind) || b.weight - a.weight);
+    return { ok: true, value: items };
   }
 
   async nextId(orgId: string, tab: IdTab): Promise<string> {

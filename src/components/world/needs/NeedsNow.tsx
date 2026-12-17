@@ -1,0 +1,175 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { loadNeeds } from "@/lib/world/actions";
+import { NEED_ORDER, type NeedItem, type NeedKind } from "@/lib/world/model";
+import type { Loaded } from "@/lib/world/source";
+import { fmt } from "../board/words";
+import { openBuilding } from "../card/url";
+
+// Needs you now: a whole portfolio boiled down to what a person has to do, so even a kid can run it.
+// Big numbered tiles, one group at a time, one sentence per item, one button to go there.
+
+const GROUP: Record<NeedKind, { label: string; hint: string }> = {
+  emergency: { label: "Emergencies", hint: "The agents are handling these. Keep an eye on them." },
+  nobodyOnIt: { label: "Jobs nobody has", hint: "Pick who fixes each one." },
+  landlordOk: { label: "Waiting for a landlord", hint: "A landlord has to say yes to the cost." },
+  rentOwed: { label: "Rent not paid", hint: "Buildings with homes that still owe this month." },
+  noBuilding: { label: "No building found", hint: "Requests we could not match to a building." },
+};
+const PAGE = 8;
+
+/** boardHref: on a screen without building cards (the map), Open goes to the board with the card open. */
+export function NeedsNow({ managerId, managerName, boardHref }: { managerId: string; managerName: string; boardHref?: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<{ managerId: string; value: Loaded<NeedItem[]> } | null>(null);
+  const [group, setGroup] = useState<NeedKind | null>(null);
+  const [shown, setShown] = useState(PAGE);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const headRef = useRef<HTMLHeadingElement>(null);
+
+  const refresh = useCallback(() => {
+    loadNeeds(managerId).then(
+      (value) => setData({ managerId, value }),
+      () => setData({ managerId, value: { ok: false, missing: "The list could not be loaded. Try again in a moment." } }),
+    );
+  }, [managerId]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (open) headRef.current?.focus();
+  }, [open]);
+
+  const d = data?.managerId === managerId ? data.value : null;
+  const items = d?.ok ? d.value : [];
+  const count = (k: NeedKind) => items.filter((n) => n.kind === k).length;
+  const groups = NEED_ORDER.filter((k) => k !== "noBuilding" || count(k) > 0);
+  const active = group && count(group) > 0 ? group : (groups.find((k) => count(k) > 0) ?? null);
+  const list = active ? items.filter((n) => n.kind === active) : [];
+
+  const close = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="wt-btn wn-button"
+        aria-expanded={open}
+        aria-controls="wn-panel"
+        onClick={() => {
+          if (!open) refresh();
+          setOpen(!open);
+        }}
+      >
+        Needs you now
+        {d?.ok && <span className={`wn-badge w-num${count("emergency") > 0 ? " is-alarm" : ""}`}>{fmt(items.length)}</span>}
+      </button>
+
+      <section
+        id="wn-panel"
+        className="wn"
+        hidden={!open}
+        aria-labelledby="wn-title"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            close();
+          }
+        }}
+      >
+        <header className="wn-head">
+          <div>
+            <h2 id="wn-title" ref={headRef} tabIndex={-1} className="w-head">
+              Needs you now
+            </h2>
+            <p className="wn-for">{managerName}</p>
+          </div>
+          <button type="button" className="wk-x" onClick={close} aria-label="Close Needs you now">
+            ×
+          </button>
+        </header>
+
+        {!d && (
+          <p className="wk-note" role="status">
+            Looking through the town
+          </p>
+        )}
+        {d && !d.ok && <p className="wk-note">{d.missing}</p>}
+        {d?.ok && items.length === 0 && (
+          <p className="wn-clear">
+            <b>All clear.</b> Nothing needs you right now.
+          </p>
+        )}
+
+        {d?.ok && items.length > 0 && (
+          <>
+            <div className="wn-tiles" role="group" aria-label="Pick what to look at">
+              {groups.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`wn-tile wn-${k}`}
+                  aria-pressed={active === k}
+                  disabled={count(k) === 0}
+                  onClick={() => {
+                    setGroup(k);
+                    setShown(PAGE);
+                  }}
+                >
+                  <span className="wn-num w-num">{fmt(count(k))}</span>
+                  <span className="wn-label">{GROUP[k].label}</span>
+                </button>
+              ))}
+            </div>
+
+            {active && (
+              <div className="wn-list" aria-live="polite">
+                <p className="wn-hint">{GROUP[active].hint}</p>
+                <ul>
+                  {list.slice(0, shown).map((n) => (
+                    <li key={n.id} className={`wn-item wn-${n.kind}`}>
+                      <div className="wn-text">
+                        <b>{n.address ?? "No building yet"}</b>
+                        <span>{n.what}</span>
+                        <span className="wn-since w-num">{n.since}</span>
+                      </div>
+                      {n.buildingId && (
+                        <button
+                          type="button"
+                          className="wn-go"
+                          aria-label={`Open ${n.address}`}
+                          onClick={() => {
+                            // One thing at a time: the list steps aside for the building, and comes back as it was.
+                            setOpen(false);
+                            if (boardHref) router.push(`${boardHref}${boardHref.includes("?") ? "&" : "?"}b=${encodeURIComponent(n.buildingId!)}`);
+                            else openBuilding(n.buildingId!);
+                          }}
+                        >
+                          Open
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {list.length > shown && (
+                  <button type="button" className="wk-more" onClick={() => setShown(shown + PAGE * 2)}>
+                    Show more ({fmt(list.length - shown)} left)
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </>
+  );
+}

@@ -50,6 +50,12 @@
    card, with the team (in-house staff, the agents, and the area vendors who often serve other landlords' buildings too).
    The console posts each step to `/world/api/console` (`src/lib/world/requests/intake.ts`). The console's side is in
    `docs/console-asks.md` item 6. Next: an inbox at Town Hall for requests no building matched yet.
+5c. **Needs you now** (asked for on 2026-12-17: "even a kid needs to be able to manage a huge portfolio"). Done: one big
+   button with a count, opening four numbered tiles (emergencies, jobs nobody has, waiting for a landlord, rent not paid)
+   and one group at a time, one sentence and one Open button per item. Console requests join and leave the list as their
+   steps arrive. `OpsSource.needs(orgId, managerId)`. At national scale the real sources must answer this from an index
+   (open work orders, open emergencies, balances), never by reading every building.
+   Next: act from the list itself (pick a vendor or the in-house tech, mark rent received), so "Pick who fixes it" is one tap.
 6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.
 7. **Company view:** every PM's town as an island.
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a

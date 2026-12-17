@@ -1,7 +1,7 @@
 "use server";
 
 import { getCurrentUser } from "./current-user";
-import type { BuildingDetail } from "./model";
+import type { BuildingDetail, NeedItem } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -13,6 +13,14 @@ export async function loadBuilding(propertyId: string): Promise<Loaded<BuildingD
   const user = await getCurrentUser();
   const source = await getSource();
   return source.property(user.orgId, propertyId);
+}
+
+/** What in this manager's town needs someone now. */
+export async function loadNeeds(managerId: string): Promise<Loaded<NeedItem[]>> {
+  if (typeof managerId !== "string" || managerId.length === 0 || managerId.length > 200) return { ok: false, missing: "Pick a property manager first." };
+  const user = await getCurrentUser();
+  const source = await getSource();
+  return source.needs(user.orgId, managerId);
 }
 
 type Problem = { ok: false; problem: string; field?: string };

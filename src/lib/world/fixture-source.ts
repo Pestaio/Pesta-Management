@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import type { ConsoleEvent } from "./requests/intake";
-import type { BuildingDetail, WorldManager, WorldTown } from "./model";
+import type { BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
 
 // Reads fixtures/demo/*.json, written by scripts/demo-to-json.ts from the 25K demo workbook.
 // The mapping from sheet rows to the town is written once the contract files are in contracts/pesta-ops/.
@@ -35,6 +35,12 @@ export class FixtureSource implements OpsSource {
   async property(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
     void orgId;
     void propertyId;
+    return { ok: false, missing: NOT_LOADED };
+  }
+
+  async needs(orgId: string, managerId: string): Promise<Loaded<NeedItem[]>> {
+    void orgId;
+    void managerId;
     return { ok: false, missing: NOT_LOADED };
   }
 

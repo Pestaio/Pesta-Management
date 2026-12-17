@@ -1,0 +1,27 @@
+// Dates and amounts in plain words, with the formatters kept. Making a new formatter for every date (toLocaleString)
+// is slow enough to matter when a whole town is read at once.
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+export function dateFormat(opts: Intl.DateTimeFormatOptions, locale = "en-US"): (t: number) => string {
+  const key = `${locale}|${JSON.stringify(opts)}`;
+  let f = formats.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, opts);
+    formats.set(key, f);
+  }
+  const ff = f;
+  return (t: number) => ff.format(t);
+}
+
+const dollars = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+/** Whole US dollars, like $2,350. */
+export const money = (n: number) => `$${dollars.format(Math.round(n))}`;
+
+/** Midnight in a time zone, for a moment in time. */
+export function startOfDayIn(zone: string): (t: number) => number {
+  const f = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: zone });
+  return (t: number) => {
+    const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, x.value]));
+    return t - ((Number(p.hour) % 24) * 3600 + Number(p.minute) * 60 + Number(p.second)) * 1000 - (t % 1000);
+  };
+}

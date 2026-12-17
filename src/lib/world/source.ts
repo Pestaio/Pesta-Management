@@ -1,5 +1,5 @@
 import "server-only";
-import type { BuildingDetail, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { ConsoleEvent } from "./requests/intake";
 
 // The one door to data. The UI never calls Google or any API directly.
@@ -48,6 +48,8 @@ export interface OpsSource {
   town(orgId: string, managerId: string): Promise<Loaded<WorldTown>>;
   /** One building's card details. */
   property(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>>;
+  /** What in this manager's town needs someone now, most urgent first within each kind. */
+  needs(orgId: string, managerId: string): Promise<Loaded<NeedItem[]>>;
 
   /** Writes. A source that cannot write yet says so (SheetSource until the console offers an ID endpoint). */
   readonly canWrite: boolean;

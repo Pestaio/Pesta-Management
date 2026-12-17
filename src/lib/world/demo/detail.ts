@@ -6,16 +6,16 @@
 // (Joy: front desk and maintenance, Sarah: leasing, Mike: emergencies and after hours), and every step after that is
 // logged: the work order, the vendor for the area, the visit, the resident being told, the close. The work order,
 // emergency and activity tables are views of the same requests, so they always agree.
-import type { BuildingDetail, DetailSection, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
+import type { BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
 import { demoTown, managerOf, personName, pick, seeded, type DemoProperty } from "./portfolio";
+import { dateFormat, money, startOfDayIn } from "../dates";
 import { areaVendor, buildingStaff, demoTeam, TRADE_WORD } from "./team";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const MIN = 60_000;
-const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const day = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const day = dateFormat({ month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 const STATE_WORD = { occupied: "Occupied", forRent: "For rent", movingIn: "Moving in", down: "Down", unknown: null } as const;
 
@@ -60,20 +60,26 @@ const MEDIA: Partial<Record<RequestChannel, string>> = { call: "Call recording",
 
 /** zone: the town's time zone, so times read as local time there. */
 export function demoDetail(p: DemoProperty, zone: string | null, now = Date.now()): BuildingDetail {
+  return build(p, zone, now).detail;
+}
+
+/** What at this building needs someone now: the same requests and rent the card shows, as short sentences. */
+export function demoNeeds(p: DemoProperty, zone: string | null, now = Date.now()): NeedItem[] {
+  return build(p, zone, now).needs;
+}
+
+function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[] } {
   const tz = zone ?? "UTC";
-  const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
-  const slot = (t: number) => new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
-  const recent = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz });
+  const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
+  const slot = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
+  const recent = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const managerId = managerOf(p.building.id);
   const manager = demoTown(managerId)?.town.manager.name ?? "The property manager";
-  if (p.added) return addedDetail(p, when(p.added.at), p.added.by);
+  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [] };
 
   const r = seeded(`detail:${p.building.id}`);
   // Midnight in the town, so made-up times fall in the town's day.
-  const startOfDay = (t: number) => {
-    const [h, m, sec] = new Date(t).toLocaleTimeString("en-GB", { hour12: false, timeZone: tz }).split(":").map(Number);
-    return t - ((h % 24) * 3600 + m * 60 + sec) * 1000 - (t % 1000);
-  };
+  const startOfDay = startOfDayIn(tz);
   const today = startOfDay(now);
   const city = p.building.place.city ?? "";
   const crew = buildingStaff(p);
@@ -201,7 +207,7 @@ export function demoDetail(p: DemoProperty, zone: string | null, now = Date.now(
   }
 
   // This month's rent: most paid in full, some partly, a few not yet. Past due first.
-  const month = new Date(today).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  const month = dateFormat({ month: "long", timeZone: tz })(today);
   const ledger = lived
     .map((u) => {
       const s = r();
@@ -283,7 +289,21 @@ export function demoDetail(p: DemoProperty, zone: string | null, now = Date.now(
     empty: "Nothing new in the last two weeks",
   };
 
-  return { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, rent, unitsSection, leases, activity] };
+  const id = p.building.id;
+  const waiting = (days: number) => (days === 0 ? "New today" : `Waiting ${days} ${days === 1 ? "day" : "days"}`);
+  const where = (home: string) => (p.units.length === 1 ? "" : ` in Unit ${home}`);
+  const needs: NeedItem[] = [
+    ...ems.map((e, i): NeedItem => ({ id: `${id}-e${i}`, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Mike is on it and help is on the way.`, since: when(e.at), weight: now - e.at })),
+    ...wos.filter((w) => w.status === "New").map((w, i): NeedItem => ({ id: `${id}-n${i}`, kind: "nobodyOnIt", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. Pick who fixes it.`, since: waiting(w.days), weight: w.days })),
+    ...wos.filter((w) => w.status === "Waiting on owner").map((w, i): NeedItem => ({ id: `${id}-o${i}`, kind: "landlordOk", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. ${p.landlord} has to say yes to the cost.`, since: waiting(w.days), weight: w.days })),
+  ];
+  const owing = ledger.filter((l) => l.balance > 0);
+  if (owing.length > 0) {
+    const total = owing.reduce((a, l) => a + l.balance, 0);
+    const n = owing.length;
+    needs.push({ id: `${id}-r`, kind: "rentOwed", buildingId: id, address: p.building.address, what: `${n === 1 ? (p.units.length === 1 ? "The home" : "1 home") : `${n} homes`} still ${n === 1 ? "owes" : "owe"} ${money(total)} for ${month}.`, since: recent(today), weight: total });
+  }
+  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, rent, unitsSection, leases, activity] }, needs };
 }
 
 /** A building someone added in the app: only what they entered. Residents, leases and rent come in later. */

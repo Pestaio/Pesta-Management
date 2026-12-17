@@ -536,3 +536,58 @@
 .wt-trade { color: var(--w-ink-soft); grid-row: span 2; }
 .wt-reach { font-size: 0.76rem; color: var(--w-ink-soft); }
 @media (max-width: 640px) { .wq-log li { grid-template-columns: 1fr; gap: 0; } .wt-vendors li { grid-template-columns: 1fr; } .wt-trade { grid-row: auto; } }
+
+/* Needs you now: the one big button, and the list it opens on the left */
+.wn-button { background: var(--w-navy); color: #fff; border-color: transparent; min-height: 44px; padding: 0 8px 0 16px; font-size: 0.92rem; }
+.wn-badge { min-width: 30px; height: 30px; padding: 0 9px; border-radius: 99px; display: grid; place-items: center; background: var(--w-gold); color: #111a2e; font-size: 0.85rem; font-weight: 600; }
+.wn-badge.is-alarm { box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.85); }
+.world[data-theme="dark"] .wn-button { background: var(--w-gold); color: #111a2e; }
+.world[data-theme="dark"] .wn-badge { background: #111a2e; color: #ffd584; }
+@media (prefers-color-scheme: dark) {
+  .world[data-theme="auto"] .wn-button { background: var(--w-gold); color: #111a2e; }
+  .world[data-theme="auto"] .wn-badge { background: #111a2e; color: #ffd584; }
+}
+.wn {
+  position: fixed; z-index: 21; top: 12px; left: 12px; bottom: 12px; width: min(440px, calc(100vw - 24px)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 18px 22px; background: var(--w-panel); color: var(--w-ink); border: 1px solid var(--w-hair); border-radius: 22px; box-shadow: var(--w-shadow), 0 24px 60px rgba(11, 42, 99, 0.18);
+  display: flex; flex-direction: column; gap: 14px;
+}
+.wn[hidden] { display: none; }
+.wn > * { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .wn { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 86dvh; border-radius: 22px 22px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wn:not([hidden]) { animation: wn-in 180ms ease-out; }
+  @keyframes wn-in { from { opacity: 0; transform: translateY(8px); } }
+}
+.wn-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.wn-head h2 { margin: 0; font-size: 1.35rem; }
+.wn-head h2:focus { outline: none; }
+.wn-for { margin: 2px 0 0; font-size: 0.85rem; color: var(--w-ink-soft); }
+.wn-clear { margin: 0; padding: 18px; border-radius: 16px; background: var(--w-panel-2); font-size: 1rem; }
+.wn-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wn-tile {
+  display: grid; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 16px; cursor: pointer;
+  border: 2px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); border-left-width: 6px;
+}
+.wn-tile:focus-visible, .wn-go:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wn-tile[aria-pressed="true"] { background: var(--w-panel-2); border-color: var(--w-navy); }
+.wn-tile:disabled { cursor: default; opacity: 0.55; }
+.wn-num { font-size: 1.7rem; font-weight: 600; line-height: 1.1; }
+.wn-label { font: 600 0.85rem var(--w-font-text), sans-serif; }
+.wn-tile.wn-emergency { border-left-color: var(--w-crit); }
+.wn-tile.wn-nobodyOnIt { border-left-color: var(--w-gold); }
+.wn-tile.wn-landlordOk { border-left-color: var(--w-navy); }
+.wn-tile.wn-rentOwed { border-left-color: var(--w-good); }
+.wn-tile.wn-noBuilding { border-left-color: var(--w-ink-soft); }
+.wn-hint { margin: 0 0 8px; font-size: 0.9rem; color: var(--w-ink-soft); }
+.wn-list ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.wn-item { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-radius: 14px; border: 1px solid var(--w-hair); }
+.wn-item.wn-emergency { border-left: 4px solid var(--w-crit); }
+.wn-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 0.86rem; }
+.wn-text b { font-size: 0.92rem; }
+.wn-since { font-size: 0.74rem; color: var(--w-ink-soft); }
+.wn-go { flex: none; min-height: 44px; min-width: 72px; padding: 0 16px; border-radius: 99px; border: 0; background: var(--w-navy); color: #fff; font: 600 0.9rem var(--w-font-text), sans-serif; cursor: pointer; }
+.world[data-theme="dark"] .wn-go { background: var(--w-gold); color: #111a2e; }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] .wn-go { background: var(--w-gold); color: #111a2e; } }

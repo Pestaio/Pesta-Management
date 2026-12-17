@@ -41,7 +41,7 @@ export function AddButtons({ managerId, landlords }: { managerId: string; landlo
   const [done, setDone] = useState<string | null>(null);
   return (
     <div className="wa-buttons">
-      <button type="button" className="wt-btn wa-primary" onClick={() => setOpen("building")}>
+      <button type="button" className="wt-btn" onClick={() => setOpen("building")}>
         <span aria-hidden>+</span> Add a building
       </button>
       <button type="button" className="wt-btn" onClick={() => setOpen("landlord")}>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { addCounts, countWindows, EMPTY_COUNTS, type WorldTown } from "@/lib/world/model";
 import { AddButtons } from "./add/AddButtons";
+import { NeedsNow } from "./needs/NeedsNow";
 import { PmSwitcher } from "./PmSwitcher";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
 import { fmt } from "./board/words";
@@ -42,6 +43,7 @@ export function TownHeader({ town, view, links, theme, canAdd = false }: { town:
         <div className="wt-row wt-row-2">
           <div className="wt-left">
             <PmSwitcher options={links.managers} current={town.manager.id} />
+            <NeedsNow managerId={town.manager.id} managerName={town.manager.name} boardHref={view === "map" ? links.board : undefined} />
             {canAdd && <AddButtons managerId={town.manager.id} landlords={[...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name }))} />}
           </div>
           <dl className="wt-stats">

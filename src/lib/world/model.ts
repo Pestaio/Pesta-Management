@@ -187,3 +187,24 @@ export interface BuildingDetail {
   team?: TeamView;
   sections: DetailSection[];
 }
+
+/**
+ * Needs you now: the few things in a town a person has to act on, so a whole portfolio fits on one short list.
+ * Each item is one plain sentence and one place to go.
+ */
+export type NeedKind = "emergency" | "nobodyOnIt" | "landlordOk" | "rentOwed" | "noBuilding";
+export const NEED_ORDER: NeedKind[] = ["emergency", "nobodyOnIt", "landlordOk", "rentOwed", "noBuilding"];
+
+export interface NeedItem {
+  id: string;
+  kind: NeedKind;
+  /** The building to open. null when the request could not be matched to one. */
+  buildingId: string | null;
+  address: string | null;
+  /** One short sentence: what is wrong and what to do. */
+  what: string;
+  /** When it started, in the town's own time. */
+  since: string;
+  /** Bigger comes first within its group: days waiting, amount owed. */
+  weight: number;
+}
