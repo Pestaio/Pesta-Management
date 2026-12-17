@@ -14,8 +14,10 @@
    `FixtureSource` reads the template and demo JSON and writes to an in-memory store with a counter for IDs.
    `getCurrentUser()` is a stub. Every call takes `orgId`. Mapping tests (Vitest): a PM's town holds exactly their
    properties, districts match owners, window states match unit statuses, balances match the ledger.
-3. **One PM's town** in the picked direction: districts, buildings, windows, PM switcher, list view. Screenshots at
-   phone and desktop, light and dark.
+3. **One PM's town** in Board Town (picked 2026-12-17): districts, buildings, windows, PM switcher, list view.
+   Engine done and tested on generated test shapes at full size (760 buildings, 20 landlords) at
+   `/world/dev/layout-test` (dev only). Waiting: the row to town mapping in `src/lib/world/map/`, which needs the contract.
+   Look: simple, professional, modern (asked for on 2026-12-17). Calm tints, white walls, no outlines, soft shadows.
 4. **Building card.**
 5. **Add a building, add a landlord.**
 6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.
@@ -23,7 +25,13 @@
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
    leading apostrophe. Anything that needs a new ID shows "Coming soon" until the console offers an ID endpoint.
 
-## Rendering (applies to every direction)
+## Checks
+- `npm test`: layout, palette and (later) mapping tests.
+- Frame budget: `WORLD_DEV_PAGES=1 npm run build`, `WORLD_DEV_PAGES=1 npx next start -p 3200`,
+  then `node tests/perf/board-frames.mjs http://localhost:3200`. Pans a phone sized board at 4x CPU slowdown and
+  fails when the 95th percentile frame is over about 20 ms.
+
+## Rendering
 - SVG drawn by React for the board, one client component. Canvas only if the 25K render test misses the frame budget.
 - Level of detail: zoomed out, a district is one block with totals; mid zoom, buildings; close, windows.
 - Only what is on screen is drawn (culling by a simple grid index of building bounds).

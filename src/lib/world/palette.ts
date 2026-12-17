@@ -16,15 +16,15 @@ export function districtColors(slot: number, dark: boolean): DistrictColors {
   const alt = i >= HUES.length;
   if (dark) {
     return {
-      fill: `oklch(${alt ? 0.33 : 0.3} 0.045 ${h})`,
-      edge: `oklch(0.72 0.11 ${h})`,
-      roof: `oklch(${alt ? 0.62 : 0.56} 0.12 ${h})`,
+      fill: `oklch(${alt ? 0.31 : 0.29} 0.03 ${h})`,
+      edge: `oklch(0.74 0.09 ${h})`,
+      roof: `oklch(${alt ? 0.6 : 0.55} 0.07 ${h})`,
     };
   }
   return {
-    fill: `oklch(${alt ? 0.9 : 0.93} 0.04 ${h})`,
-    edge: `oklch(0.5 0.11 ${h})`,
-    roof: `oklch(${alt ? 0.55 : 0.6} 0.12 ${h})`,
+    fill: `oklch(${alt ? 0.93 : 0.95} 0.022 ${h})`,
+    edge: `oklch(0.52 0.09 ${h})`,
+    roof: `oklch(${alt ? 0.64 : 0.7} 0.075 ${h})`,
   };
 }
 

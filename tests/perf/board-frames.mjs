@@ -20,8 +20,13 @@ let failed = false;
 for (const run of RUNS) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const cdp = await page.context().newCDPSession(page);
+  const failedScripts = [];
+  page.on("response", (r) => r.url().endsWith(".js") && r.status() >= 400 && failedScripts.push(r.url()));
   await page.goto(base + path, { waitUntil: "networkidle" });
+  if (failedScripts.length) throw new Error(`Scripts failed to load, the board is not running: ${failedScripts.join(", ")}`);
   const stage = page.locator(".wb-stage");
+  const camera = () => page.evaluate(() => document.querySelector(".wb-svg > g")?.getAttribute("transform") ?? "");
+  const before = await camera();
   await stage.focus();
   for (let i = 0; i < run.presses; i++) await page.keyboard.press("+");
   await page.waitForTimeout(500);
@@ -43,6 +48,8 @@ for (const run of RUNS) {
     await page.waitForTimeout(16);
   }
   await page.mouse.up();
+  // A pass only counts if the board really moved.
+  if ((await camera()) === before) throw new Error("The camera did not move: the board is not interactive, so frame times mean nothing.");
   const frames = await page.evaluate(() => window.__frames);
   const gaps = frames.slice(1).map((t, i) => t - frames[i]).sort((a, b) => a - b);
   const p = (q) => gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))];

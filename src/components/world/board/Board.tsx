@@ -17,6 +17,7 @@ export interface BoardTown {
 }
 
 type View = { x: number; y: number; k: number };
+type Item = { t: "b"; i: number; depth: number; box: Box } | { t: "t"; x: number; y: number; depth: number; box: Box };
 const MIN_K = 0.08;
 const MAX_K = 5;
 const FAR = 0.5;
@@ -35,7 +36,19 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("
 export function Board({ town, label }: { town: BoardTown; label: string }) {
   const layout = useMemo(() => layoutTown(town), [town]);
   const byId = useMemo(() => new Map(town.buildings.map((b) => [b.id, b])), [town]);
-  const index = useMemo(() => new SpatialIndex(layout.buildings.map((b) => b.box)), [layout]);
+  // Buildings and trees share one back to front paint list, so a tree never draws over a building in front of it.
+  const items = useMemo(() => {
+    const list: Item[] = layout.buildings.map((b, i) => ({ t: "b", i, depth: b.x + b.y + b.foot, box: b.box }));
+    layout.districts.forEach((d) =>
+      d.trees.forEach(([x, y]) => {
+        const [sx, sy] = iso(x, y);
+        list.push({ t: "t", x, y, depth: x + y, box: { x0: sx - 10, y0: sy - 26, x1: sx + 10, y1: sy + 4 } });
+      }),
+    );
+    list.sort((a, b) => a.depth - b.depth);
+    return list;
+  }, [layout]);
+  const index = useMemo(() => new SpatialIndex(items.map((it) => it.box)), [items]);
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const camRef = useRef<SVGGElement>(null);
@@ -239,8 +252,8 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
     const my = size.h * 0.5;
     const v: Box = { x0: (-view.x - mx) / view.k, y0: (-view.y - my) / view.k, x1: (size.w - view.x + mx) / view.k, y1: (size.h - view.y + my) / view.k };
     const set = index.query(v);
-    return layout.paintOrder.filter((i) => set.has(i));
-  }, [view, size, lod, index, layout]);
+    return items.filter((_, i) => set.has(i));
+  }, [view, size, lod, index, items]);
 
   const sel = selected != null ? layout.buildings[selected] : null;
   const selData = sel ? byId.get(sel.id) : null;
@@ -273,13 +286,17 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
             <TownHall hall={layout.hall} lod={lod} s={s} />
             {layout.districts.map((d, di) => (
               <g key={d.id} className={`wd${d.color}`}>
-                <polygon points={poly(iso(d.x, d.y), iso(d.x + d.w, d.y), iso(d.x + d.w, d.y + d.d), iso(d.x, d.y + d.d))} fill="var(--df)" stroke="var(--de)" strokeWidth={1.2} strokeDasharray={lod === "far" ? undefined : "4 3"} />
+                <Parcel x={d.x} y={d.y} w={d.w} d={d.d} />
                 {lod === "far" && <DistrictSlab d={d} di={di} s={s} />}
               </g>
             ))}
-            {visible.map((i) => (
-              <Building key={layout.buildings[i].id} i={i} b={layout.buildings[i]} data={byId.get(layout.buildings[i].id)!} near={lod === "near"} selected={i === selected} s={s} color={layout.districts[layout.buildings[i].district].color} />
-            ))}
+            {visible.map((it) =>
+              it.t === "t" ? (
+                <Tree key={`t${it.x},${it.y}`} x={it.x} y={it.y} />
+              ) : (
+                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={it.i === selected} s={s} color={layout.districts[layout.buildings[it.i].district].color} />
+              ),
+            )}
             {lod !== "far" &&
               layout.districts.map((d, di) => (
                 <DistrictSign key={d.id} d={d} di={di} s={s} />
@@ -327,8 +344,8 @@ function TownHall({ hall, lod, s }: { hall: { x: number; y: number; w: number; d
   return (
     <g>
       <polygon points={poly(iso(hall.x, hall.y), iso(hall.x + hall.w, hall.y), iso(hall.x + hall.w, hall.y + hall.d), iso(hall.x, hall.y + hall.d))} fill="var(--wb-plaza)" />
-      <polygon points={f.left} fill="var(--wb-wall-l)" stroke="var(--wb-line)" strokeWidth={0.6} />
-      <polygon points={f.right} fill="var(--wb-wall-r)" stroke="var(--wb-line)" strokeWidth={0.6} />
+      <polygon points={f.left} className="wb-wall-l" />
+      <polygon points={f.right} className="wb-wall-r" />
       <polygon points={f.roofL} fill="var(--w-gold)" />
       <polygon points={f.roofR} fill="var(--wb-gold-shade)" />
       {lod !== "far" && (
@@ -348,12 +365,16 @@ function DistrictSlab({ d, di, s }: { d: { x: number; y: number; w: number; d: n
   // The card keeps a steady size on screen, but never outgrows its own parcel, across or down.
   const across = (d.w + d.d) * TILE;
   const cardW = 196;
+  const label = trim(d.name, 20);
+  // A name only card is as wide as its name, so small parcels still get one.
+  const nameW = label.length * 8.4 + 28;
   // Iso neighbours sit diagonally, so a card gets about half its parcel before it meets the next one.
   const full = Math.min(s, (across * 0.58) / cardW, (across * 0.26) / 48);
-  const nameOnly = Math.min(s, (across * 0.58) / cardW, (across * 0.26) / 28);
-  const mode = full / s >= 0.72 ? "full" : nameOnly / s >= 0.5 ? "name" : "none";
+  const nameOnly = Math.min(s, (across * 0.62) / nameW, (across * 0.28) / 28);
+  const mode = full / s >= 0.72 ? "full" : nameOnly / s >= 0.42 ? "name" : "none";
   const scale = mode === "full" ? full : nameOnly;
   const small = mode !== "full";
+  const w = small ? nameW : cardW;
   return (
     <g data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}, ${fmt(d.counts.occupied)} occupied. Zoom in`} className="wb-hit">
       <polygon points={f.left} className="wb-roof" />
@@ -361,8 +382,9 @@ function DistrictSlab({ d, di, s }: { d: { x: number; y: number; w: number; d: n
       <polygon points={f.top} className="wb-slab-top" />
       <title>{`${d.name}: ${d.buildings.length} buildings, ${d.counts.total} homes`}</title>
       {mode !== "none" && <g transform={`translate(${cx} ${cy}) scale(${scale})`}>
-        <rect x={-cardW / 2} y={small ? -14 : -24} width={cardW} height={small ? 28 : 48} rx={12} fill="var(--w-panel)" stroke="var(--de)" strokeWidth={2} />
-        <text y={small ? 5 : -5} textAnchor="middle" className="wb-t wb-t-name">{trim(d.name, 20)}</text>
+        <rect x={-w / 2} y={small ? -12 : -22} width={w} height={small ? 28 : 48} rx={14} className="wb-sign-shadow" />
+        <rect x={-w / 2} y={small ? -14 : -24} width={w} height={small ? 28 : 48} rx={14} fill="var(--w-panel)" stroke="var(--de)" strokeWidth={1.5} />
+        <text y={small ? 5 : -5} textAnchor="middle" className="wb-t wb-t-name">{label}</text>
         {!small && (
           <text y={14} textAnchor="middle" className="wb-t wb-t-sub">
             <tspan className="wb-t-num">{fmt(d.buildings.length)}</tspan> {d.buildings.length === 1 ? "building" : "buildings"} · <tspan className="wb-t-num">{fmt(d.counts.total)}</tspan> homes
@@ -374,15 +396,38 @@ function DistrictSlab({ d, di, s }: { d: { x: number; y: number; w: number; d: n
 }
 
 function DistrictSign({ d, di, s }: { d: { x: number; y: number; name: string; color: number; counts: WindowCounts }; di: number; s: number }) {
-  const [x, y] = iso(d.x + 0.2, d.y + 0.2);
+  const [x, y] = iso(d.x + 0.35, d.y + 0.35);
   const name = trim(d.name, 26);
-  const w = name.length * 7 + 22;
+  const w = name.length * 6.6 + 30;
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}. Zoom to this landlord`} className={`wb-hit wd${d.color}`}>
-      <path d="M0 0 v-26" stroke="var(--wb-pole)" strokeWidth={2} strokeLinecap="round" />
-      <rect x={0} y={-40} width={w} height={20} rx={6} fill="var(--w-panel)" stroke="var(--de)" strokeWidth={1.6} />
-      <rect x={0} y={-40} width={5} height={20} rx={2.5} fill="var(--de)" />
-      <text x={11} y={-26} className="wb-t wb-t-sign">{name}</text>
+    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}. Zoom to this landlord`} className={`wb-hit wb-sign wd${d.color}`}>
+      <rect x={-w / 2} y={-13} width={w} height={24} rx={12} className="wb-sign-shadow" />
+      <rect x={-w / 2} y={-15} width={w} height={24} rx={12} className="wb-sign-bg" />
+      <circle cx={-w / 2 + 13} cy={-3} r={4} fill="var(--de)" />
+      <text x={-w / 2 + 23} y={1.2} className="wb-t wb-t-sign">{name}</text>
+    </g>
+  );
+}
+
+function Parcel({ x, y, w, d }: { x: number; y: number; w: number; d: number }) {
+  const f = boxFaces(x, y, w, d, 3, false);
+  return (
+    <>
+      <polygon points={f.left} className="wb-tile-l" />
+      <polygon points={f.right} className="wb-tile-r" />
+      <polygon points={f.top} fill="var(--df)" />
+    </>
+  );
+}
+
+function Tree({ x, y }: { x: number; y: number }) {
+  const [sx, sy] = iso(x, y, 3);
+  return (
+    <g transform={`translate(${sx} ${sy})`} aria-hidden>
+      <ellipse cx={4} cy={1} rx={8} ry={3.5} className="wb-shadow" />
+      <rect x={-1} y={-8} width={2} height={8} rx={1} className="wb-trunk" />
+      <circle cy={-13} r={7.5} className="wb-leaf" />
+      <circle cx={-2.2} cy={-15.5} r={3.6} className="wb-leaf-hi" />
     </g>
   );
 }
@@ -391,10 +436,14 @@ const Building = memo(function Building({ i, b, data, near, selected, s, color }
   const f = useMemo(() => boxFaces(b.x, b.y, b.foot, b.foot, b.height, b.size === "house"), [b]);
   const w = useMemo(() => (near ? windowPaths(b, data.windows) : null), [near, b, data.windows]);
   const [tx, ty] = iso(b.x + b.foot / 2, b.y + b.foot / 2, b.height + (b.size === "house" ? 18 : 8));
+  // Soft light from the back left: the shadow falls to the front right and grows with height.
+  const e = Math.min(1.1, 0.18 + b.height / 160);
+  const shadow = poly(iso(b.x + b.foot, b.y), iso(b.x + b.foot + e, b.y + e * 0.35), iso(b.x + b.foot + e, b.y + b.foot + e * 0.35), iso(b.x, b.y + b.foot));
   return (
     <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homes(b.counts.total)}, ${fmt(b.counts.occupied)} occupied`} className={`wb-hit wb-bldg wd${color}`}>
-      <polygon points={f.left} fill="var(--wb-wall-l)" stroke="var(--wb-line)" strokeWidth={0.6} />
-      <polygon points={f.right} fill="var(--wb-wall-r)" stroke="var(--wb-line)" strokeWidth={0.6} />
+      <polygon points={shadow} className="wb-shadow" />
+      <polygon points={f.left} className="wb-wall-l" />
+      <polygon points={f.right} className="wb-wall-r" />
       {w && (
         <>
           {w.occupied && <path d={w.occupied} fill="var(--wb-lit)" />}
@@ -412,7 +461,7 @@ const Building = memo(function Building({ i, b, data, near, selected, s, color }
           <polygon points={f.roofR} className="wb-roof-shade" />
         </>
       ) : (
-        <polygon points={f.top} fill="var(--dr)" stroke="var(--wb-line)" strokeWidth={0.6} />
+        <polygon points={f.top} className="wb-roof" />
       )}
       {selected && <polygon points={poly(iso(b.x, b.y), iso(b.x + b.foot, b.y), iso(b.x + b.foot, b.y + b.foot), iso(b.x, b.y + b.foot))} fill="none" stroke="var(--w-gold)" strokeWidth={3 * s} />}
       {near && b.overflow > 0 && (

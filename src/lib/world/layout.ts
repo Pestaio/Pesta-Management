@@ -11,9 +11,9 @@ export const LOT = 2;
 export const FLOOR = 11;
 
 const SHAPE: Record<BuildingSize, { foot: number; cols: number; maxFloors: number }> = {
-  house: { foot: 1.15, cols: 1, maxFloors: 2 },
-  block: { foot: 1.5, cols: 3, maxFloors: 12 },
-  tower: { foot: 1.7, cols: 4, maxFloors: 40 },
+  house: { foot: 1.0, cols: 1, maxFloors: 2 },
+  block: { foot: 1.3, cols: 3, maxFloors: 12 },
+  tower: { foot: 1.45, cols: 4, maxFloors: 40 },
 };
 
 export interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -49,6 +49,8 @@ export interface LaidDistrict {
   d: number;
   counts: WindowCounts;
   buildings: number[];
+  /** Tree spots on lots no building uses, in tiles. Decoration only. */
+  trees: [number, number][];
   box: Box;
 }
 
@@ -99,7 +101,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
     const n = Math.max(1, ids.length);
     const cols = Math.ceil(Math.sqrt(n));
     const rows = Math.ceil(n / cols);
-    return { d, ids, cols, w: cols * LOT + 1, dd: rows * LOT + 1 };
+    return { d, ids, cols, rows, w: cols * LOT + 1, dd: rows * LOT + 1 };
   });
 
   // Shelf packing with one tile of road between parcels. Town Hall takes the first spot.
@@ -151,10 +153,18 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
         box: footBox(lx, ly, s.foot, s.foot, s.height + (s.size === "house" ? 12 : 4)),
       });
     });
+    const trees: [number, number][] = [];
+    for (let i = p.ids.length; i < p.cols * p.rows; i++) {
+      const tx = p.x + 0.5 + (i % p.cols) * LOT;
+      const ty = p.y + 0.5 + Math.floor(i / p.cols) * LOT;
+      // Same depth, side by side on screen.
+      trees.push([tx + 0.45, ty + 1.35], [tx + 1.35, ty + 0.45]);
+    }
     return {
       id: p.d.id,
       name: p.d.name,
       color: di % DISTRICT_SLOTS,
+      trees,
       x: p.x,
       y: p.y,
       w: p.w,

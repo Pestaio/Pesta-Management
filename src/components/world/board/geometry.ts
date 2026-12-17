@@ -44,10 +44,10 @@ export function windowPaths(b: LaidBuilding, windows: string): WindowPaths {
     const p = i % per;
     const onLeft = p < b.cols;
     const c = onLeft ? p : p - b.cols;
-    const u0 = (onLeft ? b.x : b.y) + c * cell + cell * 0.22;
-    const u1 = u0 + cell * 0.56;
+    const u0 = (onLeft ? b.x : b.y) + c * cell + cell * 0.26;
+    const u1 = u0 + cell * 0.48;
     const z0 = 4 + floor * FLOOR;
-    const z1 = z0 + 6.5;
+    const z1 = z0 + 6;
     const at = (u: number, z: number): Pt => (onLeft ? iso(u, Y, z) : iso(X, u, z));
     const state = CODE_WINDOW[windows[i]] ?? "unknown";
     push(state, sub(at(u0, z0), at(u1, z0), at(u1, z1), at(u0, z1)));

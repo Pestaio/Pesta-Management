@@ -78,25 +78,31 @@
 
 /* Board Town */
 .world {
-  --wb-wall-l: #f4f0e7; --wb-wall-r: #dcd5c6; --wb-line: rgba(17, 26, 46, 0.22);
-  --wb-lit: #fdc24a; --wb-dark: #2d3f66; --wb-forrent: #ffffff; --wb-board: #9b7b55; --wb-board-x: #5e4429; --wb-unknown: #8a94a8;
-  --wb-side-l: #c9d2e3; --wb-side-r: #b7c2d8; --wb-plaza: #f3e6c4; --wb-gold-shade: #d48f00; --wb-pole: #6b5a44;
+  --wb-wall-l: #ffffff; --wb-wall-r: #e4e9f2; --wb-line: rgba(17, 26, 46, 0.12);
+  --wb-lit: #f6c453; --wb-dark: #3a4a6e; --wb-forrent: #ffffff; --wb-board: #b39a7c; --wb-board-x: #6e5538; --wb-unknown: #9aa3b5;
+  --wb-side-l: #dfe5ef; --wb-side-r: #cfd7e5; --wb-plaza: #f7ecd2; --wb-gold-shade: #d99a12; --wb-pole: #6b5a44;
+  --wb-shadow: rgba(19, 40, 90, 0.1); --wb-leaf: #9cc59a; --wb-leaf-hi: #b9d9b3; --wb-trunk: #b49a7a;
+  --wb-stage: radial-gradient(120% 90% at 50% 20%, #f8fafd 0%, #eaf0f7 100%);
 }
 .world[data-theme="dark"] {
-  --wb-wall-l: #33456e; --wb-wall-r: #26365a; --wb-line: rgba(0, 0, 0, 0.35);
-  --wb-lit: #ffd36b; --wb-dark: #0a1328; --wb-forrent: #9dbefa; --wb-board: #7a5f40; --wb-board-x: #d9b98f; --wb-unknown: #8a9ab8;
-  --wb-side-l: #0e1d3d; --wb-side-r: #0a1630; --wb-plaza: #3a3214; --wb-gold-shade: #c98a00; --wb-pole: #c9b69a;
+  --wb-wall-l: #3a4c74; --wb-wall-r: #2a3a5f; --wb-line: rgba(0, 0, 0, 0.3);
+  --wb-lit: #ffd36b; --wb-dark: #101a33; --wb-forrent: #9dbefa; --wb-board: #7a6248; --wb-board-x: #d9b98f; --wb-unknown: #7f8fb0;
+  --wb-side-l: #13244a; --wb-side-r: #0e1b3a; --wb-plaza: #3a3317; --wb-gold-shade: #c98a00; --wb-pole: #c9b69a;
+  --wb-shadow: rgba(0, 0, 0, 0.28); --wb-leaf: #4f8a62; --wb-leaf-hi: #67a27a; --wb-trunk: #6d5a44;
+  --wb-stage: radial-gradient(120% 90% at 50% 20%, #13234a 0%, #0a1530 100%);
 }
 @media (prefers-color-scheme: dark) {
   .world[data-theme="auto"] {
-    --wb-wall-l: #33456e; --wb-wall-r: #26365a; --wb-line: rgba(0, 0, 0, 0.35);
-    --wb-lit: #ffd36b; --wb-dark: #0a1328; --wb-forrent: #9dbefa; --wb-board: #7a5f40; --wb-board-x: #d9b98f; --wb-unknown: #8a9ab8;
-    --wb-side-l: #0e1d3d; --wb-side-r: #0a1630; --wb-plaza: #3a3214; --wb-gold-shade: #c98a00; --wb-pole: #c9b69a;
+    --wb-wall-l: #3a4c74; --wb-wall-r: #2a3a5f; --wb-line: rgba(0, 0, 0, 0.3);
+    --wb-lit: #ffd36b; --wb-dark: #101a33; --wb-forrent: #9dbefa; --wb-board: #7a6248; --wb-board-x: #d9b98f; --wb-unknown: #7f8fb0;
+    --wb-side-l: #13244a; --wb-side-r: #0e1b3a; --wb-plaza: #3a3317; --wb-gold-shade: #c98a00; --wb-pole: #c9b69a;
+    --wb-shadow: rgba(0, 0, 0, 0.28); --wb-leaf: #4f8a62; --wb-leaf-hi: #67a27a; --wb-trunk: #6d5a44;
+    --wb-stage: radial-gradient(120% 90% at 50% 20%, #13234a 0%, #0a1530 100%);
   }
 }
 
 .wb { position: relative; flex: 1; min-height: 0; display: flex; }
-.wb-stage { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: grab; outline: none; background: var(--w-grass); }
+.wb-stage { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: grab; outline: none; background: var(--wb-stage); }
 .wb-stage:active { cursor: grabbing; }
 .wb-stage:focus-visible { box-shadow: inset 0 0 0 3px var(--w-gold); }
 .wb-svg { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
@@ -109,7 +115,7 @@
 .wb-t-name { font-size: 15px; font-weight: 700; }
 .wb-t-sub { font-family: var(--w-font-text), sans-serif; font-size: 12px; fill: var(--w-ink-soft); }
 .wb-t-num { font-family: var(--w-font-num), monospace; }
-.wb-t-sign { font-size: 12px; font-weight: 700; }
+.wb-t-sign { font-size: 11.5px; font-weight: 600; }
 .wb-t-hall { font-size: 12px; font-weight: 700; fill: var(--w-navy); }
 .wb-t-tag { font-family: var(--w-font-text), sans-serif; font-size: 10px; fill: var(--w-ink-soft); }
 
@@ -199,3 +205,16 @@
 .wb-roof { fill: var(--dr); }
 .wb-roof-shade { fill: color-mix(in oklch, var(--dr) 78%, #000); }
 .wb-slab-top { fill: color-mix(in oklch, var(--dr) 40%, var(--df)); }
+.wb-wall-l { fill: var(--wb-wall-l); }
+.wb-wall-r { fill: var(--wb-wall-r); }
+.wb-shadow { fill: var(--wb-shadow); }
+.wb-tile-l { fill: color-mix(in oklch, var(--df) 82%, #6b7a99); }
+.wb-tile-r { fill: color-mix(in oklch, var(--df) 70%, #6b7a99); }
+.world[data-theme="dark"] .wb-tile-l { fill: color-mix(in oklch, var(--df) 70%, #000); }
+.world[data-theme="dark"] .wb-tile-r { fill: color-mix(in oklch, var(--df) 55%, #000); }
+.wb-leaf { fill: var(--wb-leaf); }
+.wb-leaf-hi { fill: var(--wb-leaf-hi); }
+.wb-trunk { fill: var(--wb-trunk); }
+.wb-sign-bg { fill: var(--w-panel); stroke: var(--w-hair); stroke-width: 1; }
+.wb-sign-shadow { fill: rgba(19, 40, 90, 0.12); }
+.wb-sign:focus-visible .wb-sign-bg { stroke: var(--w-gold); stroke-width: 3; }
