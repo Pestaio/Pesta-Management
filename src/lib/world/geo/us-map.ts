@@ -39,6 +39,8 @@ export interface MapPoint {
   id: string;
   x: number;
   y: number;
+  lat: number;
+  lng: number;
   homes: number;
   occupied: number;
   forRent: number;
@@ -132,6 +134,8 @@ export function portfolioMap(towns: WorldTown[]): PortfolioMap {
         id: b.id,
         x: Math.round(xy[0] * 10) / 10,
         y: Math.round(xy[1] * 10) / 10,
+        lat: g.lat,
+        lng: g.lng,
         homes: c.total,
         occupied: c.occupied,
         forRent: c.forRent,
@@ -181,9 +185,11 @@ export interface PackedPoints {
   /** "1" where the dot sits at the ZIP code's center, "0" where the data has the exact position. */
   zip: string;
   tables: { where: string[]; kind: string[]; landlord: string[]; manager: string[] };
+  /** Latitude and longitude, to 5 decimals (about a meter), only when the street map is on. */
+  geo?: { lat: number[]; lng: number[] };
 }
 
-export function packPoints(points: MapPoint[]): PackedPoints {
+export function packPoints(points: MapPoint[], opts: { geo?: boolean } = {}): PackedPoints {
   const tables = { where: [] as string[], kind: [] as string[], landlord: [] as string[], manager: [] as string[] };
   const idx = (t: keyof typeof tables, v: string | null) => {
     if (v == null) return -1;
@@ -193,7 +199,13 @@ export function packPoints(points: MapPoint[]): PackedPoints {
     return i;
   };
   const out: PackedPoints = { x: [], y: [], homes: [], occupied: [], forRent: [], address: [], where: [], kind: [], landlord: [], manager: [], zip: "", tables };
+  const geo = opts.geo ? { lat: [] as number[], lng: [] as number[] } : undefined;
+  const r5 = (n: number) => Math.round(n * 1e5) / 1e5;
   for (const p of points) {
+    if (geo) {
+      geo.lat.push(r5(p.lat));
+      geo.lng.push(r5(p.lng));
+    }
     out.x.push(p.x);
     out.y.push(p.y);
     out.homes.push(p.homes);
@@ -206,5 +218,6 @@ export function packPoints(points: MapPoint[]): PackedPoints {
     out.manager.push(idx("manager", p.manager || null));
     out.zip += p.precision === "zip" ? "1" : "0";
   }
+  if (geo) out.geo = geo;
   return out;
 }
