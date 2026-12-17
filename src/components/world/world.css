@@ -151,7 +151,7 @@
 
 /* Building card: a drawer on the right, a sheet from the bottom on a phone */
 .wk {
-  position: fixed; z-index: 20; top: 12px; right: 12px; bottom: 12px; width: min(440px, calc(100vw - 24px)); overflow-y: auto; overscroll-behavior: contain;
+  position: fixed; z-index: 20; top: 12px; right: 12px; bottom: 12px; width: min(520px, calc(100vw - 24px)); overflow-y: auto; overscroll-behavior: contain;
   padding: 18px 18px 22px; background: var(--w-panel); color: var(--w-ink); border: 1px solid var(--w-hair); border-radius: 22px; box-shadow: var(--w-shadow), 0 24px 60px rgba(11, 42, 99, 0.18);
   display: flex; flex-direction: column; gap: 16px;
 }
@@ -162,11 +162,11 @@
   .wk { animation: wk-in 180ms ease-out; }
   @keyframes wk-in { from { opacity: 0; transform: translateY(8px); } }
 }
+.wk > * { flex-shrink: 0; }
 .wk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .wk-kicker { margin: 0; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--w-gold-ink); }
 .wk-title { margin: 2px 0 0; font-size: 1.3rem; font-weight: 700; line-height: 1.25; }
 .wk-title:focus { outline: none; }
-.wk-title:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 3px; border-radius: 4px; }
 .wk-where { margin: 4px 0 0; font-size: 0.85rem; color: var(--w-ink-soft); }
 .wk-x {
   flex: none; width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink);
@@ -202,7 +202,7 @@
 .wk-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .wk-table th { text-align: left; font-weight: 600; color: var(--w-ink-soft); font-size: 0.72rem; padding: 6px 8px; border-bottom: 1px solid var(--w-hair); white-space: nowrap; }
 .wk-table td { padding: 7px 8px; border-bottom: 1px solid var(--w-hair); }
-.wk-table .is-num { text-align: right; }
+.wk-table .is-num { text-align: right; white-space: nowrap; }
 .wk-miss { color: var(--w-ink-soft); font-style: italic; }
 .wl-open { all: unset; cursor: pointer; font-weight: 600; color: inherit; text-decoration: underline; text-decoration-color: var(--w-gold); text-underline-offset: 3px; border-radius: 4px; }
 .wl-open:hover { color: var(--w-navy); }
