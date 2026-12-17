@@ -96,6 +96,12 @@ Pesta World never changes the console. These are the things it needs from it.
      marked paid, the outbox (item 7) has an entry with `"kind":"bill_paid"`: `bill_key`, `request_id`, `property`,
      `problem`, `vendor`, `amount`, `invoice`, `marked_by`, `marked_at`. Asked: the agents tell the vendor it is paid.
      Picks now carry `"kind":"assign"`; read `kind` first.
+   - **The landlord's answer** (from the landlord portal, `docs/portals.md`). When a landlord taps "Yes, go ahead" or
+     "Call me first" on a repair cost or a bill over their limit, the outbox has an entry with
+     `"kind":"owner_answer"`: `ask_key`, `about` (`repair` or `bill`), `answer` (`yes` or `call_me`), `owner`
+     `{ id, name }`, `request_id`, `property`, `problem`, `amount`, `vendor`, `answered_at`. Asked: on `yes` to a
+     repair, the agents tell the vendor to go ahead; on `call_me`, the agents or the PM call the landlord. The answer
+     is already logged on the job in World.
    - The agents tell the resident and the landlord (Activity kinds "Work order update" and "Owner update" already
      exist in the Operations template). World never sends these itself.
    - The Operations template has no tab for bills. Asked for in the contract: a **Vendor Bills** tab with Bill ID,

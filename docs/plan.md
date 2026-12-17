@@ -81,6 +81,8 @@
 7b. **Portals** (asked for on 2026-12-17): Pesta HQ, property manager, landlord, vendor and resident, each made for its
    own user and scoped on the server to that person's records. Design and build order in `docs/portals.md`; the
    console's side in `docs/console-asks.md` item 9.
+   - Built: the **landlord portal** (`/world/landlord`, demo "View as" until sign-ins): Needs your OK (yes or call me
+     first on repair costs and bills over the limit), this month's money, buildings, repairs with logs, vendor bills.
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
    leading apostrophe. Anything that needs a new ID shows "Coming soon" until the console offers an ID endpoint.
 

@@ -48,6 +48,17 @@ For the landlord to see their money and say yes or no, without calling the PM.
 - Never sees: residents' private details beyond names and units, other landlords, PM staff notes, vendor rates for
   other landlords.
 
+**Built (2026-12-17), on demo data:** `/world/landlord`. On demo data it first lists the 100 demo landlords by town
+("View as", labelled demo); `?as=` picks one. A real landlord will land straight on their own portal once the console
+gives sign-ins (item 9): `src/lib/world/viewer.ts` takes the landlord from the signed-in user first and refuses
+everyone else.
+- Needs your OK: repair costs and vendor bills over the landlord's limit, biggest first, six at a time. "Yes, go
+  ahead" writes the yes on the job (a bill then moves to the office's "Bills to OK"; a repair can go ahead). "Call me
+  first" is logged and shows "You asked for a call". Both go to the console's outbox as `owner_answer`.
+- This month: rent collected of rent due, still owed, homes lived in, repairs open, vendor bills paid and to pay.
+- My buildings, Repairs (open first, each with its whole log), Vendor Bills (who pays it and by when).
+- Not yet: statements to download, photos on repairs (waits for vendor `media`), the small board of their district.
+
 ## 4. Vendor portal
 
 For the vendor in a truck, one hand on a phone. Built around today's jobs.
@@ -85,8 +96,8 @@ In the console this means new roles next to PLATFORM_ADMIN and ORG_ADMIN / ORG_M
 
 ## Build order (proposed)
 
-1. **Viewer and scoping** under `OpsSource`, with a demo "View as" switch (labelled demo) so every portal can be seen today.
-2. **Landlord portal**, because it closes the vendor bills loop: bills over the limit get their yes from the landlord.
+1. **Viewer and scoping** (built for landlords) under `OpsSource`, with a demo "View as" switch (labelled demo) so every portal can be seen today.
+2. **Landlord portal** (built), because it closes the vendor bills loop: bills over the limit get their yes from the landlord.
 3. **Vendor portal**, because vendors' progress and bills are the next thing asked for.
 4. **Resident portal.**
 5. **Pesta HQ.**
