@@ -28,3 +28,48 @@ Pesta World never changes the console. These are the things it needs from it.
    Asks: a Mapbox account owned by Pesta, the two tokens, and a decision on where geocoded positions are stored
    (item 4). Mapbox's terms require permanent geocoding for positions that are kept; the geocoder always asks for it,
    which is billed differently from temporary lookups. Map loads and geocoding are billed by Mapbox per use.
+6. **Pesta World as a CRM target (the voice console plug-in).** Pesta World is the CRM; the voice console plugs into it.
+   Every request the agents answer, on every channel, is logged in World step by step, from the first word to the close.
+   World only listens. It never calls, texts or emails anyone.
+
+   **What to add in the console:**
+   - A fourth CRM kind next to `zoho`, `leadsimple` and `zapier` in `src/lib/crm/push.ts`: `pesta_world`, with
+     `url` (World's `/world/api/console`) and `secret`. Like Zapier, off until a test event reached World (`verified`).
+   - `pushCallToCrm` files a call once, after it ends. World needs one event per step, so also post from where each step
+     happens: the call or message coming in, `CallLog` finished (the agent's answer), each `ToolCall` that is done
+     (`create_work_order`, `book_tour`, `create_lead`, `page_on_call`, `take_message`), each `Dispatch` status change
+     (sent, accepted, declined, no answer, ETA booked), the resident being told, and the close.
+     Same retry rules as the other CRMs (`CRM_MAX_ATTEMPTS`, `CRM_RETRY_AFTER_MS`); World keeps each `event_id` once,
+     so resending is always safe.
+   - The resident portal channels: chat, voice note and photos. Outside channels already exist (call, SMS, email,
+     website chat widget). A portal message comes in like the widget's, with `channel` set to the portal one.
+
+   **How to post:** `POST /world/api/console`, `Content-Type: application/json`,
+   `Authorization: Bearer <PESTA_WORLD_INTAKE_SECRET>` (at least 32 characters, server environment only on both sides).
+   World takes the organization from its own server setting (`PESTA_WORLD_INTAKE_ORG`), never from the event.
+   After the merge this becomes a direct function call inside the console, with the organization from the bot's org.
+
+   **Every event** has `event_id` (unique per step), `request_id` (the console's ID for the conversation, the same on
+   every step of it, for example the `CallLog` ID), `at` (ISO time, UTC) and `step`. Optional `by`: a name, or
+   `{ "name": "Joy", "agent": true }` for an agent.
+
+   | step | extra fields |
+   |---|---|
+   | `received` | `channel` (`call`, `sms`, `email`, `web_chat`, `portal_chat`, `portal_voice_note`, `portal_photo`), `kind` (`maintenance`, `emergency`, `leasing`, `rent`, `question`, `other`), `from` `{ name, role }` (`resident`, `lead`, `owner`, `vendor`, `other`), `about` (one line), `property` `{ address, zip, unit }`, `media` `[{ type: recording, photo or voice_note, count }]` |
+   | `answered` | `by` (the agent) |
+   | `work_order` | `problem`, `trade` (the console's trades) |
+   | `dispatch` | `vendor`, `via` (`sms`, `email`, `call`), `outcome` (`sent`, `accepted`, `declined`, `no_answer`) |
+   | `scheduled` | `visit_at` |
+   | `started`, `finished` | `by` |
+   | `waiting` | `for` (`parts` or `owner`), optional `until` |
+   | `told` | `to`, `via`, optional `message` |
+   | `closed` | nothing more |
+   | `note` | `text` |
+
+   Answers: `200 { ok, matched, duplicate }` (`matched` is false when no building has that address and ZIP: the request
+   is kept, not guessed onto a building), `400` with a plain `problem`, `401` without the secret, `503` when World has no
+   secret set. World matches the building by street address and ZIP, so send them as the PMS has them.
+
+   **Never send:** transcripts, recordings' contents, Social Security numbers, card or bank numbers, passwords, door or
+   gate codes. World also takes these out of every text it keeps, but they should not leave the console.
+   Recording and photo links stay in the console; World shows only that they exist.

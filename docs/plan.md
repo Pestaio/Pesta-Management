@@ -43,7 +43,13 @@
    every time; dates count back from today. `getSource()` uses it until `fixtures/demo/` exists, and every screen then says
    "Demo data. Everything here is made up to show how Pesta World works."
 4. **Building card.** Done: one card for the board and the list, opened by `?b=` in the address.
-5. **Add a building, add a landlord.**
+5. **Add a building, add a landlord.** Done: a guided card in four steps (where, whose, what, check), and a one-field card for
+   a landlord. New IDs from `nextId`. On demo data what is added is kept until the app restarts.
+5b. **Requests and the voice console plug-in** (asked for on 2026-12-17). Done: every request, from the resident portal
+   (chat, voice note, photos) or from outside (call, text, email, website chat), is logged step by step on the building
+   card, with the team (in-house staff, the agents, and the area vendors who often serve other landlords' buildings too).
+   The console posts each step to `/world/api/console` (`src/lib/world/requests/intake.ts`). The console's side is in
+   `docs/console-asks.md` item 6. Next: an inbox at Town Hall for requests no building matched yet.
 6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.
 7. **Company view:** every PM's town as an island.
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
