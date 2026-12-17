@@ -1,5 +1,5 @@
 import "server-only";
-import type { Assignee, BillAction, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { Assignee, BillAction, OwnerPortal, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -76,12 +76,19 @@ export interface OpsSource {
    * (over it), or marks it paid. Paying happens in the bank or the PMS, never here. Logged on the request; a paid bill
    * goes in the outbox so the agents tell the vendor.
    */
-  billAction(orgId: string, input: { managerId: string; billKey: string; action: BillAction; by: string }): Promise<Saved<{ done: string }>>;
+  billAction(orgId: string, input: { managerId: string; billKey: string; action: BillAction; by: string; role?: "office" | "landlord" }): Promise<Saved<{ done: string }>>;
   /**
    * OK many bills in one go: each one still has to be waiting for the office's OK and within its landlord's limit,
    * exactly as one tap would check. Bills that moved on since the list was read are skipped and counted.
    */
   approveBills(orgId: string, input: { managerId: string; billKeys: string[]; by: string }): Promise<Saved<{ approved: number; amount: number; skipped: number }>>;
+  /**
+   * The landlord portal: one landlord's own buildings, money and decisions. ownerId comes from the viewer on the server
+   * (src/lib/world/viewer.ts), never from the browser alone.
+   */
+  ownerPortal(orgId: string, ownerId: string): Promise<Loaded<OwnerPortal>>;
+  /** The landlord answers something only they can decide: yes, or call me first. Logged and put in the outbox. */
+  ownerAnswer(orgId: string, input: { ownerId: string; askId: string; answer: "yes" | "callMe" }): Promise<Saved<{ done: string }>>;
   /** Picks and paid bills the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }

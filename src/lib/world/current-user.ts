@@ -9,8 +9,10 @@ export interface WorldUser {
   role: "platform-admin" | "org-user";
   /** The staff record of this user, when they are a property manager. Their town opens first. */
   staffId: string | null;
+  /** The Owner ID when this person is a landlord with portal access (docs/console-asks.md item 9). They see only theirs. */
+  ownerId: string | null;
 }
 
 export async function getCurrentUser(): Promise<WorldUser> {
-  return { id: "demo-user", name: "Demo user", orgId: "demo-org", role: "org-user", staffId: null };
+  return { id: "demo-user", name: "Demo user", orgId: "demo-org", role: "org-user", staffId: null, ownerId: null };
 }

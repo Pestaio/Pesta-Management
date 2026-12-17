@@ -214,6 +214,8 @@ export interface NeedItem {
   weight: number;
   /** For a job nobody has: who can take it, the best choice first. */
   choices?: Assignee[];
+  /** The dollars at stake, when it is a cost or a bill. */
+  amount?: number;
   /** One tap that settles this item, with the words for its button. */
   act?: { action: BillAction; label: string; note: string; amount?: number };
   /** For a job: what it is, for the agents who send it. trade is the console's trade key. */
@@ -233,3 +235,52 @@ export interface Assignee {
  * (docs/console-asks.md item 8): Received, Approved, Paid, Disputed.
  */
 export type BillStatus = "Received" | "Approved" | "Paid" | "Disputed";
+
+/** One repair at a landlord's building, with its whole log in plain words. */
+export interface OwnerJob {
+  key: string;
+  buildingId: string;
+  address: string;
+  /** null for a one-home building. */
+  home: string | null;
+  problem: string;
+  /** A work order status word from the Operations template. */
+  status: string;
+  opened: string;
+  days: number;
+  /** Who is fixing it, or "Nobody yet". */
+  who: string;
+  log: RequestLogEntry[];
+}
+
+/** Something only the landlord can decide: a repair cost or a vendor bill over their approval limit. */
+export interface OwnerAsk {
+  id: string;
+  kind: "repair" | "bill";
+  buildingId: string;
+  address: string;
+  what: string;
+  amount: number;
+  since: string;
+  /** The landlord already asked for a call about it. */
+  calledFor: boolean;
+}
+
+/**
+ * The landlord portal: one landlord's own buildings, money and decisions, and nothing about anyone else.
+ * Built on the server for that landlord only (docs/portals.md).
+ */
+export interface OwnerPortal {
+  owner: { id: string; name: string };
+  /** The property manager running the buildings. */
+  manager: string;
+  /** Approval limit in dollars. null: not in the data. */
+  limit: number | null;
+  month: string;
+  asks: OwnerAsk[];
+  rent: { due: number; collected: number; owed: number; homesOwing: number };
+  homes: WindowCounts;
+  bills: { toPay: number; paid: number; list: { vendor: string; job: string; address: string; amount: number; status: BillStatus; next: string }[] };
+  buildings: { id: string; address: string; city: string | null; homes: number; occupied: number; owed: number; openRepairs: number }[];
+  repairs: OwnerJob[];
+}

@@ -1,14 +1,15 @@
 import "server-only";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import { NEED_ORDER, type BuildingDetail, type NeedItem, type WorldManager, type WorldTown } from "./model";
-import { approvalLimit, demoBills, demoDetail, demoNeeds, jobChoices } from "./demo/detail";
+import { approvalLimit, demoBills, demoDetail, demoNeeds, demoSummary, jobChoices } from "./demo/detail";
+import { ownerPortal, type OwnerHere } from "./demo/owner";
 import { actDone, billNeed, canAct, type BillPlace } from "./bills";
 import { dateFormat } from "./dates";
 import { TRADE_WORD } from "./demo/team";
 import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
 import { billOf, Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
-import type { Assignee, BillAction } from "./model";
+import type { Assignee, BillAction, OwnerPortal } from "./model";
 import { addOwner, addProperty, nextId } from "./demo/store";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -167,7 +168,7 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: { name: to.name } };
   }
 
-  async billAction(orgId: string, input: { managerId: string; billKey: string; action: BillAction; by: string }): Promise<Saved<{ done: string }>> {
+  async billAction(orgId: string, input: { managerId: string; billKey: string; action: BillAction; by: string; role?: "office" | "landlord" }): Promise<Saved<{ done: string }>> {
     if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
     const gone = { ok: false as const, problem: "Someone already took care of this bill." };
     const now = Date.now();
@@ -188,8 +189,8 @@ export class DemoSource implements OpsSource {
     if (bill && !canAct(bill, input.action, limit)) return gone;
 
     const step = input.action === "approve" ? "billApproved" : input.action === "landlordApproved" ? "billLandlordYes" : "billPaid";
-    if (live) journal.add({ eventId: `${step}-${now}`, requestId: live.id, at: now, step, by: input.by }, buildingId);
-    else demoShared.billMarks.set(key, [...(demoShared.billMarks.get(key) ?? []), { action: input.action, by: input.by, at: now }]);
+    if (live) journal.add({ eventId: `${step}-${now}`, requestId: live.id, at: now, step, by: input.by, byRole: input.role ?? "office" }, buildingId);
+    else demoShared.billMarks.set(key, [...(demoShared.billMarks.get(key) ?? []), { action: input.action, by: input.by, at: now, role: input.role ?? "office" }]);
 
     // Read it back as it stands now, for the outbox and the words.
     const after = live ? billOf(live) : demoBillNow(p, zone, key);
@@ -236,6 +237,64 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: { approved, amount, skipped } };
   }
 
+  async ownerPortal(orgId: string, ownerId: string): Promise<Loaded<OwnerPortal>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const here = ownerHere(ownerId);
+    if (!here) return { ok: false, missing: "This landlord is not in the demo data." };
+    return { ok: true, value: ownerPortal(here, Date.now()) };
+  }
+
+  async ownerAnswer(orgId: string, input: { ownerId: string; askId: string; answer: "yes" | "callMe" }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const here = ownerHere(input.ownerId);
+    if (!here) return { ok: false, problem: "This landlord is not in the demo data." };
+    const now = Date.now();
+    // Only an ask that is this landlord's, and still waiting for them.
+    const ask = ownerPortal(here, now).asks.find((a) => a.id === input.askId);
+    if (!ask) return { ok: false, problem: "This was already taken care of." };
+    if (input.answer === "callMe" && ask.calledFor) return { ok: false, problem: "You already asked for a call. Your property manager will call you." };
+    const name = here.district.name;
+    const p = demoProperty(ask.buildingId)!;
+    const live = ask.id.startsWith("live-") ? journal.get(ask.id.slice(5, -5)) : null;
+    let vendor: string | null = null;
+    let problem = ask.what;
+
+    if (ask.kind === "bill") {
+      const bill = live ? billOf(live) : demoBillNow(p, here.zone, ask.id);
+      vendor = bill?.vendor ?? null;
+      problem = bill?.problem ?? problem;
+      if (input.answer === "yes") {
+        const r = await this.billAction(orgId, { managerId: here.managerId, billKey: ask.id, action: "landlordApproved", by: name, role: "landlord" });
+        if (!r.ok) return r;
+      } else if (live) journal.add({ eventId: `callme-${now}`, requestId: live.id, at: now, step: "note", by: `${name}, landlord`, text: "Asked for a call before saying yes." }, ask.buildingId);
+      else demoShared.ownerAnswers.set(ask.id, [...(demoShared.ownerAnswers.get(ask.id) ?? []), { answer: "callMe", by: name, at: now }]);
+    } else {
+      const job = demoSummary(p, here.zone, now).jobs.find((j) => `${j.key}-o` === ask.id);
+      vendor = job?.who ?? null;
+      problem = job?.problem ?? problem;
+      demoShared.ownerAnswers.set(ask.id, [...(demoShared.ownerAnswers.get(ask.id) ?? []), { answer: input.answer, by: name, at: now }]);
+    }
+
+    const pl = p.building.place;
+    outbox.push({
+      kind: "ownerAnswer",
+      id: crypto.randomUUID(),
+      requestId: live?.id ?? null,
+      askKey: ask.id,
+      about: ask.kind,
+      answer: input.answer,
+      owner: { id: here.district.id, name },
+      property: { address: p.building.address, city: pl.city, state: pl.state, zip: pl.zip, unit: null },
+      problem,
+      amount: ask.amount,
+      vendor,
+      at: now,
+    });
+    const manager = here.town.manager.name;
+    if (input.answer === "callMe") return { ok: true, value: { done: `${manager} will call you about it.` } };
+    return { ok: true, value: { done: ask.kind === "bill" ? `Thank you. ${manager} can pay ${vendor ?? "the vendor"} now.` : `Thank you. ${vendor ?? "The vendor"} can go ahead with the repair.` } };
+  }
+
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: outbox.filter((a) => a.at > since) };
@@ -245,4 +304,15 @@ export class DemoSource implements OpsSource {
 /** A demo bill as it stands now. */
 function demoBillNow(p: DemoProperty, zone: string | null, key: string) {
   return demoBills(p, zone).find((b) => b.key === key) ?? null;
+}
+
+/** A landlord in the demo towns, with their town. */
+function ownerHere(ownerId: string): OwnerHere | null {
+  if (typeof ownerId !== "string") return null;
+  for (const m of DEMO_MANAGERS) {
+    const t = demoTown(m.id);
+    const district = t?.town.districts.find((d) => d.id === ownerId);
+    if (t && district) return { managerId: m.id, town: t.town, district, zone: t.town.timeZone ?? null, live: (id) => journal.forProperty(id) };
+  }
+  return null;
 }

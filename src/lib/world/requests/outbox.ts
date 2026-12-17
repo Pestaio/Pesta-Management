@@ -38,10 +38,47 @@ export interface BillPaid {
   at: number;
 }
 
-export type OutboxItem = Assignment | BillPaid;
+/**
+ * A landlord answered in their portal. yes on a repair: the agents tell the vendor to go ahead. yes on a bill: nothing to
+ * send, the office pays it. callMe: the agents call the landlord.
+ */
+export interface OwnerAnswer {
+  kind: "ownerAnswer";
+  id: string;
+  /** The console's request, or null for a job only World knows (demo). */
+  requestId: string | null;
+  askKey: string;
+  about: "repair" | "bill";
+  answer: "yes" | "callMe";
+  owner: { id: string; name: string };
+  property: Assignment["property"];
+  problem: string;
+  amount: number;
+  /** Who does the work or sent the bill. */
+  vendor: string | null;
+  at: number;
+}
+
+export type OutboxItem = Assignment | BillPaid | OwnerAnswer;
 
 /** The outbox as the console reads it: snake case, ISO times. */
 export function toWire(a: OutboxItem) {
+  if (a.kind === "ownerAnswer") {
+    return {
+      id: a.id,
+      kind: "owner_answer",
+      request_id: a.requestId,
+      ask_key: a.askKey,
+      about: a.about,
+      answer: a.answer === "callMe" ? "call_me" : "yes",
+      owner: a.owner,
+      property: a.property,
+      problem: a.problem,
+      amount: a.amount,
+      vendor: a.vendor,
+      answered_at: new Date(a.at).toISOString(),
+    };
+  }
   if (a.kind === "billPaid") {
     return {
       id: a.id,

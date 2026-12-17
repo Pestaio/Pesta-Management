@@ -52,6 +52,8 @@ export interface ConsoleEvent {
   /** Who did this step: an agent ("Joy"), a vendor, a staff member. */
   by?: string;
   byAgent?: boolean;
+  /** For World's own steps: tapped by the office, or by the landlord in their portal. */
+  byRole?: "office" | "landlord";
   problem?: string;
   trade?: string;
   vendor?: string;
@@ -333,8 +335,8 @@ export function toRequestView(r: RequestRecord, zone: string | null): RequestVie
         what = "Approved the bill.";
         break;
       case "billLandlordYes":
-        by = `${e.by}, office`;
-        what = "Wrote down that the landlord said yes to the bill.";
+        by = `${e.by}, ${e.byRole === "landlord" ? "landlord" : "office"}`;
+        what = e.byRole === "landlord" ? "Said yes to the bill." : "Wrote down that the landlord said yes to the bill.";
         break;
       case "billPaid":
         by = `${e.by}, office`;

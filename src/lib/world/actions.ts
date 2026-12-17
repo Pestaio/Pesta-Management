@@ -1,6 +1,7 @@
 "use server";
 
 import { getCurrentUser } from "./current-user";
+import { landlordViewer } from "./viewer";
 import type { Assignee, BillAction, BuildingDetail, NeedItem } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
@@ -93,4 +94,17 @@ export async function approveBills(managerId: string, billKeys: string[]): Promi
   if (billKeys.length > MAX_BULK) return { ok: false, problem: `That is more than ${MAX_BULK.toLocaleString("en-US")} bills. OK them in smaller groups.` };
   if (!billKeys.every((k) => typeof k === "string" && k.length > 0 && k.length <= 200)) return { ok: false, problem: "Some of those bills are not in the data." };
   return r.source.approveBills(r.user.orgId, { managerId: r.managerId, billKeys, by: r.user.name });
+}
+
+/**
+ * A landlord answers in their portal: yes, or call me first. Who they are comes from the server (landlordViewer); on demo
+ * data it is the landlord picked with "View as".
+ */
+export async function answerAsLandlord(asOwner: string, askId: string, answer: "yes" | "callMe"): Promise<Saved<{ done: string }>> {
+  const v = await landlordViewer(asOwner);
+  if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
+  if (typeof askId !== "string" || askId.length === 0 || askId.length > 200) return { ok: false, problem: "This was already taken care of." };
+  if (answer !== "yes" && answer !== "callMe") return { ok: false, problem: "Tap Yes, go ahead or Call me first." };
+  const source = await getSource();
+  return source.ownerAnswer(v.orgId, { ownerId: v.ownerId, askId, answer });
 }

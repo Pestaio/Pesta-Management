@@ -90,9 +90,17 @@ export interface DemoPick {
   by: string;
   at: number;
 }
-/** What the office did to a vendor bill, by bill key, oldest first. */
+/** What the office did to a vendor bill, by bill key, oldest first. role: who tapped (the landlord in their portal, or the office). */
 export interface DemoBillMark {
   action: BillAction;
+  by: string;
+  at: number;
+  role?: "office" | "landlord";
+}
+
+/** A landlord's answer on a repair cost waiting for them: yes, or call me first. */
+export interface DemoOwnerAnswer {
+  answer: "yes" | "callMe";
   by: string;
   at: number;
 }
@@ -103,11 +111,13 @@ const shared = globalThis as typeof globalThis & {
     counters: Record<string, number>;
     picks: Map<string, DemoPick>;
     billMarks: Map<string, DemoBillMark[]>;
+    ownerAnswers: Map<string, DemoOwnerAnswer[]>;
   };
 };
-export const demoShared = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map() });
-// A process that started before bills existed (dev reloads) gets the new map too.
+export const demoShared = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map() });
+// A process that started before these existed (dev reloads) gets the new maps too.
 demoShared.billMarks ??= new Map();
+demoShared.ownerAnswers ??= new Map();
 const cache = demoShared.towns;
 
 export function demoTown(managerId: string): DemoTown | null {

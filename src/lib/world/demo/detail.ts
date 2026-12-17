@@ -6,8 +6,8 @@
 // (Joy: front desk and maintenance, Sarah: leasing, Mike: emergencies and after hours), and every step after that is
 // logged: the work order, the vendor for the area, the visit, the resident being told, the close. The work order,
 // emergency and activity tables are views of the same requests, so they always agree.
-import type { Assignee, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
-import { demoShared, demoTown, managerOf, personName, pick, seeded, type DemoProperty } from "./portfolio";
+import type { Assignee, OwnerJob, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
+import { demoShared, demoTown, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty } from "./portfolio";
 import { amount as billAmount, dateFormat, money, startOfDayIn } from "../dates";
 import { billNeed, NET_DAYS, whose, type Bill } from "../bills";
 import { areaVendor, buildingStaff, demoTeam, TRADE_WORD } from "./team";
@@ -16,6 +16,8 @@ const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const MIN = 60_000;
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+// A problem put mid-sentence: "AC not cooling" reads "AC not cooling", "Leaking sink" reads "leaking sink".
+export const midSentence = (s: string) => s.replace(/[A-Za-z]+/g, (w) => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase()));
 const day = dateFormat({ month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 const STATE_WORD = { occupied: "Occupied", forRent: "For rent", movingIn: "Moving in", down: "Down", unknown: null } as const;
@@ -82,19 +84,32 @@ export function demoNeeds(p: DemoProperty, zone: string | null, now = Date.now()
   return build(p, zone, now).needs;
 }
 
+/** What the landlord portal needs from one building: rent this month and every repair with its whole log. */
+export interface DemoSummary {
+  month: string;
+  rentDue: number;
+  rentPaid: number;
+  homesOwing: number;
+  jobs: OwnerJob[];
+}
+
+export function demoSummary(p: DemoProperty, zone: string | null, now = Date.now()): DemoSummary {
+  return build(p, zone, now).summary;
+}
+
 /** The building's vendor bills as they stand now, with what the office did in the app. */
 export function demoBills(p: DemoProperty, zone: string | null, now = Date.now()): Bill[] {
   return build(p, zone, now).bills;
 }
 
-function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[] } {
+function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary } {
   const tz = zone ?? "UTC";
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
   const slot = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
   const recent = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const managerId = managerOf(p.building.id);
   const manager = demoTown(managerId)?.town.manager.name ?? "The property manager";
-  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [] };
+  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [], summary: { month: dateFormat({ month: "long", timeZone: tz })(now), rentDue: 0, rentPaid: 0, homesOwing: 0, jobs: [] } };
 
   const r = seeded(`detail:${p.building.id}`);
   // Midnight in the town, so made-up times fall in the town's day.
@@ -125,7 +140,8 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
   const age = (p.building.yearBuilt ?? 1990) < 1970 ? 1.5 : 1;
   const openCount = Math.floor(units.length * age * (0.04 + r() * 0.06) + (r() < 0.25 ? 1 : 0));
   const doneCount = Math.floor(units.length * 0.05 + (r() < 0.5 ? 1 : 0));
-  const wos: { key: string; home: string; problem: string; trade: string; status: string; opened: number; days: number; assigned: string }[] = [];
+  const wos: { key: string; home: string; problem: string; trade: string; status: string; opened: number; days: number; assigned: string; estimate: number; calledFor: boolean }[] = [];
+  const jobs: OwnerJob[] = [];
   for (let i = 0; i < openCount + doneCount; i++) {
     const done = i >= openCount;
     const u = lived.length ? pick(r, lived) : pick(r, units);
@@ -136,7 +152,12 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     // A job nobody had, that someone in the app has since picked a vendor or tech for.
     const key = `${p.building.id}-w${i}`;
     const picked = drawn === "New" ? demoShared.picks.get(key) : undefined;
-    const status = picked ? "Assigned" : drawn;
+    // A repair cost waiting for the landlord: what it costs (its own seed), and what the landlord answered in their portal.
+    const asking = drawn === "Waiting on owner approval";
+    const estimate = asking ? Math.round((limit * (1.1 + seeded(`est:${key}`)() * 1.4)) / 5) * 5 : 0;
+    const answers: DemoOwnerAnswer[] = asking ? (demoShared.ownerAnswers.get(`${key}-o`) ?? []) : [];
+    const yes = answers.find((a) => a.answer === "yes");
+    const status = picked || yes ? "Assigned" : drawn;
     const vendor = areaVendor(city, trade);
     const doer = vendor ?? crew.tech;
     const channel = u.resident ? channelFor(r, "maintenance") : "sms";
@@ -147,7 +168,7 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     const visit = started
       ? Math.min(now - 50 * MIN, startOfDay(at) + DAY + Math.floor(9 + r() * 6) * HOUR)
       : today + Math.floor(1 + r() * 4) * DAY + Math.floor(9 + r() * 7) * HOUR;
-    const log: [number, string, string][] = [[at, from, `${cap(ASKED[channel])} about ${homeName(u.label)}: ${problem.toLowerCase()}.`]];
+    const log: [number, string, string][] = [[at, from, `${cap(ASKED[channel])} about ${homeName(u.label)}: ${midSentence(problem)}.`]];
     log.push([at + (channel === "call" ? 4000 : Math.floor(1 + r() * 3) * MIN), "Joy, agent", channel === "call" ? "Answered the call." : "Replied and asked a few questions."]);
     if (channel === "portalPhoto") log.push([at + 5 * MIN, "Joy, agent", "Looked at the photos and added what they show to the work order."]);
     if (channel === "portalVoiceNote") log.push([at + 5 * MIN, "Joy, agent", "Listened to the voice note and wrote it down."]);
@@ -161,7 +182,11 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     } else {
       log.push([step(1), "Joy, agent", vendor ? `Sent it to ${vendor}, the ${TRADE_WORD[trade].toLowerCase()} vendor for ${city || "this area"}, by text.` : `Sent it to ${crew.tech}, the building's maintenance tech.`]);
       log.push([step(2), doer, "Accepted the job."]);
-      if (status === "Waiting on owner approval") log.push([step(3), manager, `Asked ${p.landlord} to approve the cost.`]);
+      if (asking) {
+        log.push([step(3), manager, `Asked ${p.landlord} to approve the cost: ${money(estimate)}. It is over their ${money(limit)} limit.`]);
+        for (const a of answers) log.push([a.at, `${a.by}, landlord`, a.answer === "yes" ? "Said yes to the cost." : "Asked for a call before saying yes."]);
+        if (yes) log.push([yes.at + 1000, "Pesta World", `Waiting for the agents to tell ${doer} to go ahead.`]);
+      }
       if (status !== "Assigned" && status !== "Waiting on owner approval") {
         log.push([step(3), doer, `Booked the visit for ${slot(visit)}.`]);
         log.push([step(4), "Joy, agent", `Told ${u.resident ?? "the office"} by text: the visit is ${slot(visit)}.`]);
@@ -183,7 +208,10 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     }
     const qs: RequestStatus = status === "Completed" ? "done" : status === "New" ? "open" : "inProgress";
     add({ at, channel, kind: "maintenance", status: qs, title: problem, from: u.resident ? `${u.resident}, resident` : `${crew.tech}, maintenance tech`, home: u.label, log });
-    if (!done) wos.push({ key, home: u.label, problem, trade, status, opened: at, days, assigned: status === "New" ? "Nobody yet" : picked ? picked.name : (vendor ?? `${crew.tech}, in house`) });
+    const assigned = status === "New" ? "Nobody yet" : picked ? picked.name : (vendor ?? `${crew.tech}, in house`);
+    if (!done) wos.push({ key, home: u.label, problem, trade, status, opened: at, days, assigned, estimate, calledFor: answers.some((a) => a.answer === "callMe") && !yes });
+    const view = requests[requests.length - 1];
+    jobs.push({ key, buildingId: p.building.id, address: p.building.address, home: p.units.length === 1 ? null : u.label, problem, status, opened: recent(at), days, who: assigned, log: view.log });
   }
 
   // Emergencies are rare: about one building in forty has one open. Mike answers, day or night.
@@ -199,7 +227,7 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     add({
       at, channel, kind: "emergency", status: "inProgress", title: what, from, home: u.label,
       log: [
-        [at, from, `${cap(ASKED[channel])}: ${what.toLowerCase()} in ${homeName(u.label)}.`],
+        [at, from, `${cap(ASKED[channel])}: ${midSentence(what)} in ${homeName(u.label)}.`],
         [at + 3000, "Mike, agent", channel === "call" ? "Answered the call." : "Listened to the voice note and called back."],
         [at + 90_000, "Mike, agent", `Gave safety steps: ${safety}.`],
         [at + 2 * MIN, "Mike, agent", `Paged the on call ${TRADE_WORD[trade].toLowerCase()} tech at ${tech}.`],
@@ -345,7 +373,7 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
   const needs: NeedItem[] = [
     ...ems.map((e, i): NeedItem => ({ id: `${id}-e${i}`, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Mike is on it and help is on the way.`, since: when(e.at), weight: now - e.at })),
     ...wos.filter((w) => w.status === "New").map((w): NeedItem => ({ id: w.key, kind: "nobodyOnIt", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}.`, since: waiting(w.days), weight: w.days, choices: jobChoices(p, w.trade), job: { problem: w.problem, home: p.units.length === 1 ? null : w.home, trade: w.trade } })),
-    ...wos.filter((w) => w.status === "Waiting on owner approval").map((w, i): NeedItem => ({ id: `${id}-o${i}`, kind: "landlordOk", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. ${p.landlord} has to say yes to the cost.`, since: waiting(w.days), weight: w.days })),
+    ...wos.filter((w) => w.status === "Waiting on owner approval").map((w): NeedItem => ({ id: `${w.key}-o`, kind: "landlordOk", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. ${p.landlord} has to say yes to ${money(w.estimate)}.${w.calledFor ? ` ${p.landlord} asked for a call first.` : ""}`, since: waiting(w.days), weight: w.days, amount: w.estimate })),
   ];
   const place = { buildingId: id, address: p.building.address, landlord: p.landlord, limit, where: (h: string | null) => (h ? ` in Unit ${h}` : ""), day: recent };
   for (const b of bills) {
@@ -358,7 +386,8 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     const n = owing.length;
     needs.push({ id: `${id}-r`, kind: "rentOwed", buildingId: id, address: p.building.address, what: `${n === 1 ? (p.units.length === 1 ? "The home" : "1 home") : `${n} homes`} still ${n === 1 ? "owes" : "owe"} ${money(total)} for ${month}.`, since: recent(today), weight: total });
   }
-  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, rent, unitsSection, leases, activity] }, needs, bills };
+  const summary: DemoSummary = { month, rentDue: ledger.reduce((a, l) => a + l.u.rent, 0), rentPaid: ledger.reduce((a, l) => a + l.paid, 0), homesOwing: owing.length, jobs };
+  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, rent, unitsSection, leases, activity] }, needs, bills, summary };
 }
 
 /**
@@ -397,7 +426,7 @@ function demoBill(key: string, vendor: string, trade: string, problem: string, h
   for (const m of demoShared.billMarks.get(key) ?? []) {
     if (m.action === "landlordApproved") {
       landlordOk = true;
-      log.push([m.at, `${m.by}, office`, `Wrote down that ${landlord} said yes to the bill.`]);
+      log.push(m.role === "landlord" ? [m.at, `${m.by}, landlord`, "Said yes to the bill."] : [m.at, `${m.by}, office`, `Wrote down that ${landlord} said yes to the bill.`]);
     } else if (m.action === "approve") {
       status = "Approved";
       log.push([m.at, `${m.by}, office`, "Approved the bill."]);
@@ -408,6 +437,8 @@ function demoBill(key: string, vendor: string, trade: string, problem: string, h
       log.push([m.at + 1000, "Pesta World", `Waiting for the agents to tell ${vendor} it is paid.`]);
     }
   }
+  // The landlord asked for a call before saying yes, in their portal.
+  for (const a of demoShared.ownerAnswers.get(key) ?? []) if (a.answer === "callMe") log.push([a.at, `${a.by}, landlord`, "Asked for a call before saying yes."]);
   return { key, vendor, amount, number, problem, home, status, landlordOk, received, due: received + NET_DAYS * DAY, paid };
 }
 
