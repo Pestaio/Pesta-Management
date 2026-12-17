@@ -1,0 +1,58 @@
+/* Pesta World tokens. Brand: gold #FDAC0F, navy #134294, near-white grounds, never pink or magenta. */
+.world {
+  --w-gold: #fdac0f;
+  --w-gold-ink: #8a5a00;      /* gold text on light grounds (AA) */
+  --w-navy: #134294;
+  --w-navy-deep: #0b2a63;
+  --w-ground: #f6f8fc;
+  --w-panel: #ffffff;
+  --w-panel-2: #eef3fb;
+  --w-ink: #111a2e;
+  --w-ink-soft: #3a4a68;
+  --w-hair: rgba(19, 66, 148, 0.12);
+  --w-grass: #e6efd9;
+  --w-road: #e3e8f1;
+  --w-lit: #fdc24a;
+  --w-dark: #2d3f66;
+  --w-board: #8a6a46;
+  --w-crit: #b3261e;
+  --w-good: #1a6b4a;
+  --w-shadow: 0 1px 2px rgba(19, 66, 148, 0.06), 0 8px 24px rgba(19, 66, 148, 0.08);
+
+  /* Worker colors by work order status */
+  --w-wo-new: #6b7a99;
+  --w-wo-assigned: #134294;
+  --w-wo-scheduled: #2a7fb8;
+  --w-wo-progress: #fdac0f;
+  --w-wo-parts: #8a6a46;
+  --w-wo-owner: #4e8a6b;
+
+  min-height: 100dvh;
+  background: var(--w-ground);
+  color: var(--w-ink);
+  font-family: var(--w-font-text), system-ui, sans-serif;
+}
+.world[data-theme="dark"] {
+  --w-gold: #ffbe3d;
+  --w-gold-ink: #ffd584;
+  --w-navy: #7ba5f5;
+  --w-navy-deep: #0a2a75;
+  --w-ground: #0b1630;
+  --w-panel: #12203f;
+  --w-panel-2: #182a50;
+  --w-ink: #eaf0fa;
+  --w-ink-soft: #bcc8de;
+  --w-hair: rgba(255, 255, 255, 0.12);
+  --w-grass: #16305a;
+  --w-road: #1d3768;
+  --w-lit: #ffd36b;
+  --w-dark: #0a1328;
+  --w-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.w-play { font-family: var(--w-font-play), var(--w-font-head), sans-serif; }
+.w-head { font-family: var(--w-font-head), sans-serif; }
+.w-num { font-family: var(--w-font-num), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .world *, .world *::before, .world *::after { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,35 @@
+# Pesta World: plan
+
+## Where things live
+- This repo (`Pestaio/Pesta-Management`) holds Pesta World.
+- `Pestaio/app-pesta-io` is the console. Read and copy from it only. Same versions: Next.js 16.3.3, React 19.2.8,
+  TypeScript 5 (strict), Tailwind 4.
+
+## Steps
+1. **Scaffold and contract.** Done: app scaffold, folders, brand tokens, fonts. Waiting: the five contract files
+   (see `docs/console-asks.md`, ask 1). Then `scripts/gen-types.ts` writes `src/contracts/ops.ts` from the schema,
+   and `scripts/demo-to-json.ts` turns the 25K workbook into `fixtures/demo/*.json` (git ignored; the script is committed).
+2. **Data.** `src/lib/world/source.ts` defines `OpsSource` (reads: `managers`, `town`, `company`, `property`, `unit`, `feed`;
+   writes: `addOwner`, `addProperty`, `addUnits`, `updateWorkOrder`, `assignWorkOrder`, `recordPayment`; plus `nextId`).
+   `FixtureSource` reads the template and demo JSON and writes to an in-memory store with a counter for IDs.
+   `getCurrentUser()` is a stub. Every call takes `orgId`. Mapping tests (Vitest): a PM's town holds exactly their
+   properties, districts match owners, window states match unit statuses, balances match the ledger.
+3. **One PM's town** in the picked direction: districts, buildings, windows, PM switcher, list view. Screenshots at
+   phone and desktop, light and dark.
+4. **Building card.**
+5. **Add a building, add a landlord.**
+6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.
+7. **Company view:** every PM's town as an island.
+8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
+   leading apostrophe. Anything that needs a new ID shows "Coming soon" until the console offers an ID endpoint.
+
+## Rendering (applies to every direction)
+- SVG drawn by React for the board, one client component. Canvas only if the 25K render test misses the frame budget.
+- Level of detail: zoomed out, a district is one block with totals; mid zoom, buildings; close, windows.
+- Only what is on screen is drawn (culling by a simple grid index of building bounds).
+- Live updates through one hook, `useTownFeed`, polling `feed(since)` every 20 seconds for now.
+
+## Town health stars
+Up to 5 stars from four real measures, each shown with how it was counted: occupancy, average days a work order stays
+open, minutes to acknowledge an emergency, rent collected this month against rent due. A measure with no data is shown
+as missing and is left out of the stars, never guessed.

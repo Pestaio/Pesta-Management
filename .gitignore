@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+# Generated from the 25K demo workbook by scripts/demo-to-json.ts. Commit the script, not the JSON.
+fixtures/demo/
+# Local write store for FixtureSource
+.world-store/
