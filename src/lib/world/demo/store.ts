@@ -2,9 +2,9 @@
 // restarts, and the screens say so. New IDs come from nextId, never from "last row + 1".
 import { WINDOW_CODE, type WindowState, type WorldBuilding } from "../model";
 import type { IdTab, NewOwner, NewProperty, Saved } from "../source";
-import { addedOwner, demoTown, unitLabels } from "./portfolio";
+import { addedOwner, demoShared, demoTown, unitLabels } from "./portfolio";
 
-const counters: Record<IdTab, number> = { owners: 0, properties: 0, units: 0 };
+const counters = demoShared.counters as Record<IdTab, number>;
 const PREFIX: Record<IdTab, string> = { owners: "new-l", properties: "new-p", units: "new-u" };
 
 export function nextId(tab: IdTab): string {

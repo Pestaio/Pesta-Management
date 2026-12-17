@@ -81,7 +81,11 @@ interface DemoTown {
   town: WorldTown;
   byId: Map<string, DemoProperty>;
 }
-const cache = new Map<string, DemoTown>();
+// One copy per server process. Next bundles pages, server functions and route handlers apart; on globalThis they all
+// see the same demo towns, so a building added in the app is the same building the voice console's events land on.
+const shared = globalThis as typeof globalThis & { __pestaWorldDemo?: { towns: Map<string, DemoTown>; addedOwner: Map<string, string>; counters: Record<string, number> } };
+export const demoShared = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 } });
+const cache = demoShared.towns;
 
 export function demoTown(managerId: string): DemoTown | null {
   const hit = cache.get(managerId);
@@ -165,7 +169,7 @@ export function demoTown(managerId: string): DemoTown | null {
 }
 
 /** Which manager's town a property is in. Added properties are recorded when they are added. */
-export const addedOwner = new Map<string, string>();
+export const addedOwner = demoShared.addedOwner;
 
 export function managerOf(propertyId: string): string {
   return addedOwner.get(propertyId) ?? propertyId.split("-p")[0];

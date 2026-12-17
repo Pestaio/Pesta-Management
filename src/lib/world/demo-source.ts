@@ -10,8 +10,12 @@ import { addOwner, addProperty, nextId } from "./demo/store";
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
 const WRONG_ORG = "This company has no demo data.";
 
-/** What the voice console sent while the app runs. Kept in memory, like everything added on demo data. */
-const journal = new Journal();
+/**
+ * What the voice console sent while the app runs. Kept in memory, like everything added on demo data.
+ * One per server process: Next bundles the intake route and the card's server function apart, so it lives on globalThis.
+ */
+const shared = globalThis as typeof globalThis & { __pestaWorldJournal?: Journal };
+const journal = (shared.__pestaWorldJournal ??= new Journal());
 
 export class DemoSource implements OpsSource {
   readonly name = "demo" as const;
