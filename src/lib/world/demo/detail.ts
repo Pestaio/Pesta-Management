@@ -1,39 +1,233 @@
 // DEMO DATA. A building's card details, made up from the building's own seed, so they match its windows.
 // Dates count back from today, so the demo always looks current. Amounts are US dollars.
-// The agents Joy, Sarah and Mike do the work they do in the console: Joy answers maintenance calls,
-// Sarah handles leasing and leads, Mike handles emergencies and after hours.
-import type { BuildingDetail, DetailSection } from "../model";
-import { personName, pick, seeded, type DemoProperty } from "./portfolio";
+//
+// Everything starts as a request, the way it does in the console: a resident calls, texts, emails, writes in the
+// resident portal chat, leaves a voice note or sends a photo; a lead writes on the website or calls. An agent answers
+// (Joy: front desk and maintenance, Sarah: leasing, Mike: emergencies and after hours), and every step after that is
+// logged: the work order, the vendor for the area, the visit, the resident being told, the close. The work order,
+// emergency and activity tables are views of the same requests, so they always agree.
+import type { BuildingDetail, DetailSection, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
+import { demoTown, managerOf, personName, pick, seeded, type DemoProperty } from "./portfolio";
+import { areaVendor, buildingStaff, demoTeam, TRADE_WORD } from "./team";
 
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const MIN = 60_000;
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
-/** Recent dates in this month or last: no year needed. */
-const recent = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const day = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const unitName = (p: DemoProperty, label: string) => (p.units.length === 1 ? "the home" : `Unit ${label}`);
 
 const STATE_WORD = { occupied: "Occupied", forRent: "For rent", movingIn: "Moving in", down: "Down", unknown: null } as const;
 
-const PROBLEMS = ["Leaking kitchen faucet", "Dishwasher not draining", "AC not cooling", "Garbage disposal jammed", "Bathroom fan noisy", "Smoke detector chirping", "Running toilet", "Broken blinds", "Door lock sticking", "Oven not heating", "Washer leaking", "Clogged bathroom sink", "Ceiling stain after rain", "Water heater pilot out", "Window will not latch"];
-const WO_STATUS = ["New", "Assigned", "Scheduled", "In progress", "Waiting on parts", "Waiting on owner"];
-const TECHS = ["Rivera Plumbing", "Bright Air Heating and Cooling", "Keystone Handyman", "Northside Electric", "In house: Sam Patel", "In house: Rosa Ortiz", "Quick Fix Appliance"];
-const EMERGENCIES = ["No heat", "Water leak through ceiling", "Burst pipe", "Gas smell reported", "No power to unit", "Sewage backup", "Front door will not lock"];
+/** Problems and the console trade that fixes them. Handyman jobs go to the building's own tech. */
+const PROBLEMS: [string, string][] = [
+  ["Leaking kitchen faucet", "plumbing"], ["Dishwasher not draining", "appliance"], ["AC not cooling", "hvac"], ["Garbage disposal jammed", "plumbing"],
+  ["Bathroom fan noisy", "electrical"], ["Smoke detector chirping", "handyman"], ["Running toilet", "plumbing"], ["Broken blinds", "handyman"],
+  ["Door lock sticking", "locks"], ["Oven not heating", "appliance"], ["Washer leaking", "appliance"], ["Clogged bathroom sink", "plumbing"],
+  ["Ceiling stain after rain", "roofing"], ["Water heater pilot out", "gas"], ["Window will not latch", "handyman"], ["Ants in the kitchen", "pest"],
+];
+const EMERGENCIES: [string, string, string][] = [
+  ["No heat", "hvac", "keep doors closed and use the oven only for cooking, never for heat"],
+  ["Water leak through ceiling", "plumbing", "move things away from the leak and put a bucket under it"],
+  ["Burst pipe", "plumbing", "shut the main water valve under the sink"],
+  ["Gas smell", "gas", "leave the home now, do not use switches, and call 911 from outside"],
+  ["No power to the home", "electrical", "check the breaker panel by the door"],
+  ["Sewage backup", "plumbing", "stop using water and keep away from the drain"],
+  ["Front door will not lock", "locks", "stay inside with the chain on until the locksmith comes"],
+];
+const WO_STATUS = ["New", "Assigned", "Scheduled", "In progress", "Waiting on parts", "Waiting on owner"] as const;
 const DOWN_REASONS = ["make ready after move out", "water damage repair", "renovation"];
+
+const ASKED: Record<RequestChannel, string> = {
+  call: "called",
+  sms: "texted",
+  email: "emailed",
+  webChat: "wrote in the website chat",
+  portalChat: "wrote in the resident portal chat",
+  portalVoiceNote: "left a voice note in the resident portal",
+  portalPhoto: "sent photos in the resident portal",
+};
+
+function channelFor(r: () => number, kind: RequestKind): RequestChannel {
+  const x = r();
+  if (kind === "emergency") return x < 0.88 ? "call" : "portalVoiceNote";
+  if (kind === "leasing") return x < 0.38 ? "webChat" : x < 0.72 ? "call" : x < 0.9 ? "email" : "sms";
+  if (kind === "rent") return x < 0.5 ? "portalChat" : x < 0.8 ? "call" : "email";
+  return x < 0.36 ? "call" : x < 0.54 ? "portalPhoto" : x < 0.68 ? "portalChat" : x < 0.78 ? "portalVoiceNote" : x < 0.88 ? "email" : "sms";
+}
+
+const MEDIA: Partial<Record<RequestChannel, string>> = { call: "Call recording", portalVoiceNote: "Voice note", portalPhoto: "2 photos" };
 
 /** zone: the town's time zone, so times read as local time there. */
 export function demoDetail(p: DemoProperty, zone: string | null, now = Date.now()): BuildingDetail {
-  const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone ?? "UTC" });
+  const tz = zone ?? "UTC";
+  const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
+  const slot = (t: number) => new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
+  const recent = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz });
+  const managerId = managerOf(p.building.id);
+  const manager = demoTown(managerId)?.town.manager.name ?? "The property manager";
   if (p.added) return addedDetail(p, when(p.added.at), p.added.by);
+
   const r = seeded(`detail:${p.building.id}`);
-  const today = Math.floor(now / DAY) * DAY;
+  // Midnight in the town, so made-up times fall in the town's day.
+  const startOfDay = (t: number) => {
+    const [h, m, sec] = new Date(t).toLocaleTimeString("en-GB", { hour12: false, timeZone: tz }).split(":").map(Number);
+    return t - ((h % 24) * 3600 + m * 60 + sec) * 1000 - (t % 1000);
+  };
+  const today = startOfDay(now);
+  const city = p.building.place.city ?? "";
+  const crew = buildingStaff(p);
+  const homeName = (label: string) => (p.units.length === 1 ? "the home" : `Unit ${label}`);
+
   const units = p.units.map((u) => {
     const lived = u.state === "occupied" || u.state === "movingIn" || (u.state === "unknown" && r() < 0.5);
     const resident = lived ? personName(r) : null;
     // Leases run 12 months; moving in starts within three weeks.
     const start = u.state === "movingIn" ? today + Math.floor(1 + r() * 20) * DAY : today - Math.floor(20 + r() * 340) * DAY;
-    const end = start + 365 * DAY;
-    return { ...u, resident, start, end };
+    return { ...u, resident, start, end: start + 365 * DAY };
   });
+  const lived = units.filter((u) => u.resident && u.state !== "movingIn");
+
+  const requests: (RequestView & { at: number })[] = [];
+  const add = (q: Omit<RequestView, "id" | "opened" | "log" | "media"> & { at: number; log: [number, string, string][] }) => {
+    const log: RequestLogEntry[] = q.log.sort((a, b) => a[0] - b[0]).map(([t, who, what]) => ({ when: when(t), who, what }));
+    requests.push({ ...q, id: `q${requests.length}`, opened: when(q.at), media: MEDIA[q.channel] ? [MEDIA[q.channel]!] : [], log });
+  };
+
+  // Maintenance: open work orders (about one for every twelve homes, more in older buildings) and some finished ones.
+  const age = (p.building.yearBuilt ?? 1990) < 1970 ? 1.5 : 1;
+  const openCount = Math.floor(units.length * age * (0.04 + r() * 0.06) + (r() < 0.25 ? 1 : 0));
+  const doneCount = Math.floor(units.length * 0.05 + (r() < 0.5 ? 1 : 0));
+  const wos: { home: string; problem: string; status: string; opened: number; days: number; assigned: string }[] = [];
+  for (let i = 0; i < openCount + doneCount; i++) {
+    const done = i >= openCount;
+    const u = lived.length ? pick(r, lived) : pick(r, units);
+    const [problem, trade] = pick(r, PROBLEMS);
+    const days = done ? 2 + Math.floor(r() * 12) : Math.floor(r() * 14);
+    const at = Math.min(now - 20 * MIN, today - days * DAY + Math.floor((8 + r() * 11) * HOUR));
+    const status = done ? "Done" : days === 0 ? pick(r, WO_STATUS.slice(0, 2)) : pick(r, WO_STATUS);
+    const vendor = areaVendor(city, trade);
+    const doer = vendor ?? crew.tech;
+    const channel = u.resident ? channelFor(r, "maintenance") : "sms";
+    const from = u.resident ? `${u.resident}, resident` : `${crew.tech}, maintenance tech`;
+    // The office works the request the day it comes in; the visit is in working hours, local time.
+    const step = (n: number) => Math.min(now - (6 - n) * MIN, at + 8 * MIN + n * 35 * MIN + Math.floor(r() * 10 * MIN));
+    const started = status === "In progress" || status === "Waiting on parts" || status === "Done";
+    const visit = started
+      ? Math.min(now - 50 * MIN, startOfDay(at) + DAY + Math.floor(9 + r() * 6) * HOUR)
+      : today + Math.floor(1 + r() * 4) * DAY + Math.floor(9 + r() * 7) * HOUR;
+    const log: [number, string, string][] = [[at, from, `${cap(ASKED[channel])} about ${homeName(u.label)}: ${problem.toLowerCase()}.`]];
+    log.push([at + (channel === "call" ? 4000 : Math.floor(1 + r() * 3) * MIN), "Joy, agent", channel === "call" ? "Answered the call." : "Replied and asked a few questions."]);
+    if (channel === "portalPhoto") log.push([at + 5 * MIN, "Joy, agent", "Looked at the photos and added what they show to the work order."]);
+    if (channel === "portalVoiceNote") log.push([at + 5 * MIN, "Joy, agent", "Listened to the voice note and wrote it down."]);
+    if (u.resident) log.push([at + 6 * MIN, "Joy, agent", `Matched ${u.resident} to ${homeName(u.label)} and an active lease.`]);
+    log.push([at + 7 * MIN, "Joy, agent", `Opened a work order: ${problem}. Trade: ${TRADE_WORD[trade].toLowerCase()}.`]);
+    if (status === "New") log.push([at + 8 * MIN, "Pesta World", "Waiting for the office to assign it."]);
+    else {
+      log.push([step(1), "Joy, agent", vendor ? `Sent it to ${vendor}, the ${TRADE_WORD[trade].toLowerCase()} vendor for ${city || "this area"}, by text.` : `Sent it to ${crew.tech}, the building's maintenance tech.`]);
+      log.push([step(2), doer, "Accepted the job."]);
+      if (status === "Waiting on owner") log.push([step(3), manager, `Asked ${p.landlord} to approve the cost.`]);
+      if (status !== "Assigned" && status !== "Waiting on owner") {
+        log.push([step(3), doer, `Booked the visit for ${slot(visit)}.`]);
+        log.push([step(4), "Joy, agent", `Told ${u.resident ?? "the office"} by text: the visit is ${slot(visit)}.`]);
+      }
+      if (started) log.push([visit, doer, "Arrived and started the job."]);
+      if (status === "Waiting on parts") log.push([Math.min(now - 5 * MIN, visit + 40 * MIN), doer, `Needs a part. It should arrive by ${recent(visit + 3 * DAY)}.`]);
+      if (status === "Waiting on parts") log.push([Math.min(now - 4 * MIN, visit + 50 * MIN), "Joy, agent", `Told ${u.resident ?? "the office"} the part is on order.`]);
+      if (status === "Done") {
+        log.push([visit + 90 * MIN, doer, "Finished the job."]);
+        log.push([visit + 2 * HOUR, "Joy, agent", `Told ${u.resident ?? "the office"} it is done and asked if all is well.`]);
+        if (u.resident) log.push([visit + 4 * HOUR, from, "Said all is well."]);
+        log.push([visit + 4 * HOUR + MIN, "Pesta World", "Closed the request."]);
+      }
+    }
+    const qs: RequestStatus = status === "Done" ? "done" : status === "New" ? "open" : "inProgress";
+    add({ at, channel, kind: "maintenance", status: qs, title: problem, from: u.resident ? `${u.resident}, resident` : `${crew.tech}, maintenance tech`, home: u.label, log });
+    if (!done) wos.push({ home: u.label, problem, status, opened: at, days, assigned: status === "New" ? "Nobody yet" : vendor ?? `${crew.tech}, in house` });
+  }
+
+  // Emergencies are rare: about one building in forty has one open. Mike answers, day or night.
+  const ems: { home: string; what: string; at: number; ack: number }[] = [];
+  if (r() < 0.025 + Math.min(0.1, units.length / 2000)) {
+    const u = lived.length ? pick(r, lived) : pick(r, units);
+    const [what, trade, safety] = pick(r, EMERGENCIES);
+    const at = now - Math.floor(10 + r() * 600) * MIN;
+    const ack = 1 + Math.floor(r() * 6);
+    const tech = areaVendor(city, trade) ?? crew.tech;
+    const channel = channelFor(r, "emergency");
+    const from = u.resident ? `${u.resident}, resident` : "A caller";
+    add({
+      at, channel, kind: "emergency", status: "inProgress", title: what, from, home: u.label,
+      log: [
+        [at, from, `${cap(ASKED[channel])}: ${what.toLowerCase()} in ${homeName(u.label)}.`],
+        [at + 3000, "Mike, agent", channel === "call" ? "Answered the call." : "Listened to the voice note and called back."],
+        [at + 90_000, "Mike, agent", `Gave safety steps: ${safety}.`],
+        [at + 2 * MIN, "Mike, agent", `Paged the on call ${TRADE_WORD[trade].toLowerCase()} tech at ${tech}.`],
+        [at + ack * MIN, tech, `Answered the page in ${ack} min and is on the way.`],
+        [at + ack * MIN + MIN, "Mike, agent", `Told ${u.resident ?? "the caller"} help is on the way, and told ${manager}.`],
+      ],
+    });
+    ems.push({ home: u.label, what, at, ack });
+  }
+
+  // Leasing: every home for rent gets leads, from outside: the website chat, calls and email. Sarah answers.
+  for (const u of units.filter((x) => x.state === "forRent").slice(0, 4)) {
+    const lead = personName(r);
+    const at = now - Math.floor(2 + r() * 96) * HOUR;
+    const channel = channelFor(r, "leasing");
+    const showing = today + Math.floor(1 + r() * 5) * DAY + Math.floor(10 + r() * 7) * HOUR;
+    add({
+      at, channel, kind: "leasing", status: "open", title: `Showing of ${homeName(u.label)}`, from: `${lead}, new lead`, home: u.label,
+      log: [
+        [at, `${lead}, new lead`, `${cap(ASKED[channel])} about ${homeName(u.label)}.`],
+        [at + (channel === "call" ? 3000 : 2 * MIN), "Sarah, agent", `Answered: ${u.beds} bed, ${money(u.rent)} a month, ready now.`],
+        [at + 6 * MIN, "Sarah, agent", `Booked a showing for ${slot(showing)} with ${crew.leasing}.`],
+        [at + 7 * MIN, "Sarah, agent", `Sent ${lead} a confirmation by ${channel === "email" ? "email" : "text"}.`],
+      ],
+    });
+  }
+  for (const u of units.filter((x) => x.state === "movingIn").slice(0, 2)) {
+    const at = now - Math.floor(30 + r() * 200) * HOUR;
+    add({
+      at, channel: "webChat", kind: "leasing", status: "done", title: `New lease for ${homeName(u.label)}`, from: `${u.resident}, new resident`, home: u.label,
+      log: [
+        [at - 4 * DAY, `${u.resident}, new lead`, `Wrote in the website chat about ${homeName(u.label)}.`],
+        [at - 4 * DAY + 2 * MIN, "Sarah, agent", "Answered and booked a showing."],
+        [at - 2 * DAY, crew.leasing, "Showed the home."],
+        [at, crew.leasing, `Lease signed. Move in on ${recent(u.start)}.`],
+        [at + 5 * MIN, "Sarah, agent", "Sent the welcome note and the resident portal invite."],
+      ],
+    });
+  }
+
+  // This month's rent: most paid in full, some partly, a few not yet. Past due first.
+  const month = new Date(today).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  const ledger = lived
+    .map((u) => {
+      const s = r();
+      const paid = s < 0.88 ? u.rent : s < 0.94 ? Math.round((u.rent * (0.3 + r() * 0.5)) / 25) * 25 : 0;
+      return { u, paid, balance: u.rent - paid, on: paid > 0 ? today - Math.floor(r() * 12) * DAY : null };
+    })
+    .sort((a, b) => b.balance - a.balance);
+  // Some residents with a balance ask about it.
+  for (const l of ledger.filter((x) => x.balance > 0).slice(0, 2)) {
+    if (r() < 0.5) continue;
+    const at = now - Math.floor(3 + r() * 120) * HOUR;
+    const channel = channelFor(r, "rent");
+    const from = `${l.u.resident}, resident`;
+    add({
+      at, channel, kind: "rent", status: "done", title: "Question about the balance", from, home: l.u.label,
+      log: [
+        [at, from, `${cap(ASKED[channel])} to ask what is still due.`],
+        [at + (channel === "call" ? 3000 : 3 * MIN), "Joy, agent", `Read the Rent Ledger: ${money(l.balance)} still due for ${month}.`],
+        [at + 4 * MIN, "Joy, agent", "Sent the resident portal payment page by text."],
+        [at + 5 * MIN, "Pesta World", "Closed the request."],
+      ],
+    });
+  }
+
+  requests.sort((a, b) => b.at - a.at);
+  const views: RequestView[] = requests.map(({ at, ...v }) => (void at, v));
 
   const unitsSection: DetailSection = {
     key: "units",
@@ -45,88 +239,58 @@ export function demoDetail(p: DemoProperty, zone: string | null, now = Date.now(
     })),
     empty: "No homes in this building",
   };
-
-  const leased = units.filter((u) => u.resident);
   const leases: DetailSection = {
     key: "leases",
     title: "Leases",
     columns: [{ label: "Home" }, { label: "Resident" }, { label: "Starts", numeric: true }, { label: "Ends", numeric: true }, { label: "Rent", numeric: true }],
-    rows: leased.map((u, i) => ({ id: `l${i}`, cells: [u.label, u.resident, day(u.start), day(u.end), money(u.rent)] })),
+    rows: units.filter((u) => u.resident).map((u, i) => ({ id: `l${i}`, cells: [u.label, u.resident, day(u.start), day(u.end), money(u.rent)] })),
     empty: "No leases right now",
   };
-
-  // Open work orders: about one for every twelve homes, more in older buildings.
-  const age = (p.building.yearBuilt ?? 1990) < 1970 ? 1.5 : 1;
-  const woCount = Math.floor(units.length * age * (0.04 + r() * 0.06) + (r() < 0.25 ? 1 : 0));
-  const wos = Array.from({ length: woCount }, () => {
-    const u = pick(r, units);
-    const open = Math.floor(r() * 14);
-    const status = open === 0 ? pick(r, WO_STATUS.slice(0, 2)) : pick(r, WO_STATUS);
-    return { u, problem: pick(r, PROBLEMS), status, opened: today - open * DAY - Math.floor(r() * 10) * 3_600_000, open, tech: status === "New" ? null : pick(r, TECHS) };
-  }).sort((a, b) => b.open - a.open);
+  wos.sort((a, b) => b.days - a.days);
   const workOrders: DetailSection = {
     key: "workOrders",
     title: "Open Work Orders",
     columns: [{ label: "Home" }, { label: "Problem" }, { label: "Status" }, { label: "Opened", numeric: true }, { label: "Days open", numeric: true }, { label: "Assigned to" }],
-    rows: wos.map((w, i) => ({ id: `w${i}`, cells: [w.u.label, w.problem, w.status, recent(w.opened), String(w.open), w.tech ?? "Nobody yet"] })),
+    rows: wos.map((w, i) => ({ id: `w${i}`, cells: [w.home, w.problem, w.status, recent(w.opened), String(w.days), w.assigned] })),
     empty: "No open work orders",
   };
-
-  // Emergencies are rare: about one building in forty has one open.
-  const ems = r() < 0.025 + Math.min(0.1, units.length / 2000) ? [{ u: pick(r, units), what: pick(r, EMERGENCIES), at: now - Math.floor(10 + r() * 600) * 60_000, ack: 1 + Math.floor(r() * 6) }] : [];
   const emergencies: DetailSection = {
     key: "emergencies",
     title: "Emergencies",
     columns: [{ label: "Home" }, { label: "What happened" }, { label: "Reported", numeric: true }, { label: "Answered in", numeric: true }, { label: "Handled by" }],
-    rows: ems.map((e, i) => ({ id: `e${i}`, cells: [e.u.label, e.what, when(e.at), `${e.ack} min`, "Mike, agent"] })),
+    rows: ems.map((e, i) => ({ id: `e${i}`, cells: [e.home, e.what, when(e.at), `${e.ack} min`, "Mike, agent"] })),
     empty: "No open emergencies",
   };
-
-  // This month's rent: most paid in full, some partly, a few not yet. Past due first.
-  const month = new Date(today).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
-  const due = units.filter((u) => u.resident && u.state !== "movingIn");
-  const ledger = due
-    .map((u) => {
-      const s = r();
-      const paid = s < 0.88 ? u.rent : s < 0.94 ? Math.round((u.rent * (0.3 + r() * 0.5)) / 25) * 25 : 0;
-      return { u, paid, balance: u.rent - paid, on: paid > 0 ? recent(today - Math.floor(r() * 12) * DAY) : null };
-    })
-    .sort((a, b) => b.balance - a.balance);
   const rent: DetailSection = {
     key: "rent",
     title: `Rent Ledger, ${month}`,
     columns: [{ label: "Home" }, { label: "Resident" }, { label: "Due", numeric: true }, { label: "Paid", numeric: true }, { label: "Balance", numeric: true }, { label: "Last payment", numeric: true }],
-    rows: ledger.map((l, i) => ({ id: `r${i}`, cells: [l.u.label, l.u.resident, money(l.u.rent), money(l.paid), money(l.balance), l.on ?? "None this month"] })),
+    rows: ledger.map((l, i) => ({ id: `r${i}`, cells: [l.u.label, l.u.resident, money(l.u.rent), money(l.paid), money(l.balance), l.on ? recent(l.on) : "None this month"] })),
     empty: "No rent due this month",
   };
-
-  // Recent activity, newest first: what the agents and the team did here.
-  const events: { at: number; text: string }[] = [];
-  for (const w of wos.slice(0, 6)) events.push({ at: w.opened, text: `Joy, agent, took a call from ${unitName(p, w.u.label)} about: ${w.problem.toLowerCase()}. Work order opened.` });
-  for (const e of ems) events.push({ at: e.at, text: `Mike, agent, answered an emergency call from ${unitName(p, e.u.label)}: ${e.what.toLowerCase()}. On call tech sent.` });
-  for (const u of units.filter((x) => x.state === "forRent").slice(0, 3)) {
-    events.push({ at: now - Math.floor(1 + r() * 96) * 3_600_000, text: `Sarah, agent, booked a showing of ${unitName(p, u.label)} with a new lead.` });
-  }
-  for (const u of units.filter((x) => x.state === "movingIn").slice(0, 3)) {
-    events.push({ at: now - Math.floor(24 + r() * 200) * 3_600_000, text: `Lease signed for ${unitName(p, u.label)}. Move in on ${recent(u.start)}.` });
-  }
-  for (const l of ledger.filter((x) => x.paid > 0).slice(-4)) events.push({ at: now - Math.floor(1 + r() * 240) * 3_600_000, text: `Rent received from ${unitName(p, l.u.label)}: ${money(l.paid)}.` });
+  // Recent activity: the newest step of each request, plus rent received.
+  const events: { at: number; text: string }[] = requests.map((q) => {
+    const last = q.log[q.log.length - 1];
+    return { at: q.at, text: `${q.title}: ${last.who}. ${last.what}` };
+  });
+  for (const l of ledger.filter((x) => x.paid > 0).slice(-4)) events.push({ at: l.on! + 10 * HOUR, text: `Rent received from ${homeName(l.u.label)}: ${money(l.paid)}.` });
   events.sort((a, b) => b.at - a.at);
   const activity: DetailSection = {
     key: "activity",
     title: "Recent activity",
     columns: [{ label: "When", numeric: true }, { label: "What happened" }],
-    rows: events.slice(0, 10).map((e, i) => ({ id: `a${i}`, cells: [when(e.at), e.text] })),
+    rows: events.filter((e) => e.at <= now).slice(0, 10).map((e, i) => ({ id: `a${i}`, cells: [when(e.at), e.text] })),
     empty: "Nothing new in the last two weeks",
   };
 
-  return { sections: [emergencies, workOrders, rent, unitsSection, leases, activity] };
+  return { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, rent, unitsSection, leases, activity] };
 }
 
 /** A building someone added in the app: only what they entered. Residents, leases and rent come in later. */
 function addedDetail(p: DemoProperty, at: string, by: string): BuildingDetail {
   const none = (key: DetailSection["key"], title: string, empty: string): DetailSection => ({ key, title, columns: [], rows: [], empty });
   return {
+    requests: [],
     sections: [
       none("emergencies", "Emergencies", "No open emergencies"),
       none("workOrders", "Open Work Orders", "No open work orders"),

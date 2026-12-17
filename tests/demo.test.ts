@@ -54,4 +54,30 @@ describe("demo data", () => {
     expect(text).not.toMatch(/ [-–—] /);
     expect(text).toMatch(/Joy, agent/);
   });
+
+  it("tells every work order and emergency as a request with its whole log, from the first word to the close", () => {
+    let requests = 0;
+    for (const b of demoTown("pm-1")!.town.buildings.slice(0, 300)) {
+      const d = demoDetail(demoProperty(b.id)!, "America/New_York");
+      const open = d.requests!.filter((q) => q.kind === "maintenance" && q.status !== "done");
+      expect(open.length).toBe(d.sections.find((s) => s.key === "workOrders")!.rows.length);
+      expect(d.requests!.filter((q) => q.kind === "emergency").length).toBe(d.sections.find((s) => s.key === "emergencies")!.rows.length);
+      for (const q of d.requests!) {
+        requests++;
+        expect(q.log.length).toBeGreaterThanOrEqual(3);
+        expect(q.log[1].who).toMatch(/^(Joy|Sarah|Mike), agent$|in house|,/);
+        if (q.status === "done" && q.kind !== "leasing") expect(q.log.at(-1)!.what).toBe("Closed the request.");
+        for (const e of q.log) expect(`${e.who} ${e.what}`).not.toMatch(/ - |\bbots?\b/i);
+      }
+      expect(d.team!.agents.map((a) => a.name)).toEqual(["Joy", "Sarah", "Mike"]);
+      expect(d.team!.vendors.every((v) => v.buildings >= 1 && v.landlords >= 1)).toBe(true);
+    }
+    expect(requests).toBeGreaterThan(300);
+  });
+
+  it("gives a building someone added no made-up requests", () => {
+    const b = demoTown("pm-1")!.town.buildings[0];
+    const p = { ...demoProperty(b.id)!, added: { at: 0, by: "Ana" } };
+    expect(demoDetail(p, null).requests).toEqual([]);
+  });
 });

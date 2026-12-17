@@ -118,6 +118,71 @@ export interface DetailSection {
   empty: string;
 }
 
+/**
+ * Requests: everything people ask for, however they ask, and everything done about it.
+ * They come in through the Pesta voice console, where the agents answer every channel. The console sends one event per step
+ * (src/lib/world/requests/intake.ts), so each request carries its whole log, from the first word to the resident being told.
+ */
+export type RequestChannel = "call" | "sms" | "email" | "webChat" | "portalChat" | "portalVoiceNote" | "portalPhoto";
+
+export const CHANNEL_LABEL: Record<RequestChannel, string> = {
+  call: "Phone call",
+  sms: "Text message",
+  email: "Email",
+  webChat: "Website chat",
+  portalChat: "Resident portal chat",
+  portalVoiceNote: "Resident portal voice note",
+  portalPhoto: "Resident portal photo",
+};
+
+export type RequestKind = "maintenance" | "emergency" | "leasing" | "rent" | "question" | "other";
+export const REQUEST_KIND_LABEL: Record<RequestKind, string> = {
+  maintenance: "Maintenance",
+  emergency: "Emergency",
+  leasing: "Leasing",
+  rent: "Rent",
+  question: "Question",
+  other: "Other",
+};
+
+export type RequestStatus = "open" | "inProgress" | "done";
+export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = { open: "Open", inProgress: "In progress", done: "Done" };
+
+export interface RequestLogEntry {
+  /** When, already in the town's local time and in plain words. */
+  when: string;
+  /** Who did it: "Joy, agent", "Coastline Plumbing", "Ava Chen, resident", "Pesta World". */
+  who: string;
+  what: string;
+}
+
+export interface RequestView {
+  id: string;
+  channel: RequestChannel;
+  kind: RequestKind;
+  status: RequestStatus;
+  /** One line: what it is about. */
+  title: string;
+  /** Who asked, as they gave it, with what they are ("resident", "new lead"). null when they did not say. */
+  from: string | null;
+  home: string | null;
+  opened: string;
+  /** What came with it: "2 photos", "Voice note", "Call recording". */
+  media: string[];
+  /** Oldest first: the whole story. */
+  log: RequestLogEntry[];
+}
+
+/** Who works this building: the in-house team, and the vendors who cover its area (often for other landlords too). */
+export interface TeamView {
+  staff: { name: string; role: string }[];
+  agents: { name: string; role: string }[];
+  vendors: { name: string; trade: string; buildings: number; landlords: number }[];
+}
+
 export interface BuildingDetail {
+  /** Newest first. */
+  requests?: RequestView[];
+  team?: TeamView;
   sections: DetailSection[];
 }
