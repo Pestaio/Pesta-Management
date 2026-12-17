@@ -614,3 +614,8 @@
   .world[data-theme="auto"] .wn-give:not(.is-second) { background: var(--w-gold); color: #111a2e; }
   .world[data-theme="auto"] .wn-done { color: #8fd6b2; }
 }
+
+/* Vendor bills: totals under the card's Vendor Bills title, and the bill tiles in Needs you now. */
+.wk-sum { margin: -4px 0 8px; font: 500 0.82rem var(--w-font-text), sans-serif; color: var(--w-ink-soft); }
+.wn-tile.wn-billToOk { border-left-color: var(--w-navy); }
+.wn-tile.wn-billToPay { border-left-color: var(--w-good); }

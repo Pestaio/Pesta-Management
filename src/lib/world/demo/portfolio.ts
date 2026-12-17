@@ -1,7 +1,7 @@
 // DEMO DATA. Made up to show how Pesta World works, for the made-up company "Pesta Property Management".
 // Every name, address, amount and event here is invented. The screens say so wherever this data shows.
 // Seeded, so the same building always has the same homes, residents and history.
-import { WINDOW_CODE, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
+import { WINDOW_CODE, type BillAction, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
 import { METRO, REGION, REGION_ZONE, rng } from "../places";
 
 export const DEMO_ORG = "demo-org";
@@ -90,10 +90,24 @@ export interface DemoPick {
   by: string;
   at: number;
 }
+/** What the office did to a vendor bill, by bill key, oldest first. */
+export interface DemoBillMark {
+  action: BillAction;
+  by: string;
+  at: number;
+}
 const shared = globalThis as typeof globalThis & {
-  __pestaWorldDemo?: { towns: Map<string, DemoTown>; addedOwner: Map<string, string>; counters: Record<string, number>; picks: Map<string, DemoPick> };
+  __pestaWorldDemo?: {
+    towns: Map<string, DemoTown>;
+    addedOwner: Map<string, string>;
+    counters: Record<string, number>;
+    picks: Map<string, DemoPick>;
+    billMarks: Map<string, DemoBillMark[]>;
+  };
 };
-export const demoShared = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map() });
+export const demoShared = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map() });
+// A process that started before bills existed (dev reloads) gets the new map too.
+demoShared.billMarks ??= new Map();
 const cache = demoShared.towns;
 
 export function demoTown(managerId: string): DemoTown | null {

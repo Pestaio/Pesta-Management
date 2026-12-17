@@ -66,7 +66,12 @@ describe("demo data", () => {
         requests++;
         expect(q.log.length).toBeGreaterThanOrEqual(3);
         expect(q.log[1].who).toMatch(/^(Joy|Sarah|Mike), agent$|in house|,/);
-        if (q.status === "done" && q.kind !== "leasing") expect(q.log.at(-1)!.what).toBe("Closed the request.");
+        if (q.status === "done" && q.kind !== "leasing") {
+          // Closed for the resident; the vendor's bill can carry the log on after that.
+          const close = q.log.findIndex((e) => e.what === "Closed the request.");
+          expect(close).toBeGreaterThan(0);
+          for (const e of q.log.slice(close + 1)) expect(e.what).toMatch(/bill/);
+        }
         for (const e of q.log) expect(`${e.who} ${e.what}`).not.toMatch(/ - |\bbots?\b/i);
       }
       expect(d.team!.agents.map((a) => a.name)).toEqual(["Joy", "Sarah", "Mike"]);

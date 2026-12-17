@@ -110,12 +110,14 @@ export interface DetailColumn {
 }
 
 export interface DetailSection {
-  key: "units" | "leases" | "workOrders" | "emergencies" | "rent" | "activity";
+  key: "units" | "leases" | "workOrders" | "emergencies" | "rent" | "bills" | "activity";
   title: string;
   columns: DetailColumn[];
   rows: { id: string; cells: (string | null)[] }[];
   /** What to say when there are no rows, for example "No open work orders". */
   empty: string;
+  /** One short line under the title, for example the totals. */
+  summary?: string;
 }
 
 /**
@@ -192,8 +194,11 @@ export interface BuildingDetail {
  * Needs you now: the few things in a town a person has to act on, so a whole portfolio fits on one short list.
  * Each item is one plain sentence and one place to go.
  */
-export type NeedKind = "emergency" | "nobodyOnIt" | "landlordOk" | "rentOwed" | "noBuilding";
-export const NEED_ORDER: NeedKind[] = ["emergency", "nobodyOnIt", "landlordOk", "rentOwed", "noBuilding"];
+export type NeedKind = "emergency" | "nobodyOnIt" | "landlordOk" | "billToOk" | "billToPay" | "rentOwed" | "noBuilding";
+export const NEED_ORDER: NeedKind[] = ["emergency", "nobodyOnIt", "landlordOk", "billToOk", "billToPay", "rentOwed", "noBuilding"];
+
+/** What one tap does to a bill: the office OKs it, records that the landlord said yes, or records that it was paid. */
+export type BillAction = "approve" | "landlordApproved" | "paid";
 
 export interface NeedItem {
   id: string;
@@ -209,6 +214,8 @@ export interface NeedItem {
   weight: number;
   /** For a job nobody has: who can take it, the best choice first. */
   choices?: Assignee[];
+  /** One tap that settles this item, with the words for its button. */
+  act?: { action: BillAction; label: string; note: string };
   /** For a job: what it is, for the agents who send it. trade is the console's trade key. */
   job?: { problem: string; home: string | null; trade: string | null };
 }
@@ -220,3 +227,9 @@ export interface Assignee {
   /** Under the name, in plain words: "Plumbing vendor for San Diego". */
   note: string;
 }
+
+/**
+ * Vendor bills. The words are the ones asked for in the Operations contract's Vendor Bills tab
+ * (docs/console-asks.md item 8): Received, Approved, Paid, Disputed.
+ */
+export type BillStatus = "Received" | "Approved" | "Paid" | "Disputed";

@@ -1,7 +1,7 @@
 "use server";
 
 import { getCurrentUser } from "./current-user";
-import type { Assignee, BuildingDetail, NeedItem } from "./model";
+import type { Assignee, BillAction, BuildingDetail, NeedItem } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -69,4 +69,15 @@ export async function assignJob(managerId: string, jobKey: string, to: Pick<Assi
   if (typeof jobKey !== "string" || jobKey.length === 0 || jobKey.length > 200) return { ok: false, problem: "That job is not in the data." };
   if (!to || typeof to.name !== "string" || (to.role !== "vendor" && to.role !== "inHouse")) return { ok: false, problem: "Pick one of the choices shown." };
   return r.source.assignJob(r.user.orgId, { managerId: r.managerId, jobKey, to: { name: to.name, role: to.role }, by: r.user.name });
+}
+
+const BILL_ACTIONS: BillAction[] = ["approve", "landlordApproved", "paid"];
+
+/** One tap on a vendor bill: OK it, write down the landlord's yes, or mark it paid (paid in the bank or the PMS). */
+export async function actOnBill(managerId: string, billKey: string, action: BillAction): Promise<Saved<{ done: string }>> {
+  const r = await ready(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (typeof billKey !== "string" || billKey.length === 0 || billKey.length > 200) return { ok: false, problem: "That bill is not in the data." };
+  if (!BILL_ACTIONS.includes(action)) return { ok: false, problem: "That is not something a bill can do." };
+  return r.source.billAction(r.user.orgId, { managerId: r.managerId, billKey, action, by: r.user.name });
 }

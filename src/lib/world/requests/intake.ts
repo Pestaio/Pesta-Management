@@ -7,12 +7,17 @@
 //
 // This file is pure: parse an event, keep events, and turn them into the card's RequestView. No I/O.
 // The contract is written out for the console team in docs/console-asks.md.
-import { dateFormat } from "../dates";
+import { amount, dateFormat } from "../dates";
+import { NET_DAYS, type Bill } from "../bills";
 import type { NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
 
-export const STEPS = ["received", "answered", "work_order", "dispatch", "scheduled", "started", "waiting", "finished", "told", "closed", "note"] as const;
-/** "picked" is World's own step (the office picked who fixes it). The console cannot send it. */
-export type Step = (typeof STEPS)[number] | "picked";
+export const STEPS = ["received", "answered", "work_order", "dispatch", "scheduled", "started", "waiting", "finished", "bill", "told", "closed", "note"] as const;
+/**
+ * World's own steps, which the console cannot send: the office picked who fixes it, OKed the vendor's bill, wrote down
+ * that the landlord said yes to it, or marked it paid.
+ */
+export type OfficeStep = "picked" | "billApproved" | "billLandlordYes" | "billPaid";
+export type Step = (typeof STEPS)[number] | OfficeStep;
 
 const WIRE_CHANNEL: Record<string, RequestChannel> = {
   call: "call",
@@ -57,6 +62,9 @@ export interface ConsoleEvent {
   until?: number;
   to?: string;
   text?: string;
+  /** For "bill": the amount in dollars and the vendor's invoice number. */
+  amount?: number;
+  invoice?: string;
   /** For "picked": who the office picked. */
   pickedRole?: "vendor" | "inHouse";
 }
@@ -182,6 +190,15 @@ export function parseEvent(body: unknown, now = Date.now()): Parsed {
       case "note":
         e.text = text(b.text, "text", true);
         break;
+      case "bill": {
+        // The vendor's bill for the job, as the agents read it from the vendor's email or text.
+        e.vendor = text(b.vendor, "vendor", true);
+        const amount = b.amount;
+        if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) throw new Error("amount must be a number of dollars, like 420.50.");
+        e.amount = Math.round(amount * 100) / 100;
+        e.invoice = text(b.number, "number");
+        break;
+      }
     }
     return { ok: true, event: e };
   } catch (err) {
@@ -307,6 +324,22 @@ export function toRequestView(r: RequestRecord, zone: string | null): RequestVie
         by = `${e.by}, office`;
         what = `Picked ${e.vendor} to fix it.`;
         break;
+      case "bill":
+        by = e.vendor!;
+        what = `Sent the bill: ${amount(e.amount!)}${e.invoice ? `, invoice ${e.invoice}` : ""}.`;
+        break;
+      case "billApproved":
+        by = `${e.by}, office`;
+        what = "Approved the bill.";
+        break;
+      case "billLandlordYes":
+        by = `${e.by}, office`;
+        what = "Wrote down that the landlord said yes to the bill.";
+        break;
+      case "billPaid":
+        by = `${e.by}, office`;
+        what = "Marked the bill paid.";
+        break;
       case "closed":
         status = "done";
         what = "Closed the request.";
@@ -356,4 +389,27 @@ export function tradeOf(r: RequestRecord, words: Record<string, string>): string
   const t = [...r.events].reverse().find((e) => e.step === "work_order" && e.trade)?.trade?.toLowerCase();
   if (!t) return null;
   return Object.keys(words).find((k) => k === t || words[k].toLowerCase() === t) ?? null;
+}
+
+/** The vendor's bill on a console request, as it stands after the office's taps. null: no bill yet. */
+export function billOf(r: RequestRecord): Bill | null {
+  const sent = [...r.events].reverse().find((e) => e.step === "bill");
+  if (!sent) return null;
+  const after = r.events.filter((e) => e.at >= sent.at);
+  const paid = after.some((e) => e.step === "billPaid");
+  const ok = after.some((e) => e.step === "billApproved");
+  const title = [...r.events].reverse().find((e) => e.step === "work_order")?.problem ?? r.events.find((e) => e.step === "received")?.about ?? "Repair";
+  return {
+    key: `live-${r.id}-bill`,
+    vendor: sent.vendor!,
+    amount: sent.amount!,
+    number: sent.invoice ?? null,
+    problem: title,
+    home: r.unit,
+    status: paid ? "Paid" : ok ? "Approved" : "Received",
+    landlordOk: after.some((e) => e.step === "billLandlordYes"),
+    received: sent.at,
+    due: sent.at + NET_DAYS * 86_400_000,
+    paid: after.find((e) => e.step === "billPaid")?.at,
+  };
 }

@@ -3,7 +3,8 @@ import { toWire } from "@/lib/world/requests/outbox";
 import { getSource } from "@/lib/world/source";
 
 // The console collects the office's picks here: GET /world/api/console/outbox?since=<ISO time>.
-// For each one, the agents send the job to that vendor or tech and post the dispatch step back to /world/api/console.
+// For each pick (kind "assign"), the agents send the job and post the dispatch step back to /world/api/console.
+// For each paid bill (kind "bill_paid"), the agents tell the vendor it is paid.
 
 export const dynamic = "force-dynamic";
 

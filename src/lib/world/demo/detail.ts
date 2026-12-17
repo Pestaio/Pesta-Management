@@ -8,7 +8,8 @@
 // emergency and activity tables are views of the same requests, so they always agree.
 import type { Assignee, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
 import { demoShared, demoTown, managerOf, personName, pick, seeded, type DemoProperty } from "./portfolio";
-import { dateFormat, money, startOfDayIn } from "../dates";
+import { amount as billAmount, dateFormat, money, startOfDayIn } from "../dates";
+import { billNeed, NET_DAYS, whose, type Bill } from "../bills";
 import { areaVendor, buildingStaff, demoTeam, TRADE_WORD } from "./team";
 
 const DAY = 86_400_000;
@@ -57,6 +58,18 @@ function channelFor(r: () => number, kind: RequestKind): RequestChannel {
   return x < 0.36 ? "call" : x < 0.54 ? "portalPhoto" : x < 0.68 ? "portalChat" : x < 0.78 ? "portalVoiceNote" : x < 0.88 ? "email" : "sms";
 }
 
+/** What a visit costs by trade, low and high, in dollars. */
+const PRICE: Record<string, [number, number]> = {
+  plumbing: [180, 650], appliance: [150, 600], hvac: [250, 1400], electrical: [150, 500], locks: [90, 300],
+  roofing: [400, 2200], gas: [150, 700], pest: [95, 250], handyman: [90, 250],
+};
+const LIMITS = [500, 750, 1000, 1500];
+
+/** A landlord's approval limit: bills above it need the landlord's yes (Owner View, APPROVAL LIMIT, in the template). */
+export function approvalLimit(landlord: string): number {
+  return pick(seeded(`limit:${landlord}`), LIMITS);
+}
+
 const MEDIA: Partial<Record<RequestChannel, string>> = { call: "Call recording", portalVoiceNote: "Voice note", portalPhoto: "2 photos" };
 
 /** zone: the town's time zone, so times read as local time there. */
@@ -69,14 +82,19 @@ export function demoNeeds(p: DemoProperty, zone: string | null, now = Date.now()
   return build(p, zone, now).needs;
 }
 
-function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[] } {
+/** The building's vendor bills as they stand now, with what the office did in the app. */
+export function demoBills(p: DemoProperty, zone: string | null, now = Date.now()): Bill[] {
+  return build(p, zone, now).bills;
+}
+
+function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[] } {
   const tz = zone ?? "UTC";
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
   const slot = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
   const recent = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const managerId = managerOf(p.building.id);
   const manager = demoTown(managerId)?.town.manager.name ?? "The property manager";
-  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [] };
+  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [] };
 
   const r = seeded(`detail:${p.building.id}`);
   // Midnight in the town, so made-up times fall in the town's day.
@@ -85,6 +103,8 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
   const city = p.building.place.city ?? "";
   const crew = buildingStaff(p);
   const homeName = (label: string) => (p.units.length === 1 ? "the home" : `Unit ${label}`);
+  const limit = approvalLimit(p.landlord);
+  const bills: Bill[] = [];
 
   const units = p.units.map((u) => {
     const lived = u.state === "occupied" || u.state === "movingIn" || (u.state === "unknown" && r() < 0.5);
@@ -154,6 +174,11 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
         log.push([visit + 2 * HOUR, "Joy, agent", `Told ${u.resident ?? "the office"} it is done and asked if all is well.`]);
         if (u.resident) log.push([visit + 4 * HOUR, from, "Said all is well."]);
         log.push([visit + 4 * HOUR + MIN, "Pesta World", "Closed the request."]);
+        // The vendor bills for the job. Its own seed, so the rest of the building stays as it was.
+        if (vendor) {
+          const b = demoBill(`${key}-b`, vendor, trade, problem, p.units.length === 1 ? null : u.label, visit + 90 * MIN, now, p.landlord, limit, manager, log);
+          bills.push(b);
+        }
       }
     }
     const qs: RequestStatus = status === "Completed" ? "done" : status === "New" ? "open" : "inProgress";
@@ -269,6 +294,22 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     rows: wos.map((w, i) => ({ id: `w${i}`, cells: [w.home, w.problem, w.status, recent(w.opened), String(w.days), w.assigned] })),
     empty: "No open work orders",
   };
+  const unpaid = bills.filter((b) => b.status !== "Paid").sort((a, b) => a.due - b.due);
+  const paidBills = bills.filter((b) => b.status === "Paid").sort((a, b) => b.paid! - a.paid!);
+  const sum = (l: Bill[]) => l.reduce((a, b) => a + b.amount, 0);
+  const next = (b: Bill) =>
+    b.status === "Paid" ? `Paid ${recent(b.paid!)}`
+    : b.status === "Approved" ? `Pay by ${recent(b.due)}`
+    : b.amount > limit && !b.landlordOk ? `${p.landlord} to OK`
+    : "Needs your OK";
+  const billsSection: DetailSection = {
+    key: "bills",
+    title: "Vendor Bills",
+    summary: bills.length ? [`${billAmount(sum(unpaid))} to pay.`, paidBills.length ? `${billAmount(sum(paidBills))} paid.` : null, `Bills over ${money(limit)} need ${whose(p.landlord)} OK.`].filter(Boolean).join(" ") : undefined,
+    columns: [{ label: "Vendor" }, { label: "Job" }, { label: "Amount", numeric: true }, { label: "Status" }, { label: "Received", numeric: true }, { label: "Next" }],
+    rows: [...unpaid, ...paidBills].map((b, i) => ({ id: `b${i}`, cells: [b.vendor, `${b.problem}${b.home ? `, Unit ${b.home}` : ""}`, billAmount(b.amount), b.status, recent(b.received), next(b)] })),
+    empty: "No vendor bills in the last two weeks",
+  };
   const emergencies: DetailSection = {
     key: "emergencies",
     title: "Emergencies",
@@ -306,13 +347,68 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     ...wos.filter((w) => w.status === "New").map((w): NeedItem => ({ id: w.key, kind: "nobodyOnIt", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}.`, since: waiting(w.days), weight: w.days, choices: jobChoices(p, w.trade), job: { problem: w.problem, home: p.units.length === 1 ? null : w.home, trade: w.trade } })),
     ...wos.filter((w) => w.status === "Waiting on owner approval").map((w, i): NeedItem => ({ id: `${id}-o${i}`, kind: "landlordOk", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. ${p.landlord} has to say yes to the cost.`, since: waiting(w.days), weight: w.days })),
   ];
+  const place = { buildingId: id, address: p.building.address, landlord: p.landlord, limit, where: (h: string | null) => (h ? ` in Unit ${h}` : ""), day: recent };
+  for (const b of bills) {
+    const n = billNeed(b, place, now);
+    if (n) needs.push(n);
+  }
   const owing = ledger.filter((l) => l.balance > 0);
   if (owing.length > 0) {
     const total = owing.reduce((a, l) => a + l.balance, 0);
     const n = owing.length;
     needs.push({ id: `${id}-r`, kind: "rentOwed", buildingId: id, address: p.building.address, what: `${n === 1 ? (p.units.length === 1 ? "The home" : "1 home") : `${n} homes`} still ${n === 1 ? "owes" : "owe"} ${money(total)} for ${month}.`, since: recent(today), weight: total });
   }
-  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, rent, unitsSection, leases, activity] }, needs };
+  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, rent, unitsSection, leases, activity] }, needs, bills };
+}
+
+/**
+ * The vendor's bill for a finished job, with its steps added to the job's log: sent, matched, the landlord asked when it
+ * is over their limit, approved, paid. Then whatever the office did in the app (demoShared.billMarks).
+ */
+function demoBill(key: string, vendor: string, trade: string, problem: string, home: string | null, finished: number, now: number, landlord: string, limit: number, manager: string, log: [number, string, string][]): Bill {
+  const r = seeded(`bill:${key}`);
+  const [lo, hi] = PRICE[trade] ?? [120, 500];
+  const amount = Math.round((lo + r() * (hi - lo)) / 5) * 5;
+  const number = String(1000 + Math.floor(r() * 9000));
+  const received = Math.min(now - 30 * MIN, finished + Math.floor(2 + r() * 30) * HOUR);
+  const age = now - received;
+  // Newer bills are still waiting; older ones are mostly approved or paid.
+  const x = r();
+  let status: Bill["status"] = age < DAY || x < 0.35 ? "Received" : age < 3 * DAY || x < 0.6 ? "Approved" : "Paid";
+  const over = amount > limit;
+  let landlordOk = false;
+  let paid: number | undefined;
+  log.push([received, vendor, `Sent the bill: ${money(amount)}, invoice ${number}.`]);
+  log.push([received + 3 * MIN, "Joy, agent", "Matched the bill to the work order and added it to Vendor Bills."]);
+  if (over) log.push([received + 4 * MIN, "Joy, agent", `Asked ${landlord} to OK the bill: it is over their ${money(limit)} limit.`]);
+  const okAt = Math.min(now - 20 * MIN, received + Math.floor(3 + r() * 40) * HOUR);
+  if (status !== "Received") {
+    if (over) {
+      landlordOk = true;
+      log.push([Math.max(received + 10 * MIN, okAt - HOUR), landlord, "Said yes to the bill."]);
+    }
+    log.push([okAt, manager, "Approved the bill."]);
+  }
+  if (status === "Paid") {
+    paid = Math.min(now - 10 * MIN, okAt + Math.floor(1 + r() * 6) * DAY);
+    log.push([paid, manager, "Marked the bill paid."]);
+    log.push([Math.min(now - 5 * MIN, paid + 20 * MIN), "Joy, agent", `Told ${vendor} by email: the bill is paid.`]);
+  }
+  for (const m of demoShared.billMarks.get(key) ?? []) {
+    if (m.action === "landlordApproved") {
+      landlordOk = true;
+      log.push([m.at, `${m.by}, office`, `Wrote down that ${landlord} said yes to the bill.`]);
+    } else if (m.action === "approve") {
+      status = "Approved";
+      log.push([m.at, `${m.by}, office`, "Approved the bill."]);
+    } else {
+      status = "Paid";
+      paid = m.at;
+      log.push([m.at, `${m.by}, office`, "Marked the bill paid."]);
+      log.push([m.at + 1000, "Pesta World", `Waiting for the agents to tell ${vendor} it is paid.`]);
+    }
+  }
+  return { key, vendor, amount, number, problem, home, status, landlordOk, received, due: received + NET_DAYS * DAY, paid };
 }
 
 /** Who can take a job at this building: the area vendor for its trade first, then the building's own tech. */
@@ -332,6 +428,7 @@ function addedDetail(p: DemoProperty, at: string, by: string): BuildingDetail {
     sections: [
       none("emergencies", "Emergencies", "No open emergencies"),
       none("workOrders", "Open Work Orders", "No open work orders"),
+      none("bills", "Vendor Bills", "No vendor bills yet"),
       none("rent", "Rent Ledger", "No rent entered yet"),
       {
         key: "units",

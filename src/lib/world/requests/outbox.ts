@@ -2,8 +2,10 @@
 // World never calls, texts or emails anyone. When the office picks who fixes a job, the pick waits here; the console
 // collects it (GET /world/api/console/outbox), Joy sends the job to that vendor or tech, and the console posts the
 // dispatch step back to /world/api/console, so the request's log carries on from A to Z.
+// When the office marks a vendor bill paid, a notice waits here too, so the agents can tell the vendor.
 
 export interface Assignment {
+  kind: "assign";
   /** Unique; the console keeps each once. */
   id: string;
   /** The console's request ID when the job came from the console. null for a job only World knows. */
@@ -20,10 +22,44 @@ export interface Assignment {
   at: number;
 }
 
+/** A vendor bill the office marked paid (in the bank or the PMS: World never pays). The agents tell the vendor. */
+export interface BillPaid {
+  kind: "billPaid";
+  id: string;
+  requestId: string | null;
+  billKey: string;
+  property: Assignment["property"];
+  problem: string;
+  vendor: string;
+  amount: number;
+  /** The vendor's invoice number, when known. */
+  invoice: string | null;
+  by: string;
+  at: number;
+}
+
+export type OutboxItem = Assignment | BillPaid;
+
 /** The outbox as the console reads it: snake case, ISO times. */
-export function toWire(a: Assignment) {
+export function toWire(a: OutboxItem) {
+  if (a.kind === "billPaid") {
+    return {
+      id: a.id,
+      kind: "bill_paid",
+      request_id: a.requestId,
+      bill_key: a.billKey,
+      property: a.property,
+      problem: a.problem,
+      vendor: a.vendor,
+      amount: a.amount,
+      invoice: a.invoice,
+      marked_by: a.by,
+      marked_at: new Date(a.at).toISOString(),
+    };
+  }
   return {
     id: a.id,
+    kind: "assign",
     request_id: a.requestId,
     job_key: a.jobKey,
     property: a.property,

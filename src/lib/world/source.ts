@@ -1,6 +1,6 @@
 import "server-only";
-import type { Assignee, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
-import type { Assignment } from "./requests/outbox";
+import type { Assignee, BillAction, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
 // The one door to data. The UI never calls Google or any API directly.
@@ -71,8 +71,14 @@ export interface OpsSource {
    * whose agents send the job. World itself never contacts the vendor or tech.
    */
   assignJob(orgId: string, input: { managerId: string; jobKey: string; to: Pick<Assignee, "name" | "role">; by: string }): Promise<Saved<{ name: string }>>;
-  /** Picks the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
-  outbox(orgId: string, since: number): Promise<Loaded<Assignment[]>>;
+  /**
+   * One tap on a vendor bill: the office OKs it (within the landlord's limit), writes down that the landlord said yes
+   * (over it), or marks it paid. Paying happens in the bank or the PMS, never here. Logged on the request; a paid bill
+   * goes in the outbox so the agents tell the vendor.
+   */
+  billAction(orgId: string, input: { managerId: string; billKey: string; action: BillAction; by: string }): Promise<Saved<{ done: string }>>;
+  /** Picks and paid bills the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
+  outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }
 
 export async function getSource(): Promise<OpsSource> {

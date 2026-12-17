@@ -1,12 +1,14 @@
 import "server-only";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import { NEED_ORDER, type BuildingDetail, type NeedItem, type WorldManager, type WorldTown } from "./model";
-import { demoDetail, demoNeeds, jobChoices } from "./demo/detail";
+import { approvalLimit, demoBills, demoDetail, demoNeeds, jobChoices } from "./demo/detail";
+import { actDone, billNeed, canAct, type BillPlace } from "./bills";
+import { dateFormat } from "./dates";
 import { TRADE_WORD } from "./demo/team";
 import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
-import { Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
-import type { Assignment } from "./requests/outbox";
-import type { Assignee } from "./model";
+import { billOf, Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
+import type { OutboxItem } from "./requests/outbox";
+import type { Assignee, BillAction } from "./model";
 import { addOwner, addProperty, nextId } from "./demo/store";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -17,9 +19,9 @@ const WRONG_ORG = "This company has no demo data.";
  * What the voice console sent while the app runs. Kept in memory, like everything added on demo data.
  * One per server process: Next bundles the intake route and the card's server function apart, so it lives on globalThis.
  */
-const shared = globalThis as typeof globalThis & { __pestaWorldJournal?: Journal; __pestaWorldOutbox?: Assignment[] };
+const shared = globalThis as typeof globalThis & { __pestaWorldJournal?: Journal; __pestaWorldOutbox?: OutboxItem[] };
 const journal = (shared.__pestaWorldJournal ??= new Journal());
-/** Picks waiting for the console. */
+/** Picks and paid bills waiting for the console. */
 const outbox = (shared.__pestaWorldOutbox ??= []);
 
 /** A console request's need, with who can take it when it is a job nobody has. */
@@ -31,6 +33,24 @@ function liveNeed(r: RequestRecord, p: DemoProperty | null, zone: string | null,
     return { ...n, choices: jobChoices(p, trade), job: { problem, home: r.unit, trade } };
   }
   return n;
+}
+
+/** Where a bill's building is, for its Needs you now sentence. */
+function billPlace(p: DemoProperty, zone: string | null): BillPlace {
+  return {
+    buildingId: p.building.id,
+    address: p.building.address,
+    landlord: p.landlord,
+    limit: approvalLimit(p.landlord),
+    where: (h) => (h && p.units.length > 1 ? ` in Unit ${h}` : ""),
+    day: dateFormat({ month: "short", day: "numeric", timeZone: zone ?? "UTC" }),
+  };
+}
+
+/** The bill on a console request, when it needs someone. */
+function liveBillNeed(r: RequestRecord, p: DemoProperty, zone: string | null, now: number) {
+  const b = billOf(r);
+  return b ? billNeed(b, billPlace(p, zone), now) : null;
 }
 
 export class DemoSource implements OpsSource {
@@ -76,6 +96,8 @@ export class DemoSource implements OpsSource {
       for (const r of journal.forProperty(b.id)) {
         const n = liveNeed(r, p, zone, now);
         if (n) items.push(n);
+        const bill = p && liveBillNeed(r, p, zone, now);
+        if (bill) items.push(bill);
       }
     }
     // Requests the console sent that match no building: every town shows them, so nobody misses one.
@@ -131,6 +153,7 @@ export class DemoSource implements OpsSource {
     else demoShared.picks.set(input.jobKey, { name: to.name, role: to.role, by: input.by, at: now });
     const pl = p.building.place;
     outbox.push({
+      kind: "assign",
       id: crypto.randomUUID(),
       requestId: live?.id ?? null,
       jobKey: input.jobKey,
@@ -144,8 +167,59 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: { name: to.name } };
   }
 
-  async outbox(orgId: string, since: number): Promise<Loaded<Assignment[]>> {
+  async billAction(orgId: string, input: { managerId: string; billKey: string; action: BillAction; by: string }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const gone = { ok: false as const, problem: "Someone already took care of this bill." };
+    const now = Date.now();
+    const key = input.billKey;
+    const live = key.startsWith("live-") && key.endsWith("-bill") ? journal.get(key.slice(5, -5)) : null;
+    const buildingId = live ? live.propertyId : key.slice(0, key.lastIndexOf("-w"));
+    if (!buildingId || managerOf(buildingId) !== input.managerId) return { ok: false, problem: "This bill is not in this town." };
+    const p = demoProperty(buildingId);
+    const t = demoTown(input.managerId);
+    if (!p || !t) return { ok: false, problem: "This bill is not in this town." };
+    const zone = t.town.timeZone ?? null;
+
+    // Only a tap that fits the bill as it stands now, so two people tapping at once cannot pay it twice.
+    const need = live ? liveBillNeed(live, p, zone, now) : demoNeeds(p, zone, now).find((n) => n.id === key);
+    if (!need || need.act?.action !== input.action) return gone;
+    const bill = live ? billOf(live) : null;
+    const limit = approvalLimit(p.landlord);
+    if (bill && !canAct(bill, input.action, limit)) return gone;
+
+    const step = input.action === "approve" ? "billApproved" : input.action === "landlordApproved" ? "billLandlordYes" : "billPaid";
+    if (live) journal.add({ eventId: `${step}-${now}`, requestId: live.id, at: now, step, by: input.by }, buildingId);
+    else demoShared.billMarks.set(key, [...(demoShared.billMarks.get(key) ?? []), { action: input.action, by: input.by, at: now }]);
+
+    // Read it back as it stands now, for the outbox and the words.
+    const after = live ? billOf(live) : demoBillNow(p, zone, key);
+    if (!after) return gone;
+    if (input.action === "paid") {
+      const pl = p.building.place;
+      outbox.push({
+        kind: "billPaid",
+        id: crypto.randomUUID(),
+        requestId: live?.id ?? null,
+        billKey: key,
+        property: { address: p.building.address, city: pl.city, state: pl.state, zip: pl.zip, unit: after.home },
+        problem: after.problem,
+        vendor: after.vendor,
+        amount: after.amount,
+        invoice: after.number,
+        by: input.by,
+        at: now,
+      });
+    }
+    return { ok: true, value: { done: actDone(after, input.action, p.landlord) } };
+  }
+
+  async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: outbox.filter((a) => a.at > since) };
   }
+}
+
+/** A demo bill as it stands now. */
+function demoBillNow(p: DemoProperty, zone: string | null, key: string) {
+  return demoBills(p, zone).find((b) => b.key === key) ?? null;
 }

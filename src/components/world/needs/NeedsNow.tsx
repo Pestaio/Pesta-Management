@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { assignJob, loadNeeds } from "@/lib/world/actions";
+import { actOnBill, assignJob, loadNeeds } from "@/lib/world/actions";
 import { NEED_ORDER, type Assignee, type NeedItem, type NeedKind } from "@/lib/world/model";
 import type { Loaded } from "@/lib/world/source";
 import { fmt } from "../board/words";
@@ -14,7 +14,9 @@ import { openBuilding } from "../card/url";
 const GROUP: Record<NeedKind, { label: string; hint: string }> = {
   emergency: { label: "Emergencies", hint: "The agents are handling these. Keep an eye on them." },
   nobodyOnIt: { label: "Jobs nobody has", hint: "Pick who fixes each one." },
-  landlordOk: { label: "Waiting for a landlord", hint: "A landlord has to say yes to the cost." },
+  landlordOk: { label: "Waiting for a landlord", hint: "A landlord has to say yes to the cost. Tap once they have." },
+  billToOk: { label: "Bills to OK", hint: "Vendors finished these jobs and sent a bill. OK the ones that look right." },
+  billToPay: { label: "Bills to pay", hint: "Pay these from your bank or PMS, then tap It's paid. The agents tell the vendor." },
   rentOwed: { label: "Rent not paid", hint: "Buildings with homes that still owe this month." },
   noBuilding: { label: "No building found", hint: "Requests we could not match to a building." },
 };
@@ -153,10 +155,12 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
                         if (boardHref) router.push(`${boardHref}${boardHref.includes("?") ? "&" : "?"}b=${encodeURIComponent(n.buildingId!)}`);
                         else openBuilding(n.buildingId!);
                       }}
-                      onAssigned={(name) => {
+                      onDone={(words) => {
                         setData((cur) => (cur && cur.value.ok ? { ...cur, value: { ok: true, value: cur.value.value.filter((x) => x.id !== n.id) } } : cur));
-                        setDone(`${name} will fix it. The agents send them the job.`);
+                        setDone(words);
                         requestAnimationFrame(() => doneRef.current?.focus());
+                        // A bill the office OKed moves on to Bills to pay: read the list again so the tiles count it.
+                        if (n.act?.action !== "paid") refresh();
                       }}
                     />
                   ))}
@@ -175,8 +179,8 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
   );
 }
 
-/** One item: what is wrong, and the one thing to do. A job nobody has gets its best choice as one big button. */
-function NeedRow({ need: n, managerId, onOpen, onAssigned }: { need: NeedItem; managerId: string; onOpen: () => void; onAssigned: (name: string) => void }) {
+/** One item: what is wrong, and the one thing to do. A job nobody has gets its best choice as one big button; a bill, its next step. */
+function NeedRow({ need: n, managerId, onOpen, onDone }: { need: NeedItem; managerId: string; onOpen: () => void; onDone: (words: string) => void }) {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -187,12 +191,23 @@ function NeedRow({ need: n, managerId, onOpen, onAssigned }: { need: NeedItem; m
     setProblem("");
     const r = await assignJob(managerId, n.id, { name: c.name, role: c.role }).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
     setBusy(false);
-    if (r.ok) onAssigned(r.value.name);
+    if (r.ok) onDone(`${r.value.name} will fix it. The agents send them the job.`);
     else setProblem(r.problem);
   };
 
+  const act = async () => {
+    if (!n.act) return;
+    setBusy(true);
+    setProblem("");
+    const action = n.act.action;
+    const r = await actOnBill(managerId, n.id, action).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    setBusy(false);
+    if (!r.ok) return setProblem(r.problem);
+    onDone(r.value.done);
+  };
+
   return (
-    <li className={`wn-item wn-${n.kind}${choices.length ? " has-pick" : ""}`}>
+    <li className={`wn-item wn-${n.kind}${choices.length || n.act ? " has-pick" : ""}`}>
       <div className="wn-row">
         <div className="wn-text">
           <b>{n.address ?? "No building yet"}</b>
@@ -200,7 +215,7 @@ function NeedRow({ need: n, managerId, onOpen, onAssigned }: { need: NeedItem; m
           <span className="wn-since w-num">{n.since}</span>
         </div>
         {n.buildingId && (
-          <button type="button" className={choices.length ? "wn-open" : "wn-go"} aria-label={`Open ${n.address}`} onClick={onOpen}>
+          <button type="button" className={choices.length || n.act ? "wn-open" : "wn-go"} aria-label={`Open ${n.address}`} onClick={onOpen}>
             Open
           </button>
         )}
@@ -223,6 +238,15 @@ function NeedRow({ need: n, managerId, onOpen, onAssigned }: { need: NeedItem; m
                 <small>{c.note}</small>
               </button>
             ))}
+          {problem && <p className="wa-problem">{problem}</p>}
+        </div>
+      )}
+      {n.act && (
+        <div className="wn-pick">
+          <button type="button" className={`wn-give wn-act-${n.act.action}`} disabled={busy} onClick={act}>
+            {n.act.label}
+            <small>{n.act.note}</small>
+          </button>
           {problem && <p className="wa-problem">{problem}</p>}
         </div>
       )}

@@ -133,6 +133,7 @@ export function BuildingCard({ building: b, landlord, manager, onClose }: { buil
             <h3 id={`wk-${s.key}`} className="w-head">
               {s.title} {s.rows.length > 0 && <span className="w-num wk-count">{fmt(s.rows.length)}</span>}
             </h3>
+            {s.summary && s.rows.length > 0 && <p className="wk-sum">{s.summary}</p>}
             {s.rows.length === 0 ? (
               <p className="wk-empty">{s.empty}</p>
             ) : (

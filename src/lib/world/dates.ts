@@ -25,3 +25,7 @@ export function startOfDayIn(zone: string): (t: number) => number {
     return t - ((Number(p.hour) % 24) * 3600 + Number(p.minute) * 60 + Number(p.second)) * 1000 - (t % 1000);
   };
 }
+
+const withCents = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** A bill's amount: whole dollars when it has no cents ($420), cents when it does ($420.50). */
+export const amount = (n: number) => (Number.isInteger(n) ? money(n) : `$${withCents.format(n)}`);
