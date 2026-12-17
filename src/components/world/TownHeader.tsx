@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { addCounts, countWindows, EMPTY_COUNTS, type WorldTown } from "@/lib/world/model";
+import { AddButtons } from "./add/AddButtons";
 import { PmSwitcher } from "./PmSwitcher";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
 import { fmt } from "./board/words";
@@ -13,7 +14,7 @@ export interface ScreenLinks {
   managers: { id: string; name: string; href: string }[];
 }
 
-export function TownHeader({ town, view, links, theme }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice }) {
+export function TownHeader({ town, view, links, theme, canAdd = false }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice; canAdd?: boolean }) {
   const c = town ? town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS) : null;
   return (
     <header className="wt-head">
@@ -39,7 +40,10 @@ export function TownHeader({ town, view, links, theme }: { town: WorldTown | nul
       </div>
       {town && links && c && (
         <div className="wt-row wt-row-2">
-          <PmSwitcher options={links.managers} current={town.manager.id} />
+          <div className="wt-left">
+            <PmSwitcher options={links.managers} current={town.manager.id} />
+            {canAdd && <AddButtons managerId={town.manager.id} landlords={[...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name }))} />}
+          </div>
           <dl className="wt-stats">
             <div><dt>Landlords</dt><dd className="w-num">{fmt(town.districts.length)}</dd></div>
             <div><dt>Buildings</dt><dd className="w-num">{fmt(town.buildings.length)}</dd></div>

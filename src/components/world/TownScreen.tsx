@@ -6,10 +6,10 @@ import { TownHeader, type ScreenLinks } from "./TownHeader";
 import { TownList } from "./TownList";
 import type { ThemeChoice } from "./ThemeToggle";
 
-export function TownScreen({ town, view, links, theme, notice }: { town: WorldTown; view: "board" | "list"; links: ScreenLinks; theme: ThemeChoice; notice?: string }) {
+export function TownScreen({ town, view, links, theme, notice, canAdd = false }: { town: WorldTown; view: "board" | "list"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean }) {
   return (
     <div className={`ws ws-${view}`}>
-      <TownHeader town={town} view={view} links={links} theme={theme} />
+      <TownHeader town={town} view={view} links={links} theme={theme} canAdd={canAdd} />
       {notice && <p className="ws-notice">{notice}</p>}
       <main className="ws-main">
         {view === "board" ? (

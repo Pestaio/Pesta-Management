@@ -186,6 +186,21 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
 
   const fitAll = useCallback(() => size && animateTo(fitView(layout.bounds, size.w, size.h)), [animateTo, layout, size]);
 
+  // When a building opens from elsewhere (the address, the list, a new building), bring it into view beside the card.
+  useEffect(() => {
+    if (!openId || !size) return;
+    const b = layout.buildings.find((x) => x.id === openId);
+    if (!b) return;
+    const [bx, by] = iso(b.x + b.w / 2, b.y + b.d / 2);
+    const v = viewRef.current;
+    const sx = bx * v.k + v.x;
+    const sy = by * v.k + v.y;
+    const free = size.w > 900 ? size.w - 540 : size.w;
+    if (v.k >= NEAR && sx > 40 && sx < free - 40 && sy > 40 && sy < size.h - 40) return;
+    const k = Math.max(v.k, NEAR + 0.25);
+    animateTo({ k, x: free / 2 - bx * k, y: (size.w > 640 ? size.h / 2 : size.h * 0.25) - by * k });
+  }, [openId, layout, size, animateTo]);
+
   // Wheel zoom needs a non-passive listener to stop the page from scrolling.
   useEffect(() => {
     const el = wrapRef.current;

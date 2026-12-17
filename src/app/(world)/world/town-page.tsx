@@ -32,5 +32,5 @@ export async function TownPage({ pm, view }: { pm: string | undefined; view: Wor
   if (!town.ok) return <Missing title={`Town of ${current.name}`} detail={town.missing} />;
   const links = screenLinks("/world", managers.value, current.id, view);
   if (view === "map") return <MapScreen town={town.value} map={portfolioMap([town.value])} links={links} theme={theme} company={false} notice={source.notice} />;
-  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={source.notice} />;
+  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={source.notice} canAdd={source.canWrite} />;
 }
