@@ -89,6 +89,13 @@ Pesta World never changes the console. These are the things it needs from it.
    - A new step `bill`: `vendor`, `amount` (US dollars), `number` (the vendor's invoice number), `media` (a photo or
      PDF of the bill). World checks it against the landlord's approval limit (Owner View, APPROVAL LIMIT) and the
      job's work order; over the limit it waits for the landlord, as "Waiting on owner approval" already does.
+     **World takes it now** (2026-12-17), on the same request as the job:
+     `{"event_id":"…","request_id":"…","at":"2026-12-17T15:04:05Z","step":"bill","vendor":"Rio Plumbing","amount":420.5,"number":"INV 2207"}`.
+     `amount` must be a number of dollars above 0; anything else is refused with a plain reason. `media` is not read yet.
+   - The office's taps on a bill (OK it, the landlord said yes, it's paid) are logged on the request. When a bill is
+     marked paid, the outbox (item 7) has an entry with `"kind":"bill_paid"`: `bill_key`, `request_id`, `property`,
+     `problem`, `vendor`, `amount`, `invoice`, `marked_by`, `marked_at`. Asked: the agents tell the vendor it is paid.
+     Picks now carry `"kind":"assign"`; read `kind` first.
    - The agents tell the resident and the landlord (Activity kinds "Work order update" and "Owner update" already
      exist in the Operations template). World never sends these itself.
    - The Operations template has no tab for bills. Asked for in the contract: a **Vendor Bills** tab with Bill ID,

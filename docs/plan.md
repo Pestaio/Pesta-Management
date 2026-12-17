@@ -63,7 +63,13 @@
    - Progress: the vendor answers the agents; each answer is a step on the request (booked, started, needs a part,
      finished with photos). Nothing new to learn on screen: it is the same log.
    - Bills: one per job. Received, then Approved (by the office up to the landlord's approval limit, above it by the
-     landlord), then Paid (marked in World, paid in the PMS or bank). A fifth tile in Needs you now: "Bills to OK".
+     landlord), then Paid (marked in World, paid in the PMS or bank).
+     **Built** (2026-12-17): Needs you now has "Bills to OK" and "Bills to pay", and bills over the limit sit in
+     "Waiting for a landlord". Each item is one big button: "OK the bill", "<Landlord> said yes", "It's paid". The card
+     has a Vendor Bills section (what is left to pay, what was paid, and each bill's next step). Every tap is logged on
+     the job's request; a paid bill goes in the outbox for the agents to tell the vendor. Net 30 due dates. The console's
+     `bill` step lands the same way. Rules live in `src/lib/world/bills.ts`. Not yet: payment method, disputes, the
+     report, proof photos.
    - Report: jobs finished, bills received and paid, per landlord, added to the Activity Report and the landlord's view.
    - Safety: a vendor whose insurance has expired (Vendors, Insurance status) is not offered in one tap assign.
    - Needs from the console: `docs/console-asks.md` item 8 (the bill step, proof photos, a Vendor Bills tab).
