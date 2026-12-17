@@ -102,6 +102,13 @@ Pesta World never changes the console. These are the things it needs from it.
      `{ id, name }`, `request_id`, `property`, `problem`, `amount`, `vendor`, `answered_at`. Asked: on `yes` to a
      repair, the agents tell the vendor to go ahead; on `call_me`, the agents or the PM call the landlord. The answer
      is already logged on the job in World.
+   - **The vendor's taps** (from the vendor portal, `docs/portals.md`). Each tap on a job puts an entry in the outbox
+     with `"kind":"vendor_update"`: `job_key`, `request_id`, `vendor` `{ id, name }`, `step` (`took`, `cant_do`,
+     `booked`, `on_the_way`, `started`, `need_part`, `back_on`, `finished`, `bill`), `property`, `problem`,
+     `visit_at` (for `booked`), `amount` and `invoice` (for `bill`), `tapped_at`. Asked: on `booked` and `on_the_way`
+     the agents tell the resident; on `cant_do` the agents tell the office; on `finished` the agents ask the resident
+     if all is well. Every step is already logged on the job in World. A vendor working through the console (texts,
+     calls) keeps sending the same steps the console sends today; both land on the same log.
    - The agents tell the resident and the landlord (Activity kinds "Work order update" and "Owner update" already
      exist in the Operations template). World never sends these itself.
    - The Operations template has no tab for bills. Asked for in the contract: a **Vendor Bills** tab with Bill ID,

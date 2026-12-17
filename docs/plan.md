@@ -75,6 +75,7 @@
      moved on meanwhile are skipped and counted. Only bills within the landlord's limit are ever in that list.
    - Report: jobs finished, bills received and paid, per landlord, added to the Activity Report and the landlord's view.
    - Safety: a vendor whose insurance has expired (Vendors, Insurance status) is not offered in one tap assign.
+     **Built** on demo data (made-up end dates), with the vendor portal.
    - Needs from the console: `docs/console-asks.md` item 8 (the bill step, proof photos, a Vendor Bills tab).
 6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.
 7. **Company view:** every PM's town as an island.
@@ -83,6 +84,8 @@
    console's side in `docs/console-asks.md` item 9.
    - Built: the **landlord portal** (`/world/landlord`, demo "View as" until sign-ins): Needs your OK (yes or call me
      first on repair costs and bills over the limit), this month's money, buildings, repairs with logs, vendor bills.
+   - Built: the **vendor portal** (`/world/vendor`, demo "View as" until sign-ins): new jobs (take it or can't do it),
+     today, pick a visit time, one big next step per job, send the bill, bills with their step, insurance and license.
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
    leading apostrophe. Anything that needs a new ID shows "Coming soon" until the console offers an ID endpoint.
 

@@ -72,6 +72,26 @@ For the vendor in a truck, one hand on a phone. Built around today's jobs.
 - Never sees: door or gate codes (rule: World never stores them; access is arranged by the office), rent, other
   vendors' prices, resident details beyond a first name and the unit.
 
+**Built (2026-12-17), on demo data:** `/world/vendor`. On demo data it first lists the 176 demo vendors (8 trades in
+22 cities, labelled demo); `?as=` picks one. A real vendor will land straight on their own portal once the console
+gives sign-ins (item 9): `vendorViewer` in `src/lib/world/viewer.ts`.
+- New jobs: "Take it" or "Can't do it". Can't do it sends the job back to the office's Needs you now ("Nobody on it"),
+  where it is no longer offered to that vendor.
+- Today (in progress, on the way, visits today), Pick a visit time (three one-tap times: the next two working days,
+  morning and afternoon, no Sundays), Send your bill, Coming up (later visits, waiting for a part, waiting for the
+  owner's OK, which says not to start yet).
+- One big next step per job: I'm on my way, I'm here, start the job, Finished (or Need a part, then The part is here),
+  Send my bill (how much, and the invoice number if they have one; a run of 12 or more digits is refused as a possible
+  bank or card number).
+- Every tap is written on the job's log, the same one the office and the landlord see, and goes to the console's
+  outbox as `vendor_update`. A bill sent here lands in the office's Bills to OK (or waits for the landlord's OK when it
+  is over their limit).
+- Bills: still to be paid and paid lately, each with its step ("The office is checking it", "Waiting for the owner's
+  OK", "Approved. Paid by Jan 16", "Paid Dec 3"). My papers: insurance and license end dates. Insurance that runs out
+  within 30 days shows a nudge; run out, the office cannot pick that vendor for a new job.
+- Not yet: photos with Finished (waits for a place to keep them), jobs the console sent live, several companies in one
+  list, uploading new papers.
+
 ## 5. Resident portal
 
 For the resident on their phone. The front door to the agents.
@@ -96,9 +116,9 @@ In the console this means new roles next to PLATFORM_ADMIN and ORG_ADMIN / ORG_M
 
 ## Build order (proposed)
 
-1. **Viewer and scoping** (built for landlords) under `OpsSource`, with a demo "View as" switch (labelled demo) so every portal can be seen today.
+1. **Viewer and scoping** (built for landlords and vendors) under `OpsSource`, with a demo "View as" switch (labelled demo) so every portal can be seen today.
 2. **Landlord portal** (built), because it closes the vendor bills loop: bills over the limit get their yes from the landlord.
-3. **Vendor portal**, because vendors' progress and bills are the next thing asked for.
+3. **Vendor portal** (built), because vendors' progress and bills are the next thing asked for.
 4. **Resident portal.**
 5. **Pesta HQ.**
 6. The PM's "People with access" and the invite flow, once the console adds the roles (item 9).
