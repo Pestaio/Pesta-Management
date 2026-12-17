@@ -102,3 +102,14 @@ Pesta World never changes the console. These are the things it needs from it.
      Work order ID, Vendor ID, Property ID, Amount ($), Invoice number, Received, Status (Received, Approved, Paid,
      Disputed), Approved by, Paid on, Payment method, Link. Paying is done in the PMS or bank, never in World; World
      records that it was paid.
+
+9. **Portals for landlords, vendors and residents** (asked for on 2026-12-17; design in `docs/portals.md`). Today the
+   console knows PLATFORM_ADMIN (Pesta HQ) and, per org, ORG_ADMIN and ORG_MEMBER. Asked for:
+   - Three more org roles, each tied to one record: OWNER (an Owner ID), VENDOR (a Vendor ID) and RESIDENT (a Resident
+     ID). A Membership for these carries that ID, so every read can be scoped to it on the server. A vendor who works
+     for several orgs has one sign-in and one Membership per org.
+   - Invites for those roles: InviteToken already has `orgRole` and `email`; add the record ID it is tied to, and make
+     it single use. The PM makes it in World; the agents send it (World sends nothing).
+   - Turning a portal off ends that Membership's sessions at once.
+   - `getCurrentUser()` handing World the role and the record ID, so `src/lib/world/current-user.ts` can stop being a stub.
+

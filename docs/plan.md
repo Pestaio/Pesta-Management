@@ -78,6 +78,9 @@
    - Needs from the console: `docs/console-asks.md` item 8 (the bill step, proof photos, a Vendor Bills tab).
 6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.
 7. **Company view:** every PM's town as an island.
+7b. **Portals** (asked for on 2026-12-17): Pesta HQ, property manager, landlord, vendor and resident, each made for its
+   own user and scoped on the server to that person's records. Design and build order in `docs/portals.md`; the
+   console's side in `docs/console-asks.md` item 9.
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
    leading apostrophe. Anything that needs a new ID shows "Coming soon" until the console offers an ID endpoint.
 

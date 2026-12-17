@@ -1,0 +1,93 @@
+# Pesta World portals
+
+Asked for on 2026-12-17: five portals, each made for the one person using it. Everyone works on the same data and the
+same request logs (one truth, from A to Z). What changes is how much of it a person sees, what they can tap, and the
+shape of the screen.
+
+The rule for all five: a kid could use it. One screen answers "what do I need to do now?", one big button per thing to do,
+plain words, nothing that belongs to someone else.
+
+## Who sees what
+
+| Portal | Who | Sees | Scoped by | Device first |
+| --- | --- | --- | --- | --- |
+| Pesta HQ | Pesta's own team (super admin) | Every company | Platform role | Desktop |
+| Property manager | The PM company's staff | Their company; their own town first | Membership in the org | Desktop, works on a phone |
+| Landlord | A landlord the PM invites | Their own buildings only | Owner ID (Owners tab) | Phone and desktop |
+| Vendor | A vendor the PM invites | Jobs and bills given to them, across every PM and landlord they work for | Vendor ID (Vendors tab) | Phone |
+| Resident | A resident the PM invites | Their own home and lease | Resident ID (Residents tab) | Phone |
+
+Every data call still goes through `OpsSource` with an `orgId`, and now also with a **viewer**: who is asking and what
+they may see. The scoping happens on the server, never in the browser. A landlord's screen can never ask for another
+landlord's building, because the server only hands out what that viewer's ID owns.
+
+## 1. Pesta HQ (super admin)
+
+For the Pesta team running many PM companies. Never shows Pesta or plan prices (rule).
+- Home: every company as an island, sized by doors, with Needs you now counts and the agents' work this week.
+- Open any company's World exactly as its PM sees it, read only by default, with a clear banner saying so.
+- Health: which companies have emergencies open, jobs nobody has, bills late, data that stopped coming in.
+- Access: see who has which portal in each company, and turn a portal off for a company.
+
+## 2. Property manager (exists today)
+
+The town board, Needs you now, the building card, one tap assign, vendor bills. Added for the portals:
+- **People with access** on each landlord, vendor and resident: "Give access" makes an invite link, "Turn off" takes it
+  back at once. World never sends the link: the agents send it from the console (no real messages from World).
+- What each portal shows is set by the PM with plain switches (for example: show landlords the bills, or not).
+
+## 3. Landlord portal
+
+For the landlord to see their money and say yes or no, without calling the PM.
+- **Needs your OK:** bills and repair costs over their approval limit. One button each: "Yes, go ahead" or "Call me
+  first" (the agents call them from the console). This closes the loop built in vendor bills.
+- **This month:** rent due, collected, still owed; occupancy; homes for rent and moving in.
+- **My buildings:** a small board with only their district, same windows and colours.
+- **Repairs:** open and finished jobs with photos and the whole log, in plain words.
+- **Statements:** month by month, ready to download. Approval limit shown; changes go through the PM.
+- Never sees: residents' private details beyond names and units, other landlords, PM staff notes, vendor rates for
+  other landlords.
+
+## 4. Vendor portal
+
+For the vendor in a truck, one hand on a phone. Built around today's jobs.
+- **Today:** jobs in visit order with the address, the unit, the problem, photos, and who to ask for at the building.
+  Buttons in the order the work happens: "I'm on my way", "Started", "Need a part", "Finished" (add photos), "Send my bill".
+- **New jobs:** jobs offered to them, with "Take it" and "Can't do it".
+- **Bills:** each bill's step (Received, Approved, Paid) and the due date. Nothing to chase by phone.
+- **My papers:** insurance and license dates, with a nudge when insurance expires soon (expired insurance means no new
+  jobs, as planned).
+- Across PMs: a vendor who works for several PM companies sees one list with each job tagged by company.
+- Never sees: door or gate codes (rule: World never stores them; access is arranged by the office), rent, other
+  vendors' prices, resident details beyond a first name and the unit.
+
+## 5. Resident portal
+
+For the resident on their phone. The front door to the agents.
+- **Ask for something:** one big button. Chat, voice note or photos, the same channels Joy already answers. The request
+  goes to the console and shows up here with every step ("Joy opened a work order", "The plumber comes Tue 10 AM").
+- **My rent:** what is due, what was paid, and a "Pay rent" button that opens the PM's own payment page (World never takes
+  payments and never stores card or bank numbers).
+- **My home:** lease dates, the building's contacts, move in and move out steps.
+- **Emergency:** a red button with the after-hours number Mike answers.
+- Never sees: other residents, the landlord's numbers, vendor bills.
+
+## Access: how the PM gives and takes back a portal
+
+1. The PM taps "Give access" on a landlord, vendor or resident. World makes a single-use invite, tied to that person's
+   record (Owner ID, Vendor ID or Resident ID) and to the company.
+2. The agents send it by text or email from the console. The person opens it, sets up a sign-in, and lands in their portal.
+3. "Turn off" ends their access at once. Every sign-in and every tap is in the Activity Log.
+4. The same person can hold several: a landlord who also lives in one of the homes sees a switch between the two.
+
+In the console this means new roles next to PLATFORM_ADMIN and ORG_ADMIN / ORG_MEMBER, written down in
+`docs/console-asks.md` item 9.
+
+## Build order (proposed)
+
+1. **Viewer and scoping** under `OpsSource`, with a demo "View as" switch (labelled demo) so every portal can be seen today.
+2. **Landlord portal**, because it closes the vendor bills loop: bills over the limit get their yes from the landlord.
+3. **Vendor portal**, because vendors' progress and bills are the next thing asked for.
+4. **Resident portal.**
+5. **Pesta HQ.**
+6. The PM's "People with access" and the invite flow, once the console adds the roles (item 9).
