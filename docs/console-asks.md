@@ -73,3 +73,25 @@ Pesta World never changes the console. These are the things it needs from it.
    **Never send:** transcripts, recordings' contents, Social Security numbers, card or bank numbers, passwords, door or
    gate codes. World also takes these out of every text it keeps, but they should not leave the console.
    Recording and photo links stay in the console; World shows only that they exist.
+7. **Collect the office's picks (the outbox), and send the job.** When the office gives a job to a vendor or tech in
+   Pesta World ("Needs you now", one tap), World does not contact them. It keeps the pick for the console:
+   `GET /world/api/console/outbox?since=<ISO time>` with the same `Authorization: Bearer` secret. Each item:
+   `id` (keep each once), `request_id` (the console's request, or null for a job only World knows), `job_key`,
+   `property` `{ address, city, state, zip, unit }`, `problem`, `trade` (the console's trade key), `assign_to`
+   `{ name, role: vendor or in_house }`, `picked_by`, `picked_at`. The console sends the job the way it already
+   dispatches (`Dispatch`: text, email or call), then posts the `dispatch` step back to `/world/api/console` with the
+   same `request_id`. Poll every minute for now; a webhook from World later.
+8. **Vendor progress and vendor bills** (asked for on 2026-12-17). Vendors report on their jobs by answering the agents
+   (text, email, a call back). The console already turns those into steps World logs (`scheduled`, `started`,
+   `waiting`, `finished`). Asked for on top:
+   - `finished` with `media` (photos of the finished work) and a short `about` from the vendor. World shows them as
+     proof on the request and in the report.
+   - A new step `bill`: `vendor`, `amount` (US dollars), `number` (the vendor's invoice number), `media` (a photo or
+     PDF of the bill). World checks it against the landlord's approval limit (Owner View, APPROVAL LIMIT) and the
+     job's work order; over the limit it waits for the landlord, as "Waiting on owner approval" already does.
+   - The agents tell the resident and the landlord (Activity kinds "Work order update" and "Owner update" already
+     exist in the Operations template). World never sends these itself.
+   - The Operations template has no tab for bills. Asked for in the contract: a **Vendor Bills** tab with Bill ID,
+     Work order ID, Vendor ID, Property ID, Amount ($), Invoice number, Received, Status (Received, Approved, Paid,
+     Disputed), Approved by, Paid on, Payment method, Link. Paying is done in the PMS or bank, never in World; World
+     records that it was paid.

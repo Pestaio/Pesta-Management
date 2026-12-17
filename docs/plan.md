@@ -55,7 +55,18 @@
    and one group at a time, one sentence and one Open button per item. Console requests join and leave the list as their
    steps arrive. `OpsSource.needs(orgId, managerId)`. At national scale the real sources must answer this from an index
    (open work orders, open emergencies, balances), never by reading every building.
-   Next: act from the list itself (pick a vendor or the in-house tech, mark rent received), so "Pick who fixes it" is one tap.
+   One tap assign: done. Each job nobody has shows "Give it to <best choice>" (area vendor, or the building's tech for
+   handyman work) and "Someone else". The pick is logged and waits in the outbox for the console (`docs/console-asks.md` 7).
+5d. **Vendor progress and bills** (asked for on 2026-12-17; keep it simple). Built on the Operations template, which already
+   has Work Orders (Status, Cost, Billed to, Completed, Owner approval needed), Vendors (Rate, Insurance status, Payment
+   terms, Gets 1099) and the Activity Log ("Work order update", "Owner update").
+   - Progress: the vendor answers the agents; each answer is a step on the request (booked, started, needs a part,
+     finished with photos). Nothing new to learn on screen: it is the same log.
+   - Bills: one per job. Received, then Approved (by the office up to the landlord's approval limit, above it by the
+     landlord), then Paid (marked in World, paid in the PMS or bank). A fifth tile in Needs you now: "Bills to OK".
+   - Report: jobs finished, bills received and paid, per landlord, added to the Activity Report and the landlord's view.
+   - Safety: a vendor whose insurance has expired (Vendors, Insurance status) is not offered in one tap assign.
+   - Needs from the console: `docs/console-asks.md` item 8 (the bill step, proof photos, a Vendor Bills tab).
 6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.
 7. **Company view:** every PM's town as an island.
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
