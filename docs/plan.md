@@ -18,6 +18,13 @@
    Engine done and tested on generated test shapes at full size (760 buildings, 20 landlords) at
    `/world/dev/layout-test` (dev only). Waiting: the row to town mapping in `src/lib/world/map/`, which needs the contract.
    Look: simple, professional, modern (asked for on 2026-12-17). Calm tints, white walls, no outlines, soft shadows.
+3b. **Map view** (asked for on 2026-12-17): every building on a real map of the United States, for one manager or the
+   whole company ("All managers"). Built: state shapes (US Census based, Albers USA with Alaska and Hawaii insets) drawn
+   on the server, dots sized by homes that merge when close and split as you zoom, a "Where the homes are" list by state,
+   and a card per building. Position comes from the data: exact Latitude and Longitude when present, otherwise the ZIP
+   code's center (said on the card), otherwise listed under "no location in the data". Never a guess.
+   Needs from the data: City, State, ZIP code, and later Latitude and Longitude (docs/console-asks.md item 4).
+   Weight: 110 KB gzipped HTML for a 3,800 building company map, 41 KB of map JavaScript.
 4. **Building card.**
 5. **Add a building, add a landlord.**
 6. **Life:** workers, alarms, visitors, coins, Town News, agents at Town Hall, and "Play a day" to replay the demo's activity.

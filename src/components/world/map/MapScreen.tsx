@@ -1,0 +1,46 @@
+import type { WorldTown } from "@/lib/world/model";
+import { packPoints, type PortfolioMap } from "@/lib/world/geo/us-map";
+import { TownHeader, type ScreenLinks } from "../TownHeader";
+import type { ThemeChoice } from "../ThemeToggle";
+import { UsMap } from "./UsMap";
+
+/** The Map view: every building on a real map of the United States. State shapes render here, on the server. */
+export function MapScreen({ town, map, links, theme, notice, company }: { town: WorldTown; map: PortfolioMap; links: ScreenLinks; theme: ThemeChoice; notice?: string; company: boolean }) {
+  const active = new Set(map.states.filter((s) => s.buildings > 0).map((s) => s.code));
+  return (
+    <div className="ws ws-map">
+      <TownHeader town={town} view="map" links={links} theme={theme} />
+      {notice && <p className="ws-notice">{notice}</p>}
+      <main className="ws-main">
+        <UsMap
+          points={packPoints(map.points)}
+          label={company ? "Map of the whole company" : `Map of ${town.manager.name}'s buildings`}
+          side={{ states: map.states.map(({ code, name, at, box, buildings, homes }) => ({ code, name, at, box, buildings, homes })), noLocation: map.noLocation, outside: map.outside, company }}
+        >
+          <defs>
+            <path id="wg-nation" d={map.nation} vectorEffect="non-scaling-stroke" />
+          </defs>
+          <use href="#wg-nation" className="wg-nation-shadow" />
+          <g className="wg-states-g">
+            {map.states.map((s) => (
+              <path key={s.code} d={s.d} data-state={s.code} className={active.has(s.code) ? "wg-state is-active" : "wg-state"}>
+                <title>{s.buildings > 0 ? `${s.name}: ${s.buildings} buildings, ${s.homes} homes` : s.name}</title>
+              </path>
+            ))}
+          </g>
+          <path d={map.borders} className="wg-borders" />
+          <use href="#wg-nation" className="wg-nation" />
+          <g className="wg-labels" aria-hidden>
+            {map.states
+              .filter((s) => s.box[2] - s.box[0] > 34)
+              .map((s) => (
+                <text key={s.code} x={s.at[0]} y={s.at[1]} textAnchor="middle" className={active.has(s.code) ? "wg-label is-active" : "wg-label"}>
+                  {s.code}
+                </text>
+              ))}
+          </g>
+        </UsMap>
+      </main>
+    </div>
+  );
+}

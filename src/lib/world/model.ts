@@ -35,11 +35,25 @@ export interface WorldBuilding {
   kind: PropertyKind | null;
   /** Street address as written in the data. */
   address: string;
+  /** Where it is, as the data has it. Any part can be missing. */
+  place: Place;
   /** One character per unit, in unit order: see WINDOW_CODE. */
   windows: string;
   /** Year built, when the data has it. */
   yearBuilt: number | null;
 }
+
+export interface Place {
+  city: string | null;
+  /** Two letter state code. */
+  state: string | null;
+  zip: string | null;
+  /** Exact position, only when the data (or a geocode stored in it) has one. */
+  lat: number | null;
+  lng: number | null;
+}
+
+export const NO_PLACE: Place = { city: null, state: null, zip: null, lat: null, lng: null };
 
 export interface WorldDistrict {
   id: string;
@@ -55,6 +69,7 @@ export interface WorldManager {
 
 export interface WorldTown {
   orgId: string;
+  /** The town's manager. For the company view this is the company itself. */
   manager: WorldManager;
   /** IANA time zone of the town, when the data has it. Drives day and night. */
   timeZone: string | null;

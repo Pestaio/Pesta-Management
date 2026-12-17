@@ -8,10 +8,10 @@ export function PmSwitcher({ options, current }: { options: { id: string; name: 
   return (
     <label className="wt-switch">
       <span className="wt-avatar" aria-hidden>
-        {initials(name)}
+        {current === "all" ? "All" : initials(name)}
       </span>
       <span className="wt-switch-text">
-        <span className="wt-kicker">Town of</span>
+        <span className="wt-kicker">{current === "all" ? "Portfolio of" : "Town of"}</span>
         <select
           className="w-head wt-select"
           value={current}

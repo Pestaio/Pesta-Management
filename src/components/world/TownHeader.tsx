@@ -4,13 +4,16 @@ import { PmSwitcher } from "./PmSwitcher";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
 import { fmt } from "./board/words";
 
+export type WorldView = "board" | "map" | "list";
+
 export interface ScreenLinks {
   board: string;
+  map: string;
   list: string;
   managers: { id: string; name: string; href: string }[];
 }
 
-export function TownHeader({ town, view, links, theme }: { town: WorldTown | null; view: "board" | "list"; links: ScreenLinks | null; theme: ThemeChoice }) {
+export function TownHeader({ town, view, links, theme }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice }) {
   const c = town ? town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS) : null;
   return (
     <header className="wt-head">
@@ -27,6 +30,7 @@ export function TownHeader({ town, view, links, theme }: { town: WorldTown | nul
           {links && (
             <nav className="wt-seg" aria-label="Choose a view">
               <Link href={links.board} aria-current={view === "board" ? "page" : undefined}>Board</Link>
+              <Link href={links.map} aria-current={view === "map" ? "page" : undefined}>Map</Link>
               <Link href={links.list} aria-current={view === "list" ? "page" : undefined}>List</Link>
             </nav>
           )}
