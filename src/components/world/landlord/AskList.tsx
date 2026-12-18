@@ -11,7 +11,7 @@ import { fmt } from "../board/words";
 // The answer is logged on the job, and the agents carry it out from the console: World calls and texts nobody.
 
 // The biggest asks come first; a long list opens on tap so the page stays short.
-const FIRST = 6;
+const FIRST = 3;
 
 export function AskList({ asks, manager, asOwner }: { asks: OwnerAsk[]; manager: string; asOwner: string }) {
   const router = useRouter();
