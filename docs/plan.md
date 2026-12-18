@@ -185,3 +185,19 @@ Reads: `OpsSource.residentList`, `repairList`, `rent`, `vendorList`, each with `
 (search words, one chip, page). Searched, filtered and paged on the server, 25 rows a page, so thousands of homes stay one
 short page. Demo answers come from `src/lib/world/demo/office.ts`, which reads each building once from the same demo data
 as the board and the portals, so the numbers agree everywhere. Tests: `tests/office.test.ts`.
+
+## Agent results (built 2026-12-18, demo data)
+
+The proof page, second in the main menu (`/world/results`). Pesta wins first on the calls and messages nobody answers:
+after hours, weekends and leasing prospects. So the page leads with one sentence: while your office was closed, your
+agents answered this many calls and messages. Then four tiles (answered after hours, how fast, tours booked by Sarah,
+emergencies sent to help by Mike), Sarah's leasing steps (asked, tour booked, came, applied), every day as bars in and
+after office hours (with a table view), who did it (each agent marked as a virtual assistant) and how people reached them.
+
+Every number is counted from each request's own times (`OpsSource.agentResults`, `src/lib/world/demo/results.ts`);
+none is typed in. The demo office hours are weekdays 8 AM to 6 PM and the page says they are made up; real hours come
+from the console (docs/console-asks.md item 14). Chart shades are the brand navy and gold, stepped to pass the colour
+checks in light and dark. Tests: `tests/results.test.ts`.
+
+Why this page: a company can start by forwarding its calls to the agents, the way one client does today, and see every
+call logged here. They move the rest of their work over one piece at a time.

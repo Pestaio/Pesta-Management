@@ -247,14 +247,14 @@ export function askTitle(text: string): string {
   return `${cap(cut.slice(0, cut.lastIndexOf(" ") > 30 ? cut.lastIndexOf(" ") : 60))}...`;
 }
 
-function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[]; homes: DemoHome[]; week: AgentWeek; leasing: DemoLeasing } {
+function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[]; homes: DemoHome[]; week: AgentWeek; leasing: DemoLeasing; facts: DemoFact[]; ems: { at: number; ack: number }[] } {
   const tz = zone ?? "UTC";
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
   const slot = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
   const recent = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const managerId = managerOf(p.building.id);
   const manager = demoTown(managerId)?.town.manager.name ?? "The property manager";
-  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [], vendorJobs: [], homes: [], week: { requests: 0, joy: 0, sarah: 0, mike: 0 }, summary: { month: dateFormat({ month: "long", timeZone: tz })(now), rentDue: 0, rentPaid: 0, homesOwing: 0, jobs: [] }, leasing: { showings: [], leads: [] } };
+  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [], vendorJobs: [], homes: [], week: { requests: 0, joy: 0, sarah: 0, mike: 0 }, summary: { month: dateFormat({ month: "long", timeZone: tz })(now), rentDue: 0, rentPaid: 0, homesOwing: 0, jobs: [] }, leasing: { showings: [], leads: [] }, facts: [], ems: [] };
 
   const r = seeded(`detail:${p.building.id}`);
   // Midnight in the town, so made-up times fall in the town's day.
@@ -276,8 +276,19 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
   const lived = units.filter((u) => u.resident && u.state !== "movingIn");
 
   const requests: (RequestView & { at: number })[] = [];
+  const facts: DemoFact[] = [];
   const add = (q: Omit<RequestView, "id" | "opened" | "log" | "media"> & { at: number; log: [number, string, string][] }) => {
-    const log: RequestLogEntry[] = q.log.sort((a, b) => a[0] - b[0]).map(([t, who, what]) => ({ when: when(t), who, what }));
+    q.log.sort((a, b) => a[0] - b[0]);
+    const log: RequestLogEntry[] = q.log.map(([t, who, what]) => ({ when: when(t), who, what }));
+    const byAgent = q.log.filter(([t, who]) => t >= q.at && who.endsWith(", agent"));
+    facts.push({
+      at: q.at,
+      kind: q.kind,
+      channel: q.channel,
+      replyAt: byAgent[0]?.[0] ?? null,
+      agents: [...new Set(byAgent.map(([, who]) => who.slice(0, -", agent".length)))],
+      workOrder: byAgent.some(([, , what]) => what.startsWith("Opened a work order")),
+    });
     requests.push({ ...q, id: `q${requests.length}`, opened: when(q.at), media: q.channel && MEDIA[q.channel] ? [MEDIA[q.channel]!] : [], log });
   };
 
@@ -747,7 +758,7 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     };
   });
   const summary: DemoSummary = { month, rentDue: ledger.reduce((a, l) => a + l.u.rent, 0), rentPaid: ledger.reduce((a, l) => a + l.paid, 0), homesOwing: owing.length, jobs };
-  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, showingsSection, rent, unitsSection, leases, activity] }, needs, bills, summary, vendorJobs, homes, week, leasing: { showings, leads } };
+  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, showingsSection, rent, unitsSection, leases, activity] }, needs, bills, summary, vendorJobs, homes, week, leasing: { showings, leads }, facts, ems: ems.map((e) => ({ at: e.at, ack: e.ack })) };
 }
 
 /**
@@ -848,4 +859,23 @@ function addedDetail(p: DemoProperty, at: string, by: string): BuildingDetail {
 export function demoOfficeSide(p: DemoProperty, zone: string | null, now = Date.now()): { homes: DemoHome[]; summary: DemoSummary; needs: NeedItem[]; bills: Bill[]; vendorJobs: DemoVendorJob[] } {
   const b = build(p, zone, now);
   return { homes: b.homes, summary: b.summary, needs: b.needs, bills: b.bills, vendorJobs: b.vendorJobs };
+}
+
+/** One request as the agents met it, with raw times, so their results can be measured instead of described. */
+export interface DemoFact {
+  at: number;
+  kind: RequestKind;
+  channel: RequestChannel | null;
+  /** When an agent first answered. null: no agent has answered yet. */
+  replyAt: number | null;
+  /** "Joy", "Sarah", "Mike": every agent who worked on it. */
+  agents: string[];
+  /** Joy opened a work order for it. */
+  workOrder: boolean;
+}
+
+/** What the agents' results need from one building, read once: every request, emergency and showing with raw times. */
+export function demoResultsSide(p: DemoProperty, zone: string | null, now = Date.now()): { facts: DemoFact[]; ems: { at: number; ack: number }[]; showings: DemoShowing[] } {
+  const b = build(p, zone, now);
+  return { facts: b.facts, ems: b.ems, showings: b.leasing.showings };
 }

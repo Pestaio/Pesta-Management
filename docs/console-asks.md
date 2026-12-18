@@ -195,3 +195,12 @@ Pesta World never changes the console. These are the things it needs from it.
    at once, but nobody may be looking. Asked for: when an agent logs an emergency that is a fire, a flood or a gas smell,
    the console alerts the property manager on call by phone push, text and a call until someone answers, and logs who
    was told and when. World reads that log and shows it on the building card. World sends nothing itself.
+
+14. **Office hours and the times of every step, for Agent results** (asked for on 2026-12-18; built in World on demo
+   data at `/world/results`). World counts the agents' results itself from each request's log: what came in while the
+   office was closed, how fast an agent first answered, tours booked, emergencies sent to help. Asked for:
+   - Each company's office hours as the console keeps them for after-hours routing: the open weekdays, the local open
+     and close hour, and the time zone. World only reads them. Until they arrive, the page cannot say what was after hours,
+     so it says that is missing (the demo uses weekdays 8 AM to 6 PM and says so).
+   - Keep the exact time (`at`) on every intake step already sent, including the agent's first answer (`answered`) and,
+     for an emergency, when the paged vendor or tech answered. World measures from these and never from typed-in totals.

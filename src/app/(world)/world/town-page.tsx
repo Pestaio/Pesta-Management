@@ -1,6 +1,6 @@
 import { MapScreen } from "@/components/world/map/MapScreen";
 import { Missing } from "@/components/world/Missing";
-import type { OfficeView, WorldView } from "@/components/world/TownHeader";
+import type { MenuView, WorldView } from "@/components/world/TownHeader";
 import { TownScreen } from "@/components/world/TownScreen";
 import { menuLinks } from "@/components/world/menu-links";
 import { WorldShell } from "@/components/world/WorldShell";
@@ -10,7 +10,7 @@ import type { WorldTown } from "@/lib/world/model";
 import { ALL_MANAGERS, companyTown, screenLinks, themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
 
-export async function TownPage({ pm, view, want }: { pm: string | undefined; view: Exclude<WorldView, "leasing" | OfficeView>; want?: { t?: string; landlord?: string; b?: string } }) {
+export async function TownPage({ pm, view, want }: { pm: string | undefined; view: Exclude<WorldView, MenuView>; want?: { t?: string; landlord?: string; b?: string } }) {
   const user = await getCurrentUser();
   const source = await getSource();
   const managers = await source.managers(user.orgId);

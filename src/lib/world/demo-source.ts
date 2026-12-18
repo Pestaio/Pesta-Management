@@ -21,7 +21,8 @@ import { checkAskText } from "./validate";
 import { demoAccess, demoAccessPerson, demoPeople } from "./demo/access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
-import type { ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
+import { demoAgentResults } from "./demo/results";
+import type { AgentResults, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
@@ -581,6 +582,12 @@ export class DemoSource implements OpsSource {
   async vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoVendorList(managerId, q);
+    return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
+  }
+
+  async agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const v = demoAgentResults(managerId);
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
   }
 

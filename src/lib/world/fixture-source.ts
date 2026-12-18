@@ -5,7 +5,7 @@ import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./s
 import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
-import type { RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
+import type { AgentResults, RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
 
 // Reads fixtures/demo/*.json, written by scripts/demo-to-json.ts from the 25K demo workbook.
 // The mapping from sheet rows to the town is written once the contract files are in contracts/pesta-ops/.
@@ -194,6 +194,11 @@ export class FixtureSource implements OpsSource {
     void orgId;
     void managerId;
     void q;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>> {
+    void orgId;
+    void managerId;
     return { ok: false, missing: NOT_LOADED };
   }
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {

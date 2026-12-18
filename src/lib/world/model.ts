@@ -695,3 +695,43 @@ export interface VendorList extends Paged<VendorRow> {
   trades: string[];
   counts: Record<string, number>;
 }
+
+/**
+ * Agent results: what Joy, Sarah and Mike did for one manager's town, measured from each request's own times. This is
+ * the proof page: calls and messages answered when the office was closed, how fast, tours booked, emergencies routed.
+ * Every number is counted from the requests; a number the data cannot give shows as missing.
+ */
+export interface OfficeHours {
+  /** Weekdays the office is open, 0 is Sunday. */
+  days: number[];
+  /** Local hours, 0 to 24: open from `open` up to `close`. */
+  open: number;
+  close: number;
+  /** "Weekdays 8 AM to 6 PM". */
+  words: string;
+}
+
+export interface AgentResults {
+  /** "Dec 12 to Dec 18". */
+  span: string;
+  hours: OfficeHours;
+  requests: number;
+  /** Came in while the office was closed. */
+  afterHours: number;
+  afterHoursAnswered: number;
+  /** An agent answered. */
+  answered: number;
+  /** Still waiting for an agent. */
+  waiting: number;
+  /** Half of the answers came faster than this. null when nothing was answered. */
+  medianReplySec: number | null;
+  workOrders: number;
+  tours: { booked: number; came: number; applied: number; couldNotBook: number };
+  /** People who asked Sarah about renting a home (leasing requests). */
+  leasingAsked: number;
+  emergencies: { count: number; medianHelpMin: number | null };
+  agents: { name: "Joy" | "Sarah" | "Mike"; role: string; requests: number; afterHours: number }[];
+  channels: { channel: RequestChannel; count: number }[];
+  /** Oldest first, one per day of the span. */
+  byDay: { label: string; date: string; office: number; after: number }[];
+}

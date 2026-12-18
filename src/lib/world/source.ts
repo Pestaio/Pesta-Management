@@ -1,5 +1,5 @@
 import "server-only";
-import type { ListQuery, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, ListQuery, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -156,6 +156,8 @@ export interface OpsSource {
   repairList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RepairList>>;
   rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView>>;
   vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>>;
+  /** What the agents did for one manager's town in the last seven days, counted from each request's own times. */
+  agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>>;
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }
 

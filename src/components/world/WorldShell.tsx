@@ -20,6 +20,7 @@ const I = (d: string) => (
 
 const ITEMS: Item[] = [
   { key: "board", path: "/world", label: "Town board", icon: I("M3 12l9-5 9 5-9 5-9-5zM3 12v3l9 5 9-5v-3") },
+  { key: "results", path: "/world/results", label: "Agent results", icon: I("M4 20V10M10 20V4M16 20v-7M21 20H3") },
   { key: "landlords", path: "/world/landlords", label: "Landlords", icon: I("M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6") },
   { key: "list", path: "/world/list", label: "Properties", icon: I("M4 21V8l8-5 8 5v13M9 21v-6h6v6M4 21h16") },
   { key: "residents", path: "/world/residents", label: "Residents", icon: I("M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.5a3.5 3.5 0 010 6.5M18 14.8c2 .6 3.5 2.3 3.5 5.2") },

@@ -39,3 +39,13 @@ export function ago(ms: number): string {
   if (h < 48) return `${h} ${h === 1 ? "hour" : "hours"} ago`;
   return `${Math.floor(h / 24)} days ago`;
 }
+
+const WEEKDAY: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+/** The local hour (0 to 23) and weekday (0 is Sunday) of a moment, in a time zone. */
+export function clockIn(zone: string): (t: number) => { hour: number; weekday: number } {
+  const f = new Intl.DateTimeFormat("en-US", { hour: "2-digit", hourCycle: "h23", weekday: "short", timeZone: zone });
+  return (t: number) => {
+    const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, x.value]));
+    return { hour: Number(p.hour) % 24, weekday: WEEKDAY[p.weekday] ?? 0 };
+  };
+}
