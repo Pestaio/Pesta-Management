@@ -799,3 +799,23 @@ export interface ConsoleClientProfile {
   /** The client's page in the console, for the Pesta team. */
   consoleHref: string | null;
 }
+
+/** One part of Town Hall: its value, or why the data does not have it (the same shape as source.ts Loaded). */
+export type HallPart<T> = { ok: true; value: T } | { ok: false; missing: string };
+
+/**
+ * Town Hall, the office in the middle of the board (docs/plan.md, "Town Hall"): what came in while the office was
+ * away, what needs someone, today's showings and this month's rent, with a door to each office page. Each part is
+ * read on its own: one the data does not have says so in plain words, and the others still show.
+ */
+export interface TownHallView {
+  manager: string;
+  needs: HallPart<{ total: number; kinds: { kind: NeedKind; count: number }[] }>;
+  /** World's own log of the agents' work, the last seven days. */
+  week: HallPart<{ span: string; requests: number; answered: number; waiting: number; afterHours: number; afterHoursAnswered: number; medianReplySec: number | null; workOrders: number; toursBooked: number; emergencies: number }>;
+  /** The agents at the front desk. requests: this week, when World's log has it. */
+  team: HallPart<{ name: string; role: string; requests: number | null; afterHours: number | null }[]>;
+  showings: HallPart<{ today: { key: string; time: string; address: string; home: string | null; who: string | null; past: boolean }[]; needPerson: number; leads: number }>;
+  rent: HallPart<{ month: string; due: number; paid: number; homesOwing: number }>;
+  console: HallPart<ConsoleStatus>;
+}

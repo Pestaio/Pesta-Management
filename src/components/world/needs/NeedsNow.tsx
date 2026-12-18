@@ -12,7 +12,7 @@ import { openBuilding } from "../card/url";
 // Needs you now: a whole portfolio boiled down to what a person has to do, so even a kid can run it.
 // Big numbered tiles, one group at a time, one sentence per item, one button to go there.
 
-const GROUP: Record<NeedKind, { label: string; hint: string }> = {
+export const NEED_GROUP: Record<NeedKind, { label: string; hint: string }> = {
   emergency: { label: "Emergencies", hint: "The agents are handling these. Keep an eye on them." },
   nobodyOnIt: { label: "Jobs nobody has", hint: "Pick who fixes each one." },
   showing: { label: "Showings nobody can do", hint: "Sarah could not book these. Pick who shows each home, and Sarah books it in their calendar." },
@@ -51,6 +51,16 @@ export function NeedsNow({ managerId, managerName, boardHref, hqOrg }: { manager
 
   useEffect(() => {
     refresh();
+  }, [refresh]);
+
+  // Town Hall's "Open Needs you now" opens this list where it is, at the top of the screen.
+  useEffect(() => {
+    const f = () => {
+      refresh();
+      setOpen(true);
+    };
+    window.addEventListener("w-open-needs", f);
+    return () => window.removeEventListener("w-open-needs", f);
   }, [refresh]);
 
   // Another screen (Leasing) acted on something that may be in this list: read it again.
@@ -145,14 +155,14 @@ export function NeedsNow({ managerId, managerName, boardHref, hqOrg }: { manager
                   }}
                 >
                   <span className="wn-num w-num">{fmt(count(k))}</span>
-                  <span className="wn-label">{GROUP[k].label}</span>
+                  <span className="wn-label">{NEED_GROUP[k].label}</span>
                 </button>
               ))}
             </div>
 
             {active && (
               <div className="wn-list" aria-live="polite">
-                <p className="wn-hint">{GROUP[active].hint}</p>
+                <p className="wn-hint">{NEED_GROUP[active].hint}</p>
                 {active === "billToOk" && list.length >= 2 && !readOnly && (
                   <BulkOk
                     key={list.length}

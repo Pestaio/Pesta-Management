@@ -7,6 +7,7 @@ export function openBuilding(id: string) {
   const p = new URLSearchParams(window.location.search);
   if (p.get("b") === id) return;
   p.set("b", id);
+  p.delete("hall");
   window.history.pushState(null, "", `?${p.toString()}`);
 }
 
@@ -34,6 +35,24 @@ export function closeLandlord() {
   const p = new URLSearchParams(window.location.search);
   if (!p.has("landlord")) return;
   p.delete("landlord");
+  const q = p.toString();
+  window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
+}
+
+// Town Hall's card lives in the address too (?hall=1), so it can be linked and Back closes it. One card at a time.
+
+export function openHall() {
+  const p = new URLSearchParams(window.location.search);
+  if (p.get("hall") === "1") return;
+  p.set("hall", "1");
+  p.delete("b");
+  window.history.pushState(null, "", `?${p.toString()}`);
+}
+
+export function closeHall() {
+  const p = new URLSearchParams(window.location.search);
+  if (!p.has("hall")) return;
+  p.delete("hall");
   const q = p.toString();
   window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
 }

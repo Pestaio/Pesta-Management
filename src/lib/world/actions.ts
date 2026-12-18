@@ -2,8 +2,9 @@
 
 import { getCurrentUser } from "./current-user";
 import { hqViewer, landlordViewer, portalClosed, residentViewer, vendorViewer } from "./viewer";
-import { PORTAL_KINDS, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
+import { PORTAL_KINDS, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type TownHallView, type ResidentAskKind, type VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
+import { townHall } from "./town-hall";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
 // Server functions the screens call. Each one finds the person's organization itself: the browser never says which
@@ -22,6 +23,14 @@ export async function loadNeeds(managerId: string): Promise<Loaded<NeedItem[]>> 
   const user = await getCurrentUser();
   const source = await getSource();
   return source.needs(user.orgId, managerId);
+}
+
+/** Town Hall: the office's briefing for this manager's town. */
+export async function loadTownHall(managerId: string): Promise<Loaded<TownHallView>> {
+  if (typeof managerId !== "string" || managerId.length === 0 || managerId.length > 200) return { ok: false, missing: "Pick a property manager first." };
+  const user = await getCurrentUser();
+  if (user.ownerId || user.vendorId || user.residentId) return { ok: false, missing: "Town Hall is for the office only." };
+  return townHall(await getSource(), user.orgId, managerId);
 }
 
 type Problem = { ok: false; problem: string; field?: string };
@@ -153,6 +162,12 @@ export async function loadNeedsAsHq(orgId: string, managerId: string): Promise<L
   if (!plainId(orgId) || !plainId(managerId)) return { ok: false, missing: "Pick a company and a property manager first." };
   const source = await getSource();
   return source.needs(orgId, managerId);
+}
+
+export async function loadTownHallAsHq(orgId: string, managerId: string): Promise<Loaded<TownHallView>> {
+  if (!(await hqViewer())) return { ok: false, missing: HQ_ONLY };
+  if (!plainId(orgId) || !plainId(managerId)) return { ok: false, missing: "Pick a company and a property manager first." };
+  return townHall(await getSource(), orgId, managerId);
 }
 
 export async function loadBuildingAsHq(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {

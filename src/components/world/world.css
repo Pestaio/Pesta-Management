@@ -1815,3 +1815,42 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 @media (max-width: 520px) { .wcp-dl { grid-template-columns: 1fr; gap: 2px; } .wcp-dl dd { margin-bottom: 6px; } }
 .wcp-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 8px 0 0; }
 .wcp-go .wof-go:focus-visible, .wcp-go .wre-link:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+
+/* Town Hall: the office in the middle of the board. Its card is the morning briefing. */
+.wb-hall:focus-visible .wb-sign-bg { stroke: var(--w-gold); stroke-width: 3; }
+.wb-hall:hover .wb-sign-bg { stroke: var(--w-gold); stroke-width: 2; }
+.wb-t-hall-sub { font-size: 8.5px; font-weight: 600; fill: var(--w-ink-soft); }
+.wth-sec { padding: 14px; border-radius: 16px; background: var(--w-panel-2); }
+.wth-sec > :last-child { margin-bottom: 0; }
+.wth-calm { margin: 0; font-size: 0.88rem; }
+.wth-lead { margin: 0 0 10px; font-size: 0.9rem; line-height: 1.45; }
+.wth-lead .w-num { font-weight: 600; }
+.wth-small { margin: 8px 0 0; font-size: 0.8rem; color: var(--w-ink-soft); }
+.wth-chips { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.wth-chip { padding: 5px 10px; border-radius: 99px; background: var(--w-panel); border: 1px solid var(--w-hair); font-size: 0.8rem; }
+.wth-chip .w-num { font-weight: 600; }
+.wth-chip.wth-emergency { border-color: var(--w-crit); color: var(--w-crit); font-weight: 600; }
+.wth-sec .wth-chips + * { margin-top: 10px; }
+.wth-go { background: var(--w-navy); color: #fff; border-color: var(--w-navy); }
+.wth-stats { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wth-stats div { padding: 8px 10px; border-radius: 12px; background: var(--w-panel); }
+.wth-stats dt { font-size: 0.7rem; color: var(--w-ink-soft); }
+.wth-stats dd { margin: 2px 0 0; font-size: 1rem; font-weight: 600; }
+.wth-stats + .wth-chips { margin-top: 10px; }
+@media (max-width: 400px) { .wth-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.wth-link { display: inline-block; margin-top: 10px; font-size: 0.85rem; font-weight: 600; color: var(--w-ink); text-decoration: underline; text-decoration-color: var(--w-gold); text-underline-offset: 3px; }
+.wth-link:focus-visible, .wth-rooms a:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; border-radius: 6px; }
+.wth-desk, .wth-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.wth-desk li { display: flex; align-items: center; gap: 10px; font-size: 0.88rem; }
+.wth-desk b, .wth-list b { display: block; }
+.wth-face { width: 34px; height: 34px; flex: none; border-radius: 99px; display: grid; place-items: center; background: var(--w-gold); color: var(--w-navy); font: 700 0.95rem var(--w-font-head), sans-serif; }
+.wth-role { display: block; font-size: 0.78rem; color: var(--w-ink-soft); }
+.wth-did { margin-left: auto; text-align: right; font-size: 0.78rem; color: var(--w-ink-soft); }
+.wth-list li { display: flex; gap: 10px; font-size: 0.88rem; }
+.wth-time { flex: none; min-width: 72px; font-weight: 600; }
+.wth-past { opacity: 0.62; }
+.wth-bar { height: 10px; border-radius: 6px; background: var(--w-panel); overflow: hidden; }
+.wth-bar span { display: block; height: 100%; background: var(--wb-lit); }
+.wth-rooms { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wth-rooms a { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--w-panel); border: 1px solid var(--w-hair); color: var(--w-ink); font-weight: 600; font-size: 0.9rem; text-decoration: none; }
+.wth-rooms a:hover { border-color: var(--w-gold); }

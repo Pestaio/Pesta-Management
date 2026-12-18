@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { countWindows, type WorldTown } from "@/lib/world/model";
+import { countWindows, whose, type WorldTown } from "@/lib/world/model";
 import { pickPart, splitTown, townOf } from "@/lib/world/towns";
 import { Suspense } from "react";
 import { Board } from "./board/Board";
 import { BuildingCardHost } from "./card/BuildingCardHost";
+import { TownHallHost } from "./hall/TownHallHost";
 import { LandlordsTable, type LandlordRow } from "./LandlordsTable";
 import { menuLinks } from "./menu-links";
 import { TownHeader, type ScreenLinks } from "./TownHeader";
@@ -24,7 +25,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
       <TownHeader town={town} view={view === "landlords" ? "list" : view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} menu={menu} />
       {hq && (
         <p className="ws-notice wh-banner" role="note">
-          <b>Pesta HQ, read only.</b> You are looking at {hq.company}&apos;s World the way {town.manager.name} sees it. Nothing here can be changed from
+          <b>Pesta HQ, read only.</b> You are looking at {whose(hq.company)} World the way {town.manager.name} sees it. Nothing here can be changed from
           HQ.{hq.demo && " Demo data."} <Link href="/world/hq">Back to Pesta HQ</Link>
         </p>
       )}
@@ -60,6 +61,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
         )}
         <Suspense fallback={null}>
           <BuildingCardHost town={{ districts: town.districts, buildings: town.buildings, manager: town.manager }} hqOrg={hq?.orgId} />
+          <TownHallHost managerId={town.manager.id} hqOrg={hq?.orgId} rooms={hq ? undefined : menuLinks(town.manager.id)} />
         </Suspense>
       </main>
     </div>

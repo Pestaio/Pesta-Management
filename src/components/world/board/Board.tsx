@@ -10,7 +10,7 @@ import { layoutTown, SpatialIndex, iso, TILE, SIDEWALK, type Box, type CityBlock
 import { KIND_LABEL, type WindowCounts, type WorldBuilding, type WorldDistrict } from "@/lib/world/model";
 import { boxFaces, poly, shell, windowPaths } from "./geometry";
 import { useSearchParams } from "next/navigation";
-import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../card/url";
+import { closeBuilding, closeLandlord, openBuilding, openHall, openLandlord } from "../card/url";
 import { Traffic } from "./Traffic";
 import { ParkGround, parkTrees, Walkers } from "./Parks";
 import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
@@ -363,8 +363,9 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
       if (pointers.current.size === 0) commit();
       return;
     }
-    const hit = gesture.current.target?.closest("[data-b],[data-d]");
+    const hit = gesture.current.target?.closest("[data-b],[data-d],[data-hall]");
     if (!hit) return openId ? closeBuilding() : closeLandlord();
+    if (hit.hasAttribute("data-hall")) return openHall();
     const b = hit.getAttribute("data-b");
     if (b != null) openBuilding(layout.buildings[Number(b)].id);
     const d = hit.getAttribute("data-d");
@@ -380,6 +381,7 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
     if ((key === "Enter" || key === " ") && t !== wrapRef.current) {
       const b = t.getAttribute("data-b");
       const d = t.getAttribute("data-d");
+      if (t.hasAttribute("data-hall")) openHall();
       if (b != null) openBuilding(layout.buildings[Number(b)].id);
       if (d != null) openLandlord(layout.districts[Number(d)].id);
       e.preventDefault();
@@ -647,8 +649,9 @@ function CivicBlock({ b, lod, s }: { b: CityBlock; lod: string; s: number }) {
     [b.x + 1.1, b.y + b.d - 1.3],
     [b.x + b.w - 1.1, b.y + b.d - 1.3],
   ];
+  // Town Hall is the office: a tap opens its card (what came in, what needs you, every office room).
   return (
-    <g>
+    <g data-hall="" tabIndex={0} role="button" aria-label="Town Hall, your office. Open what came in, what needs you, and every office room" className="wb-hit wb-hall">
       <polygon points={top.left} className="wb-curb-l" />
       <polygon points={top.right} className="wb-curb-r" />
       <polygon points={top.top} className="wb-sidewalk" />
@@ -659,9 +662,10 @@ function CivicBlock({ b, lod, s }: { b: CityBlock; lod: string; s: number }) {
       <polygon points={f.top} fill="var(--w-gold)" />
       {lod !== "far" && trees.slice(2).map(([x, y]) => <Tree key={`${x},${y}`} x={x} y={y} />)}
       <g transform={`translate(${lx} ${ly}) scale(${s})`}>
-        <rect x={-36} y={-10} width={72} height={22} rx={11} className="wb-sign-shadow" />
-        <rect x={-36} y={-12} width={72} height={22} rx={11} className="wb-sign-bg" />
+        <rect x={-40} y={-10} width={80} height={34} rx={13} className="wb-sign-shadow" />
+        <rect x={-40} y={-12} width={80} height={34} rx={13} className="wb-sign-bg" />
         <text y={3} textAnchor="middle" className="wb-t wb-t-hall">Town Hall</text>
+        <text y={16} textAnchor="middle" className="wb-t wb-t-hall-sub">Tap for your office</text>
       </g>
     </g>
   );

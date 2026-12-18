@@ -5,7 +5,7 @@ import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./s
 import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
 import { consoleClientCards, consoleClientProfile } from "./console/clients";
-import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, isConsoleOrg } from "./console/world";
+import { consoleManagers, consoleNeeds, consoleProperty, consoleTeam, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientCard, ConsoleClientProfile } from "./model";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { AgentResults, ConsolePull, ConsoleStatus, RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
@@ -213,7 +213,13 @@ export class FixtureSource implements OpsSource {
     void since;
     return { ok: false, missing: NOT_LOADED };
   }
+  async frontDesk(orgId: string, managerId: string): Promise<Loaded<{ name: string; role: string }[]>> {
+    if (isConsoleOrg(orgId)) return consoleTeam(orgId);
+    void managerId;
+    return { ok: false, missing: NOT_LOADED };
+  }
   async consoleStatus(orgId: string, managerId: string): Promise<Loaded<ConsoleStatus>> {
+    if (isConsoleOrg(orgId)) return consoleWorldStatus(orgId, managerId);
     void orgId;
     void managerId;
     return { ok: false, missing: NOT_LOADED };

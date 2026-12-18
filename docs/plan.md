@@ -247,3 +247,21 @@ calls become requests through `callEvents`, matched by street address; only live
 - Still missing from the console: homes per building, landlords, building type. Ask for them in console-asks.md before
   the client Worlds can show occupancy.
 
+
+## Town Hall: the office (built 2026-12-18)
+
+Town Hall was a drawing. It is now the office in the middle of the board, and the first thing to open each morning.
+Tap it on the board (or "Town Hall" in the menu, from any page) and its card opens (`?hall=1`, so Back closes it):
+- Needs you now, by group, with a button that opens the list.
+- While the office was closed: after-hours requests this week and how many the agents answered, then requests,
+  answered, half answered within, work orders, tours booked and emergencies, with a link to Agent results.
+- The voice console's own last seven days (calls, minutes, waiting for a person, how calls were filed), when connected.
+- At the front desk: each agent, their job, and what they did this week.
+- Showings today, who shows each, and the showings and people still waiting. Rent for the month: paid of due.
+- Office rooms: one big door to Repairs, Residents, Rent, Vendors, Leasing, Agent results, Landlords, People with access.
+
+`src/lib/world/town-hall.ts` only picks and adds up what the source already counts (needs, agentResults, the new
+`frontDesk`, leasing, rent, consoleStatus); `tests/town-hall.test.ts` checks each number against those pages. Each part
+loads on its own: one the data does not have says so in plain words, and the rest still show. In a client's World from
+the console, Town Hall shows the console's week and live agents, and says showings and rent are not in the console yet.
+Pesta HQ sees it read only, without the office rooms.

@@ -158,6 +158,8 @@ export interface OpsSource {
   vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>>;
   /** What the agents did for one manager's town in the last seven days, counted from each request's own times. */
   agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>>;
+  /** The agents answering for this town, by name and job, for Town Hall's front desk. */
+  frontDesk(orgId: string, managerId: string): Promise<Loaded<{ name: string; role: string }[]>>;
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
   /** The link to the voice console's MCP server: connected or not, and the console's own week. Times in the manager's town. */
   consoleStatus(orgId: string, managerId: string): Promise<Loaded<ConsoleStatus>>;

@@ -20,6 +20,8 @@ const I = (d: string) => (
 
 const ITEMS: Item[] = [
   { key: "board", path: "/world", label: "Town board", icon: I("M3 12l9-5 9 5-9 5-9-5zM3 12v3l9 5 9-5v-3") },
+  // Town Hall opens as a card on the board, so it is never the page you are on.
+  { key: "hall", path: "#hall", label: "Town Hall", icon: I("M2 10l10-6 10 6M4 10h16M5 10v9M9.5 10v9M14.5 10v9M19 10v9M3 21h18") },
   { key: "results", path: "/world/results", label: "Agent results", icon: I("M4 20V10M10 20V4M16 20v-7M21 20H3") },
   { key: "landlords", path: "/world/landlords", label: "Landlords", icon: I("M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6") },
   { key: "list", path: "/world/list", label: "Properties", icon: I("M4 21V8l8-5 8 5v13M9 21v-6h6v6M4 21h16") },

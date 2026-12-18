@@ -1,9 +1,10 @@
 import "server-only";
 import type { Loaded } from "../source";
-import { HOMES_NOT_KNOWN, NEED_ORDER, type BuildingDetail, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
+import { HOMES_NOT_KNOWN, NEED_ORDER, type BuildingDetail, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
 import { Journal, needOf, toRequestView } from "../requests/intake";
 import { callEvents, type ConsoleCall } from "./calls";
 import { consoleClientSlugs, zoneOf } from "./clients";
+import { consoleStatus } from "./bridge";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
 
 // A real client's World, built live from the voice console (docs/plan.md, "A client's World from the console"):
@@ -160,4 +161,21 @@ export async function consoleProperty(orgId: string, propertyId: string): Promis
       sections: [],
     },
   };
+}
+
+/** The console's own numbers for this client's last seven days, for Town Hall. World reads them live, so there is no pull. */
+export async function consoleWorldStatus(orgId: string, managerId: string): Promise<Loaded<ConsoleStatus>> {
+  const w = await consoleWorld(orgId);
+  if (!w.ok) return w;
+  if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
+  const base = consoleLink();
+  const slug = consoleSlugOf(orgId);
+  if (!base || !slug) return { ok: false, missing: "This client's World is not open in Pesta World." };
+  return { ok: true, value: await consoleStatus(orgId, w.value.zone, process.env, { ...base, org: slug }) };
+}
+
+/** The client's live agents, for Town Hall's front desk. */
+export async function consoleTeam(orgId: string): Promise<Loaded<{ name: string; role: string }[]>> {
+  const w = await consoleWorld(orgId);
+  return w.ok ? { ok: true, value: w.value.agents } : w;
 }

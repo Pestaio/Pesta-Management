@@ -25,7 +25,7 @@ import { demoAgentResults } from "./demo/results";
 import type { AgentResults, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 import { consoleClientCards, consoleClientProfile } from "./console/clients";
-import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, isConsoleOrg } from "./console/world";
+import { consoleManagers, consoleNeeds, consoleProperty, consoleTeam, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientCard, ConsoleClientProfile } from "./model";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -599,7 +599,15 @@ export class DemoSource implements OpsSource {
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
   }
 
+  async frontDesk(orgId: string, managerId: string): Promise<Loaded<{ name: string; role: string }[]>> {
+    if (isConsoleOrg(orgId)) return consoleTeam(orgId);
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const v = demoAgentResults(managerId);
+    return v ? { ok: true, value: v.agents.map((a) => ({ name: a.name, role: a.role })) } : { ok: false, missing: NO_MANAGER };
+  }
+
   async consoleStatus(orgId: string, managerId: string): Promise<Loaded<ConsoleStatus>> {
+    if (isConsoleOrg(orgId)) return consoleWorldStatus(orgId, managerId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const t = demoTown(managerId);
     if (!t) return { ok: false, missing: NO_MANAGER };

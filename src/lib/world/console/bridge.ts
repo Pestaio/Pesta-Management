@@ -50,8 +50,9 @@ function ready(orgId: string, env: NodeJS.ProcessEnv): { link: ConsoleLink } | {
   return { link };
 }
 
-export async function consoleStatus(orgId: string, zone: string | null, env: NodeJS.ProcessEnv = process.env): Promise<ConsoleStatus> {
-  const r = ready(orgId, env);
+/** link: read this console company instead of the one World's settings link (a client's World from Pesta HQ). */
+export async function consoleStatus(orgId: string, zone: string | null, env: NodeJS.ProcessEnv = process.env, link?: ConsoleLink): Promise<ConsoleStatus> {
+  const r = link ? { link } : ready(orgId, env);
   const last = lastPulled.get(orgId)?.at;
   const lastPull = last ? dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone ?? "UTC" })(last) : null;
   if ("why" in r) return { connected: false, why: r.why, company: null, week: null, lastPull };
