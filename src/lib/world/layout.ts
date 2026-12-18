@@ -75,6 +75,8 @@ export interface TownLayout {
   blocks: CityBlock[];
   /** Town Hall's block. */
   hall: CityBlock;
+  /** Parks: one between each landlord and the next, so every landlord has room around them. */
+  parks: CityBlock[];
   /** Avenue strips (run along y) and street strips (run along x), in tiles. */
   avenues: { x: number; w: number }[];
   streets: { y: number; d: number }[];
@@ -175,7 +177,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
   const cellY = BLOCK_D + STREET;
   const lotsNeeded = plans.reduce((sum, p) => sum + p.items.reduce((a, it) => a + it.s.lots, 0), 0);
   // Pick rows and columns so the board is about square: columns are narrow, rows are long. A little room for gaps.
-  const estimate = 1 + Math.ceil((lotsNeeded * 1.1) / PER_BLOCK) + plans.length;
+  const estimate = 1 + Math.ceil((lotsNeeded * 1.1) / PER_BLOCK) + plans.length * 2;
   const rows = Math.max(1, Math.round(Math.sqrt((estimate * cellX) / cellY)));
   const blockAt = (k: number): CityBlock => {
     const col = Math.floor(k / rows);
@@ -186,15 +188,19 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
   };
 
   const blocks: CityBlock[] = [blockAt(0)];
+  const parks: CityBlock[] = [];
+  // Slots on the grid, in order: Town Hall, then each landlord's blocks, with a park before every landlord but the first.
+  let slot = 1;
   const buildings: LaidBuilding[] = [];
   const laid: LaidDistrict[] = plans.map((p, di) => {
     const own: number[] = [];
     const mine: number[] = [];
     const used: boolean[][] = [];
     let counts = EMPTY_COUNTS;
+    if (di > 0) parks.push({ ...blockAt(slot++), district: -2 });
     const newBlock = () => {
       mine.push(blocks.length);
-      blocks.push({ ...blockAt(blocks.length), district: di });
+      blocks.push({ ...blockAt(slot++), district: di });
       used.push(Array.from({ length: PER_BLOCK }, () => false));
     };
     newBlock();
@@ -274,7 +280,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
     };
   });
 
-  const cols = Math.ceil(blocks.length / rows);
+  const cols = Math.ceil(slot / rows);
   const width = AVENUE + cols * cellX;
   const depth = STREET + rows * cellY;
   const avenues = Array.from({ length: cols + 1 }, (_, c) => ({ x: c * cellX, w: AVENUE }));
@@ -288,7 +294,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
       return A.x + A.w / 2 + A.y + A.d / 2 - (B.x + B.w / 2 + B.y + B.d / 2) || A.x - B.x;
     });
 
-  return { buildings, districts: laid, blocks, hall: blocks[0], avenues, streets, width, depth, bounds: footBox(0, 0, width, depth, 60), paintOrder };
+  return { buildings, districts: laid, blocks, hall: blocks[0], parks, avenues, streets, width, depth, bounds: footBox(0, 0, width, depth, 60), paintOrder };
 }
 
 /** A grid of screen cells, so the board only looks at buildings near the camera. */
