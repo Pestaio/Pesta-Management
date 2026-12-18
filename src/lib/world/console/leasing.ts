@@ -4,6 +4,8 @@ import type { ClientLeasingView, ClientProspect } from "../model";
 import { dateFormat } from "../dates";
 import { consoleLink, callConsoleTool, listOf } from "./mcp";
 import { scrub } from "./knowledge";
+import { NO_OFFICE, officeViews, type LeasingMove } from "../leasing-moves";
+import { movesStore, type MovesStore } from "../moves-store";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
 
 // Leasing in a client's World (docs/plan.md, "Leasing in a client's World"), read live from the voice console and
@@ -93,6 +95,7 @@ export function leasingFrom(
       tour,
       buildingId,
       address: buildingId ? (address.get(buildingId) ?? null) : null,
+      office: NO_OFFICE,
     });
   }
 
@@ -133,10 +136,19 @@ export function leasingFrom(
     calendar: { connected: !!cal, since },
     system: SYSTEM[word(details?.pms)] ?? null,
     consoleUrl: typeof details?.console_url === "string" && /^https:\/\//.test(details.console_url) ? details.console_url : null,
+    saving: { on: false, problem: null },
   };
 }
 
-export async function consoleLeasing(orgId: string, managerId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Loaded<ClientLeasingView>> {
+/** The office's updates on each prospect (leasing-moves.ts). null: no database, so saving is not switched on. */
+export function withOffice(view: ClientLeasingView, moves: Loaded<LeasingMove[]> | null): ClientLeasingView {
+  if (!moves) return { ...view, saving: { on: false, problem: null } };
+  if (!moves.ok) return { ...view, saving: { on: true, problem: moves.missing } };
+  const office = officeViews(moves.value);
+  return { ...view, prospects: view.prospects.map((p) => ({ ...p, office: office.get(p.key) ?? NO_OFFICE })), saving: { on: true, problem: null } };
+}
+
+export async function consoleLeasing(orgId: string, managerId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now(), store: MovesStore | null = movesStore(env)): Promise<Loaded<ClientLeasingView>> {
   const slug = consoleSlugOf(orgId, env);
   const base = consoleLink(env);
   if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
@@ -150,5 +162,6 @@ export async function consoleLeasing(orgId: string, managerId: string, env: Node
     callConsoleTool<Rec>(link, "get_client_details"),
   ]);
   if (!l.ok) return { ok: false, missing: l.problem };
-  return { ok: true, value: leasingFrom(w.value, listOf<Rec>(l, "calls"), m.ok ? listOf<Rec>(m, "waiting") : [], d.ok ? d.value : null, now) };
+  const view = leasingFrom(w.value, listOf<Rec>(l, "calls"), m.ok ? listOf<Rec>(m, "waiting") : [], d.ok ? d.value : null, now);
+  return { ok: true, value: withOffice(view, store ? await store.list(orgId) : null) };
 }

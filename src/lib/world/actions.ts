@@ -1,5 +1,7 @@
 "use server";
 
+import { checkMove, officeViews, prospectKeyOk, type MoveKind, type OfficeView } from "./leasing-moves";
+import { movesStore } from "./moves-store";
 import { getCurrentUser } from "./current-user";
 import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, vendorViewer } from "./viewer";
 import { PORTAL_KINDS, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type TownHallView, type ResidentAskKind, type VendorStep } from "./model";
@@ -248,4 +250,23 @@ export async function pullConsoleCalls(managerId: string): Promise<Saved<Console
   const r = await office(managerId);
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   return r.source.pullConsole(r.user.orgId);
+}
+
+// Leasing moves in a client's World (leasing-moves.ts): the client company, signed in with their Pesta login, writes
+// down what happened with a prospect. Only their own company, only with a database to keep it (moves-store.ts). Pesta
+// HQ only looks.
+
+/** Add one update to a prospect, and get back everything the office has said about them now. */
+export async function saveLeasingMove(prospect: string, kind: MoveKind, value: string): Promise<Saved<OfficeView>> {
+  const me = await clientViewer();
+  if (!me) return { ok: false, problem: "Only the company's own office can change this." };
+  const store = movesStore();
+  if (!store) return { ok: false, problem: "Saving updates is not switched on yet. Ask the Pesta team." };
+  if (!prospectKeyOk(prospect)) return { ok: false, problem: "That prospect is not in the list any more. Reload the page." };
+  const move = checkMove(kind, value);
+  if (!move.ok) return move;
+  const saved = await store.add(me.orgId, { prospect, kind: move.kind, value: move.value });
+  if (!saved.ok) return saved;
+  const all = await store.list(me.orgId);
+  return { ok: true, value: (all.ok ? officeViews(all.value).get(prospect) : null) ?? officeViews([saved.value]).get(prospect)! };
 }

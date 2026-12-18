@@ -1,6 +1,8 @@
 // The town as the board sees it. This is a view model: it holds no sheet column names and no status words.
 // Sources (FixtureSource now, SheetSource and ConsoleSource later) map their rows into it in src/lib/world/map/.
 
+import type { OfficeView } from "./leasing-moves";
+
 /** How a unit shows as a window. "unknown" means the data has no usable status: shown as missing, never guessed. */
 export type WindowState = "occupied" | "forRent" | "movingIn" | "down" | "unknown";
 
@@ -622,6 +624,8 @@ export interface ClientLeasingView {
   system: string | null;
   /** The client's page in the voice console, where the calendar is connected. */
   consoleUrl: string | null;
+  /** Whether the office's updates can be kept (a database is set), and why not when they cannot be read now. */
+  saving: { on: boolean; problem: string | null };
 }
 
 export interface ClientProspect {
@@ -636,6 +640,8 @@ export interface ClientProspect {
   tour: string | null;
   buildingId: string | null;
   address: string | null;
+  /** What the office has said since: their stage, who shows the home, their notes (leasing-moves.ts). */
+  office: OfficeView;
 }
 
 /** What the office can do to a showing: pick who shows it, or write down whether the visitor came. */
