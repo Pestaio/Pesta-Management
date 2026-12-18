@@ -247,6 +247,19 @@ calls become requests through `callEvents`, matched by street address; only live
 - Still missing from the console: homes per building, landlords, building type. Ask for them in console-asks.md before
   the client Worlds can show occupancy.
 
+### Moving a client's knowledge into their World (started 2026-12-18)
+
+The focus now: each client's properties, tenants and everything Pesta already knows about them come into their World
+first; then the leasing department, so a client can run leasing wholly in World with their showing calendar connected.
+- Properties and homes, from the client's own property system. The console keeps a read-only copy of a client's
+  Buildium (`mirror_pms`). `src/lib/world/console/pms.ts` reads it with `mirror_pms_status` and `export_pms` (properties
+  and units, 500 a page, kept ten minutes): each active property is a building with its address, type and year built,
+  and each unit is a window, lived in or listed for rent. A unit that is empty and not listed has no window state, so it
+  draws as not known. The building card lists its homes: number, status, beds, baths, size and market rent.
+  Properties in the console's own list that the copy does not have still join, with homes not known.
+- In a client's World the board leaves out the rent chip ("All rent paid" would be a guess): rent is not in the console.
+- Tenants, leases and owners are in the console's copy but `export_pms` does not give them: console ask 17.
+
 
 ## Town Hall: the office (built 2026-12-18)
 

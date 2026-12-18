@@ -221,3 +221,15 @@ Pesta World never changes the console. These are the things it needs from it.
    - Each unit's status (occupied, for rent, moving in, down), when the console has it. Without it the homes show as
      "No status", never guessed.
    Until then a client's buildings show their homes, landlord and type as not known.
+
+17. **Tenants, leases and owners from the property system copy** (asked for on 2026-12-18). A client's World now draws
+   its buildings and homes from the console's read-only copy of the client's Buildium (`export_pms`, kinds `rental` and
+   `unit`). The copy also holds tenants and leases (`mirror_pms_status` counts them), but `export_pms` cannot give them.
+   Asked for, read only, in `export_pms`:
+   - Kind `tenant`: name, phone, email, the unit and property, and move in and move out dates. Never a Social Security
+     number, date of birth, bank or card number, or any password or door or gate code: leave those out in the console.
+   - Kind `lease`: the unit, the tenants on it, start and end dates, the rent amount, and its status (active, future, past).
+   - Kind `owner` (the rental owners) with the properties each owns, so the town groups buildings into landlords.
+   - For a client with no Buildium (or Yardi or AppFolio by file), the same kinds from a spreadsheet the client gives,
+     like `import_pms_file` does for work orders.
+

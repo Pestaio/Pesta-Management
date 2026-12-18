@@ -566,7 +566,7 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
 
       {totals && (
         <div className={`wb-over${onFire.length > 0 ? " has-sos" : ""}`}>
-          <RightNow totals={totals} health={townHealth} show={show} onToggle={(k) => setShow((v) => ({ ...v, [k]: !v[k] }))} />
+          <RightNow totals={totals} health={townHealth} show={show} rentKnown={!hqOrg?.startsWith("console-")} onToggle={(k) => setShow((v) => ({ ...v, [k]: !v[k] }))} />
         </div>
       )}
 
@@ -865,13 +865,15 @@ const HEALTH_TIP: Record<Health, string> = {
 };
 
 /** Over the board: what needs someone right now in this town. Each one shows or hides its pins. */
-function RightNow({ totals, health, show, onToggle }: { totals: ReturnType<typeof alertTotals>; health: HealthTally | null; show: Record<AlertKind, boolean>; onToggle: (k: AlertKind) => void }) {
+/** rentKnown: false in a client's World from the voice console, which has no rent yet, so it never says all rent is paid. */
+function RightNow({ totals, health, show, rentKnown, onToggle }: { totals: ReturnType<typeof alertTotals>; health: HealthTally | null; show: Record<AlertKind, boolean>; rentKnown: boolean; onToggle: (k: AlertKind) => void }) {
   const money = (n: number) => `$${fmt(Math.round(n))}`;
-  const items: { k: AlertKind; n: number; text: React.ReactNode; none: string }[] = [
+  const all: { k: AlertKind; n: number; text: React.ReactNode; none: string }[] = [
     { k: "emergency", n: totals.emergency, text: <><span className="w-num">{fmt(totals.emergency)}</span> {totals.emergency === 1 ? "emergency" : "emergencies"}</>, none: "No emergencies" },
     { k: "needsYou", n: totals.needsYou, text: <><span className="w-num">{fmt(totals.needsYou)}</span> waiting on you</>, none: "Nothing waiting on you" },
     { k: "rent", n: totals.rent, text: <><span className="w-num">{money(totals.rent)}</span> rent owed</>, none: "All rent paid" },
   ];
+  const items = all.filter((it) => rentKnown || it.k !== "rent");
   return (
     <div className="wb-now" role="group" aria-label="Right now. Each button shows or hides its pins on the board.">
       <span className="wb-now-live" aria-hidden />

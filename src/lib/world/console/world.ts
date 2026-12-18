@@ -2,17 +2,19 @@ import "server-only";
 import type { Loaded } from "../source";
 import { HOMES_NOT_KNOWN, NEED_ORDER, type AgentWeek, type BuildingDetail, type DeskAgent, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
 import { Journal, needOf, toRequestView } from "../requests/intake";
-import { dateFormat } from "../dates";
+import { dateFormat, money } from "../dates";
 import { callEvents, kindOf, type ConsoleCall } from "./calls";
 import { consoleClientSlugs, hoursWords, zoneOf } from "./clients";
 import { openAt, parseConsoleHours } from "./hours";
 import { consoleStatus } from "./bridge";
 import { callConsoleTool, consoleLink, listOf, type ToolAnswer } from "./mcp";
+import { readPmsBuildings, type PmsBuilding, type PmsUnit } from "./pms";
 
 // A real client's World, built live from the voice console (docs/plan.md, "A client's World from the console"):
 // their properties are the buildings, their latest calls are the requests on them and in Needs you now, and their
-// agents are each building's team. Only what the console has: a building's homes, landlord and type are not in the
-// console yet, so they show as missing, never guessed. Read at most a minute ago; nothing is written anywhere.
+// agents are each building's team. When the console keeps a copy of the client's property system (pms.ts), its
+// properties and units give the buildings, their homes and which are lived in. Only what the console has: anything
+// else (landlords, and homes without such a copy) shows as missing, never guessed. Nothing is written anywhere.
 //
 // A client's World has the organization id "console-<the console's id>", and only the clients picked in the settings
 // (clients.ts) open, only while the team sign-in is on.
@@ -64,12 +66,18 @@ export interface ConsoleWorld {
   agents: { name: string; role: string }[];
   /** Agents set up in the console but not live there (draft or paused), with their state in words. */
   notLive: { name: string; role: string; note: string }[];
+  /** Each building's homes, from the console's copy of the client's property system. */
+  units: Map<string, PmsUnit[]>;
   /** When the console was read. */
   at: number;
 }
 
 const shared = globalThis as typeof globalThis & { __pestaWorldConsoleWorlds?: Map<string, ConsoleWorld> };
 const fresh: Map<string, ConsoleWorld> = (shared.__pestaWorldConsoleWorlds ??= new Map());
+// The copy of a client's property system changes only when Pesta copies it again, so it is read at most every ten minutes.
+const PMS_FRESH_MS = 10 * 60_000;
+const sharedPms = globalThis as typeof globalThis & { __pestaWorldConsolePms?: Map<string, { at: number; value: PmsBuilding[] | null }> };
+const pmsKept: Map<string, { at: number; value: PmsBuilding[] | null }> = (sharedPms.__pestaWorldConsolePms ??= new Map());
 
 export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Loaded<ConsoleWorld>> {
   const slug = consoleSlugOf(orgId, env);
@@ -78,17 +86,28 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   const kept = fresh.get(slug);
   if (kept && now - kept.at < FRESH_MS) return { ok: true, value: kept };
   const link = { ...base, org: slug };
-  const [c, a, l] = await Promise.all([
+  const pmsHit = pmsKept.get(slug);
+  const [c, a, l, pms] = await Promise.all([
     callConsoleTool<Record<string, unknown>>(link, "get_client"),
     callConsoleTool<unknown>(link, "list_agents"),
     callConsoleTool<unknown>(link, "list_calls", { limit: CALLS }),
+    pmsHit && now - pmsHit.at < PMS_FRESH_MS ? pmsHit.value : readPmsBuildings(link),
   ]);
+  if (!pmsHit || now - pmsHit.at >= PMS_FRESH_MS) pmsKept.set(slug, { at: now, value: pms });
   if (!c.ok) return { ok: false, missing: c.problem };
   const name = typeof c.value.name === "string" && c.value.name.trim() ? c.value.name.trim().slice(0, 120) : "A client in the voice console";
   const zone = zoneOf(typeof c.value.office_hours === "string" ? c.value.office_hours : null);
 
   const buildings: WorldBuilding[] = [];
+  const units = new Map<string, PmsUnit[]>();
   const seen = new Set<string>();
+  for (const p of pms ?? []) {
+    const id = buildingId(p.building.address);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    buildings.push({ id, districtId: NO_LANDLORD, ...p.building });
+    if (p.units.length) units.set(id, p.units);
+  }
   for (const line of Array.isArray(c.value.properties) ? c.value.properties.slice(0, 500) : []) {
     const p = typeof line === "string" ? propertyOf(line) : null;
     if (!p) continue;
@@ -126,7 +145,7 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     notLive.push({ ...one, note: x.status === "paused" ? "Paused in the console" : x.status === "draft" ? "Draft in the console" : "Not live in the console yet" });
   }
 
-  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, at: now };
+  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, units, at: now };
   fresh.set(slug, world);
   return { ok: true, value: world };
 }
@@ -158,6 +177,34 @@ export async function consoleNeeds(orgId: string, managerId: string, now = Date.
   return { ok: true, value: items };
 }
 
+const half = (n: number | null) => (n === null ? null : n === 0 ? "Studio" : String(n));
+
+/** The homes table on a building's card, from the copy of the client's property system. Nothing when there is no copy. */
+function homesSection(list: PmsUnit[] | undefined): BuildingDetail["sections"] {
+  if (!list?.length) return [];
+  const lived = list.filter((u) => u.occupied).length;
+  return [
+    {
+      key: "units",
+      title: "Homes",
+      columns: [{ label: "Home" }, { label: "Status" }, { label: "Beds", numeric: true }, { label: "Baths", numeric: true }, { label: "Size", numeric: true }, { label: "Market rent", numeric: true }],
+      rows: list.map((u, i) => ({
+        id: `h${i}`,
+        cells: [
+          u.number,
+          u.occupied ? "Lived in" : u.occupied === false ? (u.listed ? "Listed for rent" : "Empty, not listed") : null,
+          half(u.bedrooms),
+          u.bathrooms === null ? null : String(u.bathrooms),
+          u.sizeSqFt ? `${u.sizeSqFt.toLocaleString("en-US")} sq ft` : null,
+          u.marketRent ? money(u.marketRent) : null,
+        ],
+      })),
+      empty: "No homes in this building",
+      summary: `${lived.toLocaleString("en-US")} of ${list.length.toLocaleString("en-US")} lived in, from the client's property system.`,
+    },
+  ];
+}
+
 export async function consoleProperty(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
   const w = await consoleWorld(orgId);
   if (!w.ok) return w;
@@ -167,8 +214,8 @@ export async function consoleProperty(orgId: string, propertyId: string): Promis
     value: {
       requests: w.value.journal.forProperty(propertyId).map((r) => toRequestView(r, w.value.zone)).reverse(),
       team: { staff: [], agents: w.value.agents, vendors: [] },
-      // Homes, residents, leases and rent are not in the console yet: the card says they are missing.
-      sections: [],
+      // Residents, leases and rent are not in the console yet: the card says they are missing.
+      sections: homesSection(w.value.units.get(propertyId)),
     },
   };
 }
