@@ -25,6 +25,8 @@ export interface ConsoleAgentRow {
   channels?: unknown;
   /** Not sent yet: the data-bot value of the agent's website snippet (console ask 20). */
   website_key?: unknown;
+  /** Not sent yet: true when the website page also takes typed messages, answered at once (console ask 21). */
+  website_chat?: unknown;
 }
 
 /** The three jobs a resident needs, in the order they show. */
@@ -60,19 +62,22 @@ export function talkAgentsFrom(rows: ConsoleAgentRow[], origin: string | null): 
   const reach = rows.map((r) => {
     const name = text(r.name).split(/\s+[·|]\s+/)[0]!.trim();
     const number = firstNumber(r.phone_numbers);
-    const web = Array.isArray(r.channels) && r.channels.some((c) => text(c) === "web_widget");
+    const has = (kind: string) => Array.isArray(r.channels) && r.channels.some((c) => text(c) === kind);
+    const web = has("web_widget");
+    const sms = number && has("sms") ? `sms:${number.tel.slice(4)}` : null;
     const key = web ? websiteKey(text(r.website_key)) : null;
-    const talkUrl = origin && key ? `${origin}/embed/${encodeURIComponent(key)}` : null;
-    return { name, job: text(r.job), talkUrl, phone: number?.phone ?? null, tel: number?.tel ?? null };
-  }).filter((a) => a.name && (a.talkUrl || a.tel));
+    const page = origin && key ? `${origin}/embed/${encodeURIComponent(key)}` : null;
+    const chatUrl = page && r.website_chat === true ? `${page}?mode=chat` : null;
+    return { name, job: text(r.job), talkUrl: page, chatUrl, sms, phone: number?.phone ?? null, tel: number?.tel ?? null };
+  }).filter((a) => a.name && (a.talkUrl || a.chatUrl || a.tel));
 
   const picked: LiveAgent[] = [];
   for (const j of JOBS) {
     const a = reach.find((x) => j.test.test(x.job) && !picked.some((p) => p.name === x.name));
-    if (a) picked.push({ name: a.name, helps: j.helps, urgent: j.urgent, talkUrl: a.talkUrl, phone: a.phone, tel: a.tel });
+    if (a) picked.push({ name: a.name, helps: j.helps, urgent: j.urgent, talkUrl: a.talkUrl, chatUrl: a.chatUrl, sms: a.sms, phone: a.phone, tel: a.tel });
   }
   if (picked.length) return picked;
-  return reach.slice(0, 4).map((a) => ({ name: a.name, helps: a.job || "Anything you need", urgent: false, talkUrl: a.talkUrl, phone: a.phone, tel: a.tel }));
+  return reach.slice(0, 4).map((a) => ({ name: a.name, helps: a.job || "Anything you need", urgent: false, talkUrl: a.talkUrl, chatUrl: a.chatUrl, sms: a.sms, phone: a.phone, tel: a.tel }));
 }
 
 const FRESH_MS = 5 * 60_000;

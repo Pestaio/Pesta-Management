@@ -30,6 +30,21 @@ describe("agents from the console", () => {
     expect(talkAgentsFrom([{ ...ROWS[0], website_key: "bad key" }], "https://console.example.com")[0].talkUrl).toBeNull();
   });
 
+  it("opens typing chat only when the console says the page takes typed messages", () => {
+    const [joy] = talkAgentsFrom([{ ...ROWS[0], website_key: "abc123.def-456_x", website_chat: true }], "https://console.example.com");
+    expect(joy.talkUrl).toBe("https://console.example.com/embed/abc123.def-456_x");
+    expect(joy.chatUrl).toBe("https://console.example.com/embed/abc123.def-456_x?mode=chat");
+    const [noChat] = talkAgentsFrom([{ ...ROWS[0], website_key: "abc123.def-456_x", website_chat: "yes" }], "https://console.example.com");
+    expect(noChat.chatUrl).toBeNull();
+    expect(talkAgentsFrom(ROWS, "https://console.example.com")[0].chatUrl).toBeNull();
+  });
+
+  it("offers a text only for an agent the console says answers texts", () => {
+    const [joy] = talkAgentsFrom([{ ...ROWS[0], channels: ["voice", "sms"] }], null);
+    expect(joy.sms).toBe("sms:+15550100001");
+    expect(talkAgentsFrom(ROWS, null)[0].sms).toBeNull();
+  });
+
   it("uses a client's own agent names and skips agents nobody can reach", () => {
     const a = talkAgentsFrom([{ name: "Rosa · Reception", job: "Front Desk", phone_numbers: ["+15550100004"], channels: ["voice"] }, ROWS[3]], null);
     expect(a.map((x) => x.name)).toEqual(["Rosa"]);

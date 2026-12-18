@@ -265,3 +265,16 @@ Pesta World never changes the console. These are the things it needs from it.
      World's own host (today `pesta-world.onrender.com`) for every client, the way the console's own preview is.
    - Agents are `draft` in some clients (Pesta's own demo account too). Say in `list_agents` whether a draft agent
      answers its number, so World can tell a resident "call" only when someone picks up.
+
+21. **Live typing chat with the agents** (asked for on 2026-12-18; World is ready for it). Residents must be able to
+   reach the agents in real time from the portal three ways: a voice call in the page, typing, or the phone. The
+   phone works today. Voice in the page works the moment ask 20 lands: World opens `/embed/<key>` in the portal, and
+   the console's page already runs a live voice call with the words written out as they are said. Typing does not
+   exist in the console: the website page is voice only (`src/app/embed/[token]/widget.tsx`). Asked for:
+   - A typing mode on the same page, `/embed/<key>?mode=chat`: the visitor types, the same agent answers at once with
+     the same instructions, knowledge and tools as on the phone, and the conversation is logged and filed like a call
+     (it shows in `list_calls` with `channel: "web_chat"`, so World puts what was agreed under My requests).
+     Engine keys stay in the console, as for voice.
+   - In `list_agents`, `website_chat: true` for an agent whose page takes typed messages, so World shows "Chat here"
+     only when someone answers.
+   - Inside the page, a way to switch between talking and typing in the same conversation would be best of all.

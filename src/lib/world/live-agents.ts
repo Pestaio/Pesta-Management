@@ -21,8 +21,12 @@ export interface LiveAgent {
   name: string;
   /** What they help with, in the resident's words. */
   helps: string;
-  /** The console's live conversation page for this agent. null when it is not connected yet. */
+  /** Talk by voice in the page: the console's live conversation page for this agent. null when it is not connected yet. */
   talkUrl: string | null;
+  /** Chat by typing in the page, answered at once: the same page in its typing mode (console ask 21). null until the console offers it. */
+  chatUrl: string | null;
+  /** An sms: link that texts the agent from the resident's own phone, only when the console says the agent answers texts. */
+  sms: string | null;
   /** The number as people read it, and as a tel: link. null when it is not set. */
   phone: string | null;
   tel: string | null;
@@ -74,6 +78,8 @@ export function liveAgents(env: Record<string, string | undefined> = process.env
       helps: a.helps,
       urgent: a.urgent,
       talkUrl: origin && key ? `${origin}/embed/${encodeURIComponent(key)}` : null,
+      chatUrl: null,
+      sms: null,
       phone: p?.phone ?? null,
       tel: p?.tel ?? null,
     };

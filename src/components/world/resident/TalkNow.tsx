@@ -3,21 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import { namesOf } from "./names";
 
-// Talk to an agent right now. Joy, Sarah and Mike live in the Pesta voice console: "Talk now" opens the console's
-// own live conversation in this page, and "Call" dials them from the resident's own phone. World never places the
-// call and never hears it. The console answers, and the request it makes shows under My requests.
+// Talk to an agent right now, three ways, all live: "Talk here" is a voice call in this page (the console's own live
+// conversation page, with what is said written out as it is said), "Chat here" is typing, answered at once (the same
+// page in its typing mode, console ask 21), "Text" texts them from the resident's own phone when the console says
+// they answer texts, and "Call" dials them from the resident's own phone. World never places
+// the call and never hears it. The console answers, and the request it makes shows under My requests.
 
 export interface TalkAgent {
   name: string;
   helps: string;
   talkUrl: string | null;
+  chatUrl: string | null;
+  sms: string | null;
   phone: string | null;
   tel: string | null;
   urgent: boolean;
 }
 
 export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: string }) {
-  const [live, setLive] = useState<TalkAgent | null>(null);
+  const [live, setLive] = useState<{ agent: TalkAgent; mode: "talk" | "chat" } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
 
@@ -33,7 +37,9 @@ export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: str
   useEffect(() => {
     const f = () => {
       const a = agents.find((x) => x.talkUrl && !x.urgent);
-      if (a) return setLive(a);
+      if (a) return setLive({ agent: a, mode: "talk" });
+      const c = agents.find((x) => x.chatUrl && !x.urgent);
+      if (c) return setLive({ agent: c, mode: "chat" });
       const t = agents.find((x) => x.tel && !x.urgent);
       if (t?.tel) return void (window.location.href = t.tel);
       sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -48,7 +54,7 @@ export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: str
     opener.current?.focus();
   };
 
-  const none = agents.every((a) => !a.talkUrl && !a.tel);
+  const none = agents.every((a) => !a.talkUrl && !a.chatUrl && !a.tel);
   if (none)
     return (
       <section ref={sectionRef} tabIndex={-1} id="wr-talk" className="wo-sec wr-talk is-off" aria-labelledby="wr-talk-h">
@@ -72,7 +78,7 @@ export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: str
   return (
     <section ref={sectionRef} tabIndex={-1} id="wr-talk" className="wo-sec wr-talk" aria-labelledby="wr-talk-h">
       <h2 id="wr-talk-h" className="w-head">Talk to us now</h2>
-      <p className="wr-talk-sub">Our agents answer right away, any time. Pick who you need.</p>
+      <p className="wr-talk-sub">Talk, chat or call. Pick who you need.</p>
       <ul className="wr-agents">
         {agents.map((a) => (
           <li key={a.name} className={`wr-agent${a.urgent ? " is-sos" : ""}`}>
@@ -90,40 +96,66 @@ export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: str
                   className="wr-act is-main"
                   onClick={(e) => {
                     opener.current = e.currentTarget;
-                    setLive(a);
+                    setLive({ agent: a, mode: "talk" });
                   }}
                 >
-                  Talk now
+                  Talk here
                 </button>
               )}
+              {a.chatUrl && (
+                <button
+                  type="button"
+                  className={`wr-act${a.talkUrl ? "" : " is-main"}`}
+                  onClick={(e) => {
+                    opener.current = e.currentTarget;
+                    setLive({ agent: a, mode: "chat" });
+                  }}
+                >
+                  Chat here
+                </button>
+              )}
+              {a.sms && !a.chatUrl && (
+                <a className="wr-act" href={a.sms}>
+                  Text {a.name}
+                </a>
+              )}
               {a.tel && (
-                <a className={`wr-act${a.talkUrl ? "" : " is-main"}`} href={a.tel}>
+                <a className={`wr-act${a.talkUrl || a.chatUrl ? "" : " is-main"}`} href={a.tel}>
                   Call {a.name}
                 </a>
               )}
-              {!a.talkUrl && !a.tel && <span className="wr-off">Answers messages below</span>}
+              {!a.talkUrl && !a.chatUrl && !a.tel && <span className="wr-off">Answers messages below</span>}
             </span>
           </li>
         ))}
       </ul>
-      <dialog ref={dialog} className="wa wr-live" aria-label={live ? `Talking with ${live.name}` : "Talk"} onClose={() => live && close()} onCancel={close}>
-        {live?.talkUrl && (
+      <dialog ref={dialog} className="wa wr-live" aria-label={live ? `${live.mode === "chat" ? "Chatting" : "Talking"} with ${live.agent.name}` : "Talk"} onClose={() => live && close()} onCancel={close}>
+        {live && (live.mode === "chat" ? live.agent.chatUrl : live.agent.talkUrl) && (
           <>
             <div className="wr-live-head">
               <span className="wr-face" aria-hidden>
-                {live.name[0]}
+                {live.agent.name[0]}
               </span>
               <span className="wr-who">
-                <b>{live.name}</b>
-                <span>Say your name and your address so {live.name} finds your home.</span>
+                <b>{live.agent.name}</b>
+                <span>
+                  {live.mode === "chat" ? "Type" : "Say"} your name and your address so {live.agent.name} finds your home.
+                </span>
               </span>
               <button type="button" className="wr-live-x" onClick={close}>
-                End and close
+                {live.mode === "chat" ? "Close" : "End and close"}
               </button>
             </div>
-            <iframe className="wr-live-frame" src={live.talkUrl} title={`Live conversation with ${live.name}`} allow="microphone; autoplay; clipboard-write" referrerPolicy="strict-origin-when-cross-origin" />
+            <iframe
+              className="wr-live-frame"
+              src={(live.mode === "chat" ? live.agent.chatUrl : live.agent.talkUrl) ?? undefined}
+              title={`Live ${live.mode === "chat" ? "chat" : "conversation"} with ${live.agent.name}`}
+              allow={live.mode === "chat" ? "clipboard-write" : "microphone; autoplay; clipboard-write"}
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
             <p className="wr-live-foot">
-              Uses your microphone. {company}&apos;s agents may record the conversation for quality. What you agree shows under My requests.
+              {live.mode === "chat" ? "" : "Uses your microphone. "}
+              {company}&apos;s agents may record the conversation for quality. What you agree shows under My requests.
             </p>
           </>
         )}
