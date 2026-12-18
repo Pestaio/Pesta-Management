@@ -15,7 +15,7 @@ export interface ScreenLinks {
   managers: { id: string; name: string; href: string }[];
 }
 
-export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice; canAdd?: boolean; hqOrg?: string }) {
+export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, people }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice; canAdd?: boolean; hqOrg?: string; people?: string }) {
   const c = town ? town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS) : null;
   return (
     <header className="wt-head">
@@ -45,6 +45,11 @@ export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg }: 
             <PmSwitcher options={links.managers} current={town.manager.id} />
             <NeedsNow managerId={town.manager.id} managerName={town.manager.name} boardHref={view === "map" ? links.board : undefined} hqOrg={hqOrg} />
             {canAdd && <AddButtons managerId={town.manager.id} landlords={[...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name }))} />}
+            {people && (
+              <Link className="wt-btn" href={people}>
+                People with access
+              </Link>
+            )}
           </div>
           <dl className="wt-stats">
             <div><dt>Landlords</dt><dd className="w-num">{fmt(town.districts.length)}</dd></div>

@@ -113,6 +113,7 @@ export function HqScreen({ companies, theme, demo }: { companies: HqCompany[]; t
 function Company({ c, t, size }: { c: HqCompany; t: Totals; size: number }) {
   const towns = [...c.towns].sort((a, b) => b.needs.emergency - a.needs.emergency || b.needs.nobodyOnIt - a.needs.nobodyOnIt);
   const maxTown = Math.max(1, ...c.towns.map((x) => x.homes.total));
+  const invites = c.people.landlord.invited + c.people.vendor.invited + c.people.resident.invited;
   return (
     <section className="wo-sec wh-company" aria-labelledby={`wh-c-${c.orgId}`}>
       <div className="wh-top">
@@ -218,7 +219,16 @@ function Company({ c, t, size }: { c: HqCompany; t: Totals; size: number }) {
 
       <h3 className="wr-sub">Portals</h3>
       <p className="wo-hint">
-        People with a portal: nobody yet. Landlords, vendors and residents sign in once the Pesta console can give them sign-ins.
+        People with a portal: <span className="w-num">{fmt(c.people.landlord.active)}</span> {c.people.landlord.active === 1 ? "landlord" : "landlords"},{" "}
+        <span className="w-num">{fmt(c.people.vendor.active)}</span> {c.people.vendor.active === 1 ? "vendor" : "vendors"} and{" "}
+        <span className="w-num">{fmt(c.people.resident.active)}</span> {c.people.resident.active === 1 ? "resident" : "residents"}.
+        {invites > 0 && (
+          <>
+            {" "}
+            <span className="w-num">{fmt(invites)}</span> {invites === 1 ? "invite is" : "invites are"} on the way.
+          </>
+        )}{" "}
+        Each property manager gives and takes back access in People with access.
       </p>
       <PortalSwitches orgId={c.orgId} company={c.name} portals={c.portals} />
       {c.log.length > 0 && (

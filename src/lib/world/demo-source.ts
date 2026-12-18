@@ -10,7 +10,7 @@ import { areaVendor, citySlug, TRADE_WORD, VENDOR_TRADES, vendorId, vendorIdPart
 import { DEMO_COMPANY, DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
 import { billOf, Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
-import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorPortal, type VendorStep } from "./model";
+import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
 import { checkAskText } from "./validate";
 import { demoAccess, demoAccessPerson, demoPeople } from "./demo/access";
@@ -485,6 +485,7 @@ export class DemoSource implements OpsSource {
         unmatched: journal.unmatched().length,
         lastHeard: journal.lastHeard === null ? null : ago(now - journal.lastHeard),
         portals: portalsOf(orgId),
+        people: peopleCount(orgId, now),
         log: [...switches].reverse().map((s) => ({ when: `${day(s.at)} UTC`, who: s.by, what: `Turned the ${s.portal} portal ${s.on ? "on" : "off"}.` })),
       },
     };
@@ -538,7 +539,7 @@ export class DemoSource implements OpsSource {
     const done: Record<AccessChange, string> = {
       invite: `Done. The agents send ${name} an invite by text or email. It works once, and shows only ${theirs}.`,
       cancel: `The invite for ${name} is taken back. It will not work.`,
-      off: `${name}'s access is off. Nothing they tap in the portal goes through now.`,
+      off: `${whose(name)} access is off. Nothing they tap in the portal goes through now.`,
     };
     return { ok: true, value: { done: done[input.change] } };
   }
@@ -559,6 +560,17 @@ export class DemoSource implements OpsSource {
 const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
 const ACCESS_CHANGES: AccessChange[] = ["invite", "cancel", "off"];
 const DAY = 86_400_000;
+
+/** How many people have each portal in the whole company. A vendor serving two towns counts once. */
+function peopleCount(orgId: string, now: number): HqCompany["people"] {
+  const seen = { landlord: new Map<string, string>(), vendor: new Map<string, string>(), resident: new Map<string, string>() };
+  for (const m of DEMO_MANAGERS) {
+    const p = demoPeople(m.id, null, portalsOf(orgId), now);
+    for (const x of [...(p?.landlords ?? []), ...(p?.vendors ?? []), ...(p?.residents ?? [])]) seen[x.kind].set(x.id, x.state);
+  }
+  const count = (m: Map<string, string>) => ({ active: [...m.values()].filter((s) => s === "active").length, invited: [...m.values()].filter((s) => s === "invited").length });
+  return { landlord: count(seen.landlord), vendor: count(seen.vendor), resident: count(seen.resident) };
+}
 
 /** Which portals a company has on: each starts on, and the last switch from Pesta HQ wins. */
 function portalsOf(orgId: string): Record<PortalKind, boolean> {

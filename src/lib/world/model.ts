@@ -408,6 +408,8 @@ export interface HqCompany {
   /** When the Pesta voice console last sent anything, in words ("12 min ago"). null when it never has. */
   lastHeard: string | null;
   portals: Record<PortalKind, boolean>;
+  /** How many people have each portal, and how many invites are still on their way. */
+  people: Record<PortalKind, { active: number; invited: number }>;
   /** Who turned which portal on or off, newest first. */
   log: { when: string; who: string; what: string }[];
 }
@@ -417,6 +419,8 @@ export interface HqCompany {
  * signs in once with it. "off" ends it at once, and every tap they make after that is refused on the server.
  */
 export type AccessState = "none" | "invited" | "active" | "off";
+/** A name's possessive in plain English: "Owen Castillo's", "Bluebird Rentals'". */
+export const whose = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
 /** What the PM can do: give access (or give it again), take back an invite not used yet, or turn access off. */
 export type AccessChange = "invite" | "cancel" | "off";
 

@@ -11,7 +11,7 @@ import type { ThemeChoice } from "./ThemeToggle";
 export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq }: { town: WorldTown; view: "board" | "list"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean } }) {
   return (
     <div className={`ws ws-${view}`}>
-      <TownHeader town={town} view={view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} />
+      <TownHeader town={town} view={view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} />
       {hq && (
         <p className="ws-notice wh-banner" role="note">
           <b>Pesta HQ, read only.</b> You are looking at {hq.company}&apos;s World the way {town.manager.name} sees it. Nothing here can be changed from

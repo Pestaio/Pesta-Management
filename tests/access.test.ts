@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { answerAsLandlord, askAsResident, changeAccess, switchPortal } from "@/lib/world/actions";
 import { DemoSource } from "@/lib/world/demo-source";
-import type { AccessPerson, PeopleAccess } from "@/lib/world/model";
+import { whose, type AccessPerson, type PeopleAccess } from "@/lib/world/model";
 import { toWire } from "@/lib/world/requests/outbox";
 import { portalClosed } from "@/lib/world/viewer";
 
@@ -69,7 +69,7 @@ describe("People with access", () => {
     const on = town.landlords.find((x) => x.state === "active")!;
     const other = town.landlords.find((x) => x.state === "active" && x.id !== on.id)!;
     const off = await changeAccess("pm-4", "landlord", on.id, "off");
-    expect(off.ok && off.value.done).toBe(`${on.name}'s access is off. Nothing they tap in the portal goes through now.`);
+    expect(off.ok && off.value.done).toBe(`${whose(on.name)} access is off. Nothing they tap in the portal goes through now.`);
     const words = "Your access to the landlord portal is turned off. Your property manager can tell you more.";
     expect(await portalClosed("demo-org", "landlord", on.id)).toBe(words);
     expect(await answerAsLandlord(on.id, "any-ask", "yes")).toEqual({ ok: false, problem: words });
@@ -89,6 +89,20 @@ describe("People with access", () => {
     const out = await src.outbox("demo-org", 0);
     const last = out.ok ? out.value.filter((a) => a.kind === "portalAccess" && a.person.id === r.id).at(-1) : null;
     expect(last && last.kind === "portalAccess" && last.property?.address).toBeTruthy();
+  });
+
+  it("Pesta HQ counts who has each portal from the same records", async () => {
+    const hq = async () => {
+      const r = await src.hqCompany("demo-org");
+      if (!r.ok) throw new Error(r.missing);
+      return r.value.people;
+    };
+    const before = await hq();
+    expect(before.landlord.active).toBeGreaterThan(0);
+    expect(before.resident.active).toBeGreaterThanOrEqual(20);
+    const someone = (await people("pm-1")).landlords.find((x) => x.state === "none")!;
+    expect((await changeAccess("pm-1", "landlord", someone.id, "invite")).ok).toBe(true);
+    expect((await hq()).landlord.invited).toBe(before.landlord.invited + 1);
   });
 
   it("only for people in this town, and not while Pesta HQ has the portal off", async () => {

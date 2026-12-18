@@ -1,6 +1,6 @@
 // DEMO DATA. Who has a portal in the demo towns. Some landlords, vendors and residents are made up as already signed in,
 // so the PM's People with access shows every state; everything the PM taps is kept until the app restarts.
-import { countWindows, type AccessChange, type AccessPerson, type AccessState, type PeopleAccess, type PortalKind } from "../model";
+import { countWindows, whose, type AccessChange, type AccessPerson, type AccessState, type PeopleAccess, type PortalKind } from "../model";
 import { ago, dateFormat } from "../dates";
 import { demoHomes } from "./detail";
 import { demoProperty, demoShared, demoTown, managerOf, seeded } from "./portfolio";
@@ -103,7 +103,7 @@ export function demoPeople(managerId: string, find: string | null, portals: Reco
     const kind = k.slice(0, k.indexOf(":")) as PortalKind;
     for (const c of list) {
       if (c.manager !== managerId) continue;
-      const what = c.change === "invite" ? `Gave ${c.name} access to the ${kind} portal. The agents send the invite.` : c.change === "cancel" ? `Took back the invite for ${c.name}.` : `Turned off ${c.name}'s ${kind} portal.`;
+      const what = c.change === "invite" ? `Gave ${c.name} access to the ${kind} portal. The agents send the invite.` : c.change === "cancel" ? `Took back the invite for ${c.name}.` : `Turned off ${whose(c.name)} ${kind} portal.`;
       changes.push({ at: c.at, who: c.by, what });
     }
   }
