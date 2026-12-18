@@ -12,10 +12,12 @@ describe("console intake", () => {
   beforeEach(() => {
     process.env.PESTA_WORLD_INTAKE_SECRET = SECRET;
     process.env.PESTA_WORLD_INTAKE_ORG = "demo-org";
+    process.env.PESTA_WORLD_PASSWORD = "a test password only";
   });
   afterEach(() => {
     delete process.env.PESTA_WORLD_INTAKE_SECRET;
     delete process.env.PESTA_WORLD_INTAKE_ORG;
+    delete process.env.PESTA_WORLD_PASSWORD;
   });
 
   it("never keeps SSNs, card or bank numbers, passwords or door and gate codes", () => {
@@ -34,6 +36,11 @@ describe("console intake", () => {
     expect((await post({}, "Bearer wrong")).status).toBe(401);
     expect((await post({}, "")).status).toBe(401);
     delete process.env.PESTA_WORLD_INTAKE_SECRET;
+    expect((await post({})).status).toBe(503);
+  });
+
+  it("is closed while World's sign-in is off, even with the right secret", async () => {
+    delete process.env.PESTA_WORLD_PASSWORD;
     expect((await post({})).status).toBe(503);
   });
 
@@ -75,5 +82,15 @@ describe("console intake", () => {
   it("keeps a request it cannot place, without guessing a building", async () => {
     const r = await post({ event_id: "x1", request_id: "email-9", at: new Date().toISOString(), step: "received", channel: "email", kind: "leasing", about: "Is the two bed still free?", property: { address: "1 Nowhere Lane", zip: "00000" } });
     expect(await r.json()).toEqual({ ok: true, matched: false, duplicate: false });
+  });
+});
+
+describe("door and gate codes, however a caller says them", () => {
+  it("takes the code out and keeps the rest", () => {
+    for (const said of ["The code is 4521 for the side gate.", "Keypad 1234 at the front.", "Lockbox 5512 on the rail.", "the code to the gate is #4521", "4521 is the gate code"]) {
+      expect(redact(said)).not.toMatch(/4521|1234|5512/);
+      expect(redact(said)).toContain("(removed)");
+    }
+    expect(redact("Water leak at 1203 Main St, unit 4B.")).toBe("Water leak at 1203 Main St, unit 4B.");
   });
 });

@@ -1,4 +1,5 @@
 import "server-only";
+import { signInOn } from "../sign-in";
 import { dateFormat } from "../dates";
 import type { ConsolePull, ConsoleStatus } from "../model";
 import type { Saved } from "../source";
@@ -47,6 +48,10 @@ function ready(orgId: string, env: NodeJS.ProcessEnv): { link: ConsoleLink } | {
   if (!linkedTo(orgId, env)) return { why: "This company is not linked to a voice console yet." };
   const link = consoleLink(env);
   if (!link) return { why: "World is not connected to the voice console yet. Pesta adds the console's address and a read key to World's settings." };
+  // Real calls never reach a World anyone can open: the team sign-in must be on.
+  if (!signInOn(env)) return { why: "World's sign-in is not switched on, so real calls stay in the console." };
+  // A Pesta staff key reads every client: it must name which one, or it would bring in the wrong company's calls.
+  if (link.key.startsWith("pk_staff_") && !link.org) return { why: "This company is not linked to a voice console yet." };
   return { link };
 }
 

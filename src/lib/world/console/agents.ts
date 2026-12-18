@@ -102,13 +102,15 @@ export function forgetTalkAgents(): void {
 }
 
 /**
- * The agents for a resident of this organization: a client World reads its own agents from the console; the demo
- * company reads Pesta's demo account. When the console has nothing, the per-agent settings (live-agents.ts) stay as
- * they were, so nothing that works today stops working.
+ * The agents for a resident of this organization. A client World reads only its own agents from the console: if the
+ * console has none or cannot be read, the resident sees none, never another company's. The demo company reads Pesta's
+ * demo account, and the per-agent settings (live-agents.ts) only ever fill in for the demo.
  */
 export async function residentTalkAgents(orgId: string, env: Env = process.env): Promise<LiveAgent[]> {
-  const slug = (await consoleSlugOf(orgId, env)) ?? text(env.PESTA_WORLD_DEMO_AGENTS_ORG);
-  const fromConsole = slug ? await consoleTalkAgents(slug, env) : null;
+  const client = await consoleSlugOf(orgId, env);
+  if (client) return (await consoleTalkAgents(client, env)) ?? [];
+  const demo = text(env.PESTA_WORLD_DEMO_AGENTS_ORG);
+  const fromConsole = demo ? await consoleTalkAgents(demo, env) : null;
   if (!fromConsole?.length) return liveAgents(env);
   // A website key put in by hand still opens the chat for that job until the console sends its own.
   const byHand = liveAgents(env);

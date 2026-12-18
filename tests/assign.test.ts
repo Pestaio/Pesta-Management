@@ -36,6 +36,7 @@ describe("one tap assign", () => {
     expect(q.log.at(-1)!.what).toBe(`Waiting for the agents to send it to ${job.choices![0].name}.`);
 
     process.env.PESTA_WORLD_INTAKE_SECRET = "k".repeat(40);
+    process.env.PESTA_WORLD_PASSWORD = "a test password only";
     process.env.PESTA_WORLD_INTAKE_ORG = "demo-org";
     const res = await GET(new Request("http://x/world/api/console/outbox?since=2000-01-01T00:00:00Z", { headers: { authorization: `Bearer ${"k".repeat(40)}` } }));
     const body = await res.json();

@@ -11,19 +11,29 @@ import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate"
 // Server functions the screens call. Each one finds the person's organization itself: the browser never says which
 // organization it is, so it cannot ask for or change another one's data.
 
+/** The organization these reads are for: a client signed in with their Pesta login reads only their own company, never
+ *  the team's. */
+async function readerOrg(): Promise<string> {
+  const client = await clientViewer();
+  return client ? client.orgId : (await getCurrentUser()).orgId;
+}
+
+/** A client company, signed in with their Pesta login, never reaches the portals of the team's own data. */
+const NOT_FOR_CLIENTS = "This is not part of your company's World.";
+
 export async function loadBuilding(propertyId: string): Promise<Loaded<BuildingDetail>> {
   if (typeof propertyId !== "string" || propertyId.length === 0 || propertyId.length > 200) return { ok: false, missing: "That building is not in the data." };
-  const user = await getCurrentUser();
+  const orgId = await readerOrg();
   const source = await getSource();
-  return source.property(user.orgId, propertyId);
+  return source.property(orgId, propertyId);
 }
 
 /** What in this manager's town needs someone now. */
 export async function loadNeeds(managerId: string): Promise<Loaded<NeedItem[]>> {
   if (typeof managerId !== "string" || managerId.length === 0 || managerId.length > 200) return { ok: false, missing: "Pick a property manager first." };
-  const user = await getCurrentUser();
+  const orgId = await readerOrg();
   const source = await getSource();
-  return source.needs(user.orgId, managerId);
+  return source.needs(orgId, managerId);
 }
 
 type Problem = { ok: false; problem: string; field?: string };
@@ -105,6 +115,7 @@ export async function approveBills(managerId: string, billKeys: string[]): Promi
  * data it is the landlord picked with "View as".
  */
 export async function answerAsLandlord(asOwner: string, askId: string, answer: "yes" | "callMe"): Promise<Saved<{ done: string }>> {
+  if (await clientViewer()) return { ok: false, problem: NOT_FOR_CLIENTS };
   const v = await landlordViewer(asOwner);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
   const off = await portalClosed(v.orgId, "landlord", v.ownerId);
@@ -119,6 +130,7 @@ const VENDOR_STEPS: VendorStep[] = ["took", "cantDo", "booked", "onTheWay", "sta
 
 /** A vendor taps the next step on one of their jobs. Whose jobs they are is decided here, on the server. */
 export async function stepAsVendor(asVendor: string, jobKey: string, step: VendorStep, more: { visit?: number; amount?: number; invoice?: string } = {}): Promise<Saved<{ done: string }>> {
+  if (await clientViewer()) return { ok: false, problem: NOT_FOR_CLIENTS };
   const v = await vendorViewer(asVendor);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
   const off = await portalClosed(v.orgId, "vendor", v.vendorId);
@@ -136,6 +148,7 @@ const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
 
 /** A resident asks for something in their portal. Whose home it is is decided here, on the server. */
 export async function askAsResident(asResident: string, about: ResidentAskKind, text: string): Promise<Saved<{ done: string }>> {
+  if (await clientViewer()) return { ok: false, problem: NOT_FOR_CLIENTS };
   const v = await residentViewer(asResident);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
   const off = await portalClosed(v.orgId, "resident", v.residentId);

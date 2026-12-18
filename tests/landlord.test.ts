@@ -18,6 +18,7 @@ const needsOf = async (m: string) => {
 };
 const outbox = async () => {
   process.env.PESTA_WORLD_INTAKE_SECRET = "k".repeat(40);
+  process.env.PESTA_WORLD_PASSWORD = "a test password only";
   process.env.PESTA_WORLD_INTAKE_ORG = "demo-org";
   const res = await GET(new Request("http://x/world/api/console/outbox?since=2000-01-01T00:00:00Z", { headers: { authorization: `Bearer ${"k".repeat(40)}` } }));
   return (await res.json()).assignments as Record<string, unknown>[];

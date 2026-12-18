@@ -9,7 +9,7 @@ import { consoleAnswer } from "./support/console-answer";
 const NOW = Date.parse("2026-12-18T18:00:00Z");
 // A made-up key shape, never a real one.
 const KEY = "pk_test_abcdefghijklmnop";
-const ENV = { PESTA_CONSOLE_URL: "https://console.example.com", PESTA_CONSOLE_MCP_KEY: KEY } as unknown as NodeJS.ProcessEnv;
+const ENV = { PESTA_CONSOLE_URL: "https://console.example.com", PESTA_CONSOLE_MCP_KEY: KEY, PESTA_WORLD_PASSWORD: "a test password only" } as unknown as NodeJS.ProcessEnv;
 
 /** A fake console MCP server: answers tools/call with what `tools` says. */
 function fakeConsole(tools: Record<string, unknown>, status = 200) {
@@ -149,5 +149,14 @@ describe("World and the console together", () => {
     const detail = await src.property("demo-org", b.id);
     if (!detail.ok) throw new Error(detail.missing);
     expect(JSON.stringify(detail.value)).toContain("Heater not working");
+  });
+});
+
+describe("the console link stays off when it could show the wrong calls", () => {
+  it("is off while World's sign-in is off, and for a staff key that names no company", async () => {
+    const off = await consoleStatus("demo-org", null, { ...ENV, PESTA_WORLD_PASSWORD: "" } as unknown as NodeJS.ProcessEnv);
+    expect(off.connected).toBe(false);
+    const staff = await consoleStatus("demo-org", null, { ...ENV, PESTA_CONSOLE_MCP_KEY: "pk_staff_abcdefghijklmnop" } as unknown as NodeJS.ProcessEnv);
+    expect(staff.connected).toBe(false);
   });
 });
