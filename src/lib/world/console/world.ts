@@ -75,6 +75,10 @@ export interface ConsoleWorld {
   sheets: FactSheet[] | null;
   /** The building a call's property words name, by street address or building name. */
   placeOf: (property: unknown) => string | null;
+  /** Why the latest calls are missing, when the console did not give them. null: they were read. */
+  callsProblem: string | null;
+  /** False when the console did not give the agents, so "no agent live" is not known. */
+  agentsRead: boolean;
   /** When the console was read. */
   at: number;
 }
@@ -109,6 +113,10 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   if (stale) knownKept.set(slug, { at: now, value: known });
   const { pms, sheets } = known;
   if (!c.ok) return { ok: false, missing: c.problem };
+  if (!c.value || typeof c.value !== "object") return { ok: false, missing: "The voice console's answer could not be read." };
+  // When the calls or the agents could not be read, the last full read is shown if there is one: a quiet board must
+  // mean nobody called, never that the console did not answer.
+  if ((!l.ok || !a.ok) && kept) return { ok: true, value: kept };
   const name = typeof c.value.name === "string" && c.value.name.trim() ? c.value.name.trim().slice(0, 120) : "A client in the voice console";
   // Times show in the client's zone; with none on record, in the console's own (it reads such a client the same way).
   const zone = zoneOf(typeof c.value.office_hours === "string" ? c.value.office_hours : null) ?? CONSOLE_ZONE;
@@ -184,8 +192,10 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     notLive.push({ ...one, note: x.status === "paused" ? "Paused in the console" : x.status === "draft" ? "Draft in the console" : "Not live in the console yet" });
   }
 
-  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, units, about, sheets, placeOf, at: now };
-  fresh.set(slug, world);
+  const callsProblem = l.ok ? null : `The latest calls could not be read from the voice console just now, so this list may be missing some. ${l.problem}`;
+  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, units, about, sheets, placeOf, at: now, callsProblem, agentsRead: a.ok };
+  // A read with a gap is not kept, so the next page load asks the console again.
+  if (l.ok && a.ok) fresh.set(slug, world);
   return { ok: true, value: world };
 }
 
@@ -205,6 +215,7 @@ export async function consoleNeeds(orgId: string, managerId: string, now = Date.
   const w = await consoleWorld(orgId);
   if (!w.ok) return w;
   if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
+  if (w.value.callsProblem) return { ok: false, missing: w.value.callsProblem };
   const byId = new Map(w.value.town.buildings.map((b) => [b.id, b]));
   const items: NeedItem[] = [];
   for (const r of [...w.value.journal.unmatched(), ...w.value.town.buildings.flatMap((b) => w.value.journal.forProperty(b.id))]) {

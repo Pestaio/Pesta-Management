@@ -66,9 +66,9 @@ export async function consoleStatus(orgId: string, zone: string | null, env: Nod
     callConsoleTool<{ calls?: unknown; minutes?: unknown; messages_waiting?: unknown; by_outcome?: unknown }>(r.link, "call_stats", { days: 7 }),
   ]);
   if (!client.ok) return { connected: false, why: client.problem, company: null, week: null, lastPull };
-  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
   const outcomes = stats.ok && stats.value.by_outcome && typeof stats.value.by_outcome === "object"
-    ? Object.entries(stats.value.by_outcome as Record<string, unknown>).map(([k, v]) => ({ word: outcomeWord(k), count: num(v) })).filter((o) => o.count > 0).sort((a, b) => b.count - a.count)
+    ? Object.entries(stats.value.by_outcome as Record<string, unknown>).map(([k, v]) => ({ word: outcomeWord(k), count: num(v) ?? 0 })).filter((o) => o.count > 0).sort((a, b) => b.count - a.count)
     : [];
   return {
     connected: true,

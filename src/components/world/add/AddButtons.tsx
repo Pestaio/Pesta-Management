@@ -66,7 +66,8 @@ function AddLandlord({ managerId, onDone, onCancel }: { managerId: string; onDon
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     start(async () => {
-      const r = await addLandlord(managerId, name);
+      const r = await addLandlord(managerId, name).catch(() => null);
+      if (!r) return setProblem("That did not save. Check your internet and try again.");
       if (!r.ok) return setProblem(r.problem);
       router.refresh();
       onDone(`${r.value.name} is now a landlord in this town.`);
@@ -148,7 +149,8 @@ function AddBuilding({ managerId, landlords, onDone, onCancel }: { managerId: st
     }
     const choice: LandlordChoice = who.mode === "new" ? { newName: who.name } : { id: who.id };
     start(async () => {
-      const r = await addBuilding(managerId, choice, form());
+      const r = await addBuilding(managerId, choice, form()).catch(() => null);
+      if (!r) return setProblem({ text: "That did not save. Check your internet and try again.", field: "" });
       if (!r.ok) {
         const field = "field" in r && r.field ? r.field : "";
         const back = STEP_FIELDS.findIndex((fs) => fs.includes(field));

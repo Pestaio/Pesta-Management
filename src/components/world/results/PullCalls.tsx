@@ -12,7 +12,8 @@ export function PullCalls({ managerId }: { managerId: string }) {
 
   function go() {
     start(async () => {
-      const r = await pullConsoleCalls(managerId);
+      const r = await pullConsoleCalls(managerId).catch(() => null);
+      if (!r) return setSaid({ ok: false, text: "World could not reach the voice console. Check your internet and try again." });
       if (!r.ok) {
         setSaid({ ok: false, text: r.problem });
         return;

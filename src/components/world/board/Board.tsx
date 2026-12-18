@@ -43,7 +43,14 @@ function fitView(b: Box, w: number, h: number, pad = 24): View {
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Cars drive unless the device asks for less motion or the person paused them. The choice is remembered.
-const trafficMoving = () => (window.localStorage.getItem("w-traffic") ?? (reducedMotion() ? "off" : "on")) === "on";
+const storedTraffic = () => {
+  try {
+    return window.localStorage.getItem("w-traffic");
+  } catch {
+    return null; // Storage is off (some private windows): fall back to the motion setting.
+  }
+};
+const trafficMoving = () => (storedTraffic() ?? (reducedMotion() ? "off" : "on")) === "on";
 function onTrafficChange(cb: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
   window.addEventListener("w-traffic", cb);
@@ -161,7 +168,11 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
   const focusIdx = useMemo(() => (focusId ? layout.districts.findIndex((d) => d.id === focusId) : -1), [focusId, layout]);
   const moving = useSyncExternalStore(onTrafficChange, trafficMoving, () => false);
   const toggleTraffic = () => {
-    window.localStorage.setItem("w-traffic", moving ? "off" : "on");
+    try {
+      window.localStorage.setItem("w-traffic", moving ? "off" : "on");
+    } catch {
+      // Storage is off: the choice holds until the page changes.
+    }
     window.dispatchEvent(new Event("w-traffic"));
   };
 

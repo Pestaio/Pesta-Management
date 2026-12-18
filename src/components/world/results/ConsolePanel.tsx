@@ -33,15 +33,15 @@ export function ConsolePanel({ status, managerId }: { status: ConsoleStatus | nu
             <ul className="wcl-tiles" aria-label="The voice console, last 7 days">
               <li className="wcl-tile">
                 <span className="wre-k">Calls and chats</span>
-                <span className="wcl-n w-num">{fmt(status.week.calls)}</span>
+                <span className="wcl-n w-num">{status.week.calls === null ? "Not known" : fmt(status.week.calls)}</span>
               </li>
               <li className="wcl-tile">
                 <span className="wre-k">Minutes talked</span>
-                <span className="wcl-n w-num">{fmt(status.week.minutes)}</span>
+                <span className="wcl-n w-num">{status.week.minutes === null ? "Not known" : fmt(status.week.minutes)}</span>
               </li>
               <li className="wcl-tile">
                 <span className="wre-k">Messages waiting for the office</span>
-                <span className="wcl-n w-num">{fmt(status.week.waiting)}</span>
+                <span className="wcl-n w-num">{status.week.waiting === null ? "Not known" : fmt(status.week.waiting)}</span>
               </li>
             </ul>
           ) : (

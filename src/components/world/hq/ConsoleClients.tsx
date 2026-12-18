@@ -26,17 +26,21 @@ export function ConsoleClients({ clients, on }: { clients: ConsoleClientCard[]; 
                 ) : (
                   <span className="whc-facts">
                     <span className="whc-chip">{c.status}</span>
-                    <span>
-                      <span className="w-num">{fmt(c.agentsLive)}</span> of <span className="w-num">{fmt(c.agents)}</span> agents live
-                    </span>
+                    {c.agents !== null && c.agentsLive !== null && (
+                      <span>
+                        <span className="w-num">{fmt(c.agentsLive)}</span> of <span className="w-num">{fmt(c.agents)}</span> agents live
+                      </span>
+                    )}
                     {c.callsWeek !== null && (
                       <span>
                         <span className="w-num">{fmt(c.callsWeek)}</span> calls in 7 days
                       </span>
                     )}
-                    <span>
-                      <span className="w-num">{fmt(c.messagesWaiting)}</span> {c.messagesWaiting === 1 ? "message" : "messages"} waiting
-                    </span>
+                    {c.messagesWaiting !== null && (
+                      <span>
+                        <span className="w-num">{fmt(c.messagesWaiting)}</span> {c.messagesWaiting === 1 ? "message" : "messages"} waiting
+                      </span>
+                    )}
                   </span>
                 )}
               </Link>

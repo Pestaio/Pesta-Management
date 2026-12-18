@@ -74,7 +74,7 @@ async function fewAtATime<T, R>(items: T[], fn: (item: T) => Promise<R>, few = 6
 }
 
 const str = (v: unknown, max = 300): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
-const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 const strs = (v: unknown, max = 60): string[] => (Array.isArray(v) ? v.map((x) => str(x, 120)).filter((x): x is string => !!x).slice(0, max) : []);
 
 const STATUS: Record<string, string> = { live: "Live", onboarding: "Getting set up", paused: "Paused", churned: "Left", trial: "On trial" };
@@ -109,14 +109,14 @@ export async function consoleClientCards(env: Env = process.env): Promise<Consol
         callConsoleTool<unknown>(link, "list_agents"),
         callConsoleTool<Record<string, unknown>>(link, "call_stats", { days: 7 }),
       ]);
-      if (!c.ok) return { slug, name: "A client in the voice console", status: "Not known", agents: 0, agentsLive: 0, messagesWaiting: 0, callsWeek: null, problem: c.problem };
+      if (!c.ok) return { slug, name: "A client in the voice console", status: "Not known", agents: null, agentsLive: null, messagesWaiting: null, callsWeek: null, problem: c.problem };
       const agents = listOf(a, "agents");
       return {
         slug,
         name: str(c.value.name, 120) ?? "A client in the voice console",
         status: statusWord(c.value.status),
-        agents: agents.length,
-        agentsLive: agents.filter((x) => agentState(x.status) === "live").length,
+        agents: a.ok ? agents.length : null,
+        agentsLive: a.ok ? agents.filter((x) => agentState(x.status) === "live").length : null,
         messagesWaiting: num(c.value.messages_waiting),
         callsWeek: s.ok ? num(s.value.calls) : null,
         problem: null,
@@ -167,7 +167,10 @@ export async function consoleClientProfile(slug: string, env: Env = process.env)
             calls: num(stats.calls),
             minutes: num(stats.minutes),
             waiting: num(stats.messages_waiting),
-            outcomes: Object.entries(byOutcome).map(([k, n]) => ({ word: outcomeWord(k), count: num(n) })).filter((o) => o.count > 0).sort((x, y) => y.count - x.count),
+            outcomes: Object.entries(byOutcome)
+              .map(([k, n]) => ({ word: outcomeWord(k), count: num(n) ?? 0 }))
+              .filter((o) => o.count > 0)
+              .sort((x, y) => y.count - x.count),
           }
         : null,
       calls: listOf(l, "calls").slice(0, 25).map((x) => {

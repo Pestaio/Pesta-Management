@@ -9,7 +9,7 @@ const ENV = {
   PESTA_WORLD_PASSWORD: "correct horse battery",
   PESTA_CONSOLE_URL: "https://console.example.com",
   PESTA_CONSOLE_MCP_KEY: "pk_staff_test-abcdefghijkl",
-  PESTA_CONSOLE_CLIENTS: "oak-homes",
+  PESTA_CONSOLE_CLIENTS: "oak-homes,elm-homes",
 } as unknown as NodeJS.ProcessEnv;
 const NOW = Date.parse("2026-12-18T18:00:00Z");
 
@@ -64,5 +64,23 @@ describe("a client's World from the console", () => {
     expect(w.value.journal.forProperty(main.id).map((r) => r.id)).toEqual(["call-k1"]);
     expect(w.value.journal.unmatched().map((r) => r.id)).toEqual(["call-k2"]);
     expect(w.value.agents).toEqual([{ name: "Joy", role: "Reception" }]);
+  });
+
+  it("never shows a console that did not answer as a quiet board, and asks again next time", async () => {
+    let callsDown = true;
+    vi.stubGlobal("fetch", vi.fn(async (_: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (body.params.name === "list_calls" && callsDown) return new Response("busy", { status: 503 });
+      return consoleAnswer(body.id, body.params.name, TOOLS[body.params.name]);
+    }));
+    const first = await consoleWorld("console-elm-homes", ENV, NOW);
+    if (!first.ok) throw new Error(first.missing);
+    expect(first.value.callsProblem).toContain("could not be read");
+    expect(first.value.journal.unmatched()).toEqual([]);
+    callsDown = false;
+    const next = await consoleWorld("console-elm-homes", ENV, NOW + 1000);
+    if (!next.ok) throw new Error(next.missing);
+    expect(next.value.callsProblem).toBeNull();
+    expect(next.value.journal.unmatched().map((r) => r.id)).toEqual(["call-k2"]);
   });
 });

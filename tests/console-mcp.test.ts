@@ -93,6 +93,11 @@ describe("the console's MCP server", () => {
     expect(listOf({ ok: true, value: [{ id: "b" }] }, "calls")).toEqual([{ id: "b" }]);
     expect(listOf({ ok: true, value: { agents: [] } }, "calls")).toEqual([]);
     expect(listOf({ ok: false, problem: "x" }, "calls")).toEqual([]);
+    // A null or a stray word in a list is never read as a row.
+    expect(listOf({ ok: true, value: { calls: [null, "x", [1], { id: "c" }] } }, "calls")).toEqual([{ id: "c" }]);
+    // An empty answer is a failure, never "nothing happened".
+    const empty = (async () => Response.json({ jsonrpc: "2.0", id: 1, result: { structuredContent: null, content: [{ type: "text", text: "null" }] } })) as typeof fetch;
+    expect(await callConsoleTool(link, "get_client", {}, empty)).toMatchObject({ ok: false, problem: expect.stringContaining("empty") });
     expect(await callConsoleTool(link, "get_client", {}, ok.f as typeof fetch)).toEqual({ ok: true, value: { name: "Pesta Property Management" } });
     expect(ok.seen[0].auth).toBe(`Bearer ${KEY}`);
 

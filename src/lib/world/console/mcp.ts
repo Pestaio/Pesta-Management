@@ -34,9 +34,9 @@ export function consoleLink(env: NodeJS.ProcessEnv = process.env): ConsoleLink |
 export function listOf<T = Record<string, unknown>>(answer: ToolAnswer<unknown>, key: string): T[] {
   if (!answer.ok) return [];
   const v = answer.value;
-  if (Array.isArray(v)) return v as T[];
-  const inner = v && typeof v === "object" ? (v as Record<string, unknown>)[key] : undefined;
-  return Array.isArray(inner) ? (inner as T[]) : [];
+  const inner = Array.isArray(v) ? v : v && typeof v === "object" ? (v as Record<string, unknown>)[key] : undefined;
+  // Only rows that are objects: a null or a stray word in the list is dropped, never read as a row.
+  return Array.isArray(inner) ? (inner.filter((x) => x !== null && typeof x === "object" && !Array.isArray(x)) as T[]) : [];
 }
 
 export type ToolAnswer<T> = { ok: true; value: T } | { ok: false; problem: string };
@@ -76,12 +76,14 @@ export async function callConsoleTool<T>(link: ConsoleLink, name: string, args: 
   if (r?.isError) return { ok: false, problem: text.slice(0, 200) || "The voice console could not do that." };
   let value: unknown = r?.structuredContent;
   if (value && typeof value === "object" && !Array.isArray(value) && "result" in value && Object.keys(value).length === 1) value = (value as { result: unknown }).result;
-  if (value === undefined) {
+  if (value === undefined || value === null) {
     try {
       value = JSON.parse(text);
     } catch {
       return { ok: false, problem: "The voice console's answer could not be read." };
     }
   }
+  // An empty answer is not an answer: World never reads "nothing" as "nothing happened".
+  if (value === undefined || value === null) return { ok: false, problem: "The voice console's answer was empty. Try again in a minute." };
   return { ok: true, value: value as T };
 }

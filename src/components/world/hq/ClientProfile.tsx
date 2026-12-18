@@ -108,15 +108,15 @@ export function ClientProfile({ c }: { c: ConsoleClientProfile }) {
             <ul className="wcl-tiles">
               <li className="wcl-tile">
                 <span className="wre-k">Calls and chats</span>
-                <span className="wcl-n w-num">{fmt(c.week.calls)}</span>
+                <span className="wcl-n w-num">{c.week.calls === null ? "Not known" : fmt(c.week.calls)}</span>
               </li>
               <li className="wcl-tile">
                 <span className="wre-k">Minutes talked</span>
-                <span className="wcl-n w-num">{fmt(c.week.minutes)}</span>
+                <span className="wcl-n w-num">{c.week.minutes === null ? "Not known" : fmt(c.week.minutes)}</span>
               </li>
               <li className="wcl-tile">
                 <span className="wre-k">Messages waiting for the office</span>
-                <span className="wcl-n w-num">{fmt(c.week.waiting)}</span>
+                <span className="wcl-n w-num">{c.week.waiting === null ? "Not known" : fmt(c.week.waiting)}</span>
               </li>
             </ul>
             {c.week.outcomes.length > 0 && (
