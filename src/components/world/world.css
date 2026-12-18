@@ -1588,3 +1588,93 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 }
 .wo-main.wx-omain, .wo-main.wx-main { grid-template-columns: minmax(0, 1fr); }
 .wx-own .wo-billist .wo-chip { white-space: normal; max-width: 100%; }
+
+/* The office's lists: Residents, Repairs, Rent, Vendors. One shape for all four. On a wide screen each row reads like a
+   table; on a phone each row is a card and every value carries its own small label. */
+.ws-office .ws-main { overflow-y: auto; }
+.wof { width: 100%; max-width: 1180px; margin: 0 auto; padding: 20px 16px 56px; display: grid; gap: 16px; align-content: start; }
+.wof-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.wof-h1 { margin: 0; font-size: clamp(1.9rem, 4vw, 2.5rem); line-height: 1.05; color: var(--w-navy); }
+.wof-lede { margin: 6px 0 0; max-width: 62ch; color: var(--w-ink-soft); font-size: 1rem; }
+.wof-h2 { margin: 8px 0 0; font-size: 1.15rem; }
+.wof-hint { margin: -4px 0 0; font-size: 0.88rem; color: var(--w-ink-soft); }
+.wof-faint { color: var(--w-ink-soft); }
+
+.wof-search { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wof-search-box { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 48px; border-radius: 14px; background: var(--w-panel); border: 1.5px solid var(--w-hair); color: var(--w-ink-soft); }
+.wof-search-box:focus-within { border-color: var(--w-navy); box-shadow: 0 0 0 3px color-mix(in srgb, var(--w-navy) 18%, transparent); }
+.wof-search-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 1rem; color: var(--w-ink); min-height: 44px; }
+.wof-go, .wof-btn, .wof-clear { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 12px; font-weight: 600; font-size: 0.92rem; text-decoration: none; white-space: nowrap; }
+.wof-go { background: var(--w-navy); color: #fff; border: 0; cursor: pointer; font-family: inherit; }
+.wof-go.is-off { background: var(--w-panel-2); color: var(--w-ink-soft); }
+.wof-clear { color: var(--w-navy); text-decoration: underline; padding: 0 8px; }
+.wof-btn { background: var(--w-panel); color: var(--w-navy); border: 1.5px solid color-mix(in srgb, var(--w-navy) 35%, var(--w-hair)); min-height: 40px; }
+.wof-btn:hover, .wof-go:hover { filter: brightness(1.08); }
+.wof-go:focus-visible, .wof-btn:focus-visible, .wof-chip:focus-visible, .wof-link:focus-visible, .wof-ll-row:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+
+.wof-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.wof-chip { flex: none; display: grid; gap: 0; min-width: 104px; padding: 10px 14px; border-radius: 14px; background: var(--w-panel); border: 1.5px solid var(--w-hair); color: var(--w-ink); text-decoration: none; box-shadow: var(--w-shadow); }
+.wof-chip-n { font-size: 1.35rem; font-weight: 600; line-height: 1.15; }
+.wof-chip-l { font-size: 0.82rem; color: var(--w-ink-soft); white-space: nowrap; }
+.wof-chip.is-crit .wof-chip-n { color: var(--w-crit); }
+.wof-chip.is-gold .wof-chip-n { color: var(--w-gold-ink); }
+.wof-chip.is-navy .wof-chip-n { color: var(--w-navy); }
+.wof-chip.is-good .wof-chip-n { color: var(--w-good); }
+.wof-chip[aria-current="page"] { border-color: var(--w-navy); background: color-mix(in srgb, var(--w-navy) 8%, var(--w-panel)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--w-navy) 25%, transparent); }
+.wof-chip[aria-current="page"] .wof-chip-l { color: var(--w-ink); font-weight: 600; }
+
+.wof-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wof-row { display: grid; gap: 10px 16px; padding: 14px 16px; border-radius: 16px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); min-width: 0; grid-template-columns: 1fr 1fr; }
+.wof-row.is-sos { border-left: 4px solid var(--w-crit); }
+.wof-who { grid-column: 1 / -1; display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.wof-who-t { min-width: 0; }
+.wof-name { margin: 0; font-weight: 600; font-size: 1.02rem; color: var(--w-ink); overflow-wrap: anywhere; }
+.wof-sub { margin: 2px 0 0; font-size: 0.88rem; overflow-wrap: anywhere; }
+.wof-link { color: var(--w-navy); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--w-navy) 30%, transparent); }
+.wof-link:hover { border-bottom-color: var(--w-navy); }
+.wof-av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: var(--w-navy); font-family: "Archivo", system-ui, sans-serif; }
+.wof-cell { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; font-size: 0.92rem; min-width: 0; }
+.wof-k { font-size: 0.74rem; color: var(--w-ink-soft); }
+.wof-acts { grid-column: 1 / -1; display: flex; gap: 8px; }
+.wof-acts .wof-btn { flex: 1; }
+.wof-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--w-panel-2); color: var(--w-ink); white-space: nowrap; }
+.wof-pill.is-crit { background: color-mix(in srgb, var(--w-crit) 12%, var(--w-panel)); color: var(--w-crit); }
+.wof-pill.is-gold { background: color-mix(in srgb, var(--w-gold) 22%, var(--w-panel)); color: var(--w-gold-ink); }
+.wof-pill.is-navy { background: color-mix(in srgb, var(--w-navy) 12%, var(--w-panel)); color: var(--w-navy); }
+.wof-pill.is-good { background: color-mix(in srgb, var(--w-good) 14%, var(--w-panel)); color: var(--w-good); }
+@media (min-width: 900px) {
+  .wof-row { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; padding: 12px 16px; }
+  .wof-who, .wof-acts { grid-column: auto; }
+  .wof-acts .wof-btn { flex: none; }
+}
+
+.wof-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 4px; }
+.wof-count { margin: 0; color: var(--w-ink-soft); font-size: 0.9rem; }
+.wof-pages { display: flex; align-items: center; gap: 10px; }
+.wof-pg { font-size: 0.9rem; color: var(--w-ink-soft); }
+
+.wof-rent { display: flex; align-items: center; gap: 20px; padding: 20px 22px; border-radius: 20px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); }
+.wof-rent .wx-ring { width: 104px; height: 104px; }
+.wof-rent-t p { margin: 0; color: var(--w-ink-soft); }
+.wof-big { font-size: clamp(2rem, 5vw, 2.6rem); font-weight: 600; line-height: 1.05; color: var(--w-good) !important; }
+.wof-rent-owe { margin-top: 6px !important; color: var(--w-crit) !important; font-weight: 600; }
+.wof-sec { padding: 16px 18px; }
+.wof-ll { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.wof-ll-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(80px, 2fr) auto; gap: 12px; align-items: center; padding: 10px 8px; border-radius: 10px; color: var(--w-ink); text-decoration: none; min-height: 44px; }
+.wof-ll-row:hover { background: var(--w-panel-2); }
+.wof-ll-name { font-weight: 600; font-size: 0.95rem; overflow-wrap: anywhere; }
+.wof-ll-n { font-size: 0.88rem; text-align: right; white-space: nowrap; }
+.wof-bar { height: 10px; border-radius: 999px; background: var(--w-panel-2); overflow: hidden; }
+.wof-bar span { display: block; height: 100%; border-radius: inherit; background: var(--w-good); }
+@media (max-width: 640px) {
+  .wof-ll-row { grid-template-columns: 1fr auto; }
+  .wof-bar { grid-column: 1 / -1; grid-row: 2; }
+  .wof-rent { flex-direction: column; align-items: flex-start; }
+}
+
+.wof-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.wof-tile { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); }
+.wof-tile-n { font-size: 1.7rem; font-weight: 600; line-height: 1.1; }
+.wof-tile.is-gold { border-left: 4px solid var(--w-gold); }
+.wof-tile.is-crit { border-left: 4px solid var(--w-crit); }
+.wof-tile.is-crit .wof-tile-n { color: var(--w-crit); }

@@ -164,3 +164,24 @@ holds every calendar and does the booking (docs/console-asks.md item 12). World 
   place updates the others. Showings are not pinned on the board, to keep it calm.
 - From the console: a `showing` step and an `applied` step in the intake. To the console: outbox items `showing`,
   `calendar_link` and `leasing_rules`.
+
+## The office's lists: Residents, Repairs, Rent, Vendors (built 2026-12-18, demo data)
+
+Anyone coming from Buildium, AppFolio or Yardi looks for these pages first, so the main menu has them next to the board.
+All four share one shape, learned once: a title and one plain sentence, a search box, big chips that filter, the rows,
+and Back and Next. Rows read like a table on a laptop and stack as cards on a phone. Tapping an address opens the
+building card on the same page.
+
+- Residents (`/world/residents`): everyone who lives in the town or is about to. Chips: Everyone, Owe rent, Lease ends
+  soon (60 days), Repair open, Moving in. Each row opens that resident's portal.
+- Repairs (`/world/repairs`): every work order and emergency. Chips: All open, Emergencies, Nobody on it, Waiting for
+  landlord, Being fixed, Waiting on parts, Done. Giving a job to someone stays one tap in Needs you now.
+- Rent (`/world/rent`): this month's total, each landlord's share with a bar, and everyone who still owes, biggest first.
+  World shows what came in; payments happen on the company's own payment page.
+- Vendors (`/world/vendors`): the area vendors, their jobs now and unpaid bills, with chips per trade. Each row opens
+  the vendor's portal.
+
+Reads: `OpsSource.residentList`, `repairList`, `rent`, `vendorList`, each with `orgId`, the manager and a `ListQuery`
+(search words, one chip, page). Searched, filtered and paged on the server, 25 rows a page, so thousands of homes stay one
+short page. Demo answers come from `src/lib/world/demo/office.ts`, which reads each building once from the same demo data
+as the board and the portals, so the numbers agree everywhere. Tests: `tests/office.test.ts`.

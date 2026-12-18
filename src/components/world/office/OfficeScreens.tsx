@@ -1,0 +1,260 @@
+import Link from "next/link";
+import { money } from "@/lib/world/dates";
+import type { RentView, RepairList, RepairRow, ResidentList, ResidentRow, VendorList } from "@/lib/world/model";
+import { fmt } from "../board/words";
+import { Ring } from "../portal-art";
+import { Avatar, Chips, listHref, OfficeTop, Pager, SearchBox, unitOf, type ListPlace } from "./OfficeParts";
+
+// The office's lists: Residents, Repairs, Rent and Vendors. The same shape on every page, so it is learned once:
+// a title and one plain sentence, a search box, big chips, the rows, and Back and Next.
+// Tapping a building opens its card right here, with every home, lease, repair and bill.
+
+const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
+
+function BuildingLink({ at, id, children }: { at: ListPlace; id: string; children: React.ReactNode }) {
+  return (
+    <Link className="wof-link" href={listHref(at, { b: id })} scroll={false}>
+      {children}
+    </Link>
+  );
+}
+
+function ResidentLine({ r, at }: { r: ResidentRow; at: ListPlace }) {
+  const owes = (r.balance ?? 0) > 0;
+  return (
+    <li className="wof-row">
+      <div className="wof-who">
+        <Avatar name={r.name} />
+        <div className="wof-who-t">
+          <p className="wof-name">{r.name}</p>
+          <p className="wof-sub">
+            <BuildingLink at={at} id={r.buildingId}>{r.address}{unitOf(r.home)}</BuildingLink>
+          </p>
+          <p className="wof-sub wof-faint">{r.landlord}</p>
+        </div>
+      </div>
+      <div className="wof-cell">
+        <span className="wof-k">Rent</span>
+        <span className="w-num">{money(r.rent)}</span>
+        {r.movesIn ? <span className="wof-pill is-navy">{r.movesIn}</span> : owes ? <span className="wof-pill is-crit">Owes <span className="w-num">{money(r.balance ?? 0)}</span></span> : <span className="wof-pill is-good">Paid</span>}
+      </div>
+      <div className="wof-cell">
+        <span className="wof-k">Lease ends</span>
+        <span className="w-num">{r.leaseEnd}</span>
+        {!r.movesIn && r.daysLeft <= 60 && <span className="wof-pill is-gold">In <span className="w-num">{fmt(r.daysLeft)}</span> days</span>}
+      </div>
+      <div className="wof-cell">
+        <span className="wof-k">Repairs</span>
+        {r.openRequests > 0 ? <span className="wof-pill is-gold"><span className="w-num">{fmt(r.openRequests)}</span> open</span> : <span className="wof-faint">None open</span>}
+      </div>
+      <div className="wof-acts">
+        <Link className="wof-btn" href={`/world/resident?as=${encodeURIComponent(r.id)}`}>
+          Their portal
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+export function ResidentsScreen({ data, at }: { data: ResidentList; at: ListPlace }) {
+  const c = data.counts;
+  return (
+    <div className="wof">
+      <OfficeTop title="Residents" lede={`${fmt(c.all)} people live in your buildings or are about to move in. Find anyone by name, address or unit.`} />
+      <SearchBox at={at} label="Find a resident" hint="Name, address, unit or landlord" />
+      <Chips
+        at={at}
+        label="Show only"
+        chips={[
+          { key: "all", label: "Everyone", count: c.all, tone: "navy" },
+          { key: "owing", label: "Owe rent", count: c.owing, tone: "crit" },
+          { key: "ending", label: "Lease ends soon", count: c.ending, tone: "gold" },
+          { key: "repairs", label: "Repair open", count: c.repairs, tone: "gold" },
+          { key: "movingIn", label: "Moving in", count: c.movingIn, tone: "good" },
+        ]}
+      />
+      {at.show === "ending" && <p className="wof-hint">Leases that end in the next 60 days, soonest first. Sarah asks each resident if they are staying.</p>}
+      {at.show === "owing" && <p className="wof-hint">Biggest balance first. Joy reminds residents about rent when they call or write.</p>}
+      <ul className="wof-list" aria-label="Residents">
+        {data.rows.map((r) => <ResidentLine key={r.id} r={r} at={at} />)}
+      </ul>
+      <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["resident", "residents"]} />
+    </div>
+  );
+}
+
+const REPAIR_TONE: Record<RepairRow["group"], string> = { emergency: "crit", nobody: "crit", landlord: "gold", on: "navy", parts: "gold", done: "good" };
+
+export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace }) {
+  const c = data.counts;
+  return (
+    <div className="wof">
+      <OfficeTop title="Repairs" lede={c.emergency ? `${fmt(c.all)} repairs are open. ${fmt(c.emergency)} ${c.emergency === 1 ? "is an emergency" : "are emergencies"}, and Mike is on ${c.emergency === 1 ? "it" : "each one"}.` : `${fmt(c.all)} repairs are open. Joy opens one for every request and sends it to the right person.`} />
+      <SearchBox at={at} label="Find a repair" hint="Problem, address, unit, landlord or vendor" />
+      <Chips
+        at={at}
+        label="Show only"
+        chips={[
+          { key: "all", label: "All open", count: c.all, tone: "navy" },
+          { key: "emergency", label: "Emergencies", count: c.emergency, tone: "crit" },
+          { key: "nobody", label: "Nobody on it", count: c.nobody, tone: "crit" },
+          { key: "landlord", label: "Waiting for landlord", count: c.landlord, tone: "gold" },
+          { key: "on", label: "Being fixed", count: c.on, tone: "navy" },
+          { key: "parts", label: "Waiting on parts", count: c.parts, tone: "gold" },
+          { key: "done", label: "Done", count: c.done, tone: "good" },
+        ]}
+      />
+      {at.show === "nobody" && <p className="wof-hint">Give each one to someone with one tap in Needs you now, at the top of the page.</p>}
+      <ul className="wof-list" aria-label="Repairs">
+        {data.rows.map((r) => (
+          <li key={r.key} className={`wof-row wof-rep${r.group === "emergency" ? " is-sos" : ""}`}>
+            <div className="wof-who">
+              <div className="wof-who-t">
+                <p className="wof-name">{r.problem}</p>
+                <p className="wof-sub">
+                  <BuildingLink at={at} id={r.buildingId}>{r.address}{unitOf(r.home)}</BuildingLink>
+                </p>
+                <p className="wof-sub wof-faint">{r.landlord}</p>
+              </div>
+            </div>
+            <div className="wof-cell">
+              <span className="wof-k">Status</span>
+              <span className={`wof-pill is-${REPAIR_TONE[r.group]}`}>{r.status}</span>
+            </div>
+            <div className="wof-cell">
+              <span className="wof-k">Who</span>
+              <span>{r.who}</span>
+            </div>
+            <div className="wof-cell">
+              <span className="wof-k">Opened</span>
+              <span className="w-num">{r.opened}</span>
+              {r.group !== "emergency" && r.group !== "done" && r.days > 0 && <span className="wof-faint"><span className="w-num">{fmt(r.days)}</span> {r.days === 1 ? "day" : "days"} ago</span>}
+            </div>
+            <div className="wof-acts">
+              <Link className="wof-btn" href={listHref(at, { b: r.buildingId })} scroll={false}>
+                See the building
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["repair", "repairs"]} />
+    </div>
+  );
+}
+
+export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
+  const share = pct(data.paid, data.due);
+  const left = data.due - data.paid;
+  return (
+    <div className="wof">
+      <OfficeTop title="Rent" lede={`${data.month} rent. Pesta World shows what came in. Payments happen on your own payment page, never here.`} />
+      <section className="wof-rent" aria-label={`${data.month} rent`}>
+        <Ring pct={share} label={share === null ? "Rent collected is missing" : `${share}% of ${data.month} rent collected`} tone="good" />
+        <div className="wof-rent-t">
+          <p className="wof-big w-num">{money(data.paid)}</p>
+          <p>
+            in of <span className="w-num">{money(data.due)}</span> due in {data.month}
+          </p>
+          <p className="wof-rent-owe">
+            <span className="w-num">{fmt(data.homesOwing)}</span> {data.homesOwing === 1 ? "home still owes" : "homes still owe"} <span className="w-num">{money(left)}</span>
+          </p>
+        </div>
+      </section>
+      <section className="wo-sec wof-sec" aria-labelledby="wof-ll">
+        <h2 id="wof-ll" className="w-head">By landlord</h2>
+        <ul className="wof-ll">
+          {data.landlords.map((l) => {
+            const p = pct(l.paid, l.due);
+            return (
+              <li key={l.id}>
+                <Link className="wof-ll-row" href={listHref(at, { find: l.name })} scroll={false}>
+                  <span className="wof-ll-name">{l.name}</span>
+                  <span className="wof-bar" aria-hidden>
+                    <span style={{ width: `${p ?? 0}%` }} />
+                  </span>
+                  <span className="wof-ll-n">
+                    <span className="w-num">{p === null ? "?" : `${p}%`}</span>
+                    {l.due - l.paid > 0 && <span className="wof-faint"> <span className="w-num">{money(l.due - l.paid)}</span> owed</span>}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="wof-hint">Tap a landlord to see only their residents who still owe.</p>
+      </section>
+      <h2 className="w-head wof-h2">Still owe rent</h2>
+      <SearchBox at={at} label="Find someone who owes" hint="Name, address, unit or landlord" />
+      <ul className="wof-list" aria-label="Residents who still owe rent">
+        {data.rows.map((r) => <ResidentLine key={r.id} r={r} at={at} />)}
+      </ul>
+      <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["home", "homes"]} />
+    </div>
+  );
+}
+
+export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace }) {
+  const b = data.bills;
+  return (
+    <div className="wof">
+      <OfficeTop title="Vendors" lede="Each vendor covers every building in their city for their trade, whoever the landlord is. Joy sends them the jobs." />
+      <ul className="wof-tiles" aria-label="Vendor bills">
+        <li className="wof-tile">
+          <span className="wof-k">Bills not paid</span>
+          <span className="w-num wof-tile-n">{fmt(b.unpaid)}</span>
+          <span className="w-num wof-faint">{money(b.amount)}</span>
+        </li>
+        <li className={`wof-tile${b.toOk ? " is-gold" : ""}`}>
+          <span className="wof-k">Waiting for your OK</span>
+          <span className="w-num wof-tile-n">{fmt(b.toOk)}</span>
+          <span className="wof-faint">OK them in Needs you now</span>
+        </li>
+        <li className={`wof-tile${b.late ? " is-crit" : ""}`}>
+          <span className="wof-k">Late</span>
+          <span className="w-num wof-tile-n">{fmt(b.late)}</span>
+          <span className="wof-faint">Past the due date</span>
+        </li>
+      </ul>
+      <SearchBox at={at} label="Find a vendor" hint="Name, trade or city" />
+      <Chips at={at} label="Show only" chips={data.trades.map((t) => ({ key: t, label: t === "all" ? "Every trade" : t, count: data.counts[t] ?? 0, tone: t === "all" ? ("navy" as const) : undefined }))} />
+      <ul className="wof-list" aria-label="Vendors">
+        {data.rows.map((v) => (
+          <li key={v.id} className="wof-row">
+            <div className="wof-who">
+              <Avatar name={v.name} />
+              <div className="wof-who-t">
+                <p className="wof-name">{v.name}</p>
+                <p className="wof-sub">{v.trade} in {v.city}</p>
+                <p className="wof-sub wof-faint">
+                  Covers <span className="w-num">{fmt(v.buildings)}</span> {v.buildings === 1 ? "building" : "buildings"}
+                </p>
+              </div>
+            </div>
+            <div className="wof-cell">
+              <span className="wof-k">Jobs now</span>
+              {v.openJobs > 0 ? <span className="w-num">{fmt(v.openJobs)}</span> : <span className="wof-faint">None</span>}
+            </div>
+            <div className="wof-cell">
+              <span className="wof-k">Bills not paid</span>
+              {v.unpaid > 0 ? (
+                <span>
+                  <span className="w-num">{fmt(v.unpaid)}</span>, <span className="w-num">{money(v.unpaidAmount)}</span>
+                </span>
+              ) : (
+                <span className="wof-faint">None</span>
+              )}
+              {v.late > 0 && <span className="wof-pill is-crit"><span className="w-num">{fmt(v.late)}</span> late</span>}
+            </div>
+            <div className="wof-acts">
+              <Link className="wof-btn" href={`/world/vendor?as=${encodeURIComponent(v.id)}`}>
+                Their portal
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["vendor", "vendors"]} />
+    </div>
+  );
+}
