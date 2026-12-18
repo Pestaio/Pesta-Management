@@ -120,11 +120,13 @@ A client's office writes down what happened with each prospect (Tour booked, Tou
 Those must last, so World keeps them in a database. Without one, the Update button is hidden and Leasing says saving is
 not switched on yet.
 
-1. Free option (picked 2026-12-18, no paid tools for now): a Neon database at neon.tech. Sign up, make a project,
-   region AWS US West 2 (Oregon, next to Render). The free plan does not expire; it sleeps when idle and wakes in a
-   moment. Render's own free Postgres is not used: it is deleted after 30 days, and these updates must not be.
-2. In Neon, Connect, copy the connection string (it starts with `postgresql://` and ends with `sslmode=require`), and in
-   pesta-world, Environment, set `DATABASE_URL` to it. Never in chat, email or git.
+1. Free option (picked 2026-12-18, no paid tools for now): Neon's free plan, which does not expire; it sleeps when idle
+   and wakes in a moment. Render's own free Postgres is not used: it is deleted after 30 days, and these updates must not be.
+   Set up on 2026-12-18: Pesta's Neon is managed through Vercel, so Neon does not allow a new project from outside it.
+   World has its own database, `pesta_world`, inside the existing Neon project (AWS US East 1), next to and apart
+   from that project's `neondb`. World only ever makes and uses its one table there.
+2. The database's connection string (it starts with `postgresql://` and ends with `sslmode=require`) is set in
+   pesta-world, Environment, as `DATABASE_URL`. Never in chat, email or git.
    Later, a paid Render Postgres in Oregon works the same way with its Internal Database URL.
 3. Save. Render redeploys. World makes its one table itself the first time someone saves.
 
