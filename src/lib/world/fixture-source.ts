@@ -5,7 +5,7 @@ import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./s
 import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
-import type { BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
+import type { RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
 
 // Reads fixtures/demo/*.json, written by scripts/demo-to-json.ts from the 25K demo workbook.
 // The mapping from sheet rows to the town is written once the contract files are in contracts/pesta-ops/.
@@ -171,6 +171,30 @@ export class FixtureSource implements OpsSource {
     void orgId;
     void input;
     return { ok: false, problem: NOT_LOADED };
+  }
+  async residentList(orgId: string, managerId: string, q: unknown): Promise<Loaded<ResidentList>> {
+    void orgId;
+    void managerId;
+    void q;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async repairList(orgId: string, managerId: string, q: unknown): Promise<Loaded<RepairList>> {
+    void orgId;
+    void managerId;
+    void q;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async rent(orgId: string, managerId: string, q: unknown): Promise<Loaded<RentView>> {
+    void orgId;
+    void managerId;
+    void q;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async vendorList(orgId: string, managerId: string, q: unknown): Promise<Loaded<VendorList>> {
+    void orgId;
+    void managerId;
+    void q;
+    return { ok: false, missing: NOT_LOADED };
   }
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     void orgId;

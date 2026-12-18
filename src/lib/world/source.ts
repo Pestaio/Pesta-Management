@@ -1,5 +1,5 @@
 import "server-only";
-import type { AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { ListQuery, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -151,6 +151,11 @@ export interface OpsSource {
   /** Change what Sarah tells callers it takes to rent in this manager's buildings. Put in the outbox for the console. */
   setLeasingRules(orgId: string, input: { managerId: string; rules: Pick<LeasingRules, "income" | "deposit" | "pets">; by: string }): Promise<Saved<{ done: string }>>;
   /** Picks and paid bills the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
+  /** The office's lists for one manager's town: searched, filtered by one chip and paged on the server. */
+  residentList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<ResidentList>>;
+  repairList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RepairList>>;
+  rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView>>;
+  vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>>;
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }
 

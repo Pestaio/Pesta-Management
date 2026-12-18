@@ -591,3 +591,107 @@ export interface LeasingView {
 
 /** What the office can do to a showing: pick who shows it, or write down whether the visitor came. */
 export type ShowingAction = "give" | "came" | "noShow";
+
+/**
+ * The office's lists, the pages every property manager expects next to the board: Residents, Repairs, Rent and Vendors.
+ * One manager's town at a time, searched, filtered and paged on the server, so a portfolio of thousands of homes stays
+ * one short page on a phone.
+ */
+export interface ListQuery {
+  /** Words to look for in names, addresses, homes and landlords. null: everyone. */
+  find: string | null;
+  /** Which chip is on. Unknown words fall back to "all". */
+  show: string;
+  /** From 1. */
+  page: number;
+}
+
+export interface Paged<T> {
+  rows: T[];
+  /** How many match the search and the chip, across every page. */
+  matching: number;
+  page: number;
+  pages: number;
+}
+
+export type ResidentShow = "all" | "owing" | "ending" | "repairs" | "movingIn";
+export const RESIDENT_SHOWS: ResidentShow[] = ["all", "owing", "ending", "repairs", "movingIn"];
+
+export interface ResidentRow {
+  /** Opens their portal. */
+  id: string;
+  name: string;
+  buildingId: string;
+  address: string;
+  /** null for a one-home building. */
+  home: string | null;
+  landlord: string;
+  rent: number;
+  /** What they still owe this month. null before the lease starts. */
+  balance: number | null;
+  /** "Jun 20, 2027". */
+  leaseEnd: string;
+  daysLeft: number;
+  /** "Moves in Jan 4", or null when they live there already. */
+  movesIn: string | null;
+  openRequests: number;
+}
+
+export interface ResidentList extends Paged<ResidentRow> {
+  counts: Record<ResidentShow, number>;
+}
+
+export type RepairShow = "all" | "emergency" | "nobody" | "landlord" | "on" | "parts" | "done";
+export const REPAIR_SHOWS: RepairShow[] = ["all", "emergency", "nobody", "landlord", "on", "parts", "done"];
+
+export interface RepairRow {
+  key: string;
+  buildingId: string;
+  address: string;
+  home: string | null;
+  landlord: string;
+  problem: string;
+  /** Which chip it falls under. "all" never. */
+  group: Exclude<RepairShow, "all">;
+  /** The status in plain words. */
+  status: string;
+  who: string;
+  opened: string;
+  days: number;
+}
+
+export interface RepairList extends Paged<RepairRow> {
+  counts: Record<RepairShow, number>;
+}
+
+export interface RentView extends Paged<ResidentRow> {
+  month: string;
+  due: number;
+  paid: number;
+  homesOwing: number;
+  /** Biggest amount owed first. */
+  landlords: { id: string; name: string; due: number; paid: number; homesOwing: number }[];
+}
+
+export interface VendorRow {
+  /** Opens their portal. */
+  id: string;
+  name: string;
+  trade: string;
+  city: string;
+  buildings: number;
+  openJobs: number;
+  /** Bills not paid yet, and their total. */
+  unpaid: number;
+  unpaidAmount: number;
+  /** Unpaid bills past their due date. */
+  late: number;
+}
+
+export interface VendorList extends Paged<VendorRow> {
+  /** Every unpaid bill in the town, whoever sent it. */
+  bills: { unpaid: number; amount: number; late: number; toOk: number };
+  /** Trades, for the chips: "all" first. */
+  trades: string[];
+  counts: Record<string, number>;
+}

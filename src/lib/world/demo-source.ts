@@ -20,10 +20,13 @@ import { demoResidents, residentHere, residentHome, residentPortal } from "./dem
 import { checkAskText } from "./validate";
 import { demoAccess, demoAccessPerson, demoPeople } from "./demo/access";
 import { addOwner, addProperty, nextId } from "./demo/store";
+import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
+import type { ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
 const WRONG_ORG = "This company has no demo data.";
+const NO_MANAGER = "This property manager is not in the demo data.";
 
 /**
  * What the voice console sent while the app runs. Kept in memory, like everything added on demo data.
@@ -555,6 +558,30 @@ export class DemoSource implements OpsSource {
     if (!PORTAL_KINDS.includes(portal) || typeof id !== "string") return { ok: false, missing: "Pick a portal." };
     const managerId = portal === "resident" ? (residentHere(id)?.managerId ?? "") : "";
     return { ok: true, value: demoAccess(portal, id, managerId, Date.now()).state };
+  }
+
+  async residentList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<ResidentList>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const v = demoResidentList(managerId, q);
+    return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
+  }
+
+  async repairList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RepairList>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const v = demoRepairList(managerId, q);
+    return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
+  }
+
+  async rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const v = demoRent(managerId, q);
+    return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
+  }
+
+  async vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const v = demoVendorList(managerId, q);
+    return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
   }
 
   async leasing(orgId: string, managerId: string): Promise<Loaded<LeasingView>> {

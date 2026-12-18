@@ -843,3 +843,9 @@ function addedDetail(p: DemoProperty, at: string, by: string): BuildingDetail {
     ],
   };
 }
+
+/** What the office lists need from one building, read once: every home, every repair, its needs, bills and vendor jobs. */
+export function demoOfficeSide(p: DemoProperty, zone: string | null, now = Date.now()): { homes: DemoHome[]; summary: DemoSummary; needs: NeedItem[]; bills: Bill[]; vendorJobs: DemoVendorJob[] } {
+  const b = build(p, zone, now);
+  return { homes: b.homes, summary: b.summary, needs: b.needs, bills: b.bills, vendorJobs: b.vendorJobs };
+}
