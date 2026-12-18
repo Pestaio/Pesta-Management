@@ -7,10 +7,10 @@
 //   near: windows, only for buildings near the camera
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { layoutTown, SpatialIndex, iso, TILE, SIDEWALK, type Box, type CityBlock, type LaidBuilding, type TownLayout } from "@/lib/world/layout";
-import type { WindowCounts, WorldBuilding, WorldDistrict } from "@/lib/world/model";
+import { KIND_LABEL, type WindowCounts, type WorldBuilding, type WorldDistrict } from "@/lib/world/model";
 import { boxFaces, poly, shell, windowPaths } from "./geometry";
 import { useSearchParams } from "next/navigation";
-import { closeBuilding, openBuilding } from "../card/url";
+import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../card/url";
 import { Traffic } from "./Traffic";
 import { fmt, homes } from "./words";
 
@@ -23,9 +23,11 @@ type View = { x: number; y: number; k: number };
 type Item = { t: "b"; i: number; depth: number; box: Box } | { t: "t"; x: number; y: number; depth: number; box: Box };
 const MIN_K = 0.08;
 const MAX_K = 5;
-const FAR = 0.5;
+const FAR = 0.3;
 const NEAR = 1.35;
 const COMMIT_MS = 90;
+/** Width of the landlord list beside the board on a wide screen. */
+const PANEL_W = 340;
 
 const clampK = (k: number) => Math.min(MAX_K, Math.max(MIN_K, k));
 
@@ -73,27 +75,42 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
   const camRef = useRef<SVGGElement>(null);
   const carCamRef = useRef<SVGGElement>(null);
   const topCamRef = useRef<SVGGElement>(null);
+  // The overview's frame shows the part of the town on screen.
+  const frameRef = useRef<SVGRectElement>(null);
+  // The stage size, for the overview's frame and for deciding when a pan needs a new draw.
+  const sizeRef = useRef<{ w: number; h: number } | null>(null);
   const setCamera = useCallback((v: View) => {
     const t = `translate(${v.x} ${v.y}) scale(${v.k})`;
     camRef.current?.setAttribute("transform", t);
     carCamRef.current?.setAttribute("transform", t);
     topCamRef.current?.setAttribute("transform", t);
+    const f = frameRef.current;
+    const z = sizeRef.current;
+    if (f && z) {
+      f.setAttribute("x", String(-v.x / v.k));
+      f.setAttribute("y", String(-v.y / v.k));
+      f.setAttribute("width", String(z.w / v.k));
+      f.setAttribute("height", String(z.h / v.k));
+    }
   }, []);
   const viewRef = useRef<View>({ x: 0, y: 0, k: 1 });
   const commitRef = useRef<number | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [view, setView] = useState<View | null>(null);
-  // The open building lives in the address (?b=...), shared with the list and the card.
-  const openId = useSearchParams().get("b");
+  // The open building lives in the address (?b=...), shared with the list and the card. So does the landlord in
+  // focus (?landlord=...): their buildings stay in color and every other landlord's fade.
+  const params = useSearchParams();
+  const openId = params.get("b");
+  const focusId = params.get("landlord");
+  const focusIdx = useMemo(() => (focusId ? layout.districts.findIndex((d) => d.id === focusId) : -1), [focusId, layout]);
   const moving = useSyncExternalStore(onTrafficChange, trafficMoving, () => false);
   const toggleTraffic = () => {
     window.localStorage.setItem("w-traffic", moving ? "off" : "on");
     window.dispatchEvent(new Event("w-traffic"));
   };
 
-  // The last view React drew, and the stage size, for deciding when a pan needs a new draw.
+  // The last view React drew, for deciding when a pan needs a new draw.
   const drawnRef = useRef<View | null>(null);
-  const sizeRef = useRef<{ w: number; h: number } | null>(null);
 
   const commit = useCallback(() => {
     if (commitRef.current != null) window.clearTimeout(commitRef.current);
@@ -174,14 +191,50 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
     [applyCamera],
   );
 
+  // Frame one landlord's buildings in the room the landlord list leaves: to its right on a wide screen, above it on
+  // a phone.
   const focusDistrict = useCallback(
     (di: number) => {
       if (!size) return;
       const d = layout.districts[di];
-      const v = fitView(d.box, size.w, size.h, 32);
-      animateTo({ ...v, k: Math.max(v.k, FAR + 0.05) });
+      // The box around this landlord's buildings themselves.
+      const box = d.buildings.reduce<Box>(
+        (a, i) => {
+          const b = layout.buildings[i].box;
+          return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+        },
+        d.buildings.length ? { ...layout.buildings[d.buildings[0]].box } : d.box,
+      );
+      const left = size.w > 900 ? PANEL_W : 0;
+      const w = size.w - left;
+      const h = size.w > 900 ? size.h : size.h * 0.5;
+      // Close enough to see the buildings, far enough to see all of them and the streets around.
+      const k = Math.min(0.95, Math.max(fitView(box, w, h, 60).k, FAR + 0.02));
+      const cx = (box.x0 + box.x1) / 2;
+      const cy = (box.y0 + box.y1) / 2;
+      animateTo({ k, x: left + w / 2 - cx * k, y: h / 2 - cy * k });
     },
     [animateTo, layout, size],
+  );
+
+  useEffect(() => {
+    if (focusIdx >= 0) focusDistrict(focusIdx);
+  }, [focusIdx, focusDistrict]);
+
+  // From the overview: put that spot in the middle of the screen, at the same zoom.
+  const jumpTo = useCallback(
+    (bx: number, by: number, glide: boolean) => {
+      const z = sizeRef.current;
+      if (!z) return;
+      const v = viewRef.current;
+      const to = { k: v.k, x: z.w / 2 - bx * v.k, y: z.h / 2 - by * v.k };
+      if (glide) animateTo(to);
+      else {
+        applyCamera(to);
+        commit();
+      }
+    },
+    [animateTo, applyCamera, commit],
   );
 
   const fitAll = useCallback(() => size && animateTo(fitView(layout.bounds, size.w, size.h)), [animateTo, layout, size]);
@@ -255,11 +308,11 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
       return;
     }
     const hit = gesture.current.target?.closest("[data-b],[data-d]");
-    if (!hit) return closeBuilding();
+    if (!hit) return openId ? closeBuilding() : closeLandlord();
     const b = hit.getAttribute("data-b");
     if (b != null) openBuilding(layout.buildings[Number(b)].id);
     const d = hit.getAttribute("data-d");
-    if (d != null) focusDistrict(Number(d));
+    if (d != null) openLandlord(layout.districts[Number(d)].id);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -272,7 +325,7 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
       const b = t.getAttribute("data-b");
       const d = t.getAttribute("data-d");
       if (b != null) openBuilding(layout.buildings[Number(b)].id);
-      if (d != null) focusDistrict(Number(d));
+      if (d != null) openLandlord(layout.districts[Number(d)].id);
       e.preventDefault();
       return;
     }
@@ -290,7 +343,8 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
       fitAll();
       e.preventDefault();
     } else if (key === "Escape") {
-      closeBuilding();
+      if (openId) closeBuilding();
+      else closeLandlord();
     }
   };
 
@@ -318,9 +372,34 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
   }, [drawnBox, lod, index, items]);
 
   const B = layout.bounds;
-  const s = 1 / k; // board units per screen pixel, for text that keeps its size
+  const s = 1 / k;
+  // The overview helps only once part of the town is off screen.
+  const zoomedIn = !!view && !!size && view.k > fitView(B, size.w, size.h).k * 1.25; // board units per screen pixel, for text that keeps its size
   const viewBox = size && view ? `0 0 ${size.w} ${size.h}` : `${B.x0 - 20} ${B.y0 - 20} ${B.x1 - B.x0 + 40} ${B.y1 - B.y0 + 40}`;
   const camera = view ? `translate(${view.x} ${view.y}) scale(${view.k})` : undefined;
+
+  // Whole town: each landlord's name at a size people can read, wherever it does not cover another name or Town
+  // Hall's sign. Biggest landlords first. The others are still one tap away: tap their color, or zoom in.
+  const cards = useMemo(() => {
+    if (lod !== "far") return null;
+    const out = new Map<number, CardPlace>();
+    const h = layout.hall;
+    const [hx, hy] = iso(h.x + h.w / 2, h.y + h.d / 2, 52);
+    const taken: Box[] = [{ x0: hx - 40 * s, y0: hy - 16 * s, x1: hx + 40 * s, y1: hy + 14 * s }];
+    const gap = 6 * s;
+    const order = layout.districts.map((_, i) => i).sort((a, b) => layout.districts[b].counts.total - layout.districts[a].counts.total);
+    for (const di of order) {
+      for (const p of cardChoices(layout.districts[di], s)) {
+        const [cx, cy] = p.at;
+        const r = { x0: cx - (p.w / 2) * p.scale - gap, y0: cy - (p.h / 2) * p.scale - gap, x1: cx + (p.w / 2) * p.scale + gap, y1: cy + (p.h / 2) * p.scale + gap };
+        if (taken.some((t) => r.x0 < t.x1 && t.x0 < r.x1 && r.y0 < t.y1 && t.y0 < r.y1)) continue;
+        taken.push(r);
+        out.set(di, p);
+        break;
+      }
+    }
+    return out;
+  }, [lod, s, layout]);
 
   return (
     <div className="wb">
@@ -342,13 +421,19 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
             <Ground w={layout.width} d={layout.depth} />
             {lod !== "far" && <Markings layout={layout} />}
             {layout.districts.map((d, di) => (
-              <g key={d.id} className={`wd${d.color}`}>
+              <g key={d.id} className={`wd${d.color}${focusIdx >= 0 && di !== focusIdx ? " wb-dim" : ""}`} data-d={lod === "far" ? di : undefined}>
+                {lod === "far" && <title>{`${d.name}: ${homes(d.counts.total)}. Tap to see their properties`}</title>}
                 {d.blocks.map((k) => (
                   <Block key={k} b={layout.blocks[k]} raised={lod === "far"} />
                 ))}
-                {lod === "far" && <DistrictCard d={d} di={di} s={s} />}
               </g>
             ))}
+            {lod === "far" &&
+              layout.districts.map((d, di) => (
+                <g key={`c${d.id}`} className={`wd${d.color}${focusIdx >= 0 && di !== focusIdx ? " wb-dim" : ""}`}>
+                  <DistrictCard d={d} di={di} place={cards?.get(di) ?? null} />
+                </g>
+              ))}
           </g>
         </svg>
         <svg className="wb-svg wb-cars" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden>
@@ -363,17 +448,20 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
               it.t === "t" ? (
                 <Tree key={`t${it.x},${it.y}`} x={it.x} y={it.y} />
               ) : (
-                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} />
+                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} />
               ),
             )}
             {lod !== "far" &&
               layout.districts.map((d, di) => (
-                <DistrictSign key={d.id} d={d} at={layout.blocks[d.blocks[0]]} di={di} s={s} />
+                <DistrictSign key={d.id} d={d} at={layout.blocks[d.blocks[0]]} di={di} s={s} dim={focusIdx >= 0 && di !== focusIdx} />
               ))}
           </g>
         </svg>
         {!view && <p className="wb-loading">Drawing the town</p>}
       </div>
+
+      {zoomedIn && focusIdx < 0 && <Overview layout={layout} frameRef={frameRef} onJump={jumpTo} />}
+      {focusIdx >= 0 && <LandlordPanel d={layout.districts[focusIdx]} layout={layout} byId={byId} openId={openId} />}
 
       <div className="wb-tools" role="toolbar" aria-label="Board view">
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1.4)} aria-label="Zoom in">+</button>
@@ -384,7 +472,7 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
         </button>
       </div>
 
-      <Legend />
+      {focusIdx < 0 && <Legend />}
 
     </div>
   );
@@ -472,27 +560,31 @@ function CivicBlock({ b, lod, s }: { b: CityBlock; lod: string; s: number }) {
   );
 }
 
-function DistrictCard({ d, di, s }: { d: { center: [number, number]; room: number; name: string; counts: WindowCounts; buildings: number[] }; di: number; s: number }) {
-  const [cx, cy] = iso(d.center[0], d.center[1], 6);
+type CardPlace = { mode: "full" | "name"; scale: number; w: number; h: number; label: string; at: [number, number] };
+
+/** The ways a landlord's card can show at the whole town view, best first: the full card where it fits the
+ *  landlord's own area, otherwise the name alone at a readable size. */
+function cardChoices(d: { center: [number, number]; room: number; name: string }, s: number): CardPlace[] {
+  const at = iso(d.center[0], d.center[1], 6);
   const across = d.room * TILE;
-  const cardW = 196;
   const label = trim(d.name, 20);
-  // A name only card is as wide as its name, so small landlords still get one.
   const nameW = label.length * 8.4 + 28;
-  const full = Math.min(s, (across * 0.7) / cardW, (across * 0.3) / 48);
-  const nameOnly = Math.min(s, (across * 0.75) / nameW, (across * 0.32) / 28);
-  const mode = full / s >= 0.72 ? "full" : nameOnly / s >= 0.42 ? "name" : "none";
-  const scale = mode === "full" ? full : nameOnly;
-  const small = mode !== "full";
-  const w = small ? nameW : cardW;
+  const full = Math.min(s, (across * 0.7) / 196, (across * 0.3) / 48);
+  const list: CardPlace[] = [];
+  if (full / s >= 0.72) list.push({ mode: "full", scale: full, w: 196, h: 48, label, at });
+  list.push({ mode: "name", scale: Math.max(s * 0.85, Math.min(s, (across * 0.75) / nameW)), w: nameW, h: 28, label, at });
+  return list;
+}
+
+function DistrictCard({ d, di, place }: { d: { name: string; counts: WindowCounts; buildings: number[] }; di: number; place: CardPlace | null }) {
+  const small = place?.mode !== "full";
   return (
-    <g data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}, ${fmt(d.counts.occupied)} occupied. Zoom in`} className="wb-hit">
-      <title>{`${d.name}: ${d.buildings.length} buildings, ${d.counts.total} homes`}</title>
-      {mode !== "none" && (
-        <g transform={`translate(${cx} ${cy}) scale(${scale})`}>
-          <rect x={-w / 2} y={small ? -12 : -22} width={w} height={small ? 28 : 48} rx={14} className="wb-sign-shadow" />
-          <rect x={-w / 2} y={small ? -14 : -24} width={w} height={small ? 28 : 48} rx={14} fill="var(--w-panel)" stroke="var(--de)" strokeWidth={1.5} />
-          <text y={small ? 5 : -5} textAnchor="middle" className="wb-t wb-t-name">{label}</text>
+    <g data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}, ${fmt(d.counts.occupied)} occupied. See their properties`} className="wb-hit">
+      {place && (
+        <g transform={`translate(${place.at[0]} ${place.at[1]}) scale(${place.scale})`}>
+          <rect x={-place.w / 2} y={small ? -12 : -22} width={place.w} height={small ? 28 : 48} rx={14} className="wb-sign-shadow" />
+          <rect x={-place.w / 2} y={small ? -14 : -24} width={place.w} height={small ? 28 : 48} rx={14} fill="var(--w-panel)" stroke="var(--de)" strokeWidth={1.5} />
+          <text y={small ? 5 : -5} textAnchor="middle" className="wb-t wb-t-name">{place.label}</text>
           {!small && (
             <text y={14} textAnchor="middle" className="wb-t wb-t-sub">
               <tspan className="wb-t-num">{fmt(d.buildings.length)}</tspan> {d.buildings.length === 1 ? "building" : "buildings"} · <tspan className="wb-t-num">{fmt(d.counts.total)}</tspan> homes
@@ -504,17 +596,114 @@ function DistrictCard({ d, di, s }: { d: { center: [number, number]; room: numbe
   );
 }
 
-function DistrictSign({ d, at, di, s }: { d: { name: string; color: number; counts: WindowCounts }; at: CityBlock; di: number; s: number }) {
+/** A small map of the whole town in the corner while zoomed in. The frame shows what is on screen; tap or drag
+ *  on it to go there. Keyboard users have the arrow keys and 0 for the whole town, so it is not a tab stop. */
+const Overview = memo(function Overview({ layout, frameRef, onJump }: { layout: TownLayout; frameRef: React.RefObject<SVGRectElement | null>; onJump: (x: number, y: number, glide: boolean) => void }) {
+  const B = layout.bounds;
+  const pad = 30;
+  const top = (b: CityBlock) => poly(iso(b.x, b.y), iso(b.x + b.w, b.y), iso(b.x + b.w, b.y + b.d), iso(b.x, b.y + b.d));
+  const down = useRef(false);
+  const at = (e: React.PointerEvent<SVGSVGElement>) => {
+    const svg = e.currentTarget;
+    const m = svg.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [p.x, p.y] as const;
+  };
+  return (
+    <div className="wb-mini" title="The whole town. Tap or drag to move there.">
+      <svg
+        viewBox={`${B.x0 - pad} ${B.y0 - pad} ${B.x1 - B.x0 + pad * 2} ${B.y1 - B.y0 + pad * 2}`}
+        aria-hidden
+        onPointerDown={(e) => {
+          down.current = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const p = at(e);
+          if (p) onJump(p[0], p[1], true);
+        }}
+        onPointerMove={(e) => {
+          if (!down.current) return;
+          const p = at(e);
+          if (p) onJump(p[0], p[1], false);
+        }}
+        onPointerUp={() => (down.current = false)}
+        onPointerCancel={() => (down.current = false)}
+      >
+        <polygon points={poly(iso(0, 0), iso(layout.width, 0), iso(layout.width, layout.depth), iso(0, layout.depth))} className="wb-mini-ground" />
+        {layout.districts.map((d) => (
+          <g key={d.id} className={`wd${d.color}`}>
+            {d.blocks.map((k) => (
+              <polygon key={k} points={top(layout.blocks[k])} className="wb-mini-block" />
+            ))}
+          </g>
+        ))}
+        <polygon points={top(layout.hall)} fill="var(--w-gold)" />
+        <rect ref={frameRef} className="wb-mini-frame" vectorEffect="non-scaling-stroke" />
+      </svg>
+    </div>
+  );
+});
+
+function DistrictSign({ d, at, di, s, dim }: { d: { name: string; color: number; counts: WindowCounts }; at: CityBlock; di: number; s: number; dim: boolean }) {
   const [x, y] = iso(at.x + 0.3, at.y + 0.3, 2);
   const name = trim(d.name, 26);
   const w = name.length * 6.6 + 30;
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}. Zoom to this landlord`} className={`wb-hit wb-sign wd${d.color}`}>
+    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}. See their properties`} className={`wb-hit wb-sign wd${d.color}${dim ? " wb-dim" : ""}`}>
       <rect x={-w / 2} y={-13} width={w} height={24} rx={12} className="wb-sign-shadow" />
       <rect x={-w / 2} y={-15} width={w} height={24} rx={12} className="wb-sign-bg" />
       <circle cx={-w / 2 + 13} cy={-3} r={4} fill="var(--de)" />
       <text x={-w / 2 + 23} y={1.2} className="wb-t wb-t-sign">{name}</text>
     </g>
+  );
+}
+
+/** One landlord in focus: what they own, in plain rows. Tap a row to open that building. */
+function LandlordPanel({ d, layout, byId, openId }: { d: TownLayout["districts"][number]; layout: TownLayout; byId: Map<string, WorldBuilding>; openId: string | null }) {
+  const headRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    headRef.current?.focus();
+  }, [d.id]);
+  const rows = d.buildings
+    .map((i) => layout.buildings[i])
+    .map((b) => ({ b, data: byId.get(b.id)! }))
+    .sort((x, y) => x.data.address.localeCompare(y.data.address, "en", { numeric: true }));
+  const c = d.counts;
+  return (
+    <aside className={`wb-lp wd${d.color}`} aria-labelledby="wb-lp-h">
+      <div className="wb-lp-head">
+        <span className="wb-lp-dot" aria-hidden />
+        <h2 id="wb-lp-h" ref={headRef} tabIndex={-1}>{d.name}</h2>
+        <button type="button" className="wb-lp-x" onClick={closeLandlord} aria-label="Close and show every landlord">×</button>
+      </div>
+      <dl className="wb-lp-sum">
+        <div><dt>Buildings</dt><dd className="w-num">{fmt(rows.length)}</dd></div>
+        <div><dt>Homes</dt><dd className="w-num">{fmt(c.total)}</dd></div>
+        <div><dt>Occupied</dt><dd className="w-num">{fmt(c.occupied)}</dd></div>
+        <div><dt>For rent</dt><dd className="w-num">{fmt(c.forRent)}</dd></div>
+      </dl>
+      <h3 className="wb-lp-sub">Their properties</h3>
+      <ul className="wb-lp-list">
+        {rows.map(({ b, data }) => (
+          <li key={b.id}>
+            <button type="button" onClick={() => openBuilding(b.id)} aria-current={b.id === openId ? "true" : undefined}>
+              <span className="wb-lp-addr">{data.address}</span>
+              <span className="wb-lp-meta">
+                {data.kind ? `${KIND_LABEL[data.kind]} · ` : ""}
+                <span className="w-num">{fmt(b.counts.total)}</span> {b.counts.total === 1 ? "home" : "homes"}
+                {b.counts.forRent > 0 && (
+                  <>
+                    {" · "}
+                    <span className="w-num">{fmt(b.counts.forRent)}</span> for rent
+                  </>
+                )}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="wb-lp-all" onClick={closeLandlord}>Show every landlord</button>
+    </aside>
   );
 }
 
@@ -530,7 +719,7 @@ function Tree({ x, y }: { x: number; y: number }) {
   );
 }
 
-const Building = memo(function Building({ i, b, data, near, selected, s, color }: { color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; selected: boolean; s: number }) {
+const Building = memo(function Building({ i, b, data, near, selected, s, color, dim }: { color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; selected: boolean; s: number; dim: boolean }) {
   const sh = useMemo(() => shell(b), [b]);
   const w = useMemo(() => (near ? windowPaths(b, data.windows) : null), [near, b, data.windows]);
   const X = b.x + b.w;
@@ -542,7 +731,7 @@ const Building = memo(function Building({ i, b, data, near, selected, s, color }
   const glass = b.arch === "highrise";
   const [sideL, sideR] = sh.extraSide ? sh.extraSide.split("|") : ["", ""];
   return (
-    <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homes(b.counts.total)}, ${fmt(b.counts.occupied)} occupied`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}`}>
+    <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homes(b.counts.total)}, ${fmt(b.counts.occupied)} occupied`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
       <polygon points={shadow} className="wb-shadow" />
       <polygon points={sh.left} className={glass ? "wb-glass-l" : "wb-wall-l"} />
       <polygon points={sh.right} className={glass ? "wb-glass-r" : "wb-wall-r"} />

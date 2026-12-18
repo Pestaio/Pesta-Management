@@ -18,3 +18,22 @@ export function closeBuilding() {
   // Replace, so Back after closing goes where you were before the card, not into it again.
   window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
 }
+
+// The landlord in focus on the board lives in the address too (?landlord=...): their buildings stay in color,
+// every other landlord's fade, and their properties are listed beside the board.
+
+export function openLandlord(id: string) {
+  const p = new URLSearchParams(window.location.search);
+  if (p.get("landlord") === id) return;
+  p.set("landlord", id);
+  p.delete("b");
+  window.history.pushState(null, "", `?${p.toString()}`);
+}
+
+export function closeLandlord() {
+  const p = new URLSearchParams(window.location.search);
+  if (!p.has("landlord")) return;
+  p.delete("landlord");
+  const q = p.toString();
+  window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
+}
