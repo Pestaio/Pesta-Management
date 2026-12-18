@@ -12,6 +12,7 @@ import { boxFaces, poly, shell, windowPaths } from "./geometry";
 import { useSearchParams } from "next/navigation";
 import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../card/url";
 import { Traffic } from "./Traffic";
+import { ParkGround, parkTrees, Walkers } from "./Parks";
 import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
 import { alertsByBuilding, alertTotals, freshEmergencies, hazards, HAZARD_WORD, type AlertKind, type BuildingAlert, type Hazard, type HazardReport } from "./alerts";
 import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
@@ -96,7 +97,7 @@ function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
 export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; label: string; managerId?: string; hqOrg?: string }) {
   const layout = useMemo(() => layoutTown(town), [town]);
   const live = useAlerts(managerId, hqOrg);
-  const [show, setShow] = useState<Record<AlertKind, boolean>>({ emergency: true, needsYou: true, rent: true });
+  const [show, setShow] = useState<Record<AlertKind, boolean>>({ emergency: true, needsYou: false, rent: false });
   const onBoard = useMemo(() => new Set(town.buildings.map((b) => b.id)), [town]);
   const totals = useMemo(() => (live ? alertTotals(live.alerts, onBoard) : null), [live, onBoard]);
   // Health of every building on this board, and per landlord the tally and the worst.
@@ -113,8 +114,8 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
   // Buildings and trees share one back to front paint list, so a tree never draws over a building in front of it.
   const items = useMemo(() => {
     const list: Item[] = layout.buildings.map((b, i) => ({ t: "b", i, depth: b.x + b.w / 2 + b.y + b.d / 2, box: b.box }));
-    layout.districts.forEach((d) =>
-      d.trees.forEach(([x, y]) => {
+    [...layout.districts.map((d) => d.trees), ...layout.parks.map(parkTrees)].forEach((trees) =>
+      trees.forEach(([x, y]) => {
         const [sx, sy] = iso(x, y);
         list.push({ t: "t", x, y, depth: x + y, box: { x0: sx - 10, y0: sy - 26, x1: sx + 10, y1: sy + 4 } });
       }),
@@ -507,6 +508,9 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
                 ))}
               </g>
             ))}
+            {layout.parks.map((b, k) => (
+              <ParkGround key={`p${k}`} b={b} near={lod !== "far"} />
+            ))}
             {live &&
               layout.buildings.map((b) => (live.alerts.get(b.id)?.hazard === "flood" ? <Flood key={`f${b.id}`} b={b} /> : null))}
             {lod === "far" &&
@@ -519,6 +523,7 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
         </svg>
         <svg className="wb-svg wb-cars" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden>
           <g ref={carCamRef} transform={camera}>
+            {lod !== "far" && trafficBox && <Walkers parks={layout.parks} view={trafficBox} moving={moving} />}
             {lod !== "far" && trafficBox && <Traffic layout={layout} view={trafficBox} moving={moving} busy={cameraBusy} />}
           </g>
         </svg>
@@ -558,11 +563,12 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
       {focusIdx >= 0 && <LandlordPanel d={layout.districts[focusIdx]} layout={layout} byId={byId} openId={openId} health={live ? health : null} />}
 
       {totals && (
-        <div className="wb-over">
-          {onFire.length > 0 && <HazardBanner list={onFire} />}
+        <div className={`wb-over${onFire.length > 0 ? " has-sos" : ""}`}>
           <RightNow totals={totals} health={townHealth} show={show} onToggle={(k) => setShow((v) => ({ ...v, [k]: !v[k] }))} />
         </div>
       )}
+
+      {totals && onFire.length > 0 && <HazardBanner key={onFire.length} list={onFire} />}
 
       <div className="wb-tools" role="toolbar" aria-label="Board view">
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1.4)} aria-label="Zoom in">+</button>
@@ -756,7 +762,6 @@ function Pins({ i, b, a, kinds, s, fresh, dim }: { i: number; b: LaidBuilding; a
             </g>
           ) : (
           <g className={`wb-pin wb-pin-${k}${fresh && k === "emergency" ? " is-new" : ""}`}>
-            {k === "emergency" && <circle r={13} className="wb-pin-pulse" />}
             <path d="M0 13 L-5 6 L5 6 Z" className="wb-pin-tail" />
             <circle r={11} className="wb-pin-bg" />
             <text y={4.5} textAnchor="middle" className="wb-t wb-t-pin">{k === "needsYou" ? (a.needsYou > 9 ? "9+" : String(a.needsYou)) : PIN_WORD[k]}</text>
@@ -799,8 +804,10 @@ function Flood({ b }: { b: LaidBuilding }) {
   );
 }
 
-/** Fire, flooding or gas on this board: always on top, never hidden, until the report is closed. */
+/** Fire, flooding or gas on this board: a small card in the top right corner, never in the way, until the report is
+ *  closed. It can fold to one small button; a new report opens it again. */
 function HazardBanner({ list }: { list: HazardReport[] }) {
+  const [folded, setFolded] = useState(false);
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\) [^·]+· /, "");
     document.title = `(${list.length}) ${HAZARD_WORD[list[0].hazard]} · ${base}`;
@@ -808,21 +815,41 @@ function HazardBanner({ list }: { list: HazardReport[] }) {
       document.title = base;
     };
   }, [list]);
+  const n = list.length;
+  const head = `${fmt(n)} ${n === 1 ? "emergency" : "emergencies"} to watch`;
+  if (folded)
+    return (
+      <div className="wb-sos is-folded" role="status">
+        <button type="button" className="wb-sos-open" onClick={() => setFolded(false)} aria-label={`${head}. Show them`}>
+          <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${list[0].hazard}`} aria-hidden><path d={HAZARD_ICON[list[0].hazard]} /></svg>
+          <span className="w-num">{fmt(n)}</span>
+        </button>
+      </div>
+    );
   return (
-    <div className="wb-sos" role="alert">
-      {list.slice(0, 3).map((h) => (
-        <div key={`${h.buildingId}${h.what}`} className={`wb-sos-row is-${h.hazard}`}>
-          <svg viewBox="-12 -12 24 24" className="wb-sos-ic" aria-hidden><path d={HAZARD_ICON[h.hazard]} /></svg>
-          <p>
-            <b>{HAZARD_WORD[h.hazard]}{h.address ? ` at ${h.address}` : ""}.</b> {h.what}
-            {h.since && <span className="wb-sos-when"> Since {h.since}.</span>}
-          </p>
-          <button type="button" onClick={() => openBuilding(h.buildingId)}>Open</button>
-        </div>
-      ))}
-      {list.length > 3 && <p className="wb-sos-more wb-sos-wide">And <span className="w-num">{list.length - 3}</span> more. Needs now lists every one.</p>}
-      {list.length > 1 && <p className="wb-sos-more wb-sos-phone">And <span className="w-num">{list.length - 1}</span> more. Needs now lists every one.</p>}
-    </div>
+    <section className="wb-sos" role="alert" aria-label={head}>
+      <header>
+        <b>{head}</b>
+        <button type="button" className="wb-sos-fold" onClick={() => setFolded(true)} aria-label="Make this smaller" title="Make this smaller">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 12h12" /></svg>
+        </button>
+      </header>
+      <ul>
+        {list.slice(0, 3).map((h) => (
+          <li key={`${h.buildingId}${h.what}`} className={`wb-sos-row is-${h.hazard}`}>
+            <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${h.hazard}`} aria-hidden><path d={HAZARD_ICON[h.hazard]} /></svg>
+            <p title={h.what}>
+              <b>{HAZARD_WORD[h.hazard]}</b>
+              <span>{h.address ?? "Address missing"}</span>
+            </p>
+            <button type="button" onClick={() => openBuilding(h.buildingId)} aria-label={`Open ${HAZARD_WORD[h.hazard].toLowerCase()} at ${h.address ?? "the building"}`}>Open</button>
+          </li>
+        ))}
+      </ul>
+      {n > 3 && <p className="wb-sos-more wb-sos-wide">And <span className="w-num">{fmt(n - 3)}</span> more in Needs you now.</p>}
+      {n > 1 && <p className="wb-sos-more wb-sos-phone">And <span className="w-num">{fmt(n - 1)}</span> more in Needs you now.</p>}
+      <p className="wb-sos-more wb-sos-wide">Mike is on each one and the office is told.</p>
+    </section>
   );
 }
 
@@ -896,6 +923,9 @@ const Overview = memo(function Overview({ layout, frameRef, onJump }: { layout: 
               <polygon key={k} points={top(layout.blocks[k])} className="wb-mini-block" />
             ))}
           </g>
+        ))}
+        {layout.parks.map((b, k) => (
+          <polygon key={`p${k}`} points={top(b)} className="wb-park-far" />
         ))}
         <polygon points={top(layout.hall)} fill="var(--w-gold)" />
         <rect ref={frameRef} className="wb-mini-frame" vectorEffect="non-scaling-stroke" />
