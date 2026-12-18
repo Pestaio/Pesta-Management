@@ -1,0 +1,2690 @@
+{
+  "name": "Pesta Property Operations",
+  "version": "2026-12-17",
+  "lists": {
+    "Yes or No": [
+      "Yes",
+      "No"
+    ],
+    "Property type": [
+      "Apartment building",
+      "Multifamily (2-4 units)",
+      "Single-family home",
+      "Condo",
+      "Townhome",
+      "Mixed-use",
+      "Commercial",
+      "Student housing",
+      "Senior living",
+      "HOA"
+    ],
+    "Unit status": [
+      "Occupied",
+      "Notice-Unrented",
+      "Notice-Rented",
+      "Vacant-Unrented",
+      "Vacant-Rented",
+      "Down",
+      "Model"
+    ],
+    "Contract status": [
+      "Active",
+      "Pending signature",
+      "Ended",
+      "Terminated"
+    ],
+    "Contact preference": [
+      "Phone call",
+      "Text",
+      "Email",
+      "Portal"
+    ],
+    "Staff type": [
+      "Person",
+      "AI agent",
+      "Device"
+    ],
+    "Staff role": [
+      "Property manager",
+      "Leasing agent",
+      "Maintenance tech",
+      "Front desk",
+      "Accounting",
+      "Owner relations",
+      "Supervisor",
+      "AI leasing agent",
+      "AI maintenance agent",
+      "AI front desk",
+      "Robot",
+      "Hologram front desk"
+    ],
+    "Employment": [
+      "Full-time",
+      "Part-time",
+      "Contractor",
+      "Pesta"
+    ],
+    "Trade": [
+      "Plumbing",
+      "Electrical",
+      "HVAC",
+      "Appliance",
+      "Locks and keys",
+      "Pest",
+      "Roof and leaks",
+      "Doors and windows",
+      "Flooring",
+      "Paint",
+      "Landscaping",
+      "Trash",
+      "Elevator",
+      "Fire and life safety",
+      "Cleaning",
+      "General"
+    ],
+    "Lead source": [
+      "Phone (Pesta)",
+      "Website",
+      "Zillow",
+      "Apartments.com",
+      "Walk-in",
+      "Referral",
+      "Social media",
+      "Email",
+      "Sign",
+      "Other"
+    ],
+    "Lead status": [
+      "New",
+      "Contacted",
+      "Tour booked",
+      "Toured",
+      "Applied",
+      "Approved",
+      "Lease signed",
+      "Lost"
+    ],
+    "Application status": [
+      "Received",
+      "Screening",
+      "Approved",
+      "Approved with conditions",
+      "Declined",
+      "Withdrawn"
+    ],
+    "Lease status": [
+      "Current",
+      "Notice",
+      "Month-to-month",
+      "Future",
+      "Past",
+      "Eviction"
+    ],
+    "Lease type": [
+      "Fixed term",
+      "Month-to-month"
+    ],
+    "Renewal status": [
+      "Not started",
+      "Offered",
+      "Accepted",
+      "Declined",
+      "Not renewing"
+    ],
+    "Resident type": [
+      "Tenant",
+      "Co-tenant",
+      "Occupant",
+      "Guarantor"
+    ],
+    "Resident status": [
+      "Current",
+      "Notice",
+      "Future",
+      "Past",
+      "Applicant"
+    ],
+    "Source system": [
+      "AppFolio",
+      "Yardi",
+      "Buildium",
+      "Rentvine",
+      "RealPage",
+      "Entrata",
+      "Rent Manager",
+      "Propertyware",
+      "DoorLoop",
+      "TenantCloud",
+      "Knock",
+      "Spreadsheet",
+      "None"
+    ],
+    "Direction": [
+      "Inbound",
+      "Outbound",
+      "Internal"
+    ],
+    "Activity kind": [
+      "Call",
+      "Text",
+      "Email",
+      "Web chat",
+      "Portal message",
+      "Walk-in",
+      "Work order update",
+      "Payment",
+      "Lease change",
+      "Move-in",
+      "Move-out",
+      "Notice",
+      "Inspection",
+      "Owner update",
+      "Staff note"
+    ],
+    "Emergency type": [
+      "Water leak or flood",
+      "Fire or smoke",
+      "Gas smell",
+      "No heat",
+      "No water",
+      "Power out",
+      "Sewage backup",
+      "Lockout",
+      "Break-in or security",
+      "Elevator entrapment",
+      "Structural",
+      "Carbon monoxide",
+      "Other"
+    ],
+    "Emergency status": [
+      "Open",
+      "Paged on-call",
+      "Acknowledged",
+      "Vendor dispatched",
+      "On site",
+      "Stabilized",
+      "Resolved"
+    ],
+    "Ledger type": [
+      "Opening balance",
+      "Rent",
+      "Late fee",
+      "Deposit",
+      "Utility",
+      "Pet rent",
+      "Parking",
+      "Other charge",
+      "Payment",
+      "Credit",
+      "Refund"
+    ],
+    "Payment method": [
+      "ACH",
+      "Card",
+      "Check",
+      "Money order",
+      "Cash",
+      "Portal",
+      "Other"
+    ],
+    "Channel": [
+      "Phone",
+      "Text",
+      "Email",
+      "Website",
+      "Resident portal",
+      "Owner portal",
+      "Walk-in",
+      "Pesta agent",
+      "Staff"
+    ],
+    "Urgency": [
+      "Emergency",
+      "Urgent",
+      "Routine"
+    ],
+    "Work order status": [
+      "New",
+      "Assigned",
+      "Scheduled",
+      "In progress",
+      "Waiting on parts",
+      "Waiting on owner approval",
+      "Completed",
+      "Closed",
+      "Cancelled"
+    ],
+    "Billed to": [
+      "Owner",
+      "Resident",
+      "Property manager",
+      "Warranty",
+      "Insurance"
+    ],
+    "From": [
+      "Resident",
+      "Owner",
+      "Prospect",
+      "Vendor",
+      "Neighbor",
+      "Other"
+    ],
+    "Ticket type": [
+      "Noise",
+      "Neighbor",
+      "Parking",
+      "Billing",
+      "Package",
+      "Amenity",
+      "Staff",
+      "Safety",
+      "Lease question",
+      "Move-out",
+      "Other"
+    ],
+    "Ticket status": [
+      "Open",
+      "In progress",
+      "Waiting on resident",
+      "Resolved",
+      "Closed"
+    ],
+    "Inspection type": [
+      "Move-in",
+      "Move-out",
+      "Annual",
+      "Drive-by",
+      "Pre-listing",
+      "Safety"
+    ],
+    "Condition": [
+      "Excellent",
+      "Good",
+      "Fair",
+      "Poor"
+    ],
+    "Rule category": [
+      "Quiet hours",
+      "Pets",
+      "Parking",
+      "Move-in and move-out",
+      "Packages",
+      "Smoking",
+      "Guests",
+      "Amenities",
+      "Trash and recycling",
+      "Rent and payments",
+      "Maintenance and entry",
+      "Short-term rentals",
+      "Safety",
+      "Other"
+    ],
+    "Asked by": [
+      "Prospect",
+      "Resident",
+      "Owner",
+      "Vendor",
+      "Anyone"
+    ],
+    "Agent": [
+      "All agents",
+      "Leasing (Sarah)",
+      "Maintenance (Mike)",
+      "Front desk (Joy)",
+      "Staff only"
+    ],
+    "Compliance item": [
+      "Rental license or registration",
+      "Certificate of occupancy",
+      "Fire inspection",
+      "Smoke and CO detectors checked",
+      "Elevator certificate",
+      "Boiler or water heater certificate",
+      "Backflow test",
+      "Lead paint disclosure",
+      "Mold disclosure",
+      "Bed bug disclosure",
+      "Property insurance",
+      "Liability insurance",
+      "Pool permit",
+      "Rent control or rent registry filing",
+      "Habitability inspection",
+      "Fair housing training",
+      "Broker license",
+      "Trust account reconciliation",
+      "Other"
+    ],
+    "Document type": [
+      "Management agreement",
+      "Lease",
+      "Lease addendum",
+      "Application",
+      "Insurance certificate",
+      "Vendor W-9",
+      "Vendor license",
+      "Inspection report",
+      "Notice",
+      "Building plan",
+      "Staff handbook",
+      "Other"
+    ]
+  },
+  "tables": [
+    {
+      "name": "Plans",
+      "group": "Landlords",
+      "primaryKey": "Plan ID",
+      "purpose": "The management plans you offer landlords: what you charge and what is included.",
+      "usedBy": "Owner portal, Console",
+      "columns": [
+        {
+          "name": "Plan ID",
+          "type": "text",
+          "note": "Short code, e.g. PL-STD."
+        },
+        {
+          "name": "Plan name",
+          "type": "text"
+        },
+        {
+          "name": "Fee % of rent collected",
+          "type": "pct",
+          "note": "8% = type 8%. Leave empty if you charge per door."
+        },
+        {
+          "name": "Flat fee per door ($/month)",
+          "type": "money"
+        },
+        {
+          "name": "Flat fee per property ($/month)",
+          "type": "money"
+        },
+        {
+          "name": "Minimum monthly fee ($)",
+          "type": "money"
+        },
+        {
+          "name": "Leasing fee",
+          "type": "text"
+        },
+        {
+          "name": "Renewal fee",
+          "type": "text"
+        },
+        {
+          "name": "Setup fee ($)",
+          "type": "money"
+        },
+        {
+          "name": "Maintenance markup %",
+          "type": "pct"
+        },
+        {
+          "name": "Owner approval above ($)",
+          "type": "money",
+          "note": "Default repair approval limit for owners on this plan."
+        },
+        {
+          "name": "Included services",
+          "type": "long"
+        },
+        {
+          "name": "Notes",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "Owners",
+      "group": "Landlords",
+      "primaryKey": "Owner ID",
+      "purpose": "The landlords you manage for. One row per owner or owning entity.",
+      "usedBy": "Owner portal, Console",
+      "columns": [
+        {
+          "name": "Owner ID",
+          "type": "text",
+          "note": "e.g. OW-0001"
+        },
+        {
+          "name": "Old system ID",
+          "type": "text",
+          "note": "Its ID in your old software (AppFolio, Yardi, Buildium...). Keeps every record traceable after the move.",
+          "aliases": [
+            "id",
+            "property_id",
+            "unit_id",
+            "tenant_id",
+            "lease_id",
+            "owner_id",
+            "vendor_id",
+            "work_order_id",
+            "code"
+          ]
+        },
+        {
+          "name": "Owner name",
+          "type": "text",
+          "aliases": [
+            "owner",
+            "owner_name",
+            "name"
+          ]
+        },
+        {
+          "name": "Entity / LLC",
+          "type": "text"
+        },
+        {
+          "name": "Contact person",
+          "type": "text"
+        },
+        {
+          "name": "Phone",
+          "type": "text",
+          "aliases": [
+            "phone",
+            "phone_numbers",
+            "mobile",
+            "cell_phone",
+            "home_phone"
+          ]
+        },
+        {
+          "name": "Email",
+          "type": "text",
+          "aliases": [
+            "email",
+            "emails",
+            "email_address"
+          ]
+        },
+        {
+          "name": "Mailing address",
+          "type": "long"
+        },
+        {
+          "name": "Plan ID",
+          "type": "id",
+          "references": "Plans.Plan ID"
+        },
+        {
+          "name": "Portfolio manager (Staff ID)",
+          "type": "id",
+          "references": "Staff.Staff ID",
+          "note": "The property manager who owns this landlord relationship. Their properties follow them."
+        },
+        {
+          "name": "Preferred contact",
+          "type": "enum",
+          "list": "Contact preference"
+        },
+        {
+          "name": "Approval limit ($)",
+          "type": "money",
+          "note": "Repairs above this need this owner's yes. Work Orders checks it."
+        },
+        {
+          "name": "Statement day",
+          "type": "int"
+        },
+        {
+          "name": "Owner portal email",
+          "type": "text",
+          "note": "The address this owner signs in with later."
+        },
+        {
+          "name": "1099 needed",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Tax ID on file",
+          "type": "enum",
+          "list": "Yes or No",
+          "note": "Yes or No only. The number itself stays in your accounting system."
+        },
+        {
+          "name": "Notes",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "Management Contracts",
+      "group": "Landlords",
+      "primaryKey": "Contract ID",
+      "purpose": "The agreement signed with each owner: term, plan, notice, special terms.",
+      "usedBy": "Owner portal, Console",
+      "columns": [
+        {
+          "name": "Contract ID",
+          "type": "text"
+        },
+        {
+          "name": "Owner ID",
+          "type": "id",
+          "references": "Owners.Owner ID"
+        },
+        {
+          "name": "Plan ID",
+          "type": "id",
+          "references": "Plans.Plan ID"
+        },
+        {
+          "name": "Properties covered",
+          "type": "text",
+          "note": "Property IDs, comma separated, or ALL"
+        },
+        {
+          "name": "Start date",
+          "type": "date",
+          "aliases": [
+            "lease_from",
+            "lease_start",
+            "start_date",
+            "move_in"
+          ]
+        },
+        {
+          "name": "End date",
+          "type": "date",
+          "aliases": [
+            "lease_to",
+            "lease_end",
+            "end_date",
+            "lease_expiration"
+          ]
+        },
+        {
+          "name": "Auto-renews",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Notice to end (days)",
+          "type": "int"
+        },
+        {
+          "name": "Special terms",
+          "type": "long"
+        },
+        {
+          "name": "Status",
+          "type": "enum",
+          "list": "Contract status",
+          "aliases": [
+            "status",
+            "unit_status",
+            "lease_status",
+            "tenant_status",
+            "work_order_status"
+          ]
+        },
+        {
+          "name": "Document link",
+          "type": "text"
+        },
+        {
+          "name": "Days until end",
+          "type": "calculated",
+          "formula": "IF({End date}=\"\",\"\",{End date}-TODAY())"
+        }
+      ]
+    },
+    {
+      "name": "Properties",
+      "group": "Portfolio",
+      "primaryKey": "Property ID",
+      "purpose": "Every building or house you manage, and how it works: access, utilities, shutoffs, policies.",
+      "usedBy": "Every portal, Pesta agents",
+      "columns": [
+        {
+          "name": "Property ID",
+          "type": "text",
+          "note": "e.g. PR-00001. Units, leases and work orders point at it."
+        },
+        {
+          "name": "Old system ID",
+          "type": "text",
+          "note": "Its ID in your old software (AppFolio, Yardi, Buildium...). Keeps every record traceable after the move.",
+          "aliases": [
+            "id",
+            "property_id",
+            "unit_id",
+            "tenant_id",
+            "lease_id",
+            "owner_id",
+            "vendor_id",
+            "work_order_id",
+            "code"
+          ]
+        },
+        {
+          "name": "Property code",
+          "type": "text",
+          "note": "Short code, as Yardi uses (e.g. hv2140)."
+        },
+        {
+          "name": "Property name",
+          "type": "text",
+          "aliases": [
+            "property",
+            "property_name",
+            "name"
+          ]
+        },
+        {
+          "name": "Owner ID",
+          "type": "id",
+          "references": "Owners.Owner ID"
+        },
+        {
+          "name": "Street address",
+          "type": "text",
+          "aliases": [
+            "address",
+            "property_address",
+            "street",
+            "address_1"
+          ]
+        },
+        {
+          "name": "City",
+          "type": "text"
+        },
+        {
+          "name": "State",
+          "type": "text"
+        },
+        {
+          "name": "ZIP",
+          "type": "text"
+        },
+        {
+          "name": "Type",
+          "type": "enum",
+          "list": "Property type"
+        },
+        {
+          "name": "Portfolio",
+          "type": "text",
+          "note": "A group of properties, as AppFolio uses; often the owner."
+        },
+        {
+          "name": "Year built",
+          "type": "int"
+        },
+        {
+          "name": "Management start date",
+          "type": "date"
+        },
+        {
+          "name": "Owner reserve ($)",
+          "type": "money",
+          "note": "Cash held back for repairs, as AppFolio and Buildium track it."
+        },
+        {
+          "name": "Property manager (Staff ID)",
+          "type": "id",
+          "references": "Staff.Staff ID"
+        },
+        {
+          "name": "Office hours",
+          "type": "text"
+        },
+        {
+          "name": "Entry and access",
+          "type": "long",
+          "note": "Codes stay out of this sheet: say who has them."
+        },
+        {
+          "name": "Parking",
+          "type": "long"
+        },
+        {
+          "name": "Pet policy",
+          "type": "long"
+        },
+        {
+          "name": "Amenities",
+          "type": "long"
+        },
+        {
+          "name": "Utilities included",
+          "type": "text"
+        },
+        {
+          "name": "Trash and recycling",
+          "type": "text"
+        },
+        {
+          "name": "Laundry",
+          "type": "text"
+        },
+        {
+          "name": "Water shutoff location",
+          "type": "text",
+          "note": "Mike tells techs and callers this during a leak."
+        },
+        {
+          "name": "Gas shutoff location",
+          "type": "text"
+        },
+        {
+          "name": "Electric panel location",
+          "type": "text"
+        },
+        {
+          "name": "Fire alarm company and phone",
+          "type": "text"
+        },
+        {
+          "name": "Insurance carrier and policy",
+          "type": "text"
+        },
+        {
+          "name": "Late fee policy",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "Units",
+      "group": "Portfolio",
+      "primaryKey": "Unit ID",
+      "purpose": "Every door: size, rent, status. Status drives occupancy and what Sarah offers callers.",
+      "usedBy": "Every portal, Pesta agents",
+      "columns": [
+        {
+          "name": "Unit ID",
+          "type": "text",
+          "note": "e.g. UN-000001. One row per door."
+        },
+        {
+          "name": "Old system ID",
+          "type": "text",
+          "note": "Its ID in your old software (AppFolio, Yardi, Buildium...). Keeps every record traceable after the move.",
+          "aliases": [
+            "id",
+            "property_id",
+            "unit_id",
+            "tenant_id",
+            "lease_id",
+            "owner_id",
+            "vendor_id",
+            "work_order_id",
+            "code"
+          ]
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Unit number",
+          "type": "text",
+          "aliases": [
+            "unit",
+            "unit_name",
+            "unit_number",
+            "apt"
+          ]
+        },
+        {
+          "name": "Floor plan / unit type",
+          "type": "text",
+          "note": "e.g. 2BR/1BA or Plan B2, as Yardi and Knock use."
+        },
+        {
+          "name": "Bedrooms",
+          "type": "int",
+          "note": "0 = studio",
+          "aliases": [
+            "bedrooms",
+            "beds",
+            "bd"
+          ]
+        },
+        {
+          "name": "Bathrooms",
+          "type": "text",
+          "aliases": [
+            "bathrooms",
+            "baths",
+            "ba"
+          ]
+        },
+        {
+          "name": "Square feet",
+          "type": "int",
+          "aliases": [
+            "sqft",
+            "square_feet",
+            "sq_ft"
+          ]
+        },
+        {
+          "name": "Floor",
+          "type": "int"
+        },
+        {
+          "name": "Market rent ($)",
+          "type": "money",
+          "note": "What you would list it for today.",
+          "aliases": [
+            "market_rent",
+            "advertised_rent",
+            "rent",
+            "asking_rent"
+          ]
+        },
+        {
+          "name": "Deposit ($)",
+          "type": "money"
+        },
+        {
+          "name": "Status",
+          "type": "enum",
+          "list": "Unit status",
+          "note": "The standard vacancy words: Occupied, Notice-Unrented, Notice-Rented, Vacant-Unrented, Vacant-Rented.",
+          "aliases": [
+            "status",
+            "unit_status",
+            "lease_status",
+            "tenant_status",
+            "work_order_status"
+          ]
+        },
+        {
+          "name": "Ready to show",
+          "type": "enum",
+          "list": "Yes or No",
+          "note": "Vacant and clean: Sarah can book tours."
+        },
+        {
+          "name": "Available date",
+          "type": "date",
+          "aliases": [
+            "available_on",
+            "available_date",
+            "date_available"
+          ]
+        },
+        {
+          "name": "Rentable",
+          "type": "enum",
+          "list": "Yes or No",
+          "note": "No for offices, models and storage."
+        },
+        {
+          "name": "Features",
+          "type": "long"
+        },
+        {
+          "name": "Pets allowed",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Listing link",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "Building Rules",
+      "group": "Portfolio",
+      "primaryKey": "Rule ID",
+      "purpose": "House rules per property (or ALL). Rows marked Yes are what Pesta's agents tell callers.",
+      "usedBy": "Resident portal, Pesta agents",
+      "columns": [
+        {
+          "name": "Rule ID",
+          "type": "text"
+        },
+        {
+          "name": "Property ID",
+          "type": "text",
+          "note": "A Property ID, or ALL."
+        },
+        {
+          "name": "Category",
+          "type": "enum",
+          "list": "Rule category"
+        },
+        {
+          "name": "Rule",
+          "type": "long",
+          "note": "Write it the way you would say it to a resident."
+        },
+        {
+          "name": "Agents may tell callers",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Last reviewed",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "name": "Knowledge Base",
+      "group": "Portfolio",
+      "primaryKey": "Q ID",
+      "purpose": "The questions people ask and your answers. Pesta's agents answer from this tab.",
+      "usedBy": "Pesta agents, portals",
+      "columns": [
+        {
+          "name": "Q ID",
+          "type": "text"
+        },
+        {
+          "name": "Property ID",
+          "type": "text",
+          "note": "A Property ID, or ALL."
+        },
+        {
+          "name": "Asked by",
+          "type": "enum",
+          "list": "Asked by"
+        },
+        {
+          "name": "Question",
+          "type": "long"
+        },
+        {
+          "name": "Answer",
+          "type": "long",
+          "note": "As you want callers to hear it."
+        },
+        {
+          "name": "Agent",
+          "type": "enum",
+          "list": "Agent"
+        },
+        {
+          "name": "Last reviewed",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "name": "Staff",
+      "group": "Team",
+      "primaryKey": "Staff ID",
+      "purpose": "Your team: people, Pesta's AI agents, and devices such as robots or a lobby hologram.",
+      "usedBy": "Console, Staff app",
+      "columns": [
+        {
+          "name": "Staff ID",
+          "type": "text"
+        },
+        {
+          "name": "Name",
+          "type": "text"
+        },
+        {
+          "name": "Type",
+          "type": "enum",
+          "list": "Staff type"
+        },
+        {
+          "name": "Role",
+          "type": "enum",
+          "list": "Staff role"
+        },
+        {
+          "name": "Properties covered",
+          "type": "text",
+          "note": "Property IDs or ALL"
+        },
+        {
+          "name": "Phone",
+          "type": "text",
+          "aliases": [
+            "phone",
+            "phone_numbers",
+            "mobile",
+            "cell_phone",
+            "home_phone"
+          ]
+        },
+        {
+          "name": "Email",
+          "type": "text",
+          "aliases": [
+            "email",
+            "emails",
+            "email_address"
+          ]
+        },
+        {
+          "name": "Work hours",
+          "type": "text"
+        },
+        {
+          "name": "Languages",
+          "type": "text"
+        },
+        {
+          "name": "Can approve up to ($)",
+          "type": "money"
+        },
+        {
+          "name": "Employment",
+          "type": "enum",
+          "list": "Employment"
+        },
+        {
+          "name": "Start date",
+          "type": "date",
+          "aliases": [
+            "lease_from",
+            "lease_start",
+            "start_date",
+            "move_in"
+          ]
+        },
+        {
+          "name": "Emergency contact",
+          "type": "text"
+        },
+        {
+          "name": "Portal access email",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "type": "long",
+          "note": "Never SSNs, bank details or passwords."
+        }
+      ]
+    },
+    {
+      "name": "On-Call",
+      "group": "Team",
+      "primaryKey": "Shift ID",
+      "purpose": "Who gets the emergency call when the office is closed. Mike pages the person on shift.",
+      "usedBy": "Console, Pesta agents",
+      "columns": [
+        {
+          "name": "Shift ID",
+          "type": "text"
+        },
+        {
+          "name": "Day or date",
+          "type": "text",
+          "note": "A weekday, Weeknights, Weekends, or a date."
+        },
+        {
+          "name": "Start",
+          "type": "time"
+        },
+        {
+          "name": "End",
+          "type": "time"
+        },
+        {
+          "name": "Staff ID",
+          "type": "id",
+          "references": "Staff.Staff ID"
+        },
+        {
+          "name": "Properties covered",
+          "type": "text"
+        },
+        {
+          "name": "Phone to ring",
+          "type": "text"
+        },
+        {
+          "name": "Backup Staff ID",
+          "type": "id",
+          "references": "Staff.Staff ID"
+        }
+      ]
+    },
+    {
+      "name": "Vendors",
+      "group": "Team",
+      "primaryKey": "Vendor ID",
+      "purpose": "The companies you send work to, by trade, with insurance tracked.",
+      "usedBy": "Console, Vendor app, Pesta agents",
+      "columns": [
+        {
+          "name": "Vendor ID",
+          "type": "text"
+        },
+        {
+          "name": "Old system ID",
+          "type": "text",
+          "note": "Its ID in your old software (AppFolio, Yardi, Buildium...). Keeps every record traceable after the move.",
+          "aliases": [
+            "id",
+            "property_id",
+            "unit_id",
+            "tenant_id",
+            "lease_id",
+            "owner_id",
+            "vendor_id",
+            "work_order_id",
+            "code"
+          ]
+        },
+        {
+          "name": "Company",
+          "type": "text",
+          "aliases": [
+            "vendor",
+            "vendor_name",
+            "company",
+            "company_name"
+          ]
+        },
+        {
+          "name": "Trade",
+          "type": "enum",
+          "list": "Trade"
+        },
+        {
+          "name": "Contact",
+          "type": "text"
+        },
+        {
+          "name": "Phone",
+          "type": "text",
+          "aliases": [
+            "phone",
+            "phone_numbers",
+            "mobile",
+            "cell_phone",
+            "home_phone"
+          ]
+        },
+        {
+          "name": "Email",
+          "type": "text",
+          "aliases": [
+            "email",
+            "emails",
+            "email_address"
+          ]
+        },
+        {
+          "name": "Properties served",
+          "type": "text"
+        },
+        {
+          "name": "Takes after-hours calls",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Rate",
+          "type": "text"
+        },
+        {
+          "name": "Insurance expires",
+          "type": "date"
+        },
+        {
+          "name": "License number",
+          "type": "text"
+        },
+        {
+          "name": "Preferred rank",
+          "type": "int",
+          "note": "1 = call first for this trade."
+        },
+        {
+          "name": "Insurance status",
+          "type": "calculated",
+          "formula": "IF({Insurance expires}=\"\",\"Missing\",IF({Insurance expires}<TODAY(),\"Expired\",IF({Insurance expires}-TODAY()<=30,\"Expires soon\",\"OK\")))"
+        },
+        {
+          "name": "Gets 1099",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Payment terms",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "Leads",
+      "group": "Leasing",
+      "primaryKey": "Lead ID",
+      "purpose": "Everyone interested in renting, from first call to signed lease. Sarah adds callers here.",
+      "usedBy": "Console, Pesta agents",
+      "columns": [
+        {
+          "name": "Lead ID",
+          "type": "text"
+        },
+        {
+          "name": "Old system ID",
+          "type": "text",
+          "note": "Its ID in your old software (AppFolio, Yardi, Buildium...). Keeps every record traceable after the move.",
+          "aliases": [
+            "id",
+            "property_id",
+            "unit_id",
+            "tenant_id",
+            "lease_id",
+            "owner_id",
+            "vendor_id",
+            "work_order_id",
+            "code"
+          ]
+        },
+        {
+          "name": "Date",
+          "type": "datetime"
+        },
+        {
+          "name": "First response",
+          "type": "datetime",
+          "note": "When someone (or Sarah) first answered. Speed wins leases."
+        },
+        {
+          "name": "Name",
+          "type": "text"
+        },
+        {
+          "name": "Phone",
+          "type": "text",
+          "aliases": [
+            "phone",
+            "phone_numbers",
+            "mobile",
+            "cell_phone",
+            "home_phone"
+          ]
+        },
+        {
+          "name": "Email",
+          "type": "text",
+          "aliases": [
+            "email",
+            "emails",
+            "email_address"
+          ]
+        },
+        {
+          "name": "Source",
+          "type": "enum",
+          "list": "Lead source"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Unit ID",
+          "type": "id",
+          "references": "Units.Unit ID"
+        },
+        {
+          "name": "Bedrooms wanted",
+          "type": "int"
+        },
+        {
+          "name": "Floor plan wanted",
+          "type": "text"
+        },
+        {
+          "name": "Move-in date",
+          "type": "date"
+        },
+        {
+          "name": "Budget ($)",
+          "type": "money"
+        },
+        {
+          "name": "Pets",
+          "type": "text"
+        },
+        {
+          "name": "Status",
+          "type": "enum",
+          "list": "Lead status",
+          "aliases": [
+            "status",
+            "unit_status",
+            "lease_status",
+            "tenant_status",
+            "work_order_status"
+          ]
+        },
+        {
+          "name": "Tour date and time",
+          "type": "datetime"
+        },
+        {
+          "name": "Assigned to (Staff ID)",
+          "type": "id",
+          "references": "Staff.Staff ID"
+        },
+        {
+          "name": "Next step",
+          "type": "text"
+        },
+        {
+          "name": "Lost reason",
+          "type": "text"
+        },
+        {
+          "name": "Pesta call ID",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "Applications",
+      "group": "Leasing",
+      "primaryKey": "Application ID",
+      "purpose": "Rental applications. Screening runs in your screening service; only the outcome goes here.",
+      "usedBy": "Console, Applicant portal",
+      "columns": [
+        {
+          "name": "Application ID",
+          "type": "text"
+        },
+        {
+          "name": "Lead ID",
+          "type": "id",
+          "references": "Leads.Lead ID"
+        },
+        {
+          "name": "Unit ID",
+          "type": "id",
+          "references": "Units.Unit ID"
+        },
+        {
+          "name": "Applicant names",
+          "type": "text"
+        },
+        {
+          "name": "Date received",
+          "type": "date"
+        },
+        {
+          "name": "Monthly household income ($)",
+          "type": "money"
+        },
+        {
+          "name": "Status",
+          "type": "enum",
+          "list": "Application status",
+          "aliases": [
+            "status",
+            "unit_status",
+            "lease_status",
+            "tenant_status",
+            "work_order_status"
+          ]
+        },
+        {
+          "name": "Decision date",
+          "type": "date"
+        },
+        {
+          "name": "Holding deposit paid",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Lease ID",
+          "type": "id",
+          "references": "Leases.Lease ID",
+          "note": "Once signed."
+        },
+        {
+          "name": "Notes",
+          "type": "long",
+          "note": "No SSNs, credit reports or bank details."
+        }
+      ]
+    },
+    {
+      "name": "Residents",
+      "group": "Leasing",
+      "primaryKey": "Resident ID",
+      "purpose": "Every person living in a unit. Pesta's agents recognize callers by the phone number here.",
+      "usedBy": "Resident portal, Pesta agents",
+      "columns": [
+        {
+          "name": "Resident ID",
+          "type": "text"
+        },
+        {
+          "name": "Old system ID",
+          "type": "text",
+          "note": "Its ID in your old software (AppFolio, Yardi, Buildium...). Keeps every record traceable after the move.",
+          "aliases": [
+            "id",
+            "property_id",
+            "unit_id",
+            "tenant_id",
+            "lease_id",
+            "owner_id",
+            "vendor_id",
+            "work_order_id",
+            "code"
+          ]
+        },
+        {
+          "name": "Lease ID",
+          "type": "id",
+          "references": "Leases.Lease ID"
+        },
+        {
+          "name": "Unit ID",
+          "type": "id",
+          "references": "Units.Unit ID"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "First name",
+          "type": "text",
+          "aliases": [
+            "first_name",
+            "tenant_first_name"
+          ]
+        },
+        {
+          "name": "Last name",
+          "type": "text",
+          "aliases": [
+            "last_name",
+            "tenant_last_name"
+          ]
+        },
+        {
+          "name": "Phone",
+          "type": "text",
+          "aliases": [
+            "phone",
+            "phone_numbers",
+            "mobile",
+            "cell_phone",
+            "home_phone"
+          ]
+        },
+        {
+          "name": "Email",
+          "type": "text",
+          "aliases": [
+            "email",
+            "emails",
+            "email_address"
+          ]
+        },
+        {
+          "name": "Primary on lease",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Resident type",
+          "type": "enum",
+          "list": "Resident type"
+        },
+        {
+          "name": "Resident status",
+          "type": "enum",
+          "list": "Resident status"
+        },
+        {
+          "name": "Preferred contact",
+          "type": "enum",
+          "list": "Contact preference"
+        },
+        {
+          "name": "OK to text",
+          "type": "enum",
+          "list": "Yes or No",
+          "note": "Consent to texts. Pesta texts only residents marked Yes."
+        },
+        {
+          "name": "OK to email",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Language",
+          "type": "text"
+        },
+        {
+          "name": "Emergency contact",
+          "type": "text"
+        },
+        {
+          "name": "Pets",
+          "type": "text"
+        },
+        {
+          "name": "Vehicle and plate",
+          "type": "text"
+        },
+        {
+          "name": "Move-in date",
+          "type": "date"
+        },
+        {
+          "name": "Move-out date",
+          "type": "date"
+        },
+        {
+          "name": "Portal email",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "Leases",
+      "group": "Leasing",
+      "primaryKey": "Lease ID",
+      "purpose": "Every lease: dates, rent, terms, renewal.",
+      "usedBy": "Resident portal, Owner portal, Console",
+      "columns": [
+        {
+          "name": "Lease ID",
+          "type": "text"
+        },
+        {
+          "name": "Old system ID",
+          "type": "text",
+          "note": "Its ID in your old software (AppFolio, Yardi, Buildium...). Keeps every record traceable after the move.",
+          "aliases": [
+            "id",
+            "property_id",
+            "unit_id",
+            "tenant_id",
+            "lease_id",
+            "owner_id",
+            "vendor_id",
+            "work_order_id",
+            "code"
+          ]
+        },
+        {
+          "name": "Unit ID",
+          "type": "id",
+          "references": "Units.Unit ID"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Residents on lease",
+          "type": "text"
+        },
+        {
+          "name": "Lease type",
+          "type": "enum",
+          "list": "Lease type"
+        },
+        {
+          "name": "Start date",
+          "type": "date",
+          "aliases": [
+            "lease_from",
+            "lease_start",
+            "start_date",
+            "move_in"
+          ]
+        },
+        {
+          "name": "End date",
+          "type": "date",
+          "aliases": [
+            "lease_to",
+            "lease_end",
+            "end_date",
+            "lease_expiration"
+          ]
+        },
+        {
+          "name": "Move-in date",
+          "type": "date"
+        },
+        {
+          "name": "Move-out date",
+          "type": "date"
+        },
+        {
+          "name": "Monthly rent ($)",
+          "type": "money",
+          "aliases": [
+            "rent",
+            "monthly_rent",
+            "lease_rent",
+            "charge_amount"
+          ]
+        },
+        {
+          "name": "Deposit held ($)",
+          "type": "money",
+          "aliases": [
+            "deposit",
+            "security_deposit",
+            "deposit_held"
+          ]
+        },
+        {
+          "name": "Pet deposit ($)",
+          "type": "money"
+        },
+        {
+          "name": "Rent due day",
+          "type": "int"
+        },
+        {
+          "name": "Grace days",
+          "type": "int"
+        },
+        {
+          "name": "Late fee ($)",
+          "type": "money"
+        },
+        {
+          "name": "Recurring charges",
+          "type": "text",
+          "note": "Other monthly charges, e.g. Parking $75; Pet rent $50."
+        },
+        {
+          "name": "Status",
+          "type": "enum",
+          "list": "Lease status",
+          "note": "Current, Notice, Month-to-month, Future, Past, Eviction: the words Yardi and AppFolio use.",
+          "aliases": [
+            "status",
+            "unit_status",
+            "lease_status",
+            "tenant_status",
+            "work_order_status"
+          ]
+        },
+        {
+          "name": "Renewal status",
+          "type": "enum",
+          "list": "Renewal status"
+        },
+        {
+          "name": "Renewal offer rent ($)",
+          "type": "money"
+        },
+        {
+          "name": "Notice date",
+          "type": "date"
+        },
+        {
+          "name": "Days until end",
+          "type": "calculated",
+          "formula": "IF({End date}=\"\",\"\",{End date}-TODAY())",
+          "note": "Gold at 60 days or fewer: offer a renewal."
+        },
+        {
+          "name": "Document link",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "Rent Ledger",
+      "group": "Leasing",
+      "primaryKey": "Entry ID",
+      "purpose": "Every charge and payment, one row each. Balances on Collections add up from here.",
+      "usedBy": "Resident portal, Owner portal, Console",
+      "columns": [
+        {
+          "name": "Entry ID",
+          "type": "text"
+        },
+        {
+          "name": "Date",
+          "type": "date"
+        },
+        {
+          "name": "Lease ID",
+          "type": "id",
+          "references": "Leases.Lease ID"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Type",
+          "type": "enum",
+          "list": "Ledger type"
+        },
+        {
+          "name": "Description",
+          "type": "text"
+        },
+        {
+          "name": "Charge ($)",
+          "type": "money",
+          "note": "Money the resident owes."
+        },
+        {
+          "name": "Payment ($)",
+          "type": "money",
+          "note": "Money received or credited."
+        },
+        {
+          "name": "Method",
+          "type": "enum",
+          "list": "Payment method"
+        },
+        {
+          "name": "Reference",
+          "type": "text",
+          "note": "Check number or confirmation. Never a full card or account number."
+        }
+      ]
+    },
+    {
+      "name": "Work Orders",
+      "group": "Service",
+      "primaryKey": "Work order ID",
+      "purpose": "Every repair, from the call to the invoice. Mike opens these from calls, texts and the portal.",
+      "usedBy": "Resident, Owner and Vendor portals, Pesta agents",
+      "columns": [
+        {
+          "name": "Work order ID",
+          "type": "text"
+        },
+        {
+          "name": "Old system ID",
+          "type": "text",
+          "note": "Its ID in your old software (AppFolio, Yardi, Buildium...). Keeps every record traceable after the move.",
+          "aliases": [
+            "id",
+            "property_id",
+            "unit_id",
+            "tenant_id",
+            "lease_id",
+            "owner_id",
+            "vendor_id",
+            "work_order_id",
+            "code"
+          ]
+        },
+        {
+          "name": "Opened",
+          "type": "datetime",
+          "aliases": [
+            "created_at",
+            "created_on",
+            "requested_on",
+            "date"
+          ]
+        },
+        {
+          "name": "Channel",
+          "type": "enum",
+          "list": "Channel"
+        },
+        {
+          "name": "Resident ID",
+          "type": "id",
+          "references": "Residents.Resident ID"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Unit ID",
+          "type": "id",
+          "references": "Units.Unit ID"
+        },
+        {
+          "name": "Category",
+          "type": "enum",
+          "list": "Trade"
+        },
+        {
+          "name": "Problem",
+          "type": "long",
+          "aliases": [
+            "description",
+            "job_description",
+            "issue",
+            "title"
+          ]
+        },
+        {
+          "name": "Urgency",
+          "type": "enum",
+          "list": "Urgency",
+          "aliases": [
+            "priority",
+            "urgency"
+          ]
+        },
+        {
+          "name": "Permission to enter",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Assigned to (Vendor or Staff ID)",
+          "type": "text"
+        },
+        {
+          "name": "Scheduled for",
+          "type": "datetime"
+        },
+        {
+          "name": "Status",
+          "type": "enum",
+          "list": "Work order status",
+          "aliases": [
+            "status",
+            "unit_status",
+            "lease_status",
+            "tenant_status",
+            "work_order_status"
+          ]
+        },
+        {
+          "name": "Cost ($)",
+          "type": "money"
+        },
+        {
+          "name": "Billed to",
+          "type": "enum",
+          "list": "Billed to"
+        },
+        {
+          "name": "Completed",
+          "type": "datetime",
+          "aliases": [
+            "completed_on",
+            "completed_at",
+            "closed_on"
+          ]
+        },
+        {
+          "name": "Owner approval needed",
+          "type": "calculated",
+          "formula": "IF({Cost ($)}=\"\",\"\",IF({Cost ($)}>IFERROR(VLOOKUP(IFERROR(VLOOKUP({Property ID},@Properties|Owner ID@,0),\"\"),@Owners|Approval limit ($)@,0),0),\"Yes\",\"No\"))",
+          "note": "Yes when the cost is above the owner's approval limit."
+        },
+        {
+          "name": "Days open",
+          "type": "calculated",
+          "formula": "IF({Opened}=\"\",\"\",INT(IF({Completed}=\"\",NOW(),{Completed})-{Opened}))"
+        },
+        {
+          "name": "Pesta call ID",
+          "type": "text"
+        },
+        {
+          "name": "Notes",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "Complaints and Messages",
+      "group": "Service",
+      "primaryKey": "Ticket ID",
+      "purpose": "Everything that is not a repair: complaints, questions, messages, from any channel.",
+      "usedBy": "Resident and Owner portals, Pesta agents",
+      "columns": [
+        {
+          "name": "Ticket ID",
+          "type": "text"
+        },
+        {
+          "name": "Date",
+          "type": "datetime"
+        },
+        {
+          "name": "Channel",
+          "type": "enum",
+          "list": "Channel"
+        },
+        {
+          "name": "From",
+          "type": "enum",
+          "list": "From"
+        },
+        {
+          "name": "Name",
+          "type": "text"
+        },
+        {
+          "name": "Phone",
+          "type": "text",
+          "aliases": [
+            "phone",
+            "phone_numbers",
+            "mobile",
+            "cell_phone",
+            "home_phone"
+          ]
+        },
+        {
+          "name": "Email",
+          "type": "text",
+          "aliases": [
+            "email",
+            "emails",
+            "email_address"
+          ]
+        },
+        {
+          "name": "Resident or Owner ID",
+          "type": "text"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Unit ID",
+          "type": "id",
+          "references": "Units.Unit ID"
+        },
+        {
+          "name": "Type",
+          "type": "enum",
+          "list": "Ticket type"
+        },
+        {
+          "name": "Details",
+          "type": "long"
+        },
+        {
+          "name": "Priority",
+          "type": "enum",
+          "list": "Urgency"
+        },
+        {
+          "name": "Assigned to (Staff ID)",
+          "type": "id",
+          "references": "Staff.Staff ID"
+        },
+        {
+          "name": "Status",
+          "type": "enum",
+          "list": "Ticket status",
+          "aliases": [
+            "status",
+            "unit_status",
+            "lease_status",
+            "tenant_status",
+            "work_order_status"
+          ]
+        },
+        {
+          "name": "Resolution",
+          "type": "long"
+        },
+        {
+          "name": "Closed",
+          "type": "date"
+        },
+        {
+          "name": "Pesta call ID",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "Emergencies",
+      "group": "Service",
+      "primaryKey": "Emergency ID",
+      "purpose": "Every emergency, step by step with times: the record that protects you. Pesta's agents open these and page on-call.",
+      "usedBy": "Console, Owner portal, insurance",
+      "columns": [
+        {
+          "name": "Emergency ID",
+          "type": "text"
+        },
+        {
+          "name": "Reported",
+          "type": "datetime",
+          "note": "When the first call, text or email came in."
+        },
+        {
+          "name": "Channel",
+          "type": "enum",
+          "list": "Channel"
+        },
+        {
+          "name": "Reported by",
+          "type": "text"
+        },
+        {
+          "name": "Phone",
+          "type": "text",
+          "aliases": [
+            "phone",
+            "phone_numbers",
+            "mobile",
+            "cell_phone",
+            "home_phone"
+          ]
+        },
+        {
+          "name": "Resident ID",
+          "type": "id",
+          "references": "Residents.Resident ID"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Unit ID",
+          "type": "id",
+          "references": "Units.Unit ID"
+        },
+        {
+          "name": "Type",
+          "type": "enum",
+          "list": "Emergency type"
+        },
+        {
+          "name": "What is happening",
+          "type": "long"
+        },
+        {
+          "name": "Danger to people",
+          "type": "enum",
+          "list": "Yes or No",
+          "note": "Yes: tell them to call 911 first, then page on-call."
+        },
+        {
+          "name": "On-call paged at",
+          "type": "datetime"
+        },
+        {
+          "name": "Paged (Staff ID)",
+          "type": "id",
+          "references": "Staff.Staff ID"
+        },
+        {
+          "name": "Acknowledged at",
+          "type": "datetime",
+          "note": "When a person answered the page."
+        },
+        {
+          "name": "Vendor dispatched at",
+          "type": "datetime"
+        },
+        {
+          "name": "Vendor",
+          "type": "text"
+        },
+        {
+          "name": "On site at",
+          "type": "datetime"
+        },
+        {
+          "name": "Stabilized at",
+          "type": "datetime",
+          "note": "Water off, power safe, door secured."
+        },
+        {
+          "name": "Resolved at",
+          "type": "datetime"
+        },
+        {
+          "name": "Status",
+          "type": "enum",
+          "list": "Emergency status",
+          "aliases": [
+            "status",
+            "unit_status",
+            "lease_status",
+            "tenant_status",
+            "work_order_status"
+          ]
+        },
+        {
+          "name": "Resident kept updated",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Owner notified at",
+          "type": "datetime"
+        },
+        {
+          "name": "Insurance claim",
+          "type": "enum",
+          "list": "Yes or No"
+        },
+        {
+          "name": "Work order ID",
+          "type": "id",
+          "references": "Work Orders.Work order ID"
+        },
+        {
+          "name": "Photos and report link",
+          "type": "text"
+        },
+        {
+          "name": "Pesta call ID",
+          "type": "text"
+        },
+        {
+          "name": "Minutes to acknowledge",
+          "type": "calculated",
+          "formula": "IF({Acknowledged at}=\"\",\"\",ROUND(({Acknowledged at}-{Reported})*1440))"
+        },
+        {
+          "name": "Minutes to on site",
+          "type": "calculated",
+          "formula": "IF({On site at}=\"\",\"\",ROUND(({On site at}-{Reported})*1440))"
+        },
+        {
+          "name": "Response check",
+          "type": "calculated",
+          "formula": "IF({Acknowledged at}=\"\",IF({Status}=\"Resolved\",\"No acknowledgement logged\",IF((NOW()-{Reported})*1440>@TARGET_ACK@,\"LATE: nobody acknowledged\",\"Waiting\")),IF(({Acknowledged at}-{Reported})*1440>@TARGET_ACK@,\"Acknowledged late\",\"On time\"))",
+          "note": "Against the targets on the Company tab."
+        }
+      ]
+    },
+    {
+      "name": "Inspections",
+      "group": "Service",
+      "primaryKey": "Inspection ID",
+      "purpose": "Move-in, move-out and routine inspections, with follow-up repairs.",
+      "usedBy": "Owner portal, Staff app",
+      "columns": [
+        {
+          "name": "Inspection ID",
+          "type": "text"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Unit ID",
+          "type": "id",
+          "references": "Units.Unit ID"
+        },
+        {
+          "name": "Type",
+          "type": "enum",
+          "list": "Inspection type"
+        },
+        {
+          "name": "Date",
+          "type": "date"
+        },
+        {
+          "name": "Inspector (Staff ID)",
+          "type": "id",
+          "references": "Staff.Staff ID"
+        },
+        {
+          "name": "Condition",
+          "type": "enum",
+          "list": "Condition"
+        },
+        {
+          "name": "Findings",
+          "type": "long"
+        },
+        {
+          "name": "Follow-up work order ID",
+          "type": "text"
+        },
+        {
+          "name": "Photos link",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "Documents",
+      "group": "Records",
+      "primaryKey": "Document ID",
+      "purpose": "Links to every signed paper: agreements, leases, insurance, licenses.",
+      "usedBy": "Every portal (each sees its own)",
+      "columns": [
+        {
+          "name": "Document ID",
+          "type": "text"
+        },
+        {
+          "name": "Type",
+          "type": "enum",
+          "list": "Document type"
+        },
+        {
+          "name": "Name",
+          "type": "text"
+        },
+        {
+          "name": "Linked to (any ID)",
+          "type": "text",
+          "note": "The Owner, Property, Unit, Lease, Resident, Staff or Vendor ID it belongs to."
+        },
+        {
+          "name": "Link",
+          "type": "text",
+          "note": "Drive or Dropbox link. Keep the file private."
+        },
+        {
+          "name": "Expires",
+          "type": "date"
+        },
+        {
+          "name": "Notes",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "Activity Log",
+      "group": "Records",
+      "primaryKey": "Activity ID",
+      "purpose": "Every movement at every property, on every channel: calls, texts, emails, portal, walk-ins, staff notes. The daily and weekly Report reads this.",
+      "usedBy": "Console, Owner portal, Report",
+      "columns": [
+        {
+          "name": "Activity ID",
+          "type": "text"
+        },
+        {
+          "name": "When",
+          "type": "datetime"
+        },
+        {
+          "name": "Channel",
+          "type": "enum",
+          "list": "Channel"
+        },
+        {
+          "name": "Direction",
+          "type": "enum",
+          "list": "Direction"
+        },
+        {
+          "name": "Kind",
+          "type": "enum",
+          "list": "Activity kind"
+        },
+        {
+          "name": "Who",
+          "type": "text",
+          "note": "The person on the other end."
+        },
+        {
+          "name": "Phone or email",
+          "type": "text"
+        },
+        {
+          "name": "Resident or Owner ID",
+          "type": "text"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Unit ID",
+          "type": "id",
+          "references": "Units.Unit ID"
+        },
+        {
+          "name": "Summary",
+          "type": "long"
+        },
+        {
+          "name": "Related ID",
+          "type": "text",
+          "note": "The work order, emergency, lead, lease or ticket it belongs to."
+        },
+        {
+          "name": "Handled by (Staff ID)",
+          "type": "id",
+          "references": "Staff.Staff ID"
+        },
+        {
+          "name": "Pesta call ID",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "Compliance",
+      "group": "Records",
+      "primaryKey": "Item ID",
+      "purpose": "Every license, inspection, certificate and required disclosure, with its due date. Overdue items turn red and show on the Manager View.",
+      "usedBy": "Console, Owner portal, Manager View",
+      "columns": [
+        {
+          "name": "Item ID",
+          "type": "text"
+        },
+        {
+          "name": "Property ID",
+          "type": "id",
+          "references": "Properties.Property ID"
+        },
+        {
+          "name": "Applies to (any ID)",
+          "type": "text",
+          "note": "The property, unit, lease, vendor or owner it is about."
+        },
+        {
+          "name": "Requirement",
+          "type": "enum",
+          "list": "Compliance item"
+        },
+        {
+          "name": "Authority",
+          "type": "text",
+          "note": "City, county, state or insurer that requires it."
+        },
+        {
+          "name": "Last done",
+          "type": "date"
+        },
+        {
+          "name": "Due date",
+          "type": "date"
+        },
+        {
+          "name": "Responsible (Staff ID)",
+          "type": "id",
+          "references": "Staff.Staff ID"
+        },
+        {
+          "name": "Document ID",
+          "type": "id",
+          "references": "Documents.Document ID",
+          "note": "The proof, on the Documents tab."
+        },
+        {
+          "name": "Compliance status",
+          "type": "calculated",
+          "formula": "IF({Due date}=\"\",\"No due date\",IF({Due date}<TODAY(),\"Overdue\",IF({Due date}-TODAY()<=30,\"Due in 30 days\",\"OK\")))"
+        },
+        {
+          "name": "Notes",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "Calls (Pesta)",
+      "group": "Records",
+      "primaryKey": "When",
+      "purpose": "Pesta writes every answered call here once connected. Do not type here.",
+      "usedBy": "Pesta writes, everyone reads",
+      "columns": [
+        {
+          "name": "When",
+          "type": "text"
+        },
+        {
+          "name": "Agent",
+          "type": "text"
+        },
+        {
+          "name": "Caller",
+          "type": "text"
+        },
+        {
+          "name": "Phone",
+          "type": "text",
+          "aliases": [
+            "phone",
+            "phone_numbers",
+            "mobile",
+            "cell_phone",
+            "home_phone"
+          ]
+        },
+        {
+          "name": "Email",
+          "type": "text",
+          "aliases": [
+            "email",
+            "emails",
+            "email_address"
+          ]
+        },
+        {
+          "name": "Caller type",
+          "type": "text"
+        },
+        {
+          "name": "Property",
+          "type": "text"
+        },
+        {
+          "name": "Unit",
+          "type": "text"
+        },
+        {
+          "name": "Reason for call",
+          "type": "text"
+        },
+        {
+          "name": "Summary",
+          "type": "text"
+        },
+        {
+          "name": "Urgent",
+          "type": "text"
+        },
+        {
+          "name": "Booked",
+          "type": "text"
+        },
+        {
+          "name": "Length",
+          "type": "text"
+        },
+        {
+          "name": "Recording (link works 30 days)",
+          "type": "text"
+        },
+        {
+          "name": "Open in Pesta",
+          "type": "text"
+        },
+        {
+          "name": "Call ID",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "importFrom": {
+    "Owners": {
+      "AppFolio": "Owner Directory",
+      "Yardi": "Owner list",
+      "Buildium": "Rental owners",
+      "Rentvine": "Owners",
+      "Knock": "Not in Knock"
+    },
+    "Properties": {
+      "AppFolio": "Property Directory",
+      "Yardi": "Property list",
+      "Buildium": "Properties (Rentals)",
+      "Rentvine": "Properties",
+      "Knock": "Communities list"
+    },
+    "Units": {
+      "AppFolio": "Unit Directory, Unit Vacancy",
+      "Yardi": "Unit directory, Unit availability",
+      "Buildium": "Rental units",
+      "Rentvine": "Units",
+      "Knock": "Unit availability"
+    },
+    "Residents": {
+      "AppFolio": "Tenant Directory",
+      "Yardi": "Resident directory",
+      "Buildium": "Tenant directory",
+      "Rentvine": "Tenants",
+      "Knock": "Not in Knock"
+    },
+    "Leases": {
+      "AppFolio": "Rent Roll",
+      "Yardi": "Rent roll",
+      "Buildium": "Rent roll",
+      "Rentvine": "Leases, Rent roll",
+      "Knock": "Not in Knock"
+    },
+    "Rent Ledger": {
+      "AppFolio": "Delinquency, Aged Receivables",
+      "Yardi": "Aged receivables",
+      "Buildium": "Delinquency, Tenant ledger",
+      "Rentvine": "Aged receivables",
+      "Knock": "Not in Knock"
+    },
+    "Leads": {
+      "AppFolio": "Guest Card Inquiries",
+      "Yardi": "Guest cards, Prospects",
+      "Buildium": "Applicants and leads",
+      "Rentvine": "Leads",
+      "Knock": "Prospects export"
+    },
+    "Applications": {
+      "AppFolio": "Rental Applications",
+      "Yardi": "Applicants",
+      "Buildium": "Applications",
+      "Rentvine": "Applications",
+      "Knock": "Applicants"
+    },
+    "Work Orders": {
+      "AppFolio": "Work Order report",
+      "Yardi": "Work order directory",
+      "Buildium": "Tasks, Work orders",
+      "Rentvine": "Work orders",
+      "Knock": "Not in Knock"
+    },
+    "Vendors": {
+      "AppFolio": "Vendor Directory",
+      "Yardi": "Vendor list",
+      "Buildium": "Vendors",
+      "Rentvine": "Vendors",
+      "Knock": "Not in Knock"
+    },
+    "Management Contracts": {
+      "AppFolio": "Owner agreements (PDF) to Documents",
+      "Yardi": "Owner agreements",
+      "Buildium": "Management agreements",
+      "Rentvine": "Owner agreements",
+      "Knock": "Not in Knock"
+    }
+  },
+  "statusWords": [
+    {
+      "source": "Vacant-Unrented, Vacant Unrented Ready",
+      "becomes": "Vacant-Unrented, Ready to show = Yes",
+      "note": "AppFolio and Yardi words"
+    },
+    {
+      "source": "Vacant Unrented Not Ready, Make ready",
+      "becomes": "Vacant-Unrented, Ready to show = No",
+      "note": ""
+    },
+    {
+      "source": "Notice-Unrented, Notice Unrented",
+      "becomes": "Notice-Unrented",
+      "note": ""
+    },
+    {
+      "source": "Vacant-Rented, Notice-Rented",
+      "becomes": "Same",
+      "note": "A future lease exists"
+    },
+    {
+      "source": "Down, Offline, Non-revenue",
+      "becomes": "Down, Rentable = No",
+      "note": ""
+    },
+    {
+      "source": "Current, Active",
+      "becomes": "Lease status Current",
+      "note": ""
+    },
+    {
+      "source": "Notice, On notice",
+      "becomes": "Lease status Notice",
+      "note": ""
+    },
+    {
+      "source": "Future, Approved",
+      "becomes": "Lease status Future",
+      "note": ""
+    },
+    {
+      "source": "Past, Former, Moved out",
+      "becomes": "Lease status Past",
+      "note": ""
+    },
+    {
+      "source": "Month to month, MTM",
+      "becomes": "Month-to-month",
+      "note": ""
+    },
+    {
+      "source": "Work order New, Open, Submitted",
+      "becomes": "New",
+      "note": ""
+    },
+    {
+      "source": "Assigned, Scheduled, In progress",
+      "becomes": "Same",
+      "note": ""
+    },
+    {
+      "source": "Completed, Closed, Done",
+      "becomes": "Completed",
+      "note": ""
+    },
+    {
+      "source": "Emergency, Priority 1, High",
+      "becomes": "Urgency Emergency",
+      "note": "Also opens an Emergencies record"
+    }
+  ]
+}

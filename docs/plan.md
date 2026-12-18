@@ -6,9 +6,11 @@
   TypeScript 5 (strict), Tailwind 4.
 
 ## Steps
-1. **Scaffold and contract.** Done: app scaffold, folders, brand tokens, fonts. Waiting: the five contract files
-   (see `docs/console-asks.md`, ask 1). Then `scripts/gen-types.ts` writes `src/contracts/ops.ts` from the schema,
-   and `scripts/demo-to-json.ts` turns the 25K workbook into `fixtures/demo/*.json` (git ignored; the script is committed).
+1. **Scaffold and contract.** Done: app scaffold, folders, brand tokens, fonts. Contract in on 2026-12-18:
+   `contracts/pesta-ops/` holds the console's schema, handoff and `core.ts` (read only, see its README), and
+   `npm run gen:types` writes `src/contracts/ops.ts` (every tab, column, type and dropdown list; the Plans tab is left out).
+   `tests/ops-contract.test.ts` fails when ops.ts and the schema drift apart. Not done: `scripts/demo-to-json.ts` for the
+   25K workbook (git ignored output).
 2. **Data.** `src/lib/world/source.ts` defines `OpsSource` (reads: `managers`, `town`, `company`, `property`, `unit`, `feed`;
    writes: `addOwner`, `addProperty`, `addUnits`, `updateWorkOrder`, `assignWorkOrder`, `recordPayment`; plus `nextId`).
    `FixtureSource` reads the template and demo JSON and writes to an in-memory store with a counter for IDs.
