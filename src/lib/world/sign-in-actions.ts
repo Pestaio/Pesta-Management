@@ -1,0 +1,25 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { nextPath, newSession, passwordOk, SESSION_COOKIE, SESSION_HOURS, signInOn } from "./sign-in";
+
+// Signing in and out of Pesta World. The password is checked on the server only and never sent back or logged.
+
+export async function signIn(_: { problem: string } | null, form: FormData): Promise<{ problem: string } | null> {
+  if (!signInOn()) redirect("/world");
+  if (!(await passwordOk(form.get("password")))) {
+    // A wrong try costs a moment, so guessing is slow.
+    await new Promise((r) => setTimeout(r, 800));
+    return { problem: "That password is not right. Ask the Pesta team for it." };
+  }
+  const token = await newSession();
+  if (!token) return { problem: "The sign-in is not set up yet." };
+  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_HOURS * 3600 });
+  redirect(nextPath(form.get("next")));
+}
+
+export async function signOut(): Promise<void> {
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect("/world/sign-in");
+}

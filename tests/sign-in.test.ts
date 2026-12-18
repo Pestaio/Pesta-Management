@@ -1,0 +1,107 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { newSession, nextPath, passwordOk, sessionOk, signInOn } from "@/lib/world/sign-in";
+import { consoleClientCards, consoleClientProfile, consoleClientSlugs, hoursWords, zoneOf } from "@/lib/world/console/clients";
+
+// Made-up settings only: no real password, key or client.
+const ON = { PESTA_WORLD_PASSWORD: "correct horse battery", PESTA_WORLD_SESSION_SECRET: "s".repeat(40) } as unknown as NodeJS.ProcessEnv;
+const NOW = Date.parse("2026-12-18T18:00:00Z");
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("team sign-in", () => {
+  it("is on only with a long enough password", () => {
+    expect(signInOn({} as NodeJS.ProcessEnv)).toBe(false);
+    expect(signInOn({ PESTA_WORLD_PASSWORD: "short" } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    expect(signInOn(ON)).toBe(true);
+  });
+
+  it("checks the password", async () => {
+    expect(await passwordOk("correct horse battery", ON)).toBe(true);
+    expect(await passwordOk("correct horse batter", ON)).toBe(false);
+    expect(await passwordOk(undefined, ON)).toBe(false);
+    expect(await passwordOk("anything at all here", {} as NodeJS.ProcessEnv)).toBe(false);
+  });
+
+  it("keeps a session for 12 hours, and only one it signed", async () => {
+    const t = (await newSession(NOW, ON))!;
+    expect(await sessionOk(t, NOW + 3_600_000, ON)).toBe(true);
+    expect(await sessionOk(t, NOW + 13 * 3_600_000, ON)).toBe(false);
+    expect(await sessionOk(t, NOW, { ...ON, PESTA_WORLD_SESSION_SECRET: "x".repeat(40) } as NodeJS.ProcessEnv)).toBe(false);
+    const [until, sig] = t.split(".");
+    expect(await sessionOk(`${Number(until) + 1}.${sig}`, NOW, ON)).toBe(false);
+    expect(await sessionOk(undefined, NOW, ON)).toBe(false);
+    // Without a secret it signs with one made from the password, so it still works.
+    const noSecret = { PESTA_WORLD_PASSWORD: "correct horse battery" } as unknown as NodeJS.ProcessEnv;
+    expect(await sessionOk((await newSession(NOW, noSecret))!, NOW, noSecret)).toBe(true);
+  });
+
+  it("sends people back only to a page of World", () => {
+    expect(nextPath("/world/results?pm=pm-1")).toBe("/world/results?pm=pm-1");
+    expect(nextPath("https://elsewhere.example")).toBe("/world");
+    expect(nextPath("//elsewhere.example")).toBe("/world");
+    expect(nextPath("/world/sign-in")).toBe("/world");
+    expect(nextPath(undefined)).toBe("/world");
+  });
+});
+
+const CONSOLE = { ...ON, PESTA_CONSOLE_URL: "https://console.example.com", PESTA_CONSOLE_MCP_KEY: "pk_staff_test-abcdefghijkl", PESTA_CONSOLE_CLIENTS: "client-a, Client-B,bad slug!,client-a" } as unknown as NodeJS.ProcessEnv;
+
+function fakeConsole(byOrg: Record<string, Record<string, unknown>>) {
+  return vi.fn(async (_: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const v = byOrg[body.params.arguments.org]?.[body.params.name];
+    if (v === undefined) return Response.json({ jsonrpc: "2.0", id: body.id, result: { isError: true, content: [{ type: "text", text: "No such client." }] } });
+    return Response.json({ jsonrpc: "2.0", id: body.id, result: { structuredContent: Array.isArray(v) ? { result: v } : v, content: [] } });
+  });
+}
+
+describe("clients in the voice console", () => {
+  it("lists only picked clients, and only while the sign-in is on", () => {
+    expect(consoleClientSlugs(CONSOLE)).toEqual(["client-a", "client-b"]);
+    const { PESTA_WORLD_PASSWORD: _, ...off } = CONSOLE;
+    void _;
+    expect(consoleClientSlugs(off as NodeJS.ProcessEnv)).toEqual([]);
+  });
+
+  it("reads office hours in plain words", () => {
+    expect(zoneOf("Mon-Fri 09:00-17:00 America/Los_Angeles")).toBe("America/Los_Angeles");
+    expect(hoursWords("Mon-Fri 09:00-17:00 America/Los_Angeles")).toBe("Mon-Fri 09:00-17:00, Los Angeles time");
+    expect(zoneOf("Mon-Fri 9-5")).toBeNull();
+  });
+
+  it("shows a client's workforce, lines and calls, without codes or callers' numbers", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fakeConsole({
+        "client-a": {
+          get_client: { name: "Example Homes", status: "live", industry: "property-management", office_hours: "Mon-Fri 09:00-17:00 America/Los_Angeles", emergency_contact: { name: "Sam", phone: "+15555550100" }, properties: [], phone_numbers: [{ number: "+15555550111", rings: "Joy" }], messages_waiting: 2, console_url: "https://console.example.com/org/client-a" },
+          list_agents: [
+            { name: "Joy", job: "Reception", status: "live", channels: ["voice", "sms"], phone_numbers: ["+15555550111"], greeting: "Hi, this is Joy, a virtual assistant." },
+            { name: "Mike", job: "Maintenance", status: "draft", channels: ["voice"], phone_numbers: [] },
+          ],
+          call_stats: { calls: 12, minutes: 40, messages_waiting: 2, by_outcome: { resolved: 9, work_order: 3 } },
+          list_calls: [{ at: "2026-12-18T17:30:00Z", agent: "Joy", channel: "voice", caller_name: "Ana", caller_number: "+15555550199", summary: "Locked out, gate code is 4417", filed_as: "resolved", property: "120 Main St", unit: "4B", urgent: false }],
+        },
+      }),
+    );
+    const r = await consoleClientProfile("client-a", CONSOLE);
+    if (!r.ok) throw new Error(r.missing);
+    const c = r.value;
+    expect(c).toMatchObject({ name: "Example Homes", status: "Live", officeHours: "Mon-Fri 09:00-17:00, Los Angeles time", emergencyContact: "Sam", consoleHref: "https://console.example.com/org/client-a" });
+    expect(c.agents.map((a) => [a.name, a.state, a.channels])).toEqual([["Joy", "live", ["Calls", "Texts"]], ["Mike", "notLive", ["Calls"]]]);
+    expect(c.week?.outcomes).toEqual([{ word: "Answered", count: 9 }, { word: "Work order", count: 3 }]);
+    expect(c.calls[0]).toMatchObject({ at: "Fri, Dec 18, 9:30 AM", who: "Ana", where: "120 Main St, home 4B", filed: "Answered" });
+    const all = JSON.stringify(c);
+    expect(all).not.toContain("4417");
+    expect(all).not.toContain("5555550199");
+    expect(all).not.toContain("5555550100");
+
+    const cards = await consoleClientCards(CONSOLE);
+    expect(cards[0]).toMatchObject({ name: "Example Homes", agents: 2, agentsLive: 1, callsWeek: 12, messagesWaiting: 2, problem: null });
+    expect(cards[1]).toMatchObject({ slug: "client-b", problem: "No such client." });
+  });
+
+  it("refuses a client that was not picked", async () => {
+    expect(await consoleClientProfile("someone-else", CONSOLE)).toMatchObject({ ok: false });
+  });
+});
