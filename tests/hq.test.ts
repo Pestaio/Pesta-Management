@@ -17,9 +17,9 @@ describe("Pesta HQ", () => {
     expect(list).toEqual({ ok: true, value: [{ orgId: "demo-org", name: "Pesta Property Management" }] });
     const c = await company();
     expect(c.towns.length).toBe(5);
-    expect(c.towns.reduce((a, t) => a + t.homes.total, 0)).toBe(25_000);
-    expect(c.towns.reduce((a, t) => a + t.buildings, 0)).toBe(3_811);
-    expect(c.towns.reduce((a, t) => a + t.landlords, 0)).toBe(100);
+    expect(c.towns.reduce((a, t) => a + t.homes.total, 0)).toBe(26_001);
+    expect(c.towns.reduce((a, t) => a + t.buildings, 0)).toBe(3_079);
+    expect(c.towns.reduce((a, t) => a + t.landlords, 0)).toBe(91);
     for (const t of c.towns) {
       // Needs you now, counted by group, matches the PM's own list exactly.
       const needs = await src.needs("demo-org", t.managerId);

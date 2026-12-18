@@ -37,8 +37,10 @@
    and for filling Latitude and Longitude, but nothing calls it yet: where positions are stored is the console's call
    (docs/console-asks.md items 4 and 5).
 3d. **Demo data** (asked for on 2026-12-17, until the contract files arrive): `src/lib/world/demo/` makes up a whole
-   portfolio for "Pesta Property Management": 5 managers (the first is Pesta Property Management itself), 100 landlords,
-   3,811 properties, 25,000 homes, with residents, leases, open work orders, emergencies, this month's rent and recent
+   portfolio for "Pesta Property Management": 5 managers. The first is Pesta Property Management itself, sized like a real
+   company for testing (asked for on 2026-12-18): 10 landlords with 3 apartment buildings of 200 homes each, and one friend
+   of the office with a single family house, so 11 landlords, 31 properties and 6,001 homes in one town. The other four
+   have 20 landlords and 762 properties each (they can be dropped once nobody needs a big portfolio to test with). All have residents, leases, open work orders, emergencies, this month's rent and recent
    activity by the agents (Joy: maintenance calls, Sarah: leasing and leads, Mike: emergencies). Seeded, so it is the same
    every time; dates count back from today. `getSource()` uses it until `fixtures/demo/` exists, and every screen then says
    "Demo data. Everything here is made up to show how Pesta World works."
@@ -109,7 +111,7 @@
 - Level of detail: zoomed out, a district is one block with totals; mid zoom, buildings; close, windows.
 - Only what is on screen is drawn (culling by a simple grid index of building bounds).
 - Live updates through one hook, `useTownFeed`, polling `feed(since)` every 20 seconds for now.
-- One board holds at most 10 landlords and 400 buildings (`src/lib/world/towns.ts`). A bigger portfolio is shown as
+- One board holds at most 12 landlords and 400 buildings (`src/lib/world/towns.ts`). A bigger portfolio is shown as
   Town 1, Town 2 and so on for the same property manager, landlords in name order, never split between towns. A link to a
   landlord or a building opens the town that holds it.
 - Picking a landlord (on the board, or from the Landlords page) fades every other landlord and lists theirs beside the board.

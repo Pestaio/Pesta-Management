@@ -7,7 +7,7 @@ import { METRO, REGION, REGION_ZONE, rng } from "../places";
 export const DEMO_ORG = "demo-org";
 export const DEMO_COMPANY = "Pesta Property Management";
 
-/** 5 managers, 100 landlords, 3,811 properties and about 25,000 homes in all, as in the brief. */
+/** 5 managers. Pesta Property Management has 11 landlords, 31 properties and 6,001 homes; the other four have 20 landlords each. */
 export const DEMO_MANAGERS: WorldManager[] = [
   { id: "pm-1", name: DEMO_COMPANY },
   { id: "pm-2", name: "Dana Brooks" },
@@ -15,7 +15,7 @@ export const DEMO_MANAGERS: WorldManager[] = [
   { id: "pm-4", name: "Priya Nair" },
   { id: "pm-5", name: "Owen Castillo" },
 ];
-const PROPERTIES = [763, 762, 762, 762, 762];
+const PROPERTIES = [0, 762, 762, 762, 762];
 const DOORS = 5000;
 const LANDLORDS = 20;
 
@@ -176,6 +176,12 @@ export function demoTown(managerId: string): DemoTown | null {
   const r = seeded(`town:${managerId}`);
   const region = REGION[n % REGION.length];
 
+  if (n === 0) {
+    const out = pestaTown(managerId, r, region);
+    cache.set(managerId, out);
+    return out;
+  }
+
   // Landlords: a few big, many small.
   const weights = Array.from({ length: LANDLORDS }, (_, i) => 1 / Math.pow(i + 1, 0.75));
   const wsum = weights.reduce((a, b) => a + b, 0);
@@ -212,6 +218,31 @@ export function demoTown(managerId: string): DemoTown | null {
   const firsts = [...LANDLORD_A].sort(() => r() - 0.5);
   const districts: WorldDistrict[] = counts.map((_, di) => ({ id: `${managerId}-l${di + 1}`, name: `${firsts[di % firsts.length]} ${pick(r, LANDLORD_B)}`, buildingIds: [] }));
 
+  const out = buildTown(managerId, n, r, region, plan, districts);
+  cache.set(managerId, out);
+  return out;
+}
+
+/**
+ * Pesta Property Management, the company the team tests with, as a real company of its size would look:
+ * 10 landlords with 3 apartment buildings of 200 homes each, and one friend of the office with a single family house.
+ * 31 properties, 6,001 homes.
+ */
+const PESTA_LANDLORDS = ["Cedar Holdings", "Harbor Residential", "Juniper Living", "Summit Property Group", "Willow Investments", "Granite Partners", "Bayside Homes", "Meadow Estates", "Copper Rentals", "Northgate Family Trust"];
+const PESTA_FRIEND = "Daniel Ortiz";
+
+function pestaTown(managerId: string, r: () => number, region: readonly string[]): DemoTown {
+  const plan: { kind: PropertyKind; doors: number; district: number }[] = [];
+  PESTA_LANDLORDS.forEach((_, di) => {
+    for (let i = 0; i < 3; i++) plan.push({ kind: "multifamily", doors: 200, district: di });
+  });
+  plan.push({ kind: "singleFamily", doors: 1, district: PESTA_LANDLORDS.length });
+  const districts: WorldDistrict[] = [...PESTA_LANDLORDS, PESTA_FRIEND].map((name, di) => ({ id: `${managerId}-l${di + 1}`, name, buildingIds: [] }));
+  return buildTown(managerId, 0, r, region, plan, districts);
+}
+
+/** Addresses, homes and the town itself, from a plan of property shapes. */
+function buildTown(managerId: string, n: number, r: () => number, region: readonly string[], plan: { kind: PropertyKind; doors: number; district: number }[], districts: WorldDistrict[]): DemoTown {
   const byId = new Map<string, DemoProperty>();
   const buildings: WorldBuilding[] = [];
   const used = new Set<string>();
@@ -240,13 +271,10 @@ export function demoTown(managerId: string): DemoTown | null {
     buildings.push(building);
     byId.set(id, { building, landlord: d.name, units });
   });
-
-  const out: DemoTown = {
+  return {
     town: { orgId: DEMO_ORG, manager: DEMO_MANAGERS[n], timeZone: REGION_ZONE[n % REGION_ZONE.length], districts, buildings },
     byId,
   };
-  cache.set(managerId, out);
-  return out;
 }
 
 /** Which manager's town a property is in. Added properties are recorded when they are added. */

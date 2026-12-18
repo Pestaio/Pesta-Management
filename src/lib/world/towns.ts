@@ -5,7 +5,7 @@ import type { WorldTown } from "./model";
  * property manager: Town 1, Town 2 and so on. A landlord is never split between towns, so a landlord with more
  * buildings than the limit gets a town of their own.
  */
-export const TOWN_LIMIT = { landlords: 10, buildings: 400 };
+export const TOWN_LIMIT = { landlords: 12, buildings: 400 };
 
 export interface TownPart {
   /** 1, 2, 3 ... as people see it. */

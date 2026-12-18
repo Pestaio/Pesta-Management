@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickPart, splitTown, townOf } from "@/lib/world/towns";
+import { pickPart, splitTown, TOWN_LIMIT, townOf } from "@/lib/world/towns";
 import type { WorldTown } from "@/lib/world/model";
 
 const town = (sizes: number[]): WorldTown =>
@@ -21,7 +21,7 @@ describe("splitTown", () => {
     const parts = splitTown(t);
     expect(parts).toHaveLength(2);
     for (const p of parts) {
-      expect(p.districtIds.length).toBeLessThanOrEqual(10);
+      expect(p.districtIds.length).toBeLessThanOrEqual(TOWN_LIMIT.landlords);
       expect(p.buildings).toBeLessThanOrEqual(400);
     }
     expect(parts.flatMap((p) => p.districtIds).sort()).toEqual(t.districts.map((d) => d.id).sort());

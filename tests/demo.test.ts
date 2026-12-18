@@ -6,12 +6,27 @@ import { CODE_WINDOW } from "@/lib/world/model";
 const WORD: Record<string, string | null> = { occupied: "Occupied", forRent: "For rent", movingIn: "Moving in", down: "Down", unknown: null };
 
 describe("demo data", () => {
-  it("has the brief's size: 5 managers, 100 landlords, 3,811 properties, 25,000 homes", () => {
-    const towns = DEMO_MANAGERS.map((m) => demoTown(m.id)!.town);
+  it("gives Pesta Property Management 10 landlords with 3 buildings of 200 homes, and a friend with one house", () => {
+    const t = demoTown("pm-1")!.town;
     expect(DEMO_MANAGERS[0].name).toBe(DEMO_COMPANY);
-    expect(towns.reduce((a, t) => a + t.districts.length, 0)).toBe(100);
-    expect(towns.reduce((a, t) => a + t.buildings.length, 0)).toBe(3811);
-    expect(towns.reduce((a, t) => a + t.buildings.reduce((n, b) => n + b.windows.length, 0), 0)).toBe(25000);
+    expect(t.districts).toHaveLength(11);
+    expect(t.buildings).toHaveLength(31);
+    expect(t.buildings.reduce((n, b) => n + b.windows.length, 0)).toBe(6001);
+    for (const d of t.districts.slice(0, 10)) {
+      const bs = d.buildingIds.map((id) => t.buildings.find((b) => b.id === id)!);
+      expect(bs.map((b) => [b.kind, b.windows.length])).toEqual([["multifamily", 200], ["multifamily", 200], ["multifamily", 200]]);
+    }
+    expect(t.districts[10].buildingIds).toHaveLength(1);
+    expect(t.buildings.find((b) => b.id === t.districts[10].buildingIds[0])!.kind).toBe("singleFamily");
+  });
+
+  it("keeps the other four managers at 20 landlords, 762 properties and 5,000 homes each", () => {
+    for (const m of DEMO_MANAGERS.slice(1)) {
+      const t = demoTown(m.id)!.town;
+      expect(t.districts).toHaveLength(20);
+      expect(t.buildings).toHaveLength(762);
+      expect(t.buildings.reduce((n, b) => n + b.windows.length, 0)).toBe(5000);
+    }
   });
 
   it("is the same every time", () => {
