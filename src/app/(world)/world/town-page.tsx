@@ -2,13 +2,15 @@ import { MapScreen } from "@/components/world/map/MapScreen";
 import { Missing } from "@/components/world/Missing";
 import type { WorldView } from "@/components/world/TownHeader";
 import { TownScreen } from "@/components/world/TownScreen";
+import { menuLinks } from "@/components/world/menu-links";
+import { WorldShell } from "@/components/world/WorldShell";
 import { getCurrentUser } from "@/lib/world/current-user";
 import { portfolioMap } from "@/lib/world/geo/us-map";
 import type { WorldTown } from "@/lib/world/model";
 import { ALL_MANAGERS, companyTown, screenLinks, themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
 
-export async function TownPage({ pm, view }: { pm: string | undefined; view: WorldView }) {
+export async function TownPage({ pm, view, want }: { pm: string | undefined; view: WorldView; want?: { t?: string; landlord?: string; b?: string } }) {
   const user = await getCurrentUser();
   const source = await getSource();
   const managers = await source.managers(user.orgId);
@@ -24,13 +26,22 @@ export async function TownPage({ pm, view }: { pm: string | undefined; view: Wor
       towns.push(t.value);
     }
     const all = companyTown(towns, user.orgId);
-    return <MapScreen town={all} map={portfolioMap(towns)} links={screenLinks("/world", managers.value, ALL_MANAGERS, "map")} theme={theme} company notice={source.notice} />;
+    return (
+      <WorldShell links={menuLinks(managers.value[0].id, ALL_MANAGERS)} theme={theme}>
+        <MapScreen town={all} map={portfolioMap(towns)} links={screenLinks("/world", managers.value, ALL_MANAGERS, "map")} theme={theme} company notice={source.notice} menu />
+      </WorldShell>
+    );
   }
 
   const current = managers.value.find((m) => m.id === pm) ?? managers.value.find((m) => m.id === user.staffId) ?? managers.value[0];
   const town = await source.town(user.orgId, current.id);
   if (!town.ok) return <Missing title={`Town of ${current.name}`} detail={town.missing} />;
   const links = screenLinks("/world", managers.value, current.id, view);
-  if (view === "map") return <MapScreen town={town.value} map={portfolioMap([town.value])} links={links} theme={theme} company={false} notice={source.notice} />;
-  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={source.notice} canAdd={source.canWrite} />;
+  if (view === "map")
+    return (
+      <WorldShell links={menuLinks(current.id)} theme={theme}>
+        <MapScreen town={town.value} map={portfolioMap([town.value])} links={links} theme={theme} company={false} notice={source.notice} menu />
+      </WorldShell>
+    );
+  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={source.notice} canAdd={source.canWrite} want={want} />;
 }

@@ -5,8 +5,9 @@ import { NeedsNow } from "./needs/NeedsNow";
 import { PmSwitcher } from "./PmSwitcher";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
 import { fmt } from "./board/words";
+import { MenuButton } from "./WorldShell";
 
-export type WorldView = "board" | "map" | "list";
+export type WorldView = "board" | "map" | "list" | "landlords";
 
 export interface ScreenLinks {
   board: string;
@@ -15,10 +16,13 @@ export interface ScreenLinks {
   managers: { id: string; name: string; href: string }[];
 }
 
-export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, people }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice; canAdd?: boolean; hqOrg?: string; people?: string }) {
+/** menu: the screen sits in the main menu shell, which holds the brand, the views, the add buttons and the theme.
+ *  Without it (Pesta HQ looking at a company) the header carries the brand and the views itself. */
+export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, people, menu = false }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice; canAdd?: boolean; hqOrg?: string; people?: string; menu?: boolean }) {
   const c = town ? town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS) : null;
   return (
-    <header className="wt-head">
+    <header className={`wt-head${menu ? " wt-head-menu" : ""}`}>
+      {!menu && (
       <div className="wt-row">
         <span className="wt-brand">
           {/* The official Pesta logo, unchanged (public/brand/README.md). The theme picks the light or dark version. */}
@@ -39,13 +43,15 @@ export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, pe
           <ThemeToggle initial={theme} />
         </div>
       </div>
+      )}
       {town && links && c && (
         <div className="wt-row wt-row-2">
           <div className="wt-left">
+            {menu && <MenuButton />}
             <PmSwitcher options={links.managers} current={town.manager.id} />
             <NeedsNow managerId={town.manager.id} managerName={town.manager.name} boardHref={view === "map" ? links.board : undefined} hqOrg={hqOrg} />
-            {canAdd && <AddButtons managerId={town.manager.id} landlords={[...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name }))} />}
-            {people && (
+            {canAdd && !menu && <AddButtons managerId={town.manager.id} landlords={[...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name }))} />}
+            {people && !menu && (
               <Link className="wt-btn" href={people}>
                 People with access
               </Link>

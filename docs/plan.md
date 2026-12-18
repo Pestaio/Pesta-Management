@@ -109,6 +109,14 @@
 - Level of detail: zoomed out, a district is one block with totals; mid zoom, buildings; close, windows.
 - Only what is on screen is drawn (culling by a simple grid index of building bounds).
 - Live updates through one hook, `useTownFeed`, polling `feed(since)` every 20 seconds for now.
+- One board holds at most 10 landlords and 400 buildings (`src/lib/world/towns.ts`). A bigger portfolio is shown as
+  Town 1, Town 2 and so on for the same property manager, landlords in name order, never split between towns. A link to a
+  landlord or a building opens the town that holds it.
+- Picking a landlord (on the board, or from the Landlords page) fades every other landlord and lists theirs beside the board.
+
+## Navigation
+- Every office screen has the same main menu on the left (a Menu button on phones): Town board, Landlords, Properties,
+  Map, People with access, the add buttons, the three portals and Pesta HQ. Pesta HQ's read-only look keeps its own header.
 
 ## Town health stars
 Up to 5 stars from four real measures, each shown with how it was counted: occupancy, average days a work order stays

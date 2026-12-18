@@ -10,8 +10,8 @@ import { hqViewer } from "@/lib/world/viewer";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pesta HQ, read only · Pesta World", robots: { index: false } };
 
-export default async function HqLookPage({ searchParams }: { searchParams: Promise<{ org?: string; pm?: string; view?: string }> }) {
-  const { org, pm, view } = await searchParams;
+export default async function HqLookPage({ searchParams }: { searchParams: Promise<{ org?: string; pm?: string; view?: string; t?: string }> }) {
+  const { org, pm, view, t } = await searchParams;
   const viewer = await hqViewer();
   if (!viewer) return <Missing title="Pesta HQ" detail="Pesta HQ is for the Pesta team only." />;
   const source = await getSource();
@@ -36,5 +36,5 @@ export default async function HqLookPage({ searchParams }: { searchParams: Promi
     managers: managers.value.map((m) => ({ id: m.id, name: m.name, href: at(m.id, shown) })),
   };
   const theme = await themeChoice();
-  return <TownScreen town={town.value} view={shown} links={links} theme={theme} hq={{ orgId: company.orgId, company: company.name, demo: viewer.demo }} />;
+  return <TownScreen town={town.value} view={shown} links={links} theme={theme} hq={{ orgId: company.orgId, company: company.name, demo: viewer.demo }} want={{ t }} />;
 }

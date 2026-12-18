@@ -1,0 +1,113 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { AddButtons } from "./add/AddButtons";
+import type { MenuLinks } from "./menu-links";
+import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
+
+// The office's main menu: always on the left on a wide screen, behind a Menu button on a phone.
+// Same places, same order, on every office screen, so a property manager always knows where things are.
+
+type Item = { key: keyof MenuLinks; path: string; label: string; icon: React.ReactNode };
+
+const I = (d: string) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+
+const ITEMS: Item[] = [
+  { key: "board", path: "/world", label: "Town board", icon: I("M3 12l9-5 9 5-9 5-9-5zM3 12v3l9 5 9-5v-3") },
+  { key: "landlords", path: "/world/landlords", label: "Landlords", icon: I("M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6") },
+  { key: "list", path: "/world/list", label: "Properties", icon: I("M4 21V8l8-5 8 5v13M9 21v-6h6v6M4 21h16") },
+  { key: "map", path: "/world/map", label: "Map", icon: I("M12 21s-7-6.2-7-11.5A7 7 0 0112 2.5a7 7 0 017 7C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5z") },
+  { key: "people", path: "/world/people", label: "People with access", icon: I("M15 7a4 4 0 11-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0115 7z") },
+];
+
+const PORTALS = [
+  { href: "/world/landlord", label: "Landlord portal" },
+  { href: "/world/vendor", label: "Vendor portal" },
+  { href: "/world/resident", label: "Resident portal" },
+];
+
+export function WorldShell({ links, theme, add, children }: { links: MenuLinks; theme: ThemeChoice; add?: { managerId: string; landlords: { id: string; name: string }[] }; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const path = usePathname();
+  // The header's Menu button (phones) asks for the menu with an event, so the header can stay on the server.
+  useEffect(() => {
+    const toggle = () => setOpen((o) => !o);
+    window.addEventListener("w-menu", toggle);
+    return () => window.removeEventListener("w-menu", toggle);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  const close = () => setOpen(false);
+  return (
+    <div className={`wsh${open ? " is-open" : ""}`}>
+      <nav className="wsh-menu" id="w-main-menu" aria-label="Main menu">
+        <Link href={links.board} className="wsh-brand" onClick={close}>
+          {/* The official Pesta logo, unchanged (public/brand/README.md). The theme picks the light or dark version. */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- fixed-size static brand files */}
+          <img className="wt-logo wt-logo-std" src="/brand/pesta-logo-trimmed.png" alt="Pesta" width={91} height={32} />
+          {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
+          <img className="wt-logo wt-logo-rev" src="/brand/pesta-logo-reversed.png" alt="Pesta" width={91} height={32} />
+          <span className="w-play wt-brand-word">World</span>
+        </Link>
+        <ul className="wsh-list">
+          {ITEMS.map((it) => (
+            <li key={it.key}>
+              <Link href={links[it.key]} aria-current={path === it.path ? "page" : undefined} onClick={close}>
+                {it.icon}
+                <span>{it.label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {add && (
+          <div className="wsh-add">
+            <p className="wsh-h">Add</p>
+            <AddButtons managerId={add.managerId} landlords={add.landlords} />
+          </div>
+        )}
+        <p className="wsh-h">Portals</p>
+        <ul className="wsh-list wsh-small">
+          {PORTALS.map((p) => (
+            <li key={p.href}>
+              <Link href={p.href} aria-current={path === p.href ? "page" : undefined} onClick={close}>
+                <span>{p.label}</span>
+              </Link>
+            </li>
+          ))}
+          <li>
+            <Link href="/world/hq" onClick={close}>
+              <span>Pesta HQ</span>
+            </Link>
+          </li>
+        </ul>
+        <div className="wsh-foot">
+          <ThemeToggle initial={theme} />
+        </div>
+      </nav>
+      {open && <div className="wsh-scrim" aria-hidden onClick={close} />}
+      <div className="wsh-body">{children}</div>
+    </div>
+  );
+}
+
+/** Phones: opens the main menu. Hidden on wide screens, where the menu is always there. */
+export function MenuButton() {
+  return (
+    <button type="button" className="wt-btn wsh-menu-btn" aria-controls="w-main-menu" onClick={() => window.dispatchEvent(new Event("w-menu"))}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </svg>
+      Menu
+    </button>
+  );
+}

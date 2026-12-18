@@ -1,32 +1,60 @@
 import Link from "next/link";
-import type { WorldTown } from "@/lib/world/model";
+import { countWindows, type WorldTown } from "@/lib/world/model";
+import { pickPart, splitTown, townOf } from "@/lib/world/towns";
 import { Suspense } from "react";
 import { Board } from "./board/Board";
 import { BuildingCardHost } from "./card/BuildingCardHost";
+import { LandlordsTable, type LandlordRow } from "./LandlordsTable";
+import { menuLinks } from "./menu-links";
 import { TownHeader, type ScreenLinks } from "./TownHeader";
 import { TownList } from "./TownList";
 import type { ThemeChoice } from "./ThemeToggle";
+import { WorldShell } from "./WorldShell";
 
-/** hq: Pesta HQ is looking at this company's World as its PM sees it, read only. A banner says so, and nothing changes data. */
-export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq }: { town: WorldTown; view: "board" | "list"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean } }) {
-  return (
+/** hq: Pesta HQ is looking at this company's World as its PM sees it, read only. A banner says so, and nothing changes data.
+ *  want: what the address asks for on the board (a town number, a landlord or a building), to pick the town to show. */
+export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq, want = {} }: { town: WorldTown; view: "board" | "list" | "landlords"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean }; want?: { t?: string; landlord?: string; b?: string } }) {
+  const menu = !hq;
+  // A big portfolio is more than one town, so each board stays readable. A landlord is never split.
+  const parts = splitTown(town);
+  const part = pickPart(parts, town, want);
+  const shown = view === "board" && parts.length > 1 ? townOf(town, part) : town;
+  const screen = (
     <div className={`ws ws-${view}`}>
-      <TownHeader town={town} view={view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} />
+      <TownHeader town={town} view={view === "landlords" ? "list" : view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} menu={menu} />
       {hq && (
         <p className="ws-notice wh-banner" role="note">
           <b>Pesta HQ, read only.</b> You are looking at {hq.company}&apos;s World the way {town.manager.name} sees it. Nothing here can be changed from
           HQ.{hq.demo && " Demo data."} <Link href="/world/hq">Back to Pesta HQ</Link>
         </p>
       )}
-      {notice && !hq && (
-        <p className="ws-notice">
-          {notice} See the <Link href="/world/landlord">landlord portal</Link>, the <Link href="/world/vendor">vendor portal</Link> or the{" "}
-          <Link href="/world/resident">resident portal</Link>, or <Link href="/world/hq">Pesta HQ</Link>.
-        </p>
-      )}
+      {notice && !hq && <p className="ws-notice">{notice}</p>}
       <main className="ws-main">
         {view === "board" ? (
-          <Board town={{ districts: town.districts, buildings: town.buildings }} label={`Town of ${town.manager.name}`} />
+          <>
+            {parts.length > 1 && (
+              <nav className="wtn" aria-label="Towns">
+                <span className="wtn-why">
+                  {town.manager.name}&apos;s buildings are in <span className="w-num">{parts.length}</span> towns, so each board stays easy to read.
+                </span>
+                <ul>
+                  {parts.map((p) => (
+                    <li key={p.no}>
+                      <Link href={`${links.board}&t=${p.no}`} aria-current={p.no === part.no ? "page" : undefined}>
+                        <b>Town {p.no}</b>
+                        <span>
+                          {p.first === p.last ? p.first : `${p.first} to ${p.last}`}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+            <Board key={part.no} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} />
+          </>
+        ) : view === "landlords" ? (
+          <LandlordsTable rows={landlordRows(town, parts)} pm={town.manager.id} />
         ) : (
           <TownList town={town} />
         )}
@@ -36,4 +64,35 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
       </main>
     </div>
   );
+  if (!menu) return screen;
+  return (
+    <WorldShell
+      links={menuLinks(town.manager.id)}
+      theme={theme}
+      add={canAdd ? { managerId: town.manager.id, landlords: [...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name })) } : undefined}
+    >
+      {screen}
+    </WorldShell>
+  );
+}
+
+function landlordRows(town: WorldTown, parts: ReturnType<typeof splitTown>): LandlordRow[] {
+  const byId = new Map(town.buildings.map((b) => [b.id, b]));
+  return [...town.districts]
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    .map((d) => {
+      const row: LandlordRow = { id: d.id, name: d.name, buildings: 0, homes: 0, occupied: 0, forRent: 0, down: 0, unknown: 0, town: parts.length > 1 ? (parts.find((p) => p.districtIds.includes(d.id))?.no ?? null) : null };
+      for (const id of d.buildingIds) {
+        const b = byId.get(id);
+        if (!b) continue;
+        const c = countWindows(b.windows);
+        row.buildings += 1;
+        row.homes += c.total;
+        row.occupied += c.occupied;
+        row.forRent += c.forRent;
+        row.down += c.down;
+        row.unknown += c.unknown;
+      }
+      return row;
+    });
 }

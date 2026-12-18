@@ -134,6 +134,14 @@
   box-shadow: var(--w-shadow); font: 600 1.15rem var(--w-font-head), sans-serif; cursor: pointer;
 }
 .wb-tools .wb-fit { font-size: 0.75rem; padding: 0 10px; }
+
+/* The town overview while zoomed in: where you are, and a tap to go anywhere. */
+.wb-mini { position: absolute; left: 12px; top: 12px; width: 190px; padding: 6px; border-radius: 14px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); }
+.wb-mini svg { display: block; width: 100%; height: auto; cursor: pointer; touch-action: none; overflow: hidden; }
+.wb-mini-ground { fill: var(--w-panel-2); }
+.wb-mini-block { fill: var(--de); opacity: 0.55; }
+.wb-mini-frame { fill: rgba(253, 172, 15, 0.16); stroke: var(--w-navy); stroke-width: 2; }
+@media (max-width: 640px) { .wb-mini { display: none; } }
 .wb-tools button:focus-visible, .wb-legend summary:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 
 .wb-legend { position: absolute; left: 12px; bottom: 12px; font-size: 0.82rem; }
@@ -989,4 +997,98 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
   .wp-tabs { grid-template-columns: 1fr; }
   .wp-people li { grid-template-columns: minmax(0, 1fr) auto; }
   .wp-people .wp-btn { grid-column: 1 / -1; justify-self: start; }
+}
+
+/* Main menu: the office's places, always on the left on a wide screen. */
+.wsh { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100dvh; }
+.wsh-body { min-width: 0; display: flex; flex-direction: column; }
+.wsh-body > .ws { flex: 1 0 auto; }
+/* The board and the map fill the window exactly: the page itself never scrolls under them. */
+.wsh-body > .ws-board, .wsh-body > .ws-map { flex: none; height: 100dvh; }
+.wsh-menu { position: sticky; top: 0; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px; background: var(--w-panel); border-right: 1px solid var(--w-hair); z-index: 3; }
+.wsh-brand { display: flex; align-items: center; gap: 4px; padding: 4px 8px 14px; text-decoration: none; }
+.wsh-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.wsh-list a { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 12px; color: var(--w-ink); text-decoration: none; font-weight: 600; font-size: 0.92rem; }
+.wsh-list a svg { color: var(--w-ink-soft); flex: none; }
+.wsh-list a:hover { background: var(--w-panel-2); }
+.wsh-list a[aria-current="page"] { background: color-mix(in oklab, var(--w-gold) 18%, var(--w-panel)); color: var(--w-navy); box-shadow: inset 3px 0 0 var(--w-gold); }
+.wsh-list a[aria-current="page"] svg { color: var(--w-navy); }
+.wsh-list a:focus-visible { outline: 3px solid var(--w-gold); outline-offset: -3px; }
+.wsh-small a { min-height: 36px; font-weight: 500; font-size: 0.86rem; }
+.wsh-h { margin: 16px 12px 6px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--w-ink-soft); }
+.wsh-add { display: grid; gap: 6px; }
+.wsh-add > :not(.wsh-h) { display: grid; gap: 6px; }
+.wsh-add .wt-btn { width: 100%; justify-content: flex-start; }
+.wsh-foot { margin-top: auto; padding-top: 14px; }
+.wsh-menu-btn { display: none; }
+.wsh-scrim { display: none; }
+.world[data-theme="dark"] .wsh-list a[aria-current="page"] { color: var(--w-gold); }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] .wsh-list a[aria-current="page"] { color: var(--w-gold); } }
+.wt-head-menu .wt-row-2 { margin-top: 0; }
+@media (max-width: 900px) {
+  .wsh { grid-template-columns: minmax(0, 1fr); }
+  .wsh-menu { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-102%); box-shadow: var(--w-shadow); }
+  .wsh.is-open .wsh-menu { transform: none; }
+  .wsh-scrim { display: block; position: fixed; inset: 0; background: rgba(10, 21, 48, 0.4); z-index: 2; }
+  .wsh-menu-btn { display: flex; }
+}
+@media (prefers-reduced-motion: no-preference) { .wsh-menu { transition: transform 180ms ease-out; } }
+
+/* Towns: a big portfolio is more than one board. */
+.wtn { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 14px; background: var(--w-panel); border-bottom: 1px solid var(--w-hair); }
+.wtn-why { font-size: 0.8rem; color: var(--w-ink-soft); }
+.wtn ul { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; flex-wrap: wrap; }
+.wtn a { display: flex; flex-direction: column; padding: 5px 14px; border-radius: 12px; border: 1px solid var(--w-hair); color: var(--w-ink); text-decoration: none; line-height: 1.25; }
+.wtn a b { font-size: 0.86rem; }
+.wtn a span { font-size: 0.72rem; color: var(--w-ink-soft); }
+.wtn a[aria-current="page"] { border-color: var(--w-navy); box-shadow: inset 0 0 0 1px var(--w-navy); background: color-mix(in oklab, var(--w-gold) 12%, var(--w-panel)); }
+.wtn a:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+
+/* One landlord in focus: everyone else fades, their properties are listed beside the board. */
+.wb-dim { opacity: 0.22; }
+.wb-lp { position: absolute; left: 12px; top: 12px; bottom: 12px; width: 316px; display: flex; flex-direction: column; background: var(--w-panel); border: 1px solid var(--w-hair); border-radius: 18px; box-shadow: var(--w-shadow); overflow: hidden; }
+.wb-lp-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 8px 16px; border-top: 5px solid var(--de); }
+.wb-lp-dot { width: 12px; height: 12px; border-radius: 99px; background: var(--de); flex: none; }
+.wb-lp-head h2 { flex: 1; margin: 0; font: 700 1.1rem var(--w-font-head), sans-serif; outline: none; }
+.wb-lp-x { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font-size: 1.3rem; cursor: pointer; }
+.wb-lp-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; padding: 4px 16px 10px; }
+.wb-lp-sum div { display: flex; flex-direction: column; }
+.wb-lp-sum dt { font-size: 0.68rem; color: var(--w-ink-soft); }
+.wb-lp-sum dd { margin: 0; font-size: 0.95rem; }
+.wb-lp-sub { margin: 0; padding: 8px 16px 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--w-ink-soft); border-top: 1px solid var(--w-hair); }
+.wb-lp-list { list-style: none; margin: 0; padding: 0 8px; overflow-y: auto; flex: 1; }
+.wb-lp-list button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.wb-lp-list button:hover, .wb-lp-list button[aria-current="true"] { background: var(--w-panel-2); }
+.wb-lp-list button:focus-visible { outline: 3px solid var(--w-gold); outline-offset: -3px; }
+.wb-lp-addr { font-weight: 600; font-size: 0.88rem; }
+.wb-lp-meta { font-size: 0.76rem; color: var(--w-ink-soft); }
+.wb-lp-all { margin: 8px 12px 12px; min-height: 40px; border-radius: 12px; border: 1px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink); font: 600 0.85rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wb-lp-x:focus-visible, .wb-lp-all:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+@media (max-width: 900px) { .wb-lp { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 48%; border-radius: 18px 18px 0 0; } }
+
+/* Landlords page */
+.wll-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.wll-h { margin: 0; font-size: 1.4rem; }
+.wll-find input { min-height: 42px; width: min(340px, 80vw); padding: 0 14px; border-radius: 12px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font: 0.9rem var(--w-font-text), sans-serif; }
+.wll-find input:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wll-count { margin: 8px 0; font-size: 0.82rem; color: var(--w-ink-soft); }
+.wll-name { color: var(--w-ink); font-weight: 700; text-decoration: underline; text-decoration-color: var(--w-gold); text-underline-offset: 3px; }
+.wll-town { margin-left: 8px; font-size: 0.72rem; font-weight: 600; color: var(--w-ink-soft); padding: 2px 8px; border-radius: 99px; background: var(--w-panel-2); }
+.wll-go { white-space: nowrap; }
+.wll-go .wt-btn { display: inline-flex; min-height: 34px; margin-left: 6px; text-decoration: none; font-size: 0.8rem; }
+.wll-none { padding: 14px; margin: 0; color: var(--w-ink-soft); }
+
+/* Laptop screens that are short: a slimmer header so the board gets the room, and the board buttons in a row. */
+@media (max-height: 760px) and (min-width: 641px) {
+  .wt-head { padding: 6px 12px; }
+  .wt-btn { min-height: 34px; }
+  .wt-switch { padding: 2px 10px 2px 2px; }
+  .wt-avatar { width: 28px; height: 28px; }
+  .wt-stats dd { font-size: 0.88rem; }
+  .ws-notice { padding: 3px 12px; font-size: 0.74rem; }
+  .wb-tools { flex-direction: row; align-items: flex-end; }
+  .wb-mini { width: 160px; }
+  .wsh-list a { min-height: 36px; }
+  .wsh-small a { min-height: 32px; }
+  .wsh-h { margin-top: 10px; }
 }

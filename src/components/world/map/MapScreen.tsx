@@ -6,13 +6,13 @@ import type { ThemeChoice } from "../ThemeToggle";
 import { UsMap } from "./UsMap";
 
 /** The Map view: every building on a real map of the United States. State shapes render here, on the server. */
-export function MapScreen({ town, map, links, theme, notice, company }: { town: WorldTown; map: PortfolioMap; links: ScreenLinks; theme: ThemeChoice; notice?: string; company: boolean }) {
+export function MapScreen({ town, map, links, theme, notice, company, menu = false }: { town: WorldTown; map: PortfolioMap; links: ScreenLinks; theme: ThemeChoice; notice?: string; company: boolean; menu?: boolean }) {
   const active = new Set(map.states.filter((s) => s.buildings > 0).map((s) => s.code));
   // Latitude and longitude only travel to the page when the street map can use them.
   const street = streetMapConfig();
   return (
     <div className="ws ws-map">
-      <TownHeader town={town} view="map" links={links} theme={theme} />
+      <TownHeader town={town} view="map" links={links} theme={theme} menu={menu} />
       {notice && <p className="ws-notice">{notice}</p>}
       <main className="ws-main">
         <UsMap
