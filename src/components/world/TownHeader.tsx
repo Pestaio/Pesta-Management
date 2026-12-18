@@ -15,7 +15,7 @@ export interface ScreenLinks {
   managers: { id: string; name: string; href: string }[];
 }
 
-export function TownHeader({ town, view, links, theme, canAdd = false }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice; canAdd?: boolean }) {
+export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice; canAdd?: boolean; hqOrg?: string }) {
   const c = town ? town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS) : null;
   return (
     <header className="wt-head">
@@ -32,7 +32,7 @@ export function TownHeader({ town, view, links, theme, canAdd = false }: { town:
           {links && (
             <nav className="wt-seg" aria-label="Choose a view">
               <Link href={links.board} aria-current={view === "board" ? "page" : undefined}>Board</Link>
-              <Link href={links.map} aria-current={view === "map" ? "page" : undefined}>Map</Link>
+              {links.map && <Link href={links.map} aria-current={view === "map" ? "page" : undefined}>Map</Link>}
               <Link href={links.list} aria-current={view === "list" ? "page" : undefined}>List</Link>
             </nav>
           )}
@@ -43,7 +43,7 @@ export function TownHeader({ town, view, links, theme, canAdd = false }: { town:
         <div className="wt-row wt-row-2">
           <div className="wt-left">
             <PmSwitcher options={links.managers} current={town.manager.id} />
-            <NeedsNow managerId={town.manager.id} managerName={town.manager.name} boardHref={view === "map" ? links.board : undefined} />
+            <NeedsNow managerId={town.manager.id} managerName={town.manager.name} boardHref={view === "map" ? links.board : undefined} hqOrg={hqOrg} />
             {canAdd && <AddButtons managerId={town.manager.id} landlords={[...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name }))} />}
           </div>
           <dl className="wt-stats">

@@ -7,7 +7,7 @@ import { BuildingCard } from "./BuildingCard";
 import { closeBuilding } from "./url";
 
 /** Shows the card for the building named in the address (?b=...), on the board and in the list alike. */
-export function BuildingCardHost({ town }: { town: Pick<WorldTown, "districts" | "buildings" | "manager"> }) {
+export function BuildingCardHost({ town, hqOrg }: { town: Pick<WorldTown, "districts" | "buildings" | "manager">; hqOrg?: string }) {
   const id = useSearchParams().get("b");
   const index = useMemo(() => {
     const landlordOf = new Map<string, string>();
@@ -29,5 +29,5 @@ export function BuildingCardHost({ town }: { town: Pick<WorldTown, "districts" |
   }, [building]);
 
   if (!building) return null;
-  return <BuildingCard building={building} landlord={index.landlordOf.get(building.id) ?? ""} manager={town.manager.name} onClose={closeBuilding} />;
+  return <BuildingCard building={building} landlord={index.landlordOf.get(building.id) ?? ""} manager={town.manager.name} onClose={closeBuilding} hqOrg={hqOrg} />;
 }

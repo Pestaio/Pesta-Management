@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { actOnBill, approveBills, assignJob, loadNeeds } from "@/lib/world/actions";
+import { actOnBill, approveBills, assignJob, loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
 import { amount } from "@/lib/world/dates";
 import { NEED_ORDER, type Assignee, type NeedItem, type NeedKind } from "@/lib/world/model";
 import type { Loaded } from "@/lib/world/source";
@@ -24,7 +24,9 @@ const GROUP: Record<NeedKind, { label: string; hint: string }> = {
 const PAGE = 8;
 
 /** boardHref: on a screen without building cards (the map), Open goes to the board with the card open. */
-export function NeedsNow({ managerId, managerName, boardHref }: { managerId: string; managerName: string; boardHref?: string }) {
+/** hqOrg: Pesta HQ is looking, read only. Everything shows; nothing can be given, OKed or marked paid. */
+export function NeedsNow({ managerId, managerName, boardHref, hqOrg }: { managerId: string; managerName: string; boardHref?: string; hqOrg?: string }) {
+  const readOnly = hqOrg !== undefined;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ managerId: string; value: Loaded<NeedItem[]> } | null>(null);
@@ -36,11 +38,11 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
   const headRef = useRef<HTMLHeadingElement>(null);
 
   const refresh = useCallback(() => {
-    return loadNeeds(managerId).then(
+    return (hqOrg !== undefined ? loadNeedsAsHq(hqOrg, managerId) : loadNeeds(managerId)).then(
       (value) => setData({ managerId, value }),
       () => setData({ managerId, value: { ok: false, missing: "The list could not be loaded. Try again in a moment." } }),
     );
-  }, [managerId]);
+  }, [managerId, hqOrg]);
 
   useEffect(() => {
     refresh();
@@ -139,7 +141,7 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
             {active && (
               <div className="wn-list" aria-live="polite">
                 <p className="wn-hint">{GROUP[active].hint}</p>
-                {active === "billToOk" && list.length >= 2 && (
+                {active === "billToOk" && list.length >= 2 && !readOnly && (
                   <BulkOk
                     key={list.length}
                     managerId={managerId}
@@ -164,6 +166,7 @@ export function NeedsNow({ managerId, managerName, boardHref }: { managerId: str
                       key={n.id}
                       need={n}
                       managerId={managerId}
+                      readOnly={readOnly}
                       onOpen={() => {
                         // One thing at a time: the list steps aside for the building, and comes back as it was.
                         setOpen(false);
@@ -251,11 +254,12 @@ function BulkOk({ managerId, bills, onDone }: { managerId: string; bills: NeedIt
 }
 
 /** One item: what is wrong, and the one thing to do. A job nobody has gets its best choice as one big button; a bill, its next step. */
-function NeedRow({ need: n, managerId, onOpen, onDone }: { need: NeedItem; managerId: string; onOpen: () => void; onDone: (words: string) => void }) {
+function NeedRow({ need: n, managerId, readOnly, onOpen, onDone }: { need: NeedItem; managerId: string; readOnly: boolean; onOpen: () => void; onDone: (words: string) => void }) {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const choices = n.kind === "nobodyOnIt" ? (n.choices ?? []) : [];
+  const choices = n.kind === "nobodyOnIt" && !readOnly ? (n.choices ?? []) : [];
+  const can = readOnly ? null : n.act;
 
   const give = async (c: Assignee) => {
     setBusy(true);
@@ -278,7 +282,7 @@ function NeedRow({ need: n, managerId, onOpen, onDone }: { need: NeedItem; manag
   };
 
   return (
-    <li className={`wn-item wn-${n.kind}${choices.length || n.act ? " has-pick" : ""}`}>
+    <li className={`wn-item wn-${n.kind}${choices.length || can ? " has-pick" : ""}`}>
       <div className="wn-row">
         <div className="wn-text">
           <b>{n.address ?? "No building yet"}</b>
@@ -286,7 +290,7 @@ function NeedRow({ need: n, managerId, onOpen, onDone }: { need: NeedItem; manag
           <span className="wn-since w-num">{n.since}</span>
         </div>
         {n.buildingId && (
-          <button type="button" className={choices.length || n.act ? "wn-open" : "wn-go"} aria-label={`Open ${n.address}`} onClick={onOpen}>
+          <button type="button" className={choices.length || can ? "wn-open" : "wn-go"} aria-label={`Open ${n.address}`} onClick={onOpen}>
             Open
           </button>
         )}
@@ -312,11 +316,11 @@ function NeedRow({ need: n, managerId, onOpen, onDone }: { need: NeedItem; manag
           {problem && <p className="wa-problem">{problem}</p>}
         </div>
       )}
-      {n.act && (
+      {can && (
         <div className="wn-pick">
-          <button type="button" className={`wn-give wn-act-${n.act.action}`} disabled={busy} onClick={act}>
-            {n.act.label}
-            <small>{n.act.note}</small>
+          <button type="button" className={`wn-give wn-act-${can.action}`} disabled={busy} onClick={act}>
+            {can.label}
+            <small>{can.note}</small>
           </button>
           {problem && <p className="wa-problem">{problem}</p>}
         </div>

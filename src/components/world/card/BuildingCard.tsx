@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { loadBuilding } from "@/lib/world/actions";
+import { loadBuilding, loadBuildingAsHq } from "@/lib/world/actions";
 import { countWindows, KIND_LABEL, type BuildingDetail, type WorldBuilding } from "@/lib/world/model";
 import type { Loaded } from "@/lib/world/source";
 import { fmt } from "../board/words";
@@ -26,21 +26,22 @@ function where(b: WorldBuilding) {
   return [cityState, p.zip].filter(Boolean).join(" ");
 }
 
-export function BuildingCard({ building: b, landlord, manager, onClose }: { building: WorldBuilding; landlord: string; manager: string; onClose: () => void }) {
+/** hqOrg: Pesta HQ is looking at this company's World, read only. */
+export function BuildingCard({ building: b, landlord, manager, onClose, hqOrg }: { building: WorldBuilding; landlord: string; manager: string; onClose: () => void; hqOrg?: string }) {
   const [detail, setDetail] = useState<{ id: string; value: Loaded<BuildingDetail> } | null>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
   const c = countWindows(b.windows);
 
   useEffect(() => {
     let live = true;
-    loadBuilding(b.id).then(
+    (hqOrg ? loadBuildingAsHq(hqOrg, b.id) : loadBuilding(b.id)).then(
       (value) => live && setDetail({ id: b.id, value }),
       () => live && setDetail({ id: b.id, value: { ok: false, missing: "The details could not be loaded. Try again in a moment." } }),
     );
     return () => {
       live = false;
     };
-  }, [b.id]);
+  }, [b.id, hqOrg]);
 
   useEffect(() => {
     headRef.current?.focus();
