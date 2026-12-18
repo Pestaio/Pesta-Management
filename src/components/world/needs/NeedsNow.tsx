@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { actOnBill, approveBills, assignJob, loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
+import { actOnBill, actOnShowing, approveBills, assignJob, loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
 import { amount } from "@/lib/world/dates";
 import { NEED_ORDER, type Assignee, type NeedItem, type NeedKind } from "@/lib/world/model";
 import type { Loaded } from "@/lib/world/source";
@@ -15,6 +15,7 @@ import { openBuilding } from "../card/url";
 const GROUP: Record<NeedKind, { label: string; hint: string }> = {
   emergency: { label: "Emergencies", hint: "The agents are handling these. Keep an eye on them." },
   nobodyOnIt: { label: "Jobs nobody has", hint: "Pick who fixes each one." },
+  showing: { label: "Showings nobody can do", hint: "Sarah could not book these. Pick who shows each home, and Sarah books it in their calendar." },
   landlordOk: { label: "Waiting for a landlord", hint: "A landlord has to say yes to the cost. Tap once they have." },
   billToOk: { label: "Bills to OK", hint: "Vendors finished these jobs and sent a bill. OK the ones that look right." },
   billToPay: { label: "Bills to pay", hint: "Pay these from your bank or PMS, then tap It's paid. The agents tell the vendor." },
@@ -50,6 +51,13 @@ export function NeedsNow({ managerId, managerName, boardHref, hqOrg }: { manager
 
   useEffect(() => {
     refresh();
+  }, [refresh]);
+
+  // Another screen (Leasing) acted on something that may be in this list: read it again.
+  useEffect(() => {
+    const f = (e: Event) => (e as CustomEvent).detail !== "needs" && refresh();
+    window.addEventListener("w-acted", f);
+    return () => window.removeEventListener("w-acted", f);
   }, [refresh]);
 
   useEffect(() => {
@@ -181,6 +189,7 @@ export function NeedsNow({ managerId, managerName, boardHref, hqOrg }: { manager
                         setData((cur) => (cur && cur.value.ok ? { ...cur, value: { ok: true, value: cur.value.value.filter((x) => x.id !== n.id) } } : cur));
                         setDone(words);
                         requestAnimationFrame(() => doneRef.current?.focus());
+                        window.dispatchEvent(new CustomEvent("w-acted", { detail: "needs" }));
                         // A bill the office OKed moves on to Bills to pay: read the list again so the tiles count it.
                         if (n.act?.action !== "paid") refresh().then(() => requestAnimationFrame(() => doneRef.current?.focus()));
                       }}
@@ -262,13 +271,19 @@ function NeedRow({ need: n, managerId, readOnly, onOpen, onDone }: { need: NeedI
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const choices = n.kind === "nobodyOnIt" && !readOnly ? (n.choices ?? []) : [];
+  const choices = (n.kind === "nobodyOnIt" || n.kind === "showing") && !readOnly ? (n.choices ?? []) : [];
   const can = readOnly ? null : n.act;
 
   const give = async (c: Assignee) => {
     setBusy(true);
     setProblem("");
-    const r = await assignJob(managerId, n.id, { name: c.name, role: c.role }).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    const failed = () => ({ ok: false as const, problem: "That did not go through. Try again in a moment." });
+    if (n.kind === "showing") {
+      const r = await actOnShowing(managerId, n.id, "give", c.name).catch(failed);
+      setBusy(false);
+      return r.ok ? onDone(r.value.done) : setProblem(r.problem);
+    }
+    const r = await assignJob(managerId, n.id, { name: c.name, role: c.role }).catch(failed);
     setBusy(false);
     if (r.ok) onDone(`${r.value.name} will fix it. The agents send them the job.`);
     else setProblem(r.problem);
@@ -302,7 +317,7 @@ function NeedRow({ need: n, managerId, readOnly, onOpen, onDone }: { need: NeedI
       {choices.length > 0 && (
         <div className="wn-pick">
           <button type="button" className="wn-give" disabled={busy} onClick={() => give(choices[0])}>
-            Give it to {choices[0].name}
+            {choices[0].label ?? `Give it to ${choices[0].name}`}
             <small>{choices[0].note}</small>
           </button>
           {choices.length > 1 && (
@@ -313,7 +328,7 @@ function NeedRow({ need: n, managerId, readOnly, onOpen, onDone }: { need: NeedI
           {more &&
             choices.slice(1).map((c) => (
               <button key={c.name} type="button" className="wn-give is-second" disabled={busy} onClick={() => give(c)}>
-                Give it to {c.name}
+                {c.label ?? `Give it to ${c.name}`}
                 <small>{c.note}</small>
               </button>
             ))}

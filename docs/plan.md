@@ -150,11 +150,17 @@ Property managers do everything from a phone as well: the header shrinks to one 
 Right now scrolls as one row, alerts show one line with Open, and Needs now, the building card and the landlord panel
 open as sheets from the bottom with big buttons. One tap assign and approve work the same on a phone.
 
-## Next: prospects and showings (asked for on 2026-12-18)
-Outside callers reach Sarah to ask what is available, the rent, what it takes to qualify, and to book a showing.
-Showings go into the calendar of the person who shows the home, whatever calendar they use. The console holds the
-calendars and does the booking (docs/console-asks.md item 12); World adds:
-1. Showing agents in People with access: who shows homes, and which buildings each one covers.
-2. A read of available homes (For rent and Moving in, with rent and beds) for Sarah, through the console.
-3. Showings and new leads from the intake on the building card, a Showings list for the PM, and a leasing pin on the
-   board for a showing today.
+## Prospects and showings with Sarah (built 2026-12-18, demo data)
+Outside callers reach Sarah to ask what is open, the rent, what it takes to qualify, and to book a showing. The console
+holds every calendar and does the booking (docs/console-asks.md item 12). World shows it and keeps the office's choices:
+- **Leasing** in the main menu (`/world/leasing`): homes for rent, showings today and the week, and who asked.
+  First come the showings Sarah could not book (the showing agent has no calendar connected): one tap gives each one to
+  a showing agent with a calendar, same city first. A showing that went by gets "Came" or "Did not come".
+- **Who shows homes**: two leasing agents per city, each with their calendar (Google Calendar, Outlook, Apple Calendar,
+  Calendly) or none. "Ask them to connect a calendar" asks the console to send them a link.
+- **What Sarah says it takes to rent**: income (2, 2.5 or 3 times the rent), deposit (half, one or two months) and pets.
+  Three choices each, one tap, Save. Sarah answers from these.
+- The same showings sit in Needs you now ("Showings nobody can do") and on the building card (Showings). Acting in one
+  place updates the others. Showings are not pinned on the board, to keep it calm.
+- From the console: a `showing` step and an `applied` step in the intake. To the console: outbox items `showing`,
+  `calendar_link` and `leasing_rules`.

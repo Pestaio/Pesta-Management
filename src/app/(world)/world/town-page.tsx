@@ -10,7 +10,7 @@ import type { WorldTown } from "@/lib/world/model";
 import { ALL_MANAGERS, companyTown, screenLinks, themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
 
-export async function TownPage({ pm, view, want }: { pm: string | undefined; view: WorldView; want?: { t?: string; landlord?: string; b?: string } }) {
+export async function TownPage({ pm, view, want }: { pm: string | undefined; view: Exclude<WorldView, "leasing">; want?: { t?: string; landlord?: string; b?: string } }) {
   const user = await getCurrentUser();
   const source = await getSource();
   const managers = await source.managers(user.orgId);

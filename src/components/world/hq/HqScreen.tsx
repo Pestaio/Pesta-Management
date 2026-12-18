@@ -13,6 +13,7 @@ import { PortalSwitches } from "./PortalSwitches";
 const NEED_WORD: Record<NeedKind, string> = {
   emergency: "Emergencies open",
   nobodyOnIt: "Jobs nobody has",
+  showing: "Showings nobody can do",
   landlordOk: "Waiting for a landlord",
   billToOk: "Bills to OK",
   billToPay: "Bills to pay",

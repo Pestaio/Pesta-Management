@@ -7,7 +7,7 @@ import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
 import { fmt } from "./board/words";
 import { MenuButton } from "./WorldShell";
 
-export type WorldView = "board" | "map" | "list" | "landlords";
+export type WorldView = "board" | "map" | "list" | "landlords" | "leasing";
 
 export interface ScreenLinks {
   board: string;

@@ -179,7 +179,18 @@ Pesta World never changes the console. These are the things it needs from it.
      and the company's rules to qualify (income, deposit, pets). World would add a read for available homes.
    - Each prospect and showing sent to World's intake: the lead (name and how to reach them, never ID numbers), the
      home, the time, the showing agent, and later whether they came and applied. World shows them on the building
-     card and in a Showings list for the PM.
+     card, in Needs you now and on the Leasing page.
+   - **Built in World on 2026-12-18 (demo data). The wire it expects:**
+     - Intake step `showing`: `showing_at` (ISO time, required), `status` (`wanted`, `booked`, `moved`, `cancelled`,
+       `came`, `no_show`, required), `shown_by` (the showing agent's name, required for `booked` and `moved`),
+       `calendar` (`google`, `microsoft`, `apple` or `calendly`, optional). `wanted` with no `shown_by` means Sarah could
+       not book it, and the office picks who shows it.
+     - Intake step `applied`: the visitor applied (no money or ID numbers, ever).
+     - Outbox `showing`: `{ request_id, showing_key, change: "give" | "came" | "no_show", shown_by, visitor, property,
+       showing_at, changed_by }`. For `give`, Sarah books it in `shown_by`'s calendar and tells the visitor.
+     - Outbox `calendar_link`: `{ agent, asked_by, asked_at }`. The console sends that person a link to connect a calendar.
+     - Outbox `leasing_rules`: `{ manager_id, income_times_rent, deposit_months, pets: "yes" | "cats" | "no", changed_by }`.
+       Sarah answers callers from these from then on.
 13. **Tell the office right away about fire, flood and gas** (asked for on 2026-12-18). World shows these on the board
    at once, but nobody may be looking. Asked for: when an agent logs an emergency that is a fire, a flood or a gas smell,
    the console alerts the property manager on call by phone push, text and a call until someone answers, and logs who
