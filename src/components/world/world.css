@@ -1183,4 +1183,122 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 @media (max-width: 640px) { .wb-now-h { display: none; } .wb-now-chip { font-size: 0.74rem; padding: 3px 9px; } }
 .wb-legend .wb-legend-pins { margin-top: 6px; }
 .wb-sw-lot { background: linear-gradient(90deg, oklch(0.5 0.15 255) 0 33%, oklch(0.62 0.15 70) 33% 66%, oklch(0.55 0.15 155) 66%); }
-.wb-now ~ .wb-mini, .wb-mini { top: 66px; }
+
+/* With the main menu beside the page, Needs now opens just right of it, never under it. */
+@media (min-width: 901px) {
+  .wsh .wn { left: 248px; z-index: 30; }
+}
+.wsh .wk { z-index: 29; }
+
+/* Building health: four plain levels, never a score. */
+.wb-hdot.is-good { fill: #2fb36b; }
+.wb-hdot.is-care { fill: var(--w-gold); }
+.wb-hdot.is-behind { fill: #f07c2a; }
+.wb-hdot.is-emergency { fill: #ff4d40; }
+.wb-hdot { stroke: #ffffff; stroke-width: 1.5; }
+.wb-health { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px 0 2px; font: 600 0.8rem var(--w-font-text), sans-serif; color: var(--w-ink); }
+.wb-health-word { color: var(--w-ink-soft); }
+.wb-health-bar { display: inline-flex; width: 84px; height: 10px; border-radius: 99px; overflow: hidden; background: var(--w-panel-2); gap: 1px; }
+.wb-health-bar i { display: block; min-width: 4px; }
+.wb-health-bar .is-good, .wb-lp-health.is-good { background: #1f8a4c; }
+.wb-health-bar .is-care, .wb-lp-health.is-care { background: var(--w-gold); }
+.wb-health-bar .is-behind, .wb-lp-health.is-behind { background: #c95a12; }
+.wb-health-bar .is-emergency, .wb-lp-health.is-emergency { background: var(--w-crit); }
+.wb-lp-health { margin-left: 8px; padding: 1px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; color: #ffffff; vertical-align: 1px; white-space: nowrap; }
+.wb-lp-health.is-care { color: #111a2e; }
+.wb-lp-why { display: block; font-size: 0.76rem; color: var(--w-ink-soft); }
+
+/* Fire, flooding and gas: drawn on the building and in a banner that cannot be hidden. */
+.wb-over { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 3; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.wb-over > * { pointer-events: auto; }
+.wb-over .wb-now { position: static; max-width: 100%; }
+@media (min-width: 901px) { .wb.has-lp .wb-over { left: 340px; } }
+.wb-sos { display: grid; gap: 6px; max-width: min(720px, 100%); }
+.wb-sos-row { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 14px; background: var(--w-crit); color: #ffffff; box-shadow: 0 6px 20px rgba(179, 38, 30, 0.35); }
+.wb-sos-row.is-flood { background: #0b5cad; box-shadow: 0 6px 20px rgba(11, 92, 173, 0.35); }
+.wb-sos-row.is-gas { background: #8a5a00; box-shadow: 0 6px 20px rgba(138, 90, 0, 0.35); }
+.wb-sos-row p { margin: 0; flex: 1; font-size: 0.86rem; line-height: 1.35; }
+.wb-sos-when { opacity: 0.85; }
+.wb-sos-row button { flex: none; min-height: 40px; padding: 0 16px; border-radius: 99px; border: 0; background: #ffffff; color: #111a2e; font: 700 0.86rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wb-sos-row button:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wb-sos-ic { width: 22px; height: 22px; flex: none; fill: #ffffff; }
+.wb-sos-more { margin: 0; font-size: 0.8rem; color: var(--w-ink); background: var(--w-panel); padding: 4px 10px; border-radius: 99px; }
+.wb-hz .wb-pin-bg, .wb-hz .wb-pin-tail { fill: var(--w-crit); }
+.wb-hz-flood .wb-pin-bg, .wb-hz-flood .wb-pin-tail, .wb-hz-flood .wb-pin-pulse { fill: #0b5cad; }
+.wb-hz-gas .wb-pin-bg, .wb-hz-gas .wb-pin-tail, .wb-hz-gas .wb-pin-pulse { fill: #8a5a00; }
+.wb-hz-icon { fill: #ffffff; }
+.wb-flame.f1 { fill: #ff6a1a; }
+.wb-flame.f2 { fill: #ffd23f; }
+.wb-smoke { fill: rgba(70, 76, 92, 0.38); }
+.wb-water { fill: rgba(40, 132, 220, 0.42); }
+.wb-ripple { fill: none; stroke: rgba(255, 255, 255, 0.9); stroke-width: 2; stroke-dasharray: 6 8; }
+@media (prefers-reduced-motion: no-preference) {
+  .wb-flame { transform-box: fill-box; transform-origin: center bottom; animation: wb-flicker 0.9s ease-in-out infinite alternate; }
+  .wb-flame.f2 { animation-duration: 0.6s; }
+  .wb-smoke { transform-box: fill-box; transform-origin: center; animation: wb-smoke 3s ease-out infinite; }
+  .wb-smoke.s2 { animation-delay: 1s; }
+  .wb-smoke.s3 { animation-delay: 2s; }
+  .wb-ripple { animation: wb-ripple 2.2s linear infinite; }
+  .wb-water { animation: wb-water 3s ease-in-out infinite alternate; }
+}
+@keyframes wb-flicker { from { transform: scale(1, 1); } to { transform: scale(1.08, 0.9); } }
+@keyframes wb-smoke { 0% { opacity: 0; transform: translateY(8px) scale(0.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px) scale(1.4); } }
+@keyframes wb-ripple { to { stroke-dashoffset: -28; } }
+@keyframes wb-water { to { fill: rgba(40, 132, 220, 0.6); } }
+.wb-mini { top: auto; bottom: 64px; }
+.wb-now .wb-health + .wb-now-chip { margin-left: 2px; }
+@media (max-width: 640px) {
+  .wb-health-n { display: none; }
+  .wb-health-bar { width: 56px; }
+  .wb-sos-row p { font-size: 0.8rem; }
+}
+/* Compact: one line each, so the board stays in view. The building card has the whole story. */
+.wb-sos { gap: 4px; }
+.wb-sos-row { padding: 4px 4px 4px 10px; gap: 8px; border-radius: 12px; }
+.wb-sos-row p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wb-sos-row button { min-height: 32px; padding: 0 14px; font-size: 0.8rem; }
+.wb-sos-ic { width: 18px; height: 18px; }
+
+/* Phones: the property manager runs everything from here too. The board gets the screen: one slim header row,
+   a one-line demo note, alerts in one line each, and Right now as one row that scrolls sideways. */
+.wb-sos-phone { display: none; }
+@media (max-width: 640px) {
+  .wt-head { padding: 6px 8px; }
+  .wt-left { flex-wrap: nowrap; gap: 6px; min-width: 0; width: 100%; }
+  .wt-left > * { flex-shrink: 0; }
+  .wt-left .wt-switch { flex: 1 1 auto; min-width: 0; }
+  .wt-switch-text { min-width: 0; }
+  .wt-select { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wt-kicker { display: none; }
+  .wt-avatar { display: none; }
+  .wsh-menu-word { display: none; }
+  .wsh-menu-btn { min-width: 44px; padding: 0 12px; justify-content: center; }
+  .wn-button { font-size: 0.84rem; padding: 0 6px 0 12px; }
+  .ws-board .wt-stats { display: none; }
+  .ws-board .ws-notice { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.74rem; padding: 4px 10px; }
+  .ws-board .wtn { flex-wrap: nowrap; overflow-x: auto; padding: 6px 8px; }
+  .ws-board .wtn-why { display: none; }
+  .ws-board .wtn ul { flex-wrap: nowrap; }
+  .ws-board .wtn a span { display: none; }
+  .wb-over { top: 8px; left: 8px; right: 8px; gap: 6px; }
+  .wb-sos-row + .wb-sos-row { display: none; }
+  .wb-sos-wide { display: none; }
+  .wb-sos-phone { display: block; }
+  .wb-now { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; padding: 4px 6px; }
+  .wb-now::-webkit-scrollbar { display: none; }
+  .wb-now-chip { flex: none; white-space: nowrap; min-height: 36px; }
+  .wb-health { flex: none; }
+}
+.wb-sos { width: 100%; }
+.wb-sos-row { min-width: 0; max-width: 100%; }
+/* The board's own overlays stay inside the board: open sheets (Needs now, a building, a landlord) always cover them. */
+.wb { isolation: isolate; }
+/* An open emergency leads the building card, so it is the first thing anyone sees. */
+.wk-sos { margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--w-crit); color: #ffffff; display: grid; gap: 4px; }
+.wk-sos.is-flood { background: #0b5cad; }
+.wk-sos.is-gas { background: #8a5a00; }
+.wk-sos p { margin: 0; }
+.wk-sos-h { font: 700 0.78rem var(--w-font-text), sans-serif; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.92; }
+.wk-sos-what { font: 700 1.1rem var(--w-font-head), sans-serif; }
+.wk-sos-last { font-size: 0.86rem; }
+.wk-sos-note { font-size: 0.78rem; opacity: 0.88; }

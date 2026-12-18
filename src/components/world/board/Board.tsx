@@ -13,7 +13,8 @@ import { useSearchParams } from "next/navigation";
 import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../card/url";
 import { Traffic } from "./Traffic";
 import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
-import { alertsByBuilding, alertTotals, freshEmergencies, type AlertKind, type BuildingAlert } from "./alerts";
+import { alertsByBuilding, alertTotals, freshEmergencies, hazards, HAZARD_WORD, type AlertKind, type BuildingAlert, type Hazard, type HazardReport } from "./alerts";
+import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
 import { fmt, homes } from "./words";
 
 export interface BoardTown {
@@ -59,7 +60,7 @@ const ALERT_MS = 20_000;
 
 /** What needs someone, by building, asked again every ALERT_MS while the page is on screen. */
 function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
-  const [state, setState] = useState<{ alerts: Map<string, BuildingAlert>; fresh: Set<string>; at: number } | null>(null);
+  const [state, setState] = useState<{ alerts: Map<string, BuildingAlert>; hazards: HazardReport[]; fresh: Set<string>; at: number } | null>(null);
   const last = useRef<Map<string, BuildingAlert> | null>(null);
   useEffect(() => {
     if (!managerId) return;
@@ -72,7 +73,7 @@ function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
           const alerts = alertsByBuilding(r.value);
           const fresh = freshEmergencies(last.current, alerts);
           last.current = alerts;
-          setState({ alerts, fresh, at: Date.now() });
+          setState({ alerts, hazards: hazards(r.value), fresh, at: Date.now() });
         },
         () => {},
       );
@@ -80,10 +81,13 @@ function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
     look();
     const t = window.setInterval(look, ALERT_MS);
     document.addEventListener("visibilitychange", look);
+    // Something was settled elsewhere on the page (a job given, a bill OKed): look again now, so health moves at once.
+    window.addEventListener("w-needs", look);
     return () => {
       stop = true;
       window.clearInterval(t);
       document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("w-needs", look);
     };
   }, [managerId, hqOrg]);
   return state;
@@ -95,6 +99,11 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
   const [show, setShow] = useState<Record<AlertKind, boolean>>({ emergency: true, needsYou: true, rent: true });
   const onBoard = useMemo(() => new Set(town.buildings.map((b) => b.id)), [town]);
   const totals = useMemo(() => (live ? alertTotals(live.alerts, onBoard) : null), [live, onBoard]);
+  // Health of every building on this board, and per landlord the tally and the worst.
+  const health = useMemo(() => layout.buildings.map((b) => healthOf(live?.alerts.get(b.id), b.counts)), [live, layout]);
+  const townHealth = useMemo(() => (live ? tally(health.map((h) => h.level)) : null), [live, health]);
+  const landlordHealth = useMemo(() => layout.districts.map((d) => worst(tally(d.buildings.map((i) => health[i].level)))), [layout, health]);
+  const onFire = useMemo(() => (live ? live.hazards.filter((h) => onBoard.has(h.buildingId)) : []), [live, onBoard]);
   // Per landlord, for the badges on their card at the whole town view.
   const byDistrict = useMemo(() => {
     if (!live) return null;
@@ -451,8 +460,28 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
     return out;
   }, [lod, s, layout]);
 
+  // Landlord signs at the middle zoom: only the ones that do not cover another sign, biggest landlords first. On a
+  // small screen the rest show as soon as there is room (zoom in), and each landlord is still on the Landlords page.
+  const signs = useMemo(() => {
+    if (lod === "far") return null;
+    const shown = new Set<number>();
+    const taken: Box[] = [];
+    const order = layout.districts.map((_, i) => i).sort((a, b) => layout.districts[b].counts.total - layout.districts[a].counts.total);
+    for (const di of order) {
+      const d = layout.districts[di];
+      const at = layout.blocks[d.blocks[0]];
+      const [x, y] = iso(at.x + 0.3, at.y + 0.3, 2);
+      const w = signWidth(d.name) * s;
+      const r = { x0: x - w / 2 - 4 * s, y0: y - 16 * s, x1: x + w / 2 + 16 * s, y1: y + 12 * s };
+      if (taken.some((t) => r.x0 < t.x1 && t.x0 < r.x1 && r.y0 < t.y1 && t.y0 < r.y1)) continue;
+      taken.push(r);
+      shown.add(di);
+    }
+    return shown;
+  }, [lod, layout, s]);
+
   return (
-    <div className="wb">
+    <div className={focusIdx >= 0 ? "wb has-lp" : "wb"}>
       <div
         ref={wrapRef}
         className="wb-stage"
@@ -478,6 +507,8 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
                 ))}
               </g>
             ))}
+            {live &&
+              layout.buildings.map((b) => (live.alerts.get(b.id)?.hazard === "flood" ? <Flood key={`f${b.id}`} b={b} /> : null))}
             {lod === "far" &&
               layout.districts.map((d, di) => (
                 <g key={`c${d.id}`} className={`wd${d.color}${focusIdx >= 0 && di !== focusIdx ? " wb-dim" : ""}`}>
@@ -498,12 +529,12 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
               it.t === "t" ? (
                 <Tree key={`t${it.x},${it.y}`} x={it.x} y={it.y} />
               ) : (
-                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} alert={live?.alerts.get(layout.buildings[it.i].id)?.first ?? null} />
+                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} alert={live?.alerts.get(layout.buildings[it.i].id)?.first ?? null} health={live ? health[it.i] : null} />
               ),
             )}
             {lod !== "far" &&
-              layout.districts.map((d, di) => (
-                <DistrictSign key={d.id} d={d} at={layout.blocks[d.blocks[0]]} di={di} s={s} dim={focusIdx >= 0 && di !== focusIdx} waiting={show.needsYou && !pinKinds.includes("needsYou") ? (byDistrict?.[di]?.needsYou ?? 0) : 0} />
+              layout.districts.map((d, di) => (!signs?.has(di) && di !== focusIdx ? null :
+                <DistrictSign key={d.id} d={d} at={layout.blocks[d.blocks[0]]} di={di} s={s} dim={focusIdx >= 0 && di !== focusIdx} health={live ? landlordHealth[di] : null} waiting={show.needsYou && !pinKinds.includes("needsYou") ? (byDistrict?.[di]?.needsYou ?? 0) : 0} />
               ))}
             {live && (
               <g className="wb-pins">
@@ -511,7 +542,8 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
                   const b = layout.buildings[i];
                   const a = live.alerts.get(b.id);
                   if (!a) return null;
-                  const kinds = pinKinds.filter((k) => show[k] && a[k] > 0);
+                  // A fire, a flood or a gas smell always shows, whatever is switched off.
+                  const kinds = pinKinds.filter((k) => (show[k] || (k === "emergency" && a.hazard)) && a[k] > 0);
                   if (kinds.length === 0) return null;
                   return <Pins key={b.id} i={i} b={b} a={a} kinds={kinds} s={s} fresh={live.fresh.has(b.id)} dim={focusIdx >= 0 && b.district !== focusIdx} />;
                 })}
@@ -523,9 +555,14 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
       </div>
 
       {zoomedIn && focusIdx < 0 && <Overview layout={layout} frameRef={frameRef} onJump={jumpTo} />}
-      {focusIdx >= 0 && <LandlordPanel d={layout.districts[focusIdx]} layout={layout} byId={byId} openId={openId} />}
+      {focusIdx >= 0 && <LandlordPanel d={layout.districts[focusIdx]} layout={layout} byId={byId} openId={openId} health={live ? health : null} />}
 
-      {totals && <RightNow totals={totals} show={show} onToggle={(k) => setShow((v) => ({ ...v, [k]: !v[k] }))} />}
+      {totals && (
+        <div className="wb-over">
+          {onFire.length > 0 && <HazardBanner list={onFire} />}
+          <RightNow totals={totals} health={townHealth} show={show} onToggle={(k) => setShow((v) => ({ ...v, [k]: !v[k] }))} />
+        </div>
+      )}
 
       <div className="wb-tools" role="toolbar" aria-label="Board view">
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1.4)} aria-label="Zoom in">+</button>
@@ -669,6 +706,22 @@ function DistrictCard({ d, di, place, alerts, show }: { d: { name: string; count
   );
 }
 
+/** How the buildings on this board are looked after: one bar, worst first, with the count of each level. */
+function HealthBar({ t }: { t: HealthTally }) {
+  const all = HEALTH_ORDER.reduce((n, h) => n + t[h], 0);
+  if (all === 0) return null;
+  const said = HEALTH_ORDER.filter((h) => t[h] > 0).map((h) => `${t[h]} ${HEALTH_WORD[h].toLowerCase()}`).join(", ");
+  return (
+    <span className="wb-health" title={HEALTH_ORDER.map((h) => `${HEALTH_WORD[h]}: ${HEALTH_TIP[h]}`).join(". ")}>
+      <span className="wb-health-word">Health</span>
+      <span className="wb-health-bar" role="img" aria-label={`Building health: ${said}`}>
+        {HEALTH_ORDER.map((h) => (t[h] > 0 ? <i key={h} className={`is-${h}`} style={{ flexGrow: t[h] }} /> : null))}
+      </span>
+      <span className="wb-health-n"><span className="w-num">{t.good}</span> of <span className="w-num">{all}</span> good</span>
+    </span>
+  );
+}
+
 function Badge({ x, n, cls }: { x: number; n: number; cls: string }) {
   const t = n > 99 ? "99+" : String(n);
   const w = Math.max(20, t.length * 7 + 10);
@@ -691,22 +744,97 @@ function Pins({ i, b, a, kinds, s, fresh, dim }: { i: number; b: LaidBuilding; a
   return (
     <g data-b={i} transform={`translate(${x} ${y}) scale(${s})`} className={`wb-hit wb-pin-row${dim ? " wb-dim" : ""}`} aria-hidden>
       <title>{a.first}</title>
+      {a.hazard === "fire" && <Flames />}
       {kinds.map((k, j) => (
-        <g key={k} transform={`translate(${x0 + j * step} -14)`}>
+        <g key={k} transform={`translate(${x0 + j * step} ${k === "emergency" && a.hazard ? -30 : -14})`}>
+          {k === "emergency" && a.hazard ? (
+            <g className={`wb-pin wb-pin-emergency wb-hz wb-hz-${a.hazard}${fresh ? " is-new" : ""}`}>
+              <circle r={17} className="wb-pin-pulse" />
+              <path d="M0 18 L-6 10 L6 10 Z" className="wb-pin-tail" />
+              <circle r={15} className="wb-pin-bg" />
+              <path d={HAZARD_ICON[a.hazard]} className="wb-hz-icon" />
+            </g>
+          ) : (
           <g className={`wb-pin wb-pin-${k}${fresh && k === "emergency" ? " is-new" : ""}`}>
             {k === "emergency" && <circle r={13} className="wb-pin-pulse" />}
             <path d="M0 13 L-5 6 L5 6 Z" className="wb-pin-tail" />
             <circle r={11} className="wb-pin-bg" />
             <text y={4.5} textAnchor="middle" className="wb-t wb-t-pin">{k === "needsYou" ? (a.needsYou > 9 ? "9+" : String(a.needsYou)) : PIN_WORD[k]}</text>
           </g>
+          )}
         </g>
       ))}
     </g>
   );
 }
 
+const HAZARD_ICON: Record<Hazard, string> = {
+  // A flame, a drop of water, a cloud: drawn for Pesta World.
+  fire: "M0 -10 C5 -4 7 0 6 4 C5 8 2 10 0 10 C-3 10 -6 8 -6 4 C-6 1 -4 -1 -3 -3 C-2 0 -1 1 0 1 C1 -2 0 -6 0 -10Z",
+  flood: "M0 -10 C4 -4 7 0 7 3.5 A7 7 0 0 1 -7 3.5 C-7 0 -4 -4 0 -10Z",
+  gas: "M-7 4 A4 4 0 0 1 -5 -3 A5 5 0 0 1 4 -5 A4.5 4.5 0 0 1 8 2 A3 3 0 0 1 6 7 L-5 7 A3 3 0 0 1 -7 4Z",
+};
+
+/** Flames and smoke over a building where a fire was reported. Still flames when motion is reduced. */
+function Flames() {
+  return (
+    <g className="wb-fire" transform="translate(0 -4)" aria-hidden>
+      <circle cx={-4} cy={-46} r={7} className="wb-smoke s1" />
+      <circle cx={5} cy={-56} r={9} className="wb-smoke s2" />
+      <circle cx={-2} cy={-68} r={11} className="wb-smoke s3" />
+      <path d="M-14 0 C-16 -10 -9 -14 -8 -22 C-4 -16 -2 -12 -2 -8 C0 -14 2 -20 0 -30 C8 -22 12 -12 10 -4 C12 -8 14 -10 14 -14 C18 -6 16 0 12 2 Z" className="wb-flame f1" />
+      <path d="M-8 1 C-9 -6 -5 -9 -4 -14 C-1 -10 0 -7 0 -4 C2 -8 4 -12 3 -18 C8 -12 9 -5 7 0 Z" className="wb-flame f2" />
+    </g>
+  );
+}
+
+/** Water spreading around a building where flooding was reported. On the ground, under the buildings. */
+function Flood({ b }: { b: LaidBuilding }) {
+  const m = 0.7;
+  return (
+    <g className="wb-flood" aria-hidden>
+      <polygon points={poly(iso(b.x - m, b.y - m, 1.6), iso(b.x + b.w + m, b.y - m, 1.6), iso(b.x + b.w + m, b.y + b.d + m, 1.6), iso(b.x - m, b.y + b.d + m, 1.6))} className="wb-water" />
+      <polygon points={poly(iso(b.x - m, b.y - m, 1.6), iso(b.x + b.w + m, b.y - m, 1.6), iso(b.x + b.w + m, b.y + b.d + m, 1.6), iso(b.x - m, b.y + b.d + m, 1.6))} className="wb-ripple" vectorEffect="non-scaling-stroke" />
+    </g>
+  );
+}
+
+/** Fire, flooding or gas on this board: always on top, never hidden, until the report is closed. */
+function HazardBanner({ list }: { list: HazardReport[] }) {
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) [^·]+· /, "");
+    document.title = `(${list.length}) ${HAZARD_WORD[list[0].hazard]} · ${base}`;
+    return () => {
+      document.title = base;
+    };
+  }, [list]);
+  return (
+    <div className="wb-sos" role="alert">
+      {list.slice(0, 3).map((h) => (
+        <div key={`${h.buildingId}${h.what}`} className={`wb-sos-row is-${h.hazard}`}>
+          <svg viewBox="-12 -12 24 24" className="wb-sos-ic" aria-hidden><path d={HAZARD_ICON[h.hazard]} /></svg>
+          <p>
+            <b>{HAZARD_WORD[h.hazard]}{h.address ? ` at ${h.address}` : ""}.</b> {h.what}
+            {h.since && <span className="wb-sos-when"> Since {h.since}.</span>}
+          </p>
+          <button type="button" onClick={() => openBuilding(h.buildingId)}>Open</button>
+        </div>
+      ))}
+      {list.length > 3 && <p className="wb-sos-more wb-sos-wide">And <span className="w-num">{list.length - 3}</span> more. Needs now lists every one.</p>}
+      {list.length > 1 && <p className="wb-sos-more wb-sos-phone">And <span className="w-num">{list.length - 1}</span> more. Needs now lists every one.</p>}
+    </div>
+  );
+}
+
+const HEALTH_TIP: Record<Health, string> = {
+  emergency: "an emergency is open",
+  behind: "much waits on you for its size, or many homes are down",
+  care: "something waits on you",
+  good: "nothing waits on you",
+};
+
 /** Over the board: what needs someone right now in this town. Each one shows or hides its pins. */
-function RightNow({ totals, show, onToggle }: { totals: ReturnType<typeof alertTotals>; show: Record<AlertKind, boolean>; onToggle: (k: AlertKind) => void }) {
+function RightNow({ totals, health, show, onToggle }: { totals: ReturnType<typeof alertTotals>; health: HealthTally | null; show: Record<AlertKind, boolean>; onToggle: (k: AlertKind) => void }) {
   const money = (n: number) => `$${fmt(Math.round(n))}`;
   const items: { k: AlertKind; n: number; text: React.ReactNode; none: string }[] = [
     { k: "emergency", n: totals.emergency, text: <><span className="w-num">{fmt(totals.emergency)}</span> {totals.emergency === 1 ? "emergency" : "emergencies"}</>, none: "No emergencies" },
@@ -717,6 +845,7 @@ function RightNow({ totals, show, onToggle }: { totals: ReturnType<typeof alertT
     <div className="wb-now" role="group" aria-label="Right now. Each button shows or hides its pins on the board.">
       <span className="wb-now-live" aria-hidden />
       <span className="wb-now-h">Right now</span>
+      {health && <HealthBar t={health} />}
       {items.map((it) => (
         <button key={it.k} type="button" className={`wb-now-chip is-${it.k}`} aria-pressed={show[it.k]} disabled={it.n === 0} onClick={() => onToggle(it.k)}>
           <i aria-hidden className={`wb-now-dot is-${it.k}`} />
@@ -775,15 +904,15 @@ const Overview = memo(function Overview({ layout, frameRef, onJump }: { layout: 
   );
 });
 
-function DistrictSign({ d, at, di, s, dim, waiting }: { d: { name: string; color: number; counts: WindowCounts }; at: CityBlock; di: number; s: number; dim: boolean; waiting: number }) {
+function DistrictSign({ d, at, di, s, dim, waiting, health }: { d: { name: string; color: number; counts: WindowCounts }; at: CityBlock; di: number; s: number; dim: boolean; waiting: number; health: Health | null }) {
   const [x, y] = iso(at.x + 0.3, at.y + 0.3, 2);
   const name = trim(d.name, 26);
-  const w = name.length * 6.6 + 30;
+  const w = signWidth(d.name);
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}.${waiting ? ` ${fmt(waiting)} waiting on you.` : ""} See their properties`} className={`wb-hit wb-sign wd${d.color}${dim ? " wb-dim" : ""}`}>
+    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}.${health ? ` Health: ${HEALTH_WORD[health]}.` : ""}${waiting ? ` ${fmt(waiting)} waiting on you.` : ""} See their properties`} className={`wb-hit wb-sign wd${d.color}${dim ? " wb-dim" : ""}`}>
       <rect x={-w / 2} y={-13} width={w} height={24} rx={12} className="wb-sign-shadow" />
       <rect x={-w / 2} y={-15} width={w} height={24} rx={12} className="wb-card-bg" />
-      <circle cx={-w / 2 + 13} cy={-3} r={4} className="wb-sign-dot" />
+      <circle cx={-w / 2 + 13} cy={-3} r={health ? 5 : 4} className={health ? `wb-sign-dot wb-hdot is-${health}` : "wb-sign-dot"} />
       <text x={-w / 2 + 23} y={1.2} className="wb-t wb-t-sign wb-t-on">{name}</text>
       {waiting > 0 && (
         <g transform={`translate(${w / 2} -14)`} aria-hidden>
@@ -795,15 +924,15 @@ function DistrictSign({ d, at, di, s, dim, waiting }: { d: { name: string; color
 }
 
 /** One landlord in focus: what they own, in plain rows. Tap a row to open that building. */
-function LandlordPanel({ d, layout, byId, openId }: { d: TownLayout["districts"][number]; layout: TownLayout; byId: Map<string, WorldBuilding>; openId: string | null }) {
+function LandlordPanel({ d, layout, byId, openId, health }: { d: TownLayout["districts"][number]; layout: TownLayout; byId: Map<string, WorldBuilding>; openId: string | null; health: BuildingHealth[] | null }) {
   const headRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     headRef.current?.focus();
   }, [d.id]);
   const rows = d.buildings
-    .map((i) => layout.buildings[i])
-    .map((b) => ({ b, data: byId.get(b.id)! }))
-    .sort((x, y) => x.data.address.localeCompare(y.data.address, "en", { numeric: true }));
+    .map((i) => ({ b: layout.buildings[i], data: byId.get(layout.buildings[i].id)!, h: health?.[i] ?? null }))
+    // Worst health first, so what needs care is at the top.
+    .sort((x, y) => (x.h && y.h ? HEALTH_ORDER.indexOf(x.h.level) - HEALTH_ORDER.indexOf(y.h.level) : 0) || x.data.address.localeCompare(y.data.address, "en", { numeric: true }));
   const c = d.counts;
   return (
     <aside className={`wb-lp wd${d.color}`} aria-labelledby="wb-lp-h">
@@ -820,10 +949,14 @@ function LandlordPanel({ d, layout, byId, openId }: { d: TownLayout["districts"]
       </dl>
       <h3 className="wb-lp-sub">Their properties</h3>
       <ul className="wb-lp-list">
-        {rows.map(({ b, data }) => (
+        {rows.map(({ b, data, h }) => (
           <li key={b.id}>
             <button type="button" onClick={() => openBuilding(b.id)} aria-current={b.id === openId ? "true" : undefined}>
-              <span className="wb-lp-addr">{data.address}</span>
+              <span className="wb-lp-addr">
+                {data.address}
+                {h && <span className={`wb-lp-health is-${h.level}`}>{HEALTH_WORD[h.level]}</span>}
+              </span>
+              {h && h.why.length > 0 && <span className="wb-lp-why">{h.why.join(" · ")}</span>}
               <span className="wb-lp-meta">
                 {data.kind ? `${KIND_LABEL[data.kind]} · ` : ""}
                 <span className="w-num">{fmt(b.counts.total)}</span> {b.counts.total === 1 ? "home" : "homes"}
@@ -855,7 +988,7 @@ function Tree({ x, y }: { x: number; y: number }) {
   );
 }
 
-const Building = memo(function Building({ i, b, data, near, selected, s, color, dim, alert }: { color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; selected: boolean; s: number; dim: boolean; alert: string | null }) {
+const Building = memo(function Building({ i, b, data, near, selected, s, color, dim, alert, health }: { color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; selected: boolean; s: number; dim: boolean; alert: string | null; health: BuildingHealth | null }) {
   const sh = useMemo(() => shell(b), [b]);
   const w = useMemo(() => (near ? windowPaths(b, data.windows) : null), [near, b, data.windows]);
   const X = b.x + b.w;
@@ -867,7 +1000,7 @@ const Building = memo(function Building({ i, b, data, near, selected, s, color, 
   const glass = b.arch === "highrise";
   const [sideL, sideR] = sh.extraSide ? sh.extraSide.split("|") : ["", ""];
   return (
-    <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homes(b.counts.total)}, ${fmt(b.counts.occupied)} occupied.${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
+    <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homes(b.counts.total)}, ${fmt(b.counts.occupied)} occupied.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
       <polygon points={shadow} className="wb-shadow" />
       <polygon points={sh.left} className={glass ? "wb-glass-l" : "wb-wall-l"} />
       <polygon points={sh.right} className={glass ? "wb-glass-r" : "wb-wall-r"} />
@@ -927,6 +1060,10 @@ function Legend() {
       </ul>
     </details>
   );
+}
+
+function signWidth(name: string) {
+  return trim(name, 26).length * 6.6 + 30;
 }
 
 function trim(s: string, n: number) {

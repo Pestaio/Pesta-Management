@@ -103,11 +103,11 @@ export function WorldShell({ links, theme, add, children }: { links: MenuLinks; 
 /** Phones: opens the main menu. Hidden on wide screens, where the menu is always there. */
 export function MenuButton() {
   return (
-    <button type="button" className="wt-btn wsh-menu-btn" aria-controls="w-main-menu" onClick={() => window.dispatchEvent(new Event("w-menu"))}>
+    <button type="button" className="wt-btn wsh-menu-btn" aria-controls="w-main-menu" aria-label="Menu" onClick={() => window.dispatchEvent(new Event("w-menu"))}>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
         <path d="M4 7h16M4 12h16M4 17h16" />
       </svg>
-      Menu
+      <span className="wsh-menu-word">Menu</span>
     </button>
   );
 }

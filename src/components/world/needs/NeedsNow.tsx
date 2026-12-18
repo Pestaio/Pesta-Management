@@ -39,7 +39,11 @@ export function NeedsNow({ managerId, managerName, boardHref, hqOrg }: { manager
 
   const refresh = useCallback(() => {
     return (hqOrg !== undefined ? loadNeedsAsHq(hqOrg, managerId) : loadNeeds(managerId)).then(
-      (value) => setData({ managerId, value }),
+      (value) => {
+        setData({ managerId, value });
+        // The board's pins and health read the same list: tell it to look again, so an action shows at once.
+        window.dispatchEvent(new Event("w-needs"));
+      },
       () => setData({ managerId, value: { ok: false, missing: "The list could not be loaded. Try again in a moment." } }),
     );
   }, [managerId, hqOrg]);
