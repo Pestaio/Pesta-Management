@@ -73,6 +73,64 @@ function liveBillNeed(r: RequestRecord, p: DemoProperty, zone: string | null, no
   return b ? billNeed(b, billPlace(p, zone), now) : null;
 }
 
+/** The demo portfolio's own numbers for Pesta HQ, worked out again after a minute or as soon as anything is saved:
+ *  they come from every demo building, which is slow on a small server. */
+const HQ_TOWNS_MS = 60_000;
+const hqKept = globalThis as unknown as { __pestaWorldDemoHqTowns?: { at: number; changes: string; towns: HqTown[] } };
+
+/** A short fingerprint of everything saved in the demo (a resident's request, a bill, a pick, a new building): when
+ *  anything is saved it changes, so HQ counts it at once. */
+function demoChanges(): string {
+  const parts: number[] = [];
+  for (const [key, v] of Object.entries(demoShared)) {
+    if (key === "towns") continue;
+    if (v instanceof Map) {
+      let n = v.size;
+      for (const x of v.values()) if (Array.isArray(x)) n += x.length;
+      parts.push(n);
+    } else if (v && typeof v === "object") parts.push(...Object.values(v as Record<string, unknown>).map((x) => (typeof x === "number" ? x : 0)));
+  }
+  return parts.join(".");
+}
+
+function demoHqTowns(now: number): HqTown[] {
+  const hit = hqKept.__pestaWorldDemoHqTowns;
+  const changes = demoChanges();
+  if (hit && hit.changes === changes && now - hit.at < HQ_TOWNS_MS && now >= hit.at) return hit.towns;
+  const towns: HqTown[] = [];
+  for (const m of DEMO_MANAGERS) {
+    const t = demoTown(m.id);
+    if (!t) continue;
+    const zone = t.town.timeZone ?? null;
+    const needs = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<NeedKind, number>;
+    const town: HqTown = {
+      managerId: m.id,
+      manager: m.name,
+      landlords: t.town.districts.length,
+      buildings: t.town.buildings.length,
+      homes: t.town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS),
+      needs,
+      billsLate: 0,
+      rent: { due: 0, paid: 0, homesOwing: 0 },
+      week: { requests: 0, joy: 0, sarah: 0, mike: 0 },
+    };
+    for (const b of t.town.buildings) {
+      const p = demoProperty(b.id);
+      if (!p) continue;
+      const side = demoHqSide(p, zone, now);
+      for (const n of side.needs) needs[n.kind] += 1;
+      town.billsLate += side.billsLate;
+      town.rent.due += side.rent.due;
+      town.rent.paid += side.rent.paid;
+      town.rent.homesOwing += side.rent.homesOwing;
+      for (const k of ["requests", "joy", "sarah", "mike"] as const) town.week[k] += side.week[k];
+    }
+    towns.push(town);
+  }
+  hqKept.__pestaWorldDemoHqTowns = { at: now, changes, towns };
+  return towns;
+}
+
 export class DemoSource implements OpsSource {
   readonly name = "demo" as const;
   readonly notice = "Demo data. Everything here is made up to show how Pesta World works. What you add is kept until the app restarts.";
@@ -455,43 +513,25 @@ export class DemoSource implements OpsSource {
   async hqCompany(orgId: string): Promise<Loaded<HqCompany>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const now = Date.now();
-    const towns: HqTown[] = [];
-    for (const m of DEMO_MANAGERS) {
-      const t = demoTown(m.id);
+    const towns: HqTown[] = demoHqTowns(now).map((t) => ({ ...t, needs: { ...t.needs }, week: { ...t.week } }));
+    // What the console sent live counts too, the same way Needs you now counts it. Read fresh on every visit.
+    for (const town of towns) {
+      const t = demoTown(town.managerId);
       if (!t) continue;
       const zone = t.town.timeZone ?? null;
-      const needs = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<NeedKind, number>;
-      const town: HqTown = {
-        managerId: m.id,
-        manager: m.name,
-        landlords: t.town.districts.length,
-        buildings: t.town.buildings.length,
-        homes: t.town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS),
-        needs,
-        billsLate: 0,
-        rent: { due: 0, paid: 0, homesOwing: 0 },
-        week: { requests: 0, joy: 0, sarah: 0, mike: 0 },
-      };
       for (const b of t.town.buildings) {
+        const live = journal.forProperty(b.id);
+        if (!live.length) continue;
         const p = demoProperty(b.id);
         if (!p) continue;
-        const side = demoHqSide(p, zone, now);
-        for (const n of side.needs) needs[n.kind] += 1;
-        town.billsLate += side.billsLate;
-        town.rent.due += side.rent.due;
-        town.rent.paid += side.rent.paid;
-        town.rent.homesOwing += side.rent.homesOwing;
-        for (const k of ["requests", "joy", "sarah", "mike"] as const) town.week[k] += side.week[k];
-        // What the console sent live counts too, the same way Needs you now counts it.
-        for (const r of journal.forProperty(b.id)) {
+        for (const r of live) {
           const n = liveNeed(r, p, zone, now);
-          if (n) needs[n.kind] += 1;
+          if (n) town.needs[n.kind] += 1;
           const bill = liveBillNeed(r, p, zone, now);
-          if (bill) needs[bill.kind] += 1;
+          if (bill) town.needs[bill.kind] += 1;
           if (r.events[0] && r.events[0].at > now - 7 * DAY) town.week.requests += 1;
         }
       }
-      towns.push(town);
     }
     const day = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" });
     const switches = demoShared.portalSwitches.get(orgId) ?? [];
