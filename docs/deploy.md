@@ -92,6 +92,11 @@ is ever written in World's code. Callers show by name only; codes and card numbe
 3. Set `PESTA_CONSOLE_CLIENTS` to the console ids of the clients to show, separated by commas. The id is the part
    after `/org/` in the client's console address.
 4. Save. Open Pesta HQ: "Clients in the voice console" lists them. Tap one for the full profile.
+5. On a profile, "Open their World" opens that client's own town, read only, built from the console a minute ago at
+   most: each property in the console is a building, their latest 100 calls are the requests on those buildings (or
+   under "No building found" when the address does not match), and their live agents are each building's team.
+   How many homes a building has, its landlord and its type are not in the console yet, so they show as not known.
+   A client with no properties in the console has an empty town until properties are added there.
 
 ## Connect World to the voice console
 

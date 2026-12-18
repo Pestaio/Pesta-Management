@@ -29,13 +29,16 @@ export function ClientProfile({ c }: { c: ConsoleClientProfile }) {
           {c.industry ? `, ${c.industry}` : ""}. <span className="w-num">{fmt(live)}</span> of <span className="w-num">{fmt(c.agents.length)}</span>{" "}
           {c.agents.length === 1 ? "agent" : "agents"} live.
         </p>
-        {c.consoleHref && (
-          <p className="wre-s">
+        <p className="wcp-go">
+          <Link className="wof-go" href={`/world/hq/look?org=${encodeURIComponent(`console-${c.slug}`)}`}>
+            Open their World
+          </Link>
+          {c.consoleHref && (
             <a className="wre-link" href={c.consoleHref} target="_blank" rel="noopener noreferrer">
               Open in the voice console
             </a>
-          </p>
-        )}
+          )}
+        </p>
       </section>
 
       <section className="wo-sec wre-sec" aria-labelledby="wcp-about">

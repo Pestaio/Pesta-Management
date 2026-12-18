@@ -5,6 +5,7 @@ import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./s
 import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
 import { consoleClientCards, consoleClientProfile } from "./console/clients";
+import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, isConsoleOrg } from "./console/world";
 import type { ConsoleClientCard, ConsoleClientProfile } from "./model";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { AgentResults, ConsolePull, ConsoleStatus, RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
@@ -24,12 +25,14 @@ export class FixtureSource implements OpsSource {
   }
 
   async managers(orgId: string): Promise<Loaded<WorldManager[]>> {
+    if (isConsoleOrg(orgId)) return consoleManagers(orgId);
     void orgId;
     if (!this.ready()) return { ok: false, missing: NOT_LOADED };
     return { ok: false, missing: NOT_LOADED };
   }
 
   async town(orgId: string, managerId: string): Promise<Loaded<WorldTown>> {
+    if (isConsoleOrg(orgId)) return consoleTown(orgId, managerId);
     void orgId;
     void managerId;
     if (!this.ready()) return { ok: false, missing: NOT_LOADED };
@@ -37,12 +40,14 @@ export class FixtureSource implements OpsSource {
   }
 
   async property(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
+    if (isConsoleOrg(orgId)) return consoleProperty(orgId, propertyId);
     void orgId;
     void propertyId;
     return { ok: false, missing: NOT_LOADED };
   }
 
   async needs(orgId: string, managerId: string): Promise<Loaded<NeedItem[]>> {
+    if (isConsoleOrg(orgId)) return consoleNeeds(orgId, managerId);
     void orgId;
     void managerId;
     return { ok: false, missing: NOT_LOADED };

@@ -211,3 +211,13 @@ Pesta World never changes the console. These are the things it needs from it.
    - In `booking`, the time as a timestamp next to `when_text`, so a tour Sarah booked can go in the calendar and in
      Leasing, not only as a note.
    - The company's office hours in `get_client` (same as item 14).
+
+16. **Each property's homes, landlord and type, for a client's World** (asked for on 2026-12-18). Pesta HQ now opens
+   each picked client's World straight from the console, but `get_client` gives the properties as lines of text only.
+   Asked for, in `get_client` or a new read tool `list_properties`:
+   - Per property: the street address with city, state and ZIP, how many homes (units) it has, and each unit's number.
+   - The landlord (owner) it belongs to, by name, so the town can group buildings into landlords.
+   - The kind of property (house, duplex, apartment building) and the year built, when the console has them.
+   - Each unit's status (occupied, for rent, moving in, down), when the console has it. Without it the homes show as
+     "No status", never guessed.
+   Until then a client's buildings show their homes, landlord and type as not known.

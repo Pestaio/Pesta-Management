@@ -25,6 +25,7 @@ import { demoAgentResults } from "./demo/results";
 import type { AgentResults, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 import { consoleClientCards, consoleClientProfile } from "./console/clients";
+import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, isConsoleOrg } from "./console/world";
 import type { ConsoleClientCard, ConsoleClientProfile } from "./model";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -77,11 +78,13 @@ export class DemoSource implements OpsSource {
   readonly canWrite = true;
 
   async managers(orgId: string): Promise<Loaded<WorldManager[]>> {
+    if (isConsoleOrg(orgId)) return consoleManagers(orgId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: DEMO_MANAGERS };
   }
 
   async town(orgId: string, managerId: string): Promise<Loaded<WorldTown>> {
+    if (isConsoleOrg(orgId)) return consoleTown(orgId, managerId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const t = demoTown(managerId);
     if (!t) return { ok: false, missing: "This property manager is not in the demo data." };
@@ -91,6 +94,7 @@ export class DemoSource implements OpsSource {
   }
 
   async property(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
+    if (isConsoleOrg(orgId)) return consoleProperty(orgId, propertyId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const p = demoProperty(propertyId);
     if (!p) return { ok: false, missing: "This building is not in the demo data." };
@@ -102,6 +106,7 @@ export class DemoSource implements OpsSource {
   }
 
   async needs(orgId: string, managerId: string): Promise<Loaded<NeedItem[]>> {
+    if (isConsoleOrg(orgId)) return consoleNeeds(orgId, managerId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const t = demoTown(managerId);
     if (!t) return { ok: false, missing: "This property manager is not in the demo data." };

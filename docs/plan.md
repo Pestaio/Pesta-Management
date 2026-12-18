@@ -233,3 +233,17 @@ contact by name, properties, the workforce and whether each agent is live, the p
 calls. Nothing is stored; names come from the console, never from World's code. Agents still in draft show as "Not live
 yet", so the team can spot one that should be answering. Next: the client's own login, then their buildings on the board
 once their properties are in the console or imported from their old software. Tests: `tests/sign-in.test.ts`.
+
+## A client's World from the console (built 2026-12-18)
+
+Each client picked in `PESTA_CONSOLE_CLIENTS` opens as its own read-only World from Pesta HQ (`/world/hq/look?org=console-<id>`),
+behind the team sign-in. `src/lib/world/console/world.ts` reads get_client, list_agents and list_calls and builds the town
+in memory (kept 60 s, never written): properties become buildings under one district, "Landlords not in the console yet";
+calls become requests through `callEvents`, matched by street address; only live agents join each building's team.
+- The console puts lists under a name (`{ calls: [...] }`, `{ agents: [...] }`); `listOf` in `mcp.ts` reads them. The test
+  fakes now answer exactly as the console's `/api/mcp` route does (`tests/support/console-answer.ts`).
+- The console does not give a building's homes, so its windows are `HOMES_NOT_KNOWN`: the board draws the smallest
+  building and every count of homes (header, landlord panel, lists, card, screen reader labels) says "Not known".
+- Still missing from the console: homes per building, landlords, building type. Ask for them in console-asks.md before
+  the client Worlds can show occupancy.
+

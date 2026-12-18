@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { consoleSlugOf, consoleWorld, propertyOf, sameAddress } from "@/lib/world/console/world";
+import { consoleAnswer } from "./support/console-answer";
+import { addCounts, countWindows, EMPTY_COUNTS, HOMES_NOT_KNOWN } from "@/lib/world/model";
+import { homeCount, homesIn } from "@/components/world/board/words";
+
+// Made-up settings and a made-up client only.
+const ENV = {
+  PESTA_WORLD_PASSWORD: "correct horse battery",
+  PESTA_CONSOLE_URL: "https://console.example.com",
+  PESTA_CONSOLE_MCP_KEY: "pk_staff_test-abcdefghijkl",
+  PESTA_CONSOLE_CLIENTS: "oak-homes",
+} as unknown as NodeJS.ProcessEnv;
+const NOW = Date.parse("2026-12-18T18:00:00Z");
+
+const TOOLS: Record<string, unknown> = {
+  get_client: { name: "Oak Homes", office_hours: "Mon-Fri 09:00-17:00 America/Los_Angeles", properties: ["120 Main St., Springfield, CA 94110", "8 Oak Ct, Springfield, CA 94112", "120 main st, Springfield, CA 94110", ""] },
+  list_agents: [{ name: "Joy", job: "Reception", status: "live" }, { name: "Mike", job: "Maintenance", status: "draft" }],
+  list_calls: [
+    { id: "k1", at: "2026-12-18T17:00:00Z", agent: "Mike", urgent: true, summary: "Water coming through the ceiling", property: "120 Main St, Springfield, CA 94110", unit: "3A" },
+    { id: "k2", at: "2026-12-18T16:00:00Z", agent: "Joy", summary: "Asked when rent is due" },
+  ],
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("a client's World from the console", () => {
+  it("reads property lines", () => {
+    expect(propertyOf("120 Main St, Springfield, CA 94110")).toEqual({ address: "120 Main St", city: "Springfield", state: "CA", zip: "94110" });
+    expect(propertyOf("8 Oak Ct")).toEqual({ address: "8 Oak Ct", city: null, state: null, zip: null });
+    expect(sameAddress("120 Main St.")).toBe(sameAddress("120  main st"));
+  });
+
+  it("opens only picked clients, and only with the sign-in on", () => {
+    expect(consoleSlugOf("console-oak-homes", ENV)).toBe("oak-homes");
+    expect(consoleSlugOf("console-someone-else", ENV)).toBeNull();
+    expect(consoleSlugOf("demo-org", ENV)).toBeNull();
+    expect(consoleSlugOf("console-oak-homes", { ...ENV, PESTA_WORLD_PASSWORD: "" } as NodeJS.ProcessEnv)).toBeNull();
+  });
+
+  it("builds the town from the console: buildings, calls on them, live agents, nothing guessed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      expect(body.params.arguments.org).toBe("oak-homes");
+      const v = TOOLS[body.params.name];
+      return consoleAnswer(body.id, body.params.name, v);
+    }));
+    const w = await consoleWorld("console-oak-homes", ENV, NOW);
+    if (!w.ok) throw new Error(w.missing);
+    const t = w.value.town;
+    expect(t.manager.name).toBe("Oak Homes");
+    expect(t.timeZone).toBe("America/Los_Angeles");
+    // The same address twice is one building; a blank line is none.
+    expect(t.buildings.map((b) => b.address)).toEqual(["120 Main St.", "8 Oak Ct"]);
+    // Homes, type and landlord are not in the console: missing, not made up.
+    expect(t.buildings.every((b) => b.windows === HOMES_NOT_KNOWN && b.kind === null && b.yearBuilt === null)).toBe(true);
+    // No count of homes may be shown as a number for these buildings.
+    const c = t.buildings.map((b) => countWindows(b.windows)).reduce(addCounts, EMPTY_COUNTS);
+    expect(c).toEqual({ ...EMPTY_COUNTS, unsure: t.buildings.length });
+    expect(homeCount(c, c.total)).toBe("Not known");
+    expect(homesIn(c)).toBe("homes not known");
+    expect(homeCount(EMPTY_COUNTS, 12)).toBe("12");
+    const main = t.buildings[0];
+    expect(w.value.journal.forProperty(main.id).map((r) => r.id)).toEqual(["call-k1"]);
+    expect(w.value.journal.unmatched().map((r) => r.id)).toEqual(["call-k2"]);
+    expect(w.value.agents).toEqual([{ name: "Joy", role: "Reception" }]);
+  });
+});

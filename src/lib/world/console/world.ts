@@ -1,0 +1,163 @@
+import "server-only";
+import type { Loaded } from "../source";
+import { HOMES_NOT_KNOWN, NEED_ORDER, type BuildingDetail, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
+import { Journal, needOf, toRequestView } from "../requests/intake";
+import { callEvents, type ConsoleCall } from "./calls";
+import { consoleClientSlugs, zoneOf } from "./clients";
+import { callConsoleTool, consoleLink, listOf } from "./mcp";
+
+// A real client's World, built live from the voice console (docs/plan.md, "A client's World from the console"):
+// their properties are the buildings, their latest calls are the requests on them and in Needs you now, and their
+// agents are each building's team. Only what the console has: a building's homes, landlord and type are not in the
+// console yet, so they show as missing, never guessed. Read at most a minute ago; nothing is written anywhere.
+//
+// A client's World has the organization id "console-<the console's id>", and only the clients picked in the settings
+// (clients.ts) open, only while the team sign-in is on.
+
+const PREFIX = "console-";
+const OFFICE = "office";
+const NO_LANDLORD = "no-landlord";
+const FRESH_MS = 60_000;
+const CALLS = 100;
+
+export const consoleOrgId = (slug: string) => `${PREFIX}${slug}`;
+
+/** The console's id for a client World's organization id, when it is one World may open. */
+export function consoleSlugOf(orgId: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (typeof orgId !== "string" || !orgId.startsWith(PREFIX)) return null;
+  const slug = orgId.slice(PREFIX.length);
+  return consoleClientSlugs(env).includes(slug) ? slug : null;
+}
+
+export const isConsoleOrg = (orgId: string) => typeof orgId === "string" && orgId.startsWith(PREFIX);
+
+/** One line of the console's property list: "120 Main St, Springfield, CA 94110". Any part may be missing. */
+export function propertyOf(line: string): { address: string; city: string | null; state: string | null; zip: string | null } | null {
+  const parts = line.split(",").map((s) => s.trim()).filter(Boolean);
+  const address = parts[0]?.slice(0, 120);
+  if (!address) return null;
+  const tail = parts.slice(1).join(", ");
+  const sz = tail.match(/\b([A-Z]{2})\s+(\d{5})(?:-\d{4})?\b/);
+  const zip = sz?.[2] ?? tail.match(/\b(\d{5})(?:-\d{4})?\b/)?.[1] ?? null;
+  const city = parts.length >= 3 ? parts[1].slice(0, 60) : parts[1] && !/\d{5}/.test(parts[1]) ? parts[1].replace(/\b[A-Z]{2}$/, "").trim().slice(0, 60) || null : null;
+  return { address, city, state: sz?.[1] ?? null, zip };
+}
+
+/** How an address is compared: case, dots and extra spaces do not matter. */
+export const sameAddress = (s: string) => s.toLowerCase().replace(/[.#]/g, "").replace(/\s+/g, " ").trim();
+
+/** A short id from the address, so a building keeps its id when the list changes order. */
+function buildingId(address: string): string {
+  let h = 5381;
+  for (const ch of sameAddress(address)) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  return `cb-${h.toString(36)}`;
+}
+
+export interface ConsoleWorld {
+  name: string;
+  town: WorldTown;
+  journal: Journal;
+  zone: string | null;
+  agents: { name: string; role: string }[];
+  /** When the console was read. */
+  at: number;
+}
+
+const shared = globalThis as typeof globalThis & { __pestaWorldConsoleWorlds?: Map<string, ConsoleWorld> };
+const fresh: Map<string, ConsoleWorld> = (shared.__pestaWorldConsoleWorlds ??= new Map());
+
+export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Loaded<ConsoleWorld>> {
+  const slug = consoleSlugOf(orgId, env);
+  const base = consoleLink(env);
+  if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
+  const kept = fresh.get(slug);
+  if (kept && now - kept.at < FRESH_MS) return { ok: true, value: kept };
+  const link = { ...base, org: slug };
+  const [c, a, l] = await Promise.all([
+    callConsoleTool<Record<string, unknown>>(link, "get_client"),
+    callConsoleTool<unknown>(link, "list_agents"),
+    callConsoleTool<unknown>(link, "list_calls", { limit: CALLS }),
+  ]);
+  if (!c.ok) return { ok: false, missing: c.problem };
+  const name = typeof c.value.name === "string" && c.value.name.trim() ? c.value.name.trim().slice(0, 120) : "A client in the voice console";
+  const zone = zoneOf(typeof c.value.office_hours === "string" ? c.value.office_hours : null);
+
+  const buildings: WorldBuilding[] = [];
+  const seen = new Set<string>();
+  for (const line of Array.isArray(c.value.properties) ? c.value.properties.slice(0, 500) : []) {
+    const p = typeof line === "string" ? propertyOf(line) : null;
+    if (!p) continue;
+    const id = buildingId(p.address);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    // The console does not say how many homes a building has: the board draws the smallest building, and every
+    // count of homes says it is not known.
+    buildings.push({ id, districtId: NO_LANDLORD, kind: null, address: p.address, place: { city: p.city, state: p.state, zip: p.zip, lat: null, lng: null }, windows: HOMES_NOT_KNOWN, yearBuilt: null });
+  }
+  const manager: WorldManager = { id: OFFICE, name };
+  const town: WorldTown = {
+    orgId,
+    manager,
+    timeZone: zone,
+    districts: buildings.length ? [{ id: NO_LANDLORD, name: "Landlords not in the console yet", buildingIds: buildings.map((b) => b.id) }] : [],
+    buildings,
+  };
+
+  // The latest calls, as requests: on the building whose address matches, otherwise in Needs you now for the office.
+  const byAddress = new Map(buildings.map((b) => [sameAddress(b.address), b]));
+  const journal = new Journal();
+  for (const call of listOf<ConsoleCall>(l, "calls")) {
+    const events = callEvents(call, now);
+    const where = typeof call.property === "string" ? byAddress.get(sameAddress(call.property.split(",")[0])) : undefined;
+    for (const e of events) journal.add(e, where?.id ?? null);
+  }
+  const agents = listOf(a, "agents")
+    .filter((x) => x.status === "live")
+    .map((x) => ({ name: String(x.name ?? "Agent").slice(0, 60), role: typeof x.job === "string" ? x.job.slice(0, 60) : "Agent" }));
+
+  const world: ConsoleWorld = { name, town, journal, zone, agents, at: now };
+  fresh.set(slug, world);
+  return { ok: true, value: world };
+}
+
+export async function consoleManagers(orgId: string): Promise<Loaded<WorldManager[]>> {
+  const w = await consoleWorld(orgId);
+  return w.ok ? { ok: true, value: [w.value.town.manager] } : w;
+}
+
+export async function consoleTown(orgId: string, managerId: string): Promise<Loaded<WorldTown>> {
+  const w = await consoleWorld(orgId);
+  if (!w.ok) return w;
+  if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
+  return { ok: true, value: w.value.town };
+}
+
+export async function consoleNeeds(orgId: string, managerId: string, now = Date.now()): Promise<Loaded<NeedItem[]>> {
+  const w = await consoleWorld(orgId);
+  if (!w.ok) return w;
+  if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
+  const byId = new Map(w.value.town.buildings.map((b) => [b.id, b]));
+  const items: NeedItem[] = [];
+  for (const r of [...w.value.journal.unmatched(), ...w.value.town.buildings.flatMap((b) => w.value.journal.forProperty(b.id))]) {
+    const b = r.propertyId ? byId.get(r.propertyId) : null;
+    const n = needOf(r, b ? { id: b.id, address: b.address } : null, w.value.zone, now);
+    if (n) items.push(n);
+  }
+  items.sort((x, y) => NEED_ORDER.indexOf(x.kind) - NEED_ORDER.indexOf(y.kind) || y.weight - x.weight);
+  return { ok: true, value: items };
+}
+
+export async function consoleProperty(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
+  const w = await consoleWorld(orgId);
+  if (!w.ok) return w;
+  if (!w.value.town.buildings.some((b) => b.id === propertyId)) return { ok: false, missing: "This building is not in the console's property list." };
+  return {
+    ok: true,
+    value: {
+      requests: w.value.journal.forProperty(propertyId).map((r) => toRequestView(r, w.value.zone)).reverse(),
+      team: { staff: [], agents: w.value.agents, vendors: [] },
+      // Homes, residents, leases and rent are not in the console yet: the card says they are missing.
+      sections: [],
+    },
+  };
+}

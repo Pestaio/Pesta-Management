@@ -1813,3 +1813,5 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .wcp-call-what { margin: 0; color: var(--w-ink); }
 .wcp-urgent { font-weight: 700; color: var(--wcl-bad); }
 @media (max-width: 520px) { .wcp-dl { grid-template-columns: 1fr; gap: 2px; } .wcp-dl dd { margin-bottom: 6px; } }
+.wcp-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 8px 0 0; }
+.wcp-go .wof-go:focus-visible, .wcp-go .wre-link:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
