@@ -302,6 +302,22 @@ key is used once for `get_client` and revoked at once. Only a company in `PESTA_
 - Next: the office's leasing moves kept in World (stage, notes, who shows it, came or not), then console ask 18 so the
   console's approval page is one tap. Tests: `tests/pesta-login.test.ts`.
 
+### Leasing moves (built 2026-12-18)
+
+The client's own office writes down what happened with each prospect, on their Leasing page: one "Update" button opens
+"What happened?" with the next sensible steps as big buttons (Tour booked, Came to the tour, Did not come, Applied,
+Signed the lease, Not moving forward; the rest under "Something else"), "Who shows the home" and "Add a note".
+- `src/lib/world/leasing-moves.ts` (pure): the stages, the checks (no card, bank or Social Security numbers, codes or
+  passwords in notes; just a name for who shows it), and adding the moves up per prospect. The office's stage shows in
+  place of the console's once set; "Leases signed" joins the numbers at the top.
+- `src/lib/world/moves-store.ts`: moves are only ever added, each with a random id, in Postgres (`DATABASE_URL`, table
+  `world_leasing_moves`, made on first use). Without a database, saving says it is not switched on: a real client's
+  moves are never kept in memory, where a restart would lose them.
+- Only the company itself (signed in with their Pesta login) can save, and only for their company; Pesta HQ sees the
+  moves read only. Who in the office made each move is not known yet (console ask 18 asks for the person).
+- Next: the console reads these moves so Sarah knows (console ask 19), and a showing time with a calendar once ask 15
+  gives tours a timestamp. Tests: `tests/leasing-moves.test.ts` (the store's part runs with `WORLD_TEST_DATABASE_URL`).
+
 ## Town Hall: the office (built 2026-12-18)
 
 Town Hall was a drawing. It is now the office in the middle of the board, and the first thing to open each morning.

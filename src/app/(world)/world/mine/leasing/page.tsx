@@ -40,7 +40,7 @@ export default async function MyLeasingPage() {
         </form>
       </div>
       <main className="ws-main">
-        {leasing.ok ? <ClientLeasingScreen data={leasing.value} /> : <Missing title="Leasing" detail={leasing.missing} />}
+        {leasing.ok ? <ClientLeasingScreen data={leasing.value} canChange /> : <Missing title="Leasing" detail={leasing.missing} />}
         <Suspense fallback={null}>
           <BuildingCardHost town={{ districts: town.value.districts, buildings: town.value.buildings, manager: town.value.manager }} hqOrg={me.orgId} />
         </Suspense>

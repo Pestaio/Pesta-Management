@@ -1,25 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { saveLeasingMove } from "@/lib/world/actions";
 import { money } from "@/lib/world/dates";
+import { nextSteps, OFFICE_STAGE_WORDS, OFFICE_STAGES, type MoveKind, type OfficeStage, type OfficeView } from "@/lib/world/leasing-moves";
 import type { ClientLeasingView, ClientProspect } from "@/lib/world/model";
 import { fmt } from "../board/words";
 import { openBuilding } from "../card/url";
 
 // Leasing in a client's World, read live from the voice console. What only a person can do comes first (visits to
 // schedule, connecting the showing calendar), then every prospect the agents talked to, then the homes for rent and what
-// Sarah tells callers. Nothing here books, calls or texts anyone: Sarah does that in the console.
+// Sarah tells callers. Nothing here books, calls or texts anyone: Sarah does that in the console. The company's own
+// office (canChange) writes down what happened with each prospect: one Update button, then big plain choices.
 
 const PAGE = 8;
 
-const STAGE: Record<ClientProspect["stage"], { word: string; cls: string }> = {
-  tourBooked: { word: "Tour booked", cls: "is-done" },
-  toSchedule: { word: "Visit to schedule", cls: "is-late" },
+type Stage = ClientProspect["stage"] | OfficeStage;
+
+const STAGE: Record<Stage, { word: string; cls: string }> = {
   asked: { word: "Asked", cls: "is-wait" },
+  toSchedule: { word: "Visit to schedule", cls: "is-late" },
+  tourBooked: { word: OFFICE_STAGE_WORDS.tourBooked, cls: "is-done" },
+  toured: { word: OFFICE_STAGE_WORDS.toured, cls: "is-done" },
+  noShow: { word: OFFICE_STAGE_WORDS.noShow, cls: "is-late" },
+  applied: { word: OFFICE_STAGE_WORDS.applied, cls: "is-done" },
+  leased: { word: OFFICE_STAGE_WORDS.leased, cls: "is-done" },
+  lost: { word: OFFICE_STAGE_WORDS.lost, cls: "is-wait" },
 };
 
-export function ClientLeasingScreen({ data: d }: { data: ClientLeasingView }) {
-  const booked = d.prospects.filter((p) => p.stage === "tourBooked").length;
+const stageOf = (p: ClientProspect): Stage => p.office.stage ?? p.stage;
+
+export function ClientLeasingScreen({ data, canChange = false }: { data: ClientLeasingView; canChange?: boolean }) {
+  // What the office saved on this page, on top of what the page loaded with.
+  const [saved, setSaved] = useState<Record<string, OfficeView>>({});
+  const d = { ...data, prospects: data.prospects.map((p) => (saved[p.key] ? { ...p, office: saved[p.key]! } : p)) };
+  const booked = d.prospects.filter((p) => stageOf(p) === "tourBooked").length;
+  const leased = d.prospects.filter((p) => stageOf(p) === "leased").length;
   return (
     <div className="wls">
       <section className="wls-hero">
@@ -33,14 +49,14 @@ export function ClientLeasingScreen({ data: d }: { data: ClientLeasingView }) {
           <Stat n={d.prospects.length} label="Prospects" />
           <Stat n={booked} label="Tours booked" />
           <Stat n={d.toSchedule.length} label="Visits to schedule" />
-          {d.homes && <Stat n={d.homes.length} label="Homes listed for rent" />}
+          {leased > 0 ? <Stat n={leased} label="Leases signed" /> : d.homes && <Stat n={d.homes.length} label="Homes listed for rent" />}
         </ul>
       </section>
 
       <div className="wls-cols">
         <div className="wls-col">
           <ScheduleBox list={d.toSchedule} consoleUrl={d.consoleUrl} />
-          <ProspectsBox list={d.prospects} />
+          <ProspectsBox list={d.prospects} saving={d.saving} canChange={canChange} onSaved={(key, v) => setSaved((x) => ({ ...x, [key]: v }))} />
         </div>
         <div className="wls-col">
           <CalendarBox d={d} />
@@ -110,8 +126,10 @@ function ScheduleBox({ list, consoleUrl }: { list: ClientLeasingView["toSchedule
   );
 }
 
-function ProspectsBox({ list }: { list: ClientProspect[] }) {
+function ProspectsBox({ list, saving, canChange, onSaved }: { list: ClientProspect[]; saving: ClientLeasingView["saving"]; canChange: boolean; onSaved: (key: string, v: OfficeView) => void }) {
   const [shown, setShown] = useState(PAGE);
+  const [open, setOpen] = useState<string | null>(null);
+  const canSave = canChange && saving.on && !saving.problem;
   return (
     <section className="wls-box" aria-labelledby="wls-prospects">
       <h2 id="wls-prospects" className="w-head">
@@ -120,33 +138,53 @@ function ProspectsBox({ list }: { list: ClientProspect[] }) {
       {list.length === 0 ? (
         <p className="wls-empty">No one looking for a home has called yet.</p>
       ) : (
-        <p className="wls-hint">Newest first. Each one talked to an agent; a tour shows the day as the caller said it.</p>
+        <p className="wls-hint">
+          Newest first. Each one talked to an agent; a tour shows the day as the caller said it.
+          {canSave && " Tap Update to write down what happened."}
+        </p>
       )}
+      {canChange && !saving.on && <p className="wls-hint">Saving your updates is not switched on yet. Ask the Pesta team.</p>}
+      {saving.problem && <p className="wls-hint">{saving.problem}</p>}
       <ul className="wls-list">
-        {list.slice(0, shown).map((p) => (
-          <li key={p.key} className="wls-item">
-            <div className="wls-row">
-              <div className="wls-what">
-                <b>{p.name}</b>
-                <span>
-                  <span className="w-num">{p.when}</span>
-                  {p.agent ? `, talked to ${p.agent}` : ""}
-                  {p.address ? `, about ${p.address}` : ""}
-                </span>
+        {list.slice(0, shown).map((p) => {
+          const st = STAGE[stageOf(p)];
+          return (
+            <li key={p.key} className="wls-item">
+              <div className="wls-row">
+                <div className="wls-what">
+                  <b>{p.name}</b>
+                  <span>
+                    <span className="w-num">{p.when}</span>
+                    {p.agent ? `, talked to ${p.agent}` : ""}
+                    {p.address ? `, about ${p.address}` : ""}
+                  </span>
+                </div>
+                <span className={`wls-chip ${st.cls}`}>{st.word}</span>
+                {p.buildingId && <OpenButton id={p.buildingId} address={p.address ?? "the building"} />}
               </div>
-              <span className={`wls-chip ${STAGE[p.stage].cls}`}>{STAGE[p.stage].word}</span>
-              {p.buildingId && <OpenButton id={p.buildingId} address={p.address ?? "the building"} />}
-            </div>
-            <p className="wls-qa">
-              <span>{p.asked}</span>
-              {p.tour && (
-                <span>
-                  <b>Tour:</b> {p.tour}
-                </span>
+              <p className="wls-qa">
+                <span>{p.asked}</span>
+                {p.tour && (
+                  <span>
+                    <b>Tour:</b> {p.tour}
+                  </span>
+                )}
+                {p.office.shownBy && (
+                  <span>
+                    <b>Shows the home:</b> {p.office.shownBy}
+                  </span>
+                )}
+              </p>
+              {p.office.notes.length > 0 && <Notes notes={p.office.notes} />}
+              {canSave && (
+                <button type="button" className="wls-upd" aria-expanded={open === p.key} aria-controls={`wls-up-${p.key}`} onClick={() => setOpen(open === p.key ? null : p.key)}>
+                  {open === p.key ? "Close" : "Update"}
+                </button>
               )}
-            </p>
-          </li>
-        ))}
+              {canSave && open === p.key && <Updater p={p} stage={stageOf(p)} onSaved={(v) => onSaved(p.key, v)} />}
+            </li>
+          );
+        })}
       </ul>
       {list.length > shown && (
         <button type="button" className="wk-more" onClick={() => setShown(shown + PAGE * 2)}>
@@ -154,6 +192,100 @@ function ProspectsBox({ list }: { list: ClientProspect[] }) {
         </button>
       )}
     </section>
+  );
+}
+
+const noteTime = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+function Notes({ notes }: { notes: OfficeView["notes"] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? notes : notes.slice(-2);
+  return (
+    <ul className="wls-notes" aria-label="Notes">
+      {shown.map((n, i) => (
+        <li key={`${n.at}-${i}`}>
+          <span className="w-num">{noteTime(n.at)}</span> {n.text}
+        </li>
+      ))}
+      {notes.length > 2 && !all && (
+        <li>
+          <button type="button" className="wls-link" onClick={() => setAll(true)}>
+            Show all {notes.length} notes
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** The office's choices for one prospect: what happened, who shows the home, and a note. Saved one at a time. */
+function Updater({ p, stage, onSaved }: { p: ClientProspect; stage: Stage; onSaved: (v: OfficeView) => void }) {
+  const [busy, start] = useTransition();
+  const [said, setSaid] = useState("");
+  const [who, setWho] = useState(p.office.shownBy ?? "");
+  const [note, setNote] = useState("");
+  const steps = nextSteps(stage);
+  const others = OFFICE_STAGES.filter((s) => s !== stage && !steps.includes(s));
+  const id = `wls-up-${p.key}`;
+
+  const save = (kind: MoveKind, value: string, done: string, after?: () => void) =>
+    start(async () => {
+      setSaid("Saving…");
+      const r = await saveLeasingMove(p.key.replace(/[^A-Za-z0-9_-]/g, ""), kind, value);
+      if (!r.ok) return setSaid(r.problem);
+      onSaved(r.value);
+      after?.();
+      setSaid(done);
+    });
+
+  return (
+    <div className="wls-up" id={id} role="group" aria-label={`Update ${p.name}`}>
+      <h3 className="wls-up-h">What happened?</h3>
+      <div className="wls-up-steps">
+        {steps.map((s) => (
+          <button key={s} type="button" className="wls-step" disabled={busy} onClick={() => save("stage", s, `Saved: ${OFFICE_STAGE_WORDS[s]}.`)}>
+            {OFFICE_STAGE_WORDS[s]}
+          </button>
+        ))}
+      </div>
+      {others.length > 0 && (
+        <details className="wls-else">
+          <summary>Something else</summary>
+          <div className="wls-up-steps">
+            {others.map((s) => (
+              <button key={s} type="button" className="wls-step is-quiet" disabled={busy} onClick={() => save("stage", s, `Saved: ${OFFICE_STAGE_WORDS[s]}.`)}>
+                {OFFICE_STAGE_WORDS[s]}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+
+      <form
+        className="wls-up-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save("shownBy", who, who.trim() ? `Saved: ${who.trim()} shows the home.` : "Saved: nobody picked yet.");
+        }}
+      >
+        <label htmlFor={`${id}-who`}>Who shows the home</label>
+        <input id={`${id}-who`} className="wls-in" value={who} maxLength={80} autoComplete="off" placeholder="A name" onChange={(e) => setWho(e.target.value)} />
+        <button type="submit" className="wls-save" disabled={busy}>Save</button>
+      </form>
+
+      <form
+        className="wls-up-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save("note", note, "Note saved.", () => setNote(""));
+        }}
+      >
+        <label htmlFor={`${id}-note`}>Add a note</label>
+        <textarea id={`${id}-note`} className="wls-in" rows={2} value={note} maxLength={500} placeholder="What they want, when they can move" onChange={(e) => setNote(e.target.value)} />
+        <button type="submit" className="wls-save" disabled={busy}>Save note</button>
+      </form>
+      <p className="wls-up-said" role="status">{said}</p>
+    </div>
   );
 }
 

@@ -113,6 +113,18 @@ their password. Nothing in their World can be changed yet; it reads live from th
    console knows World (console ask 18), its approval page says it does not know this app: that is expected. They pick
    their company, leave the other boxes empty and press Allow.
 
+## Keep the office's leasing updates
+
+A client's office writes down what happened with each prospect (came to the tour, applied, signed the lease, notes).
+Those must last, so World keeps them in a database. Without one, the Update button is hidden and Leasing says saving is
+not switched on yet.
+
+1. In Render, New, Postgres. Same region as pesta-world (Oregon). A paid plan: the free one is deleted after 30 days,
+   and these updates must not be.
+2. Open the new database, copy its Internal Database URL, and in pesta-world, Environment, set `DATABASE_URL` to it.
+   Never in chat, email or git.
+3. Save. Render redeploys. World makes its one table itself the first time someone saves.
+
 ## Connect World to the voice console
 
 World reads the console over the console's own MCP server (`/api/mcp`), from the server only. It reads the company's

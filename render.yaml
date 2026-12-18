@@ -72,3 +72,8 @@ services:
       # Optional: World's app id in the console. Without it World registers itself with the console on each start.
       - key: PESTA_CONSOLE_OAUTH_CLIENT_ID
         sync: false
+      # The office's leasing updates (docs/deploy.md "Keep the office's leasing updates"): a Render Postgres
+      # database's Internal Database URL. Without it, saving updates is not switched on. Never in chat or git.
+      - key: DATABASE_URL
+        sync: false
+

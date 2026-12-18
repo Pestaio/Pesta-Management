@@ -245,3 +245,12 @@ Pesta World never changes the console. These are the things it needs from it.
      a role World can read (admin, property manager, leasing), so World can show each person what is theirs.
    - When World moves into the console, its own logins replace all of this.
 
+19. **Read the office's leasing updates from World** (asked for on 2026-12-18; built in World). A client's office now
+   writes down in World what happened with each prospect Sarah talked to: the stage (tour booked, came to the tour, did
+   not come, applied, signed the lease, not moving forward), who shows the home, and notes. Each is tied to the call id
+   from `list_calls`. Asked for:
+   - A read in the console of these updates (World can offer them on its outbox, `kind: "leasingMove"`, with
+     `{ call_id, change: "stage" | "note" | "shown_by", value, at }`), so Sarah knows on the next call ("Glad you came
+     to see 8 Oak Ct") and does not book a second tour for someone who already signed.
+   - With console ask 18, the name of the person signed in, so each update says who made it.
+
