@@ -27,6 +27,18 @@ export function consoleLink(env: NodeJS.ProcessEnv = process.env): ConsoleLink |
   return { url, key, org: org && /^[a-z0-9-]{1,80}$/.test(org) ? org : null };
 }
 
+/**
+ * The list in a tool's answer. The console puts each list under one name ({ calls: [...] }, { agents: [...] },
+ * { clients: [...] }); a bare list is taken as it is. Anything else is an empty list, never a guess.
+ */
+export function listOf<T = Record<string, unknown>>(answer: ToolAnswer<unknown>, key: string): T[] {
+  if (!answer.ok) return [];
+  const v = answer.value;
+  if (Array.isArray(v)) return v as T[];
+  const inner = v && typeof v === "object" ? (v as Record<string, unknown>)[key] : undefined;
+  return Array.isArray(inner) ? (inner as T[]) : [];
+}
+
 export type ToolAnswer<T> = { ok: true; value: T } | { ok: false; problem: string };
 
 const TIMEOUT_MS = 15_000;

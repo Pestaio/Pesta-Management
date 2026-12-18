@@ -4,7 +4,7 @@ import type { ConsolePull, ConsoleStatus } from "../model";
 import type { Saved } from "../source";
 import type { ConsoleEvent } from "../requests/intake";
 import { callEvents, type ConsoleCall } from "./calls";
-import { callConsoleTool, consoleLink, type ConsoleLink, type ToolAnswer } from "./mcp";
+import { callConsoleTool, consoleLink, listOf, type ConsoleLink, type ToolAnswer } from "./mcp";
 
 // World and the voice console, working together over the console's MCP server. World reads the console's numbers and
 // brings its calls into World's own log (the same log the console's intake posts to), so every call shows on the
@@ -84,12 +84,12 @@ export async function pullConsoleCalls(orgId: string, record: (e: ConsoleEvent) 
   const calls: ConsoleCall[] = [];
   let until: string | null = null;
   for (let page = 0; page < PAGES; page++) {
-    const got: ToolAnswer<ConsoleCall[]> = await callConsoleTool<ConsoleCall[]>(r.link, "list_calls", { since: new Date(since).toISOString(), limit: 100, ...(until ? { until } : {}) });
+    const got: ToolAnswer<unknown> = await callConsoleTool<unknown>(r.link, "list_calls", { since: new Date(since).toISOString(), limit: 100, ...(until ? { until } : {}) });
     if (!got.ok) {
       if (!calls.length) return { ok: false, problem: got.problem };
       break; // Keep what came in; the next pull goes on from there.
     }
-    const list: ConsoleCall[] = Array.isArray(got.value) ? got.value : [];
+    const list = listOf<ConsoleCall>(got, "calls");
     calls.push(...list);
     const oldest: unknown = list[list.length - 1]?.at;
     if (list.length < 100 || typeof oldest !== "string") break;

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callEvents, kindOf, placeOf } from "@/lib/world/console/calls";
-import { callConsoleTool, consoleLink } from "@/lib/world/console/mcp";
+import { callConsoleTool, consoleLink, listOf } from "@/lib/world/console/mcp";
 import { consoleStatus, pullConsoleCalls } from "@/lib/world/console/bridge";
 import { DemoSource } from "@/lib/world/demo-source";
 import { demoTown } from "@/lib/world/demo/portfolio";
+import { consoleAnswer } from "./support/console-answer";
 
 const NOW = Date.parse("2026-12-18T18:00:00Z");
 // A made-up key shape, never a real one.
@@ -21,8 +22,7 @@ function fakeConsole(tools: Record<string, unknown>, status = 200) {
     if (status !== 200) return new Response("no", { status });
     const v = tools[body.params.name];
     if (v instanceof Error) return Response.json({ jsonrpc: "2.0", id: body.id, result: { isError: true, content: [{ type: "text", text: v.message }] } });
-    const structured = Array.isArray(v) ? { result: v } : v;
-    return Response.json({ jsonrpc: "2.0", id: body.id, result: { structuredContent: structured, content: [{ type: "text", text: JSON.stringify(v) }] } });
+    return consoleAnswer(body.id, body.params.name, v);
   });
   return { f, seen };
 }
@@ -86,7 +86,13 @@ describe("the console's MCP server", () => {
   it("unwraps answers and turns failures into plain sentences without the key", async () => {
     const link = consoleLink(ENV)!;
     const ok = fakeConsole({ list_calls: [{ id: "a" }], get_client: { name: "Pesta Property Management" } });
-    expect(await callConsoleTool(link, "list_calls", {}, ok.f as typeof fetch)).toEqual({ ok: true, value: [{ id: "a" }] });
+    const calls = await callConsoleTool(link, "list_calls", {}, ok.f as typeof fetch);
+    // The console puts each list under its name; listOf finds it, and a bare list or nothing at all works too.
+    expect(calls).toEqual({ ok: true, value: { calls: [{ id: "a" }] } });
+    expect(listOf(calls, "calls")).toEqual([{ id: "a" }]);
+    expect(listOf({ ok: true, value: [{ id: "b" }] }, "calls")).toEqual([{ id: "b" }]);
+    expect(listOf({ ok: true, value: { agents: [] } }, "calls")).toEqual([]);
+    expect(listOf({ ok: false, problem: "x" }, "calls")).toEqual([]);
     expect(await callConsoleTool(link, "get_client", {}, ok.f as typeof fetch)).toEqual({ ok: true, value: { name: "Pesta Property Management" } });
     expect(ok.seen[0].auth).toBe(`Bearer ${KEY}`);
 

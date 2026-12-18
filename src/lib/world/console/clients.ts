@@ -5,7 +5,7 @@ import type { ConsoleClientCard, ConsoleClientProfile } from "../model";
 import { signInOn } from "../sign-in";
 import { redact } from "../requests/intake";
 import { outcomeWord } from "./bridge";
-import { callConsoleTool, consoleLink, type ConsoleLink } from "./mcp";
+import { callConsoleTool, consoleLink, listOf, type ConsoleLink } from "./mcp";
 
 // Pesta HQ reading the real client companies live from the voice console, with a Pesta staff key (read only). Which
 // clients are listed comes from the server's settings, and their names come from the console as the page loads: no
@@ -66,11 +66,11 @@ export async function consoleClientCards(env: Env = process.env): Promise<Consol
       const link = linkFor(slug, env)!;
       const [c, a, s] = await Promise.all([
         callConsoleTool<Record<string, unknown>>(link, "get_client"),
-        callConsoleTool<Record<string, unknown>[]>(link, "list_agents"),
+        callConsoleTool<unknown>(link, "list_agents"),
         callConsoleTool<Record<string, unknown>>(link, "call_stats", { days: 7 }),
       ]);
       if (!c.ok) return { slug, name: "A client in the voice console", status: "Not known", agents: 0, agentsLive: 0, messagesWaiting: 0, callsWeek: null, problem: c.problem };
-      const agents = a.ok && Array.isArray(a.value) ? a.value : [];
+      const agents = listOf(a, "agents");
       return {
         slug,
         name: str(c.value.name, 120) ?? "A client in the voice console",
@@ -90,9 +90,9 @@ export async function consoleClientProfile(slug: string, env: Env = process.env)
   if (!link) return { ok: false, missing: "This client is not one Pesta HQ shows." };
   const [c, a, s, l] = await Promise.all([
     callConsoleTool<Record<string, unknown>>(link, "get_client"),
-    callConsoleTool<Record<string, unknown>[]>(link, "list_agents"),
+    callConsoleTool<unknown>(link, "list_agents"),
     callConsoleTool<Record<string, unknown>>(link, "call_stats", { days: 7 }),
-    callConsoleTool<Record<string, unknown>[]>(link, "list_calls", { limit: 25 }),
+    callConsoleTool<unknown>(link, "list_calls", { limit: 25 }),
   ]);
   if (!c.ok) return { ok: false, missing: c.problem };
   const v = c.value;
@@ -115,7 +115,7 @@ export async function consoleClientProfile(slug: string, env: Env = process.env)
       emergencyContact: ec ? (str(ec.name, 80) ?? (str(ec.phone) ? "Set, without a name" : null)) : null,
       properties: strs(v.properties, 200),
       lines: (Array.isArray(v.phone_numbers) ? v.phone_numbers : []).slice(0, 40).map((n: Record<string, unknown>) => ({ number: str(n?.number, 20) ?? "", rings: str(n?.rings, 60) })).filter((n) => n.number),
-      agents: (a.ok && Array.isArray(a.value) ? a.value : []).slice(0, 40).map((x) => ({
+      agents: listOf(a, "agents").slice(0, 40).map((x) => ({
         name: str(x.name, 60) ?? "Agent",
         job: str(x.job, 80),
         state: agentState(x.status),
@@ -131,7 +131,7 @@ export async function consoleClientProfile(slug: string, env: Env = process.env)
             outcomes: Object.entries(byOutcome).map(([k, n]) => ({ word: outcomeWord(k), count: num(n) })).filter((o) => o.count > 0).sort((x, y) => y.count - x.count),
           }
         : null,
-      calls: (l.ok && Array.isArray(l.value) ? l.value : []).slice(0, 25).map((x) => {
+      calls: listOf(l, "calls").slice(0, 25).map((x) => {
         const at = str(x.at, 40);
         const t = at ? Date.parse(at) : NaN;
         const filed = str(x.filed_as, 40) ?? str(x.outcome, 40);

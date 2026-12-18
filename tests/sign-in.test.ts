@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { newSession, nextPath, passwordOk, sessionOk, signInOn } from "@/lib/world/sign-in";
 import { consoleClientCards, consoleClientProfile, consoleClientSlugs, hoursWords, zoneOf } from "@/lib/world/console/clients";
+import { consoleAnswer } from "./support/console-answer";
 
 // Made-up settings only: no real password, key or client.
 const ON = { PESTA_WORLD_PASSWORD: "correct horse battery", PESTA_WORLD_SESSION_SECRET: "s".repeat(40) } as unknown as NodeJS.ProcessEnv;
@@ -51,7 +52,7 @@ function fakeConsole(byOrg: Record<string, Record<string, unknown>>) {
     const body = JSON.parse(String(init?.body));
     const v = byOrg[body.params.arguments.org]?.[body.params.name];
     if (v === undefined) return Response.json({ jsonrpc: "2.0", id: body.id, result: { isError: true, content: [{ type: "text", text: "No such client." }] } });
-    return Response.json({ jsonrpc: "2.0", id: body.id, result: { structuredContent: Array.isArray(v) ? { result: v } : v, content: [] } });
+    return consoleAnswer(body.id, body.params.name, v);
   });
 }
 
