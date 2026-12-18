@@ -82,7 +82,7 @@ export async function clientViewer(): Promise<ClientViewer | null> {
   // With the sign-in off there are no sessions at all, so no client.
   if (!signInOn()) return null;
   const session = await sessionOf((await cookies()).get(SESSION_COOKIE)?.value);
-  if (session?.kind !== "client" || !consoleClientSlugs().includes(session.slug)) return null;
+  if (session?.kind !== "client" || !(await consoleClientSlugs()).includes(session.slug)) return null;
   return { orgId: `console-${session.slug}`, slug: session.slug };
 }
 

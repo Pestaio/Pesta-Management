@@ -150,7 +150,7 @@ export function withOffice(view: ClientLeasingView, moves: Loaded<LeasingMove[]>
 }
 
 export async function consoleLeasing(orgId: string, managerId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now(), store: MovesStore | null = movesStore(env)): Promise<Loaded<ClientLeasingView>> {
-  const slug = consoleSlugOf(orgId, env);
+  const slug = await consoleSlugOf(orgId, env);
   const base = consoleLink(env);
   if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
   if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };

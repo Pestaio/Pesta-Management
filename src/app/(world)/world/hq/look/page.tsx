@@ -19,7 +19,7 @@ export default async function HqLookPage({ searchParams }: { searchParams: Promi
   const companies = await source.companies();
   if (!companies.ok) return <Missing title="Pesta HQ" detail={companies.missing} />;
   // A real client's World, built live from the voice console (console/world.ts), opens only while the sign-in is on.
-  const real = org && consoleSlugOf(org) ? await source.managers(org) : null;
+  const real = org && (await consoleSlugOf(org)) ? await source.managers(org) : null;
   const company = real?.ok ? { orgId: org!, name: real.value[0]?.name ?? "Client" } : companies.value.find((c) => c.orgId === org);
   if (!company) return <Missing title="Pesta HQ" detail={real && !real.ok ? real.missing : "That company is not on the platform."} />;
   const managers = await source.managers(company.orgId);

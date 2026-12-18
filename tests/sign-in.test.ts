@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { newSession, nextPath, passwordOk, sessionOk, signInOn } from "@/lib/world/sign-in";
-import { consoleClientCards, consoleClientProfile, consoleClientSlugs, hoursWords, zoneOf } from "@/lib/world/console/clients";
+import { clientsSetting, consoleClientCards, consoleClientProfile, consoleClientSlugs, forgetEveryClient, hoursWords, zoneOf } from "@/lib/world/console/clients";
+import { pestaLoginOn } from "@/lib/world/pesta-login";
 import { consoleAnswer } from "./support/console-answer";
 
 // Made-up settings only: no real password, key or client.
@@ -57,11 +58,40 @@ function fakeConsole(byOrg: Record<string, Record<string, unknown>>) {
 }
 
 describe("clients in the voice console", () => {
-  it("lists only picked clients, and only while the sign-in is on", () => {
-    expect(consoleClientSlugs(CONSOLE)).toEqual(["client-a", "client-b"]);
+  it("lists only picked clients, and only while the sign-in is on", async () => {
+    expect(await consoleClientSlugs(CONSOLE)).toEqual(["client-a", "client-b"]);
     const { PESTA_WORLD_PASSWORD: _, ...off } = CONSOLE;
     void _;
-    expect(consoleClientSlugs(off as NodeJS.ProcessEnv)).toEqual([]);
+    expect(await consoleClientSlugs(off as NodeJS.ProcessEnv)).toEqual([]);
+  });
+
+  it("with \"all\", lets in every client the console lists, read again after 5 minutes", async () => {
+    forgetEveryClient();
+    const ALL = { ...CONSOLE, PESTA_CONSOLE_CLIENTS: " All " } as NodeJS.ProcessEnv;
+    expect(clientsSetting(ALL)).toBe("all");
+    expect(pestaLoginOn(ALL)).toBe(true);
+    let list: unknown[] = [{ org: "client-a", name: "Example Homes" }, { org: "Client-C" }, { org: "bad slug!" }, { name: "no id" }];
+    const fetcher = vi.fn(async (_: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      expect(body.params.name).toBe("list_clients");
+      return consoleAnswer(body.id, "list_clients", list);
+    });
+    const f = fetcher as unknown as typeof fetch;
+    expect(await consoleClientSlugs(ALL, NOW, f)).toEqual(["client-a", "client-c"]);
+    list = [{ org: "client-d" }];
+    // Within 5 minutes the console is not asked again.
+    expect(await consoleClientSlugs(ALL, NOW + 60_000, f)).toEqual(["client-a", "client-c"]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(await consoleClientSlugs(ALL, NOW + 6 * 60_000, f)).toEqual(["client-d"]);
+    // When the console cannot be reached, the last list stays.
+    const down = vi.fn(async () => new Response("down", { status: 503 })) as unknown as typeof fetch;
+    expect(await consoleClientSlugs(ALL, NOW + 20 * 60_000, down)).toEqual(["client-d"]);
+    forgetEveryClient();
+    expect(await consoleClientSlugs(ALL, NOW, down)).toEqual([]);
+    // Still nothing while the sign-in is off.
+    const { PESTA_WORLD_PASSWORD: _, ...off } = ALL;
+    void _;
+    expect(clientsSetting(off as NodeJS.ProcessEnv)).toEqual([]);
   });
 
   it("reads office hours in plain words", () => {

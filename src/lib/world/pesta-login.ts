@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { consoleClientSlugs } from "./console/clients";
+import { clientsSetting, consoleClientSlugs } from "./console/clients";
 import { callConsoleTool, type ConsoleLink } from "./console/mcp";
 import { consoleOrigin } from "./live-agents";
 import { CLIENT_SLUG } from "./sign-in";
@@ -47,7 +47,8 @@ export function worldOrigin(asked: string, env: Env = process.env): string | nul
 
 /** Whether "Sign in with Pesta" can work here: the console's address is set and at least one client is switched on. */
 export function pestaLoginOn(env: Env = process.env): boolean {
-  return !!consoleOrigin(env.PESTA_CONSOLE_URL) && consoleClientSlugs(env).length > 0;
+  const set = clientsSetting(env);
+  return !!consoleOrigin(env.PESTA_CONSOLE_URL) && (set === "all" || set.length > 0);
 }
 
 const registered = new Map<string, string>();
@@ -175,7 +176,7 @@ export async function finishLogin(
   await revoke(console, typeof tokens.refresh_token === "string" ? tokens.refresh_token : key, fetcher);
   if (!client.ok) return { ok: false, problem: "account" };
   const slug = typeof client.value?.org === "string" ? client.value.org.toLowerCase() : "";
-  if (!CLIENT_SLUG.test(slug) || !consoleClientSlugs(env).includes(slug)) return { ok: false, problem: "account" };
+  if (!CLIENT_SLUG.test(slug) || !(await consoleClientSlugs(env, Date.now(), fetcher)).includes(slug)) return { ok: false, problem: "account" };
   return { ok: true, slug };
 }
 

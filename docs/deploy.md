@@ -89,8 +89,9 @@ is ever written in World's code. Callers show by name only; codes and card numbe
 1. Turn on the sign-in first. Without it, nothing real shows.
 2. Make a staff key in the console (Settings, API keys, in the staff area for all clients) with no extra boxes
    ticked, so it can only read. Put it in Render as `PESTA_CONSOLE_MCP_KEY`, with `PESTA_CONSOLE_URL`.
-3. Set `PESTA_CONSOLE_CLIENTS` to the console ids of the clients to show, separated by commas. The id is the part
-   after `/org/` in the client's console address.
+3. Set `PESTA_CONSOLE_CLIENTS` to `all` for every client in the console (World reads the console's own list, at most
+   every 5 minutes, so a new client shows up by itself), or to the console ids of the clients to show, separated by
+   commas. The id is the part after `/org/` in the client's console address.
 4. Save. Open Pesta HQ: "Clients in the voice console" lists them. Tap one for the full profile.
 5. On a profile, "Open their World" opens that client's own town, read only, built from the console a minute ago at
    most: each property in the console is a building, their latest 100 calls are the requests on those buildings (or
@@ -105,7 +106,8 @@ Pesta", and they land in their own World and Leasing. They never see Pesta HQ or
 their password. Their World reads live from their console; the one thing they can change is the leasing updates
 (see "Keep the office's leasing updates").
 
-1. Do "Show real clients in Pesta HQ" first. Only the companies in `PESTA_CONSOLE_CLIENTS` can sign in.
+1. Do "Show real clients in Pesta HQ" first. Only the companies `PESTA_CONSOLE_CLIENTS` lets in can sign in (with
+   `all`, every client in the console).
 2. Nothing else is needed on Render: World uses Render's own address for the way back. On another host, set
    `PESTA_WORLD_URL` to World's address (https).
 3. Optional: `PESTA_CONSOLE_OAUTH_CLIENT_ID`, World's app id in the console. Without it World introduces itself to

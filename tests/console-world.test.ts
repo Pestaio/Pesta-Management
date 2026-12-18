@@ -31,11 +31,11 @@ describe("a client's World from the console", () => {
     expect(sameAddress("120 Main St.")).toBe(sameAddress("120  main st"));
   });
 
-  it("opens only picked clients, and only with the sign-in on", () => {
-    expect(consoleSlugOf("console-oak-homes", ENV)).toBe("oak-homes");
-    expect(consoleSlugOf("console-someone-else", ENV)).toBeNull();
-    expect(consoleSlugOf("demo-org", ENV)).toBeNull();
-    expect(consoleSlugOf("console-oak-homes", { ...ENV, PESTA_WORLD_PASSWORD: "" } as NodeJS.ProcessEnv)).toBeNull();
+  it("opens only picked clients, and only with the sign-in on", async () => {
+    expect(await consoleSlugOf("console-oak-homes", ENV)).toBe("oak-homes");
+    expect(await consoleSlugOf("console-someone-else", ENV)).toBeNull();
+    expect(await consoleSlugOf("demo-org", ENV)).toBeNull();
+    expect(await consoleSlugOf("console-oak-homes", { ...ENV, PESTA_WORLD_PASSWORD: "" } as NodeJS.ProcessEnv)).toBeNull();
   });
 
   it("builds the town from the console: buildings, calls on them, live agents, nothing guessed", async () => {

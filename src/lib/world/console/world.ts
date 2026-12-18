@@ -29,10 +29,10 @@ const CALLS = 100;
 export const consoleOrgId = (slug: string) => `${PREFIX}${slug}`;
 
 /** The console's id for a client World's organization id, when it is one World may open. */
-export function consoleSlugOf(orgId: string, env: NodeJS.ProcessEnv = process.env): string | null {
+export async function consoleSlugOf(orgId: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
   if (typeof orgId !== "string" || !orgId.startsWith(PREFIX)) return null;
   const slug = orgId.slice(PREFIX.length);
-  return consoleClientSlugs(env).includes(slug) ? slug : null;
+  return (await consoleClientSlugs(env)).includes(slug) ? slug : null;
 }
 
 export const isConsoleOrg = (orgId: string) => typeof orgId === "string" && orgId.startsWith(PREFIX);
@@ -92,7 +92,7 @@ const readKnown = async (link: Parameters<typeof readPmsBuildings>[0]): Promise<
 };
 
 export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Loaded<ConsoleWorld>> {
-  const slug = consoleSlugOf(orgId, env);
+  const slug = await consoleSlugOf(orgId, env);
   const base = consoleLink(env);
   if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
   const kept = fresh.get(slug);
@@ -266,7 +266,7 @@ export async function consoleWorldStatus(orgId: string, managerId: string): Prom
   if (!w.ok) return w;
   if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
   const base = consoleLink();
-  const slug = consoleSlugOf(orgId);
+  const slug = await consoleSlugOf(orgId);
   if (!base || !slug) return { ok: false, missing: "This client's World is not open in Pesta World." };
   return { ok: true, value: await consoleStatus(orgId, w.value.zone, process.env, { ...base, org: slug }) };
 }
@@ -350,7 +350,7 @@ export function weekFromCalls(calls: ConsoleCall[], officeHours: unknown, now: n
 
 /** The client's last seven days, read from the console a minute ago at most. Nothing is written. */
 export async function consoleWeek(orgId: string, managerId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Loaded<AgentWeek>> {
-  const slug = consoleSlugOf(orgId, env);
+  const slug = await consoleSlugOf(orgId, env);
   const base = consoleLink(env);
   if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
   if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };

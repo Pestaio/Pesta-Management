@@ -20,7 +20,7 @@ export default async function HqLeasingPage({ searchParams }: { searchParams: Pr
   const { org } = await searchParams;
   const viewer = await hqViewer();
   if (!viewer) return <Missing title="Pesta HQ" detail="Pesta HQ is for the Pesta team only." />;
-  if (!org || !consoleSlugOf(org)) return <Missing title="Leasing" detail="Leasing opens here for a client's World from the voice console." />;
+  if (!org || !(await consoleSlugOf(org))) return <Missing title="Leasing" detail="Leasing opens here for a client's World from the voice console." />;
   const source = await getSource();
   const managers = await source.managers(org);
   if (!managers.ok) return <Missing title="Leasing" detail={managers.missing} />;

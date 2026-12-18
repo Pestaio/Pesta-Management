@@ -64,7 +64,7 @@ services:
         sync: false
       - key: PESTA_CONSOLE_ORG
         sync: false
-      # Pesta HQ, clients in the voice console: the console ids of the clients to show, separated by commas.
+      # Pesta HQ, clients in the voice console: "all" for every client, or the console ids to show, separated by commas.
       # Needs a staff key above and the sign-in on.
       - key: PESTA_CONSOLE_CLIENTS
         sync: false

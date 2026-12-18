@@ -12,24 +12,65 @@ import { callConsoleTool, consoleLink, listOf, type ConsoleLink } from "./mcp";
 // client's name or data is written in World's code, git or demo data, and nothing read here is stored.
 //
 // Settings: PESTA_CONSOLE_URL, PESTA_CONSOLE_MCP_KEY (a staff key, read only), and
-//   PESTA_CONSOLE_CLIENTS   the console ids (slugs) of the clients to show, separated by commas.
+//   PESTA_CONSOLE_CLIENTS   "all" for every client in the console (read with list_clients, at most every 5 minutes),
+//                           or the console ids (slugs) of the clients to show, separated by commas.
 // Shown only while the team sign-in is on (sign-in.ts), so no real client's data is ever on an open page.
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
 type Env = NodeJS.ProcessEnv;
 
-/** The clients HQ may show, and the link to read them. Empty when the sign-in is off or the console is not set up. */
-export function consoleClientSlugs(env: Env = process.env): string[] {
+/** Which clients World may open, as set: every client in the console ("all"), or the ones listed. Nothing while the
+ *  sign-in is off or the console is not set up. */
+export function clientsSetting(env: Env = process.env): "all" | string[] {
   if (!signInOn(env) || !consoleLink(env)) return [];
-  const raw = (env.PESTA_CONSOLE_CLIENTS ?? "").split(",").map((s) => s.trim().toLowerCase());
-  return [...new Set(raw.filter((s) => SLUG.test(s)))].slice(0, 50);
+  const raw = (env.PESTA_CONSOLE_CLIENTS ?? "").trim().toLowerCase();
+  if (raw === "all") return "all";
+  return [...new Set(raw.split(",").map((s) => s.trim()).filter((s) => SLUG.test(s)))].slice(0, 50);
 }
 
-function linkFor(slug: string, env: Env): ConsoleLink | null {
-  if (!consoleClientSlugs(env).includes(slug)) return null;
+const EVERY_CLIENT_MS = 5 * 60_000;
+const MAX_CLIENTS = 500;
+let everyClient: { url: string; at: number; slugs: string[] } | null = null;
+
+/** The clients HQ may show and who may sign in. With "all", the console's own list, read again after 5 minutes; when
+ *  the console cannot be reached, the last list it gave (or none). */
+export async function consoleClientSlugs(env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<string[]> {
+  const set = clientsSetting(env);
+  if (set !== "all") return set;
+  const link = consoleLink(env)!;
+  if (everyClient && everyClient.url === link.url && now - everyClient.at < EVERY_CLIENT_MS) return everyClient.slugs;
+  const answer = await callConsoleTool<unknown>({ ...link, org: null }, "list_clients", {}, fetcher);
+  if (!answer.ok) return everyClient?.url === link.url ? everyClient.slugs : [];
+  const orgs = listOf<{ org?: unknown }>(answer, "clients").map((c) => (typeof c.org === "string" ? c.org.trim().toLowerCase() : ""));
+  const slugs = [...new Set(orgs.filter((s) => SLUG.test(s)))].slice(0, MAX_CLIENTS);
+  everyClient = { url: link.url, at: now, slugs };
+  return slugs;
+}
+
+/** Forget the console's list (tests). */
+export function forgetEveryClient(): void {
+  everyClient = null;
+}
+
+async function linkFor(slug: string, env: Env): Promise<ConsoleLink | null> {
+  if (!(await consoleClientSlugs(env)).includes(slug)) return null;
   const link = consoleLink(env);
   return link ? { ...link, org: slug } : null;
+}
+
+/** Runs fn on each item, a few at a time, keeping the order: the console is never asked dozens of things at once. */
+async function fewAtATime<T, R>(items: T[], fn: (item: T) => Promise<R>, few = 6): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(few, items.length) }, worker));
+  return out;
 }
 
 const str = (v: unknown, max = 300): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -61,9 +102,8 @@ export function hoursWords(hours: string | null): string | null {
 }
 
 export async function consoleClientCards(env: Env = process.env): Promise<ConsoleClientCard[]> {
-  return Promise.all(
-    consoleClientSlugs(env).map(async (slug): Promise<ConsoleClientCard> => {
-      const link = linkFor(slug, env)!;
+  return fewAtATime(await consoleClientSlugs(env), async (slug): Promise<ConsoleClientCard> => {
+      const link = (await linkFor(slug, env))!;
       const [c, a, s] = await Promise.all([
         callConsoleTool<Record<string, unknown>>(link, "get_client"),
         callConsoleTool<unknown>(link, "list_agents"),
@@ -81,12 +121,11 @@ export async function consoleClientCards(env: Env = process.env): Promise<Consol
         callsWeek: s.ok ? num(s.value.calls) : null,
         problem: null,
       };
-    }),
-  );
+  });
 }
 
 export async function consoleClientProfile(slug: string, env: Env = process.env): Promise<Loaded<ConsoleClientProfile>> {
-  const link = typeof slug === "string" ? linkFor(slug, env) : null;
+  const link = typeof slug === "string" ? await linkFor(slug, env) : null;
   if (!link) return { ok: false, missing: "This client is not one Pesta HQ shows." };
   const [c, a, s, l] = await Promise.all([
     callConsoleTool<Record<string, unknown>>(link, "get_client"),
