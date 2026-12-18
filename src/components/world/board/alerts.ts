@@ -7,8 +7,34 @@ import type { NeedItem } from "@/lib/world/model";
 export type AlertKind = "emergency" | "needsYou" | "rent";
 export const ALERT_KINDS: AlertKind[] = ["emergency", "needsYou", "rent"];
 
+/** Emergencies the board must draw so nobody can miss them, read from the words of the report itself. */
+export type Hazard = "fire" | "flood" | "gas";
+export const HAZARD_WORD: Record<Hazard, string> = { fire: "Fire", flood: "Flooding", gas: "Gas smell" };
+
+const HAZARD_TEST: [Hazard, RegExp][] = [
+  ["fire", /\b(fire|flames?|burning|on fire)\b|\bsmoke\b(?!\s+(detector|alarm))/i],
+  ["gas", /\bgas\s+(smell|leak)|\bsmell(s|ing)? (of )?gas\b/i],
+  ["flood", /\bflood(ing|ed)?\b|\bburst pipe|\bwater (leak|is )?(coming|pouring|everywhere|through)|\bleak through|\bsewage\b/i],
+];
+
+/** Which hazard an emergency's words describe, if any. Fire first: it is the one that cannot wait at all. */
+export function hazardOf(what: string): Hazard | null {
+  for (const [h, re] of HAZARD_TEST) if (re.test(what)) return h;
+  return null;
+}
+
+export interface HazardReport {
+  hazard: Hazard;
+  buildingId: string;
+  address: string | null;
+  what: string;
+  since: string;
+}
+
 export interface BuildingAlert {
   emergency: number;
+  /** Fire, flooding or gas, when an open emergency says so. The worst one. */
+  hazard: Hazard | null;
   needsYou: number;
   /** Dollars still owed this month. */
   rent: number;
@@ -40,12 +66,32 @@ export function alertsByBuilding(needs: NeedItem[]): Map<string, BuildingAlert> 
     const k = KIND[n.kind];
     if (!k || !n.buildingId) continue;
     let a = out.get(n.buildingId);
-    if (!a) out.set(n.buildingId, (a = { emergency: 0, needsYou: 0, rent: 0, first: n.what }));
+    if (!a) out.set(n.buildingId, (a = { emergency: 0, hazard: null, needsYou: 0, rent: 0, first: n.what }));
     if (k === "rent") a.rent += n.amount ?? n.weight;
     else a[k] += 1;
+    if (k === "emergency") {
+      const h = hazardOf(n.what);
+      if (h && (!a.hazard || HAZARD_RANK[h] < HAZARD_RANK[a.hazard])) {
+        a.hazard = h;
+        a.first = n.what;
+      }
+    }
     // Needs come most urgent first, so the first sentence kept is the one that matters most.
   }
   return out;
+}
+
+const HAZARD_RANK: Record<Hazard, number> = { fire: 0, gas: 1, flood: 2 };
+
+/** Every fire, flood and gas report open now, worst first. These are never hidden. */
+export function hazards(needs: NeedItem[], only?: Set<string>): HazardReport[] {
+  const out: HazardReport[] = [];
+  for (const n of needs) {
+    if (n.kind !== "emergency" || !n.buildingId || (only && !only.has(n.buildingId))) continue;
+    const h = hazardOf(n.what);
+    if (h) out.push({ hazard: h, buildingId: n.buildingId, address: n.address, what: n.what, since: n.since });
+  }
+  return out.sort((a, b) => HAZARD_RANK[a.hazard] - HAZARD_RANK[b.hazard]);
 }
 
 export function alertTotals(alerts: Map<string, BuildingAlert>, only?: Set<string>): AlertTotals {

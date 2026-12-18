@@ -38,6 +38,8 @@ const EMERGENCIES: [string, string, string][] = [
   ["No power to the home", "electrical", "check the breaker panel by the door"],
   ["Sewage backup", "plumbing", "stop using water and keep away from the drain"],
   ["Front door will not lock", "locks", "stay inside with the chain on until the locksmith comes"],
+  ["Fire in the kitchen", "electrical", "get everyone out, close the doors behind you, and call 911 from outside"],
+  ["Flooding in the hallway", "plumbing", "keep away from outlets, move to higher ground, and shut the main water valve if it is safe"],
 ];
 // The Operations template's work order statuses (Settings tab), word for word.
 const WO_STATUS = ["New", "Assigned", "Scheduled", "In progress", "Waiting on parts", "Waiting on owner approval"] as const;
