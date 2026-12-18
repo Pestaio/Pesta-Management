@@ -62,8 +62,11 @@ For each agent you want live:
    widget's allowed domains, or leave that list empty. Turn on the website channel for the agent.
 3. In Render, open pesta-world, then Environment, and fill in:
    - `PESTA_CONSOLE_URL`: the console's address, starting with `https://`.
-   - `PESTA_AGENT_JOY_KEY`, `PESTA_AGENT_SARAH_KEY`, `PESTA_AGENT_MIKE_KEY`: the website keys.
-   - `PESTA_AGENT_JOY_PHONE` and the others (optional): the number residents may dial for that agent.
+   - Nothing per agent: World reads every client's agents and their numbers from the console (`list_agents`).
+   - `PESTA_WORLD_DEMO_AGENTS_ORG` (optional): the console id of Pesta's own demo account, whose agents the demo
+     company's portal shows.
+   - `PESTA_AGENT_JOY_KEY`, `PESTA_AGENT_SARAH_KEY`, `PESTA_AGENT_MIKE_KEY`, `PESTA_AGENT_JOY_PHONE` and the others
+     (optional, old): only until the console sends each agent's website key (console ask 20).
 4. Save. Render redeploys. Open the Resident portal: the agent's card now says "Talk now".
 
 An agent without a key shows "Not connected yet". Live voice works with every engine the console has; typing works

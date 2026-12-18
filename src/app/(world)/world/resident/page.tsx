@@ -5,7 +5,7 @@ import { Missing } from "@/components/world/Missing";
 import { getCurrentUser } from "@/lib/world/current-user";
 import { themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
-import { liveAgents } from "@/lib/world/live-agents";
+import { residentTalkAgents } from "@/lib/world/console/agents";
 import { portalClosed, residentViewer } from "@/lib/world/viewer";
 
 // The resident portal (docs/portals.md). A signed-in resident lands on their own home. On demo data, which has no
@@ -25,7 +25,7 @@ export default async function ResidentPage({ searchParams }: { searchParams: Pro
     if (off) return <Missing title="Resident portal" detail={off} />;
     const portal = await source.residentPortal(viewer.orgId, viewer.residentId);
     if (!portal.ok) return <Missing title="Resident portal" detail={portal.missing} />;
-    return <ResidentScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asResident: viewer.residentId } : null} agents={liveAgents()} />;
+    return <ResidentScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asResident: viewer.residentId } : null} agents={await residentTalkAgents(viewer.orgId)} />;
   }
   if (source.name !== "demo") return <Missing title="Resident portal" detail="Sign in with the link your property manager sent you." />;
 

@@ -251,3 +251,17 @@ Pesta World never changes the console. These are the things it needs from it.
      to see 8 Oak Ct") and does not book a second tour for someone who already signed.
    - With console ask 18, the name of the person signed in, so each update says who made it.
 
+
+20. **Each agent's website key in `list_agents`** (asked for on 2026-12-18; World is ready for it). Residents talk
+   live with a client's agents from the resident portal. World already reads every client's agents and the numbers
+   that ring them from `list_agents`, for every client by itself, so their Call buttons work with nothing typed in.
+   Live chat needs the agent's website key, which only the console can make (`signId("embed", bot.id)`, signed with
+   `AUTH_SECRET`), and today it shows only on each agent's Website page. With thousands of clients nobody can copy
+   these one by one. Asked for, read only:
+   - Add `website_key: signId("embed", bot.id)` to each agent in `list_agents` (and `get_agent_details`) when its
+     website channel is on. It is public by design (it sits in a client's web page), so the read scope is enough.
+     World turns it into `https://app.pesta.io/embed/<key>` and opens it in the portal.
+   - Let the embed page run inside World without each client listing World's address in its widget domains: allow
+     World's own host (today `pesta-world.onrender.com`) for every client, the way the console's own preview is.
+   - Agents are `draft` in some clients (Pesta's own demo account too). Say in `list_agents` whether a draft agent
+     answers its number, so World can tell a resident "call" only when someone picks up.

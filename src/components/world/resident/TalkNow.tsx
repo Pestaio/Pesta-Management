@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { namesOf } from "./names";
 
 // Talk to an agent right now. Joy, Sarah and Mike live in the Pesta voice console: "Talk now" opens the console's
 // own live conversation in this page, and "Call" dials them from the resident's own phone. World never places the
@@ -60,7 +61,7 @@ export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: str
             ))}
           </span>
           <span className="wr-who">
-            <b id="wr-talk-h">Joy, Sarah and Mike</b>
+            <b id="wr-talk-h">{namesOf(agents)}</b>
             <span>
               {company}&apos;s agents answer every message below, day or night. Talking with them live turns on here once {company} connects them.
             </span>

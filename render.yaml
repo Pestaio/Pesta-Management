@@ -45,6 +45,8 @@ services:
       # connected yet" in the portal; everything else works.
       - key: PESTA_CONSOLE_URL
         sync: false
+      - key: PESTA_WORLD_DEMO_AGENTS_ORG
+        sync: false
       - key: PESTA_AGENT_JOY_KEY
         sync: false
       - key: PESTA_AGENT_JOY_PHONE

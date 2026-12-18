@@ -1,0 +1,111 @@
+import "server-only";
+import { consoleOrigin, liveAgents, websiteKey, type LiveAgent } from "../live-agents";
+import { callConsoleTool, consoleLink, listOf } from "./mcp";
+import { consoleSlugOf } from "./world";
+
+/**
+ * Who a resident can talk to, read from the voice console for every client by itself: the console's list_agents gives
+ * each agent's name, job, the numbers that ring it and its channels. Nobody types a number or a key per agent, so a
+ * new client's portal has its own agents the moment the client is in the console.
+ *
+ * Live chat needs each agent's website key. The console signs it with its own secret and does not give it to World
+ * yet (docs/console-asks.md, ask 20): until it does, an agent with a key on its row gets "Talk now", the rest get
+ * "Call". World only reads. It never places a call and never changes an agent.
+ *
+ * The demo company's portal shows Pesta's own demo account in the console: PESTA_WORLD_DEMO_AGENTS_ORG is its id.
+ */
+
+type Env = NodeJS.ProcessEnv;
+
+export interface ConsoleAgentRow {
+  id?: unknown;
+  name?: unknown;
+  job?: unknown;
+  phone_numbers?: unknown;
+  channels?: unknown;
+  /** Not sent yet: the data-bot value of the agent's website snippet (console ask 20). */
+  website_key?: unknown;
+}
+
+/** The three jobs a resident needs, in the order they show. */
+const JOBS: { test: RegExp; helps: string; urgent: boolean }[] = [
+  { test: /front|reception|desk/i, helps: "Questions, repairs and rent", urgent: false },
+  { test: /leas|sales/i, helps: "Your lease, renewing and moving", urgent: false },
+  { test: /mainten|service|emergenc/i, helps: "Emergencies, day and night", urgent: true },
+];
+
+const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+/** "+13478010067" as people read it: "+1 347 801 0067". Anything that is not a US number stays as it came. */
+export function readableNumber(e164: string): string {
+  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
+  return m ? `+1 ${m[1]} ${m[2]} ${m[3]}` : e164;
+}
+
+/** The first number that rings this agent, as a tel: link. Anything odd is ignored. */
+function firstNumber(v: unknown): { phone: string; tel: string } | null {
+  if (!Array.isArray(v)) return null;
+  for (const n of v) {
+    const raw = text(n);
+    if (/^\+[1-9]\d{6,14}$/.test(raw)) return { phone: readableNumber(raw), tel: `tel:${raw}` };
+  }
+  return null;
+}
+
+/**
+ * The agents a resident sees, from the console's list (pure): one for each job (front desk, leasing, maintenance),
+ * the first that can be reached. A client with none of those jobs shows every agent that can be reached.
+ */
+export function talkAgentsFrom(rows: ConsoleAgentRow[], origin: string | null): LiveAgent[] {
+  const reach = rows.map((r) => {
+    const name = text(r.name).split(/\s+[·|]\s+/)[0]!.trim();
+    const number = firstNumber(r.phone_numbers);
+    const web = Array.isArray(r.channels) && r.channels.some((c) => text(c) === "web_widget");
+    const key = web ? websiteKey(text(r.website_key)) : null;
+    const talkUrl = origin && key ? `${origin}/embed/${encodeURIComponent(key)}` : null;
+    return { name, job: text(r.job), talkUrl, phone: number?.phone ?? null, tel: number?.tel ?? null };
+  }).filter((a) => a.name && (a.talkUrl || a.tel));
+
+  const picked: LiveAgent[] = [];
+  for (const j of JOBS) {
+    const a = reach.find((x) => j.test.test(x.job) && !picked.some((p) => p.name === x.name));
+    if (a) picked.push({ name: a.name, helps: j.helps, urgent: j.urgent, talkUrl: a.talkUrl, phone: a.phone, tel: a.tel });
+  }
+  if (picked.length) return picked;
+  return reach.slice(0, 4).map((a) => ({ name: a.name, helps: a.job || "Anything you need", urgent: false, talkUrl: a.talkUrl, phone: a.phone, tel: a.tel }));
+}
+
+const FRESH_MS = 5 * 60_000;
+const shared = globalThis as typeof globalThis & { __pestaWorldTalkAgents?: Map<string, { at: number; value: LiveAgent[] }> };
+const cache: Map<string, { at: number; value: LiveAgent[] }> = (shared.__pestaWorldTalkAgents ??= new Map());
+
+/** One client's agents from the console, kept 5 minutes. null when the console cannot be read (the last list stays). */
+export async function consoleTalkAgents(slug: string, env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<LiveAgent[] | null> {
+  const link = consoleLink(env);
+  if (!link || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
+  const hit = cache.get(slug);
+  if (hit && now - hit.at < FRESH_MS) return hit.value;
+  const answer = await callConsoleTool<unknown>({ ...link, org: slug }, "list_agents", {}, fetcher);
+  if (!answer.ok) return hit?.value ?? null;
+  const value = talkAgentsFrom(listOf<ConsoleAgentRow>(answer, "agents"), consoleOrigin(env.PESTA_CONSOLE_URL));
+  cache.set(slug, { at: now, value });
+  return value;
+}
+
+export function forgetTalkAgents(): void {
+  cache.clear();
+}
+
+/**
+ * The agents for a resident of this organization: a client World reads its own agents from the console; the demo
+ * company reads Pesta's demo account. When the console has nothing, the per-agent settings (live-agents.ts) stay as
+ * they were, so nothing that works today stops working.
+ */
+export async function residentTalkAgents(orgId: string, env: Env = process.env): Promise<LiveAgent[]> {
+  const slug = (await consoleSlugOf(orgId, env)) ?? text(env.PESTA_WORLD_DEMO_AGENTS_ORG);
+  const fromConsole = slug ? await consoleTalkAgents(slug, env) : null;
+  if (!fromConsole?.length) return liveAgents(env);
+  // A website key put in by hand still opens the chat for that job until the console sends its own.
+  const byHand = liveAgents(env);
+  return fromConsole.map((a) => (a.talkUrl ? a : { ...a, talkUrl: byHand.find((h) => h.urgent === a.urgent && h.helps === a.helps)?.talkUrl ?? null }));
+}

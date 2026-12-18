@@ -17,7 +17,8 @@ import "server-only";
 export type AgentName = "Joy" | "Sarah" | "Mike";
 
 export interface LiveAgent {
-  name: AgentName;
+  /** The agent's own name, as the console has it (Joy, Sarah and Mike for most clients). */
+  name: string;
   /** What they help with, in the resident's words. */
   helps: string;
   /** The console's live conversation page for this agent. null when it is not connected yet. */
