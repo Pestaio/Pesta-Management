@@ -13,7 +13,9 @@ The plan is in `docs/plan.md`. Things the console must add are in `docs/console-
   by `scripts/gen-types.ts`. `contracts/pesta-ops/` is read-only (owned by the console).
 - Never store or show SSNs, bank or card numbers, passwords, door or gate codes. No Pesta or plan prices.
 - Demo company is "Pesta Property Management". Never a real client's name.
-- No real calls, texts or emails from this app. Pesta's AI workers are "agents", never "bots".
+- No real calls, texts or emails from this app. The agents live in the console. Talking live with them is a must: the
+  resident portal opens the console's own website widget, or a phone link the resident dials. World itself places
+  nothing and takes no payments. Pesta's AI workers are "agents", never "bots".
 - Never make an ID as "last row + 1". New IDs come from `OpsSource.nextId(tab)`.
 - The UI never calls Google or any API directly. Everything goes through `src/lib/world/source.ts`. Every data call takes an `orgId`.
 - Brand: gold `#FDAC0F`, navy `#134294`, near-white grounds, never pink or magenta. Baloo 2 (big titles), Archivo (headings),

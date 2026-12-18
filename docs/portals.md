@@ -140,6 +140,11 @@ sign-ins (item 9): `residentViewer` in `src/lib/world/viewer.ts`.
 - Not yet: voice notes and photos (wait for a place to keep them), requests the console took by phone or text matched
   to the resident (wait for a Resident ID on console events), the payment page link and the after-hours number.
 
+**Live talk (built 2026-12-18, a must):** "Talk to us now" sits right under the greeting. Each agent card opens the
+console's own website widget in a dialog for a live talk with Joy (questions, repairs, rent), Sarah (lease, renewing,
+moving) or Mike (emergencies), or a phone link the resident dials. Then My rent with Pay rent, Ask for something,
+My requests, and My home and lease with the signed lease agreement when the data has it. Setup: docs/deploy.md.
+
 ## Access: how the PM gives and takes back a portal
 
 1. The PM taps "Give access" on a landlord, vendor or resident. World makes a single-use invite, tied to that person's

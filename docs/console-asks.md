@@ -155,3 +155,29 @@ Pesta World never changes the console. These are the things it needs from it.
      them, so they last past a restart. While a portal is off, the console also stops its sign-ins (item 9).
    - The time the console last sent each company something, so HQ can show when an org's data stopped coming in.
 
+11. **Live talk from the resident portal** (built in World on 2026-12-18; the user said live talk with the agents is a
+   must, so a request is handled while the resident is there, not only logged). World frames the console's own
+   `/embed/[token]` page with the agent's website key, or offers a `tel:` link. Asked for:
+   - A signed resident context for the embed (org, resident record ID, home), made by World's server and checked by the
+     console, so the agent knows who is talking and files the conversation to the right home without asking.
+   - Typing in the widget for every engine, not only the ones that have it today, for residents who cannot talk aloud.
+   - Every live conversation sent to World's intake when it ends, as a request with its transcript, like a phone call.
+   - Per company: where the signed lease agreement lives (a link per lease), and the rent payment link, so the portal's
+     "See my lease agreement" and "Pay rent" show real ones. World never takes payments.
+
+12. **Prospects and showings** (asked for on 2026-12-18). People who do not live there yet call or chat with Sarah to
+   ask what is available, what it costs to rent, what they need to qualify, and to book a showing. The showing must be
+   booked into the calendar of whoever will show the home. Today the console connects one calendar per company
+   (Google books on the call, Calendly sends a link; Outlook and Acuity are shown as coming soon). Asked for:
+   - **Showing agents**: people (the company's leasing staff or a local agent) with their own calendar each, and the
+     buildings or areas each one covers. World will keep who covers which building, like vendors per area today.
+   - **Any calendar** for each showing agent: Google and Microsoft 365 or Outlook first, then CalDAV (Apple iCloud,
+     Fastmail and others) and Calendly or Acuity booking links. The console holds the sign-in; World never sees it.
+   - Sarah reads the showing agent's free and busy times, offers real slots on the call, books the one the prospect
+     picks, and sends the confirmation and a reminder (the console sends; World sends nothing).
+   - **What Sarah answers from**: World's homes marked "For rent" or "Moving in" per building, the asking rent, beds,
+     and the company's rules to qualify (income, deposit, pets). World would add a read for available homes.
+   - Each prospect and showing sent to World's intake: the lead (name and how to reach them, never ID numbers), the
+     home, the time, the showing agent, and later whether they came and applied. World shows them on the building
+     card and in a Showings list for the PM.
+

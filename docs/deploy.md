@@ -50,6 +50,25 @@ In the service's **Environment** tab:
 
 Save, and Render restarts the service with them.
 
+## Connect the agents for live talk
+
+Residents talk to Joy, Sarah and Mike from "Talk to us now" in their portal. World only opens the console's own
+website widget for that agent, or a phone link the resident dials from their own phone. World places no call itself.
+For each agent you want live:
+
+1. In the console, open the agent, then its Website page. In the snippet there, copy the `data-bot` value. That is the
+   agent's website key.
+2. In the console's company settings, add the World address (for example `pesta-world.onrender.com`) to the website
+   widget's allowed domains, or leave that list empty. Turn on the website channel for the agent.
+3. In Render, open pesta-world, then Environment, and fill in:
+   - `PESTA_CONSOLE_URL`: the console's address, starting with `https://`.
+   - `PESTA_AGENT_JOY_KEY`, `PESTA_AGENT_SARAH_KEY`, `PESTA_AGENT_MIKE_KEY`: the website keys.
+   - `PESTA_AGENT_JOY_PHONE` and the others (optional): the number residents may dial for that agent.
+4. Save. Render redeploys. Open the Resident portal: the agent's card now says "Talk now".
+
+An agent without a key shows "Not connected yet". Live voice works with every engine the console has; typing works
+where the agent's engine offers it (see docs/console-asks.md item 11).
+
 ## Plugging in the voice console (when its side is built)
 
 Render made a random `PESTA_WORLD_INTAKE_SECRET` for this service. When the console team adds the `pesta_world`

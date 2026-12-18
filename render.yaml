@@ -33,3 +33,21 @@ services:
         sync: false
       - key: MAPBOX_STYLE_DARK
         sync: false
+      # Live talk in the resident portal (optional; docs/deploy.md "Connect the agents for live talk").
+      # The console's address, then each agent's website key (the data-bot value on the agent's Website page in the
+      # console) and, if they have one, the phone number residents can dial. An agent without a key says "Not
+      # connected yet" in the portal; everything else works.
+      - key: PESTA_CONSOLE_URL
+        sync: false
+      - key: PESTA_AGENT_JOY_KEY
+        sync: false
+      - key: PESTA_AGENT_JOY_PHONE
+        sync: false
+      - key: PESTA_AGENT_SARAH_KEY
+        sync: false
+      - key: PESTA_AGENT_SARAH_PHONE
+        sync: false
+      - key: PESTA_AGENT_MIKE_KEY
+        sync: false
+      - key: PESTA_AGENT_MIKE_PHONE
+        sync: false

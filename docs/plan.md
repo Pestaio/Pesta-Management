@@ -124,3 +124,20 @@
 Up to 5 stars from four real measures, each shown with how it was counted: occupancy, average days a work order stays
 open, minutes to acknowledge an emergency, rent collected this month against rent due. A measure with no data is shown
 as missing and is left out of the stars, never guessed.
+
+## Seeing the portfolio at a glance (2026-12-18)
+- Each landlord on a board has a strong color of its own (`src/lib/world/palette.ts`): lots, sidewalks, roofs and the
+  filled name sign. A board holds at most 12 landlords, one hue each, never pink or magenta.
+- Alerts pop up over buildings from the same list as Needs now (`src/components/world/board/alerts.ts`), asked again
+  every 20 seconds: red for an emergency, gold with a count for what waits on the office, a navy coin for rent owed.
+  The whole town shows emergencies only, with a count on each landlord's sign; zooming in shows the rest. "Right now"
+  over the board totals them and shows or hides each kind.
+
+## Next: prospects and showings (asked for on 2026-12-18)
+Outside callers reach Sarah to ask what is available, the rent, what it takes to qualify, and to book a showing.
+Showings go into the calendar of the person who shows the home, whatever calendar they use. The console holds the
+calendars and does the booking (docs/console-asks.md item 12); World adds:
+1. Showing agents in People with access: who shows homes, and which buildings each one covers.
+2. A read of available homes (For rent and Moving in, with rent and beds) for Sarah, through the console.
+3. Showings and new leads from the intake on the building card, a Showings list for the PM, and a leasing pin on the
+   board for a showing today.
