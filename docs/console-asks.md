@@ -233,3 +233,15 @@ Pesta World never changes the console. These are the things it needs from it.
    - For a client with no Buildium (or Yardi or AppFolio by file), the same kinds from a spreadsheet the client gives,
      like `import_pms_file` does for work orders.
 
+18. **Clients sign in to World with their console login** (asked for on 2026-12-18; built in World). World uses the
+   console's own OAuth sign-in for apps ("Sign in with Pesta": register, `/oauth/authorize` with PKCE and scope `read`,
+   token, then `get_client` to learn the company, then revoke at once). World keeps no key and never sees a password.
+   Asked for, so it is as easy as it should be:
+   - Know World as a Pesta app: add World's address (today `pesta-world.onrender.com`) to the apps Pesta knows
+     (`KNOWN_APP_HOSTS` in `src/lib/oauth.ts`), so the approval page does not warn "Pesta does not know this app".
+   - Better still, a plain "Sign in to Pesta World" page for World: no "What it may do" boxes, just "Continue as
+     <email> for <company>", and straight back when the person already approved World once.
+   - Let every member of a company sign in to World, not only its admins (today `stillAllowed` asks for ORG_ADMIN), with
+     a role World can read (admin, property manager, leasing), so World can show each person what is theirs.
+   - When World moves into the console, its own logins replace all of this.
+

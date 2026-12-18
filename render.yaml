@@ -68,3 +68,7 @@ services:
       # Needs a staff key above and the sign-in on.
       - key: PESTA_CONSOLE_CLIENTS
         sync: false
+      # Clients sign in with their voice console login (docs/deploy.md "Let clients sign in to their own World").
+      # Optional: World's app id in the console. Without it World registers itself with the console on each start.
+      - key: PESTA_CONSOLE_OAUTH_CLIENT_ID
+        sync: false

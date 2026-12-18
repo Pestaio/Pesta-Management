@@ -7,7 +7,7 @@ import type { MenuLinks } from "../menu-links";
 import { TownHallCard } from "./TownHallCard";
 
 /** Shows Town Hall's card when the address asks for it (?hall=1), on the board and in the list alike. */
-export function TownHallHost({ managerId, hqOrg, rooms }: { managerId: string; hqOrg?: string; rooms?: MenuLinks }) {
+export function TownHallHost({ managerId, hqOrg, rooms, leasing }: { managerId: string; hqOrg?: string; rooms?: MenuLinks; leasing?: string }) {
   const open = useSearchParams().get("hall") === "1";
 
   // Back where you were when the card closes.
@@ -23,5 +23,5 @@ export function TownHallHost({ managerId, hqOrg, rooms }: { managerId: string; h
   }, [open]);
 
   if (!open) return null;
-  return <TownHallCard managerId={managerId} hqOrg={hqOrg} rooms={rooms} onClose={closeHall} />;
+  return <TownHallCard managerId={managerId} hqOrg={hqOrg} rooms={rooms} leasing={leasing} onClose={closeHall} />;
 }

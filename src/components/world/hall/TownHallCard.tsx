@@ -22,7 +22,7 @@ function Missing({ part }: { part: HallPart<unknown> }) {
 }
 
 /** rooms: the office pages, when the company's own office is looking (not Pesta HQ). */
-export function TownHallCard({ managerId, hqOrg, rooms, onClose }: { managerId: string; hqOrg?: string; rooms?: MenuLinks; onClose: () => void }) {
+export function TownHallCard({ managerId, hqOrg, rooms, leasing, onClose }: { managerId: string; hqOrg?: string; rooms?: MenuLinks; leasing?: string; onClose: () => void }) {
   const [data, setData] = useState<{ key: string; value: Loaded<TownHallView> } | null>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
   const key = `${hqOrg ?? ""}/${managerId}`;
@@ -237,8 +237,8 @@ export function TownHallCard({ managerId, hqOrg, rooms, onClose }: { managerId: 
             ) : (
               <>
                 <Missing part={v.showings} />
-                {hqOrg?.startsWith("console-") && (
-                  <Link className="wth-link" href={`/world/hq/leasing?org=${encodeURIComponent(hqOrg)}`}>
+                {leasing && (
+                  <Link className="wth-link" href={leasing}>
                     Open Leasing
                   </Link>
                 )}

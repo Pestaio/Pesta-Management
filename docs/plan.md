@@ -289,6 +289,19 @@ the HQ banner and from Town Hall). `src/lib/world/console/leasing.ts` builds it 
   (stage, notes, who shows it, came or not), sent to the console's outbox as in console ask 12. Times of tours need
   console ask 15.
 
+### Client sign-in (built 2026-12-18)
+
+A client signs in with the login they already have for the voice console: one big "Sign in with Pesta" button on the
+sign-in page, and the team password moves under "Pesta team" (`src/lib/world/pesta-login.ts`, routes under
+`/world/sign-in/pesta`). It is the console's own OAuth sign-in for apps, read only, used just to learn the company: the
+key is used once for `get_client` and revoked at once. Only a company in `PESTA_CONSOLE_CLIENTS` gets in.
+- The session names the company (`<until>.<slug>.<signature>`); which company never comes from the address.
+- A client opens only `/world/mine` (their board and list, Town Hall, building cards) and `/world/mine/leasing`; the
+  proxy sends every other page there. They never count as Pesta HQ, and the read actions let them load only their own
+  company (`mayLookAt`). Changes and the demo "View as" are refused for them.
+- Next: the office's leasing moves kept in World (stage, notes, who shows it, came or not), then console ask 18 so the
+  console's approval page is one tap. Tests: `tests/pesta-login.test.ts`.
+
 ## Town Hall: the office (built 2026-12-18)
 
 Town Hall was a drawing. It is now the office in the middle of the board, and the first thing to open each morning.

@@ -877,6 +877,17 @@
 .wo-main.wh-main { grid-template-columns: minmax(0, 1fr); }
 .wh-lede { margin: 6px 0 0; font-size: 1rem; color: var(--w-ink-soft); }
 .wh-banner b { color: var(--w-navy); }
+.wmine-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.wmine-bar > span { flex: 1 1 220px; }
+.wmine-bar form { margin: 0; }
+.wmine-go, .wmine-out { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.wmine-go { background: var(--w-navy); color: #fff; }
+.wmine-out { background: transparent; color: var(--w-ink); border: 1.5px solid var(--w-hair); }
+.wmine-go:focus-visible, .wmine-out:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .wmine-bar > span { flex-basis: 100%; }
+  .wmine-go, .wmine-out { padding: 0 14px; }
+}
 .wh-first.is-alarm { border: 2px solid var(--w-crit); }
 .wh-alarms { display: grid; gap: 10px; }
 .wh-alarms li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
@@ -1792,6 +1803,10 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .wsi-go { min-height: 48px; }
 .wsi-go:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wsi-said { margin: 0; min-height: 1.4em; font-size: 0.9rem; color: var(--wcl-bad); }
+.wsi-pesta { display: grid; place-items: center; min-height: 56px; margin-top: 6px; font-size: 1.1rem; text-decoration: none; }
+.wsi-team { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--w-hair); color: var(--w-ink-soft); }
+.wsi-team summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.wsi-team summary:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; border-radius: 8px; }
 
 /* Pesta HQ: clients in the voice console (hq/ConsoleClients.tsx, hq/ClientProfile.tsx). */
 .whc { display: grid; gap: 10px; }

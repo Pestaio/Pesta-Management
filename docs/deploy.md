@@ -98,6 +98,21 @@ is ever written in World's code. Callers show by name only; codes and card numbe
    How many homes a building has, its landlord and its type are not in the console yet, so they show as not known.
    A client with no properties in the console has an empty town until properties are added there.
 
+## Let clients sign in to their own World
+
+A client signs in with the email and password they already use for the Pesta voice console: one button, "Sign in with
+Pesta", and they land in their own World and Leasing. They never see Pesta HQ or another company, and World never sees
+their password. Nothing in their World can be changed yet; it reads live from their console.
+
+1. Do "Show real clients in Pesta HQ" first. Only the companies in `PESTA_CONSOLE_CLIENTS` can sign in.
+2. Nothing else is needed on Render: World uses Render's own address for the way back. On another host, set
+   `PESTA_WORLD_URL` to World's address (https).
+3. Optional: `PESTA_CONSOLE_OAUTH_CLIENT_ID`, World's app id in the console. Without it World introduces itself to
+   the console once each time it starts.
+4. The person who signs in must be an admin of their company in the console, with their email confirmed. Until the
+   console knows World (console ask 18), its approval page says it does not know this app: that is expected. They pick
+   their company, leave the other boxes empty and press Allow.
+
 ## Connect World to the voice console
 
 World reads the console over the console's own MCP server (`/api/mcp`), from the server only. It reads the company's

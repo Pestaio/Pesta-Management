@@ -11,11 +11,14 @@ import { TownHeader, type ScreenLinks } from "./TownHeader";
 import { TownList } from "./TownList";
 import type { ThemeChoice } from "./ThemeToggle";
 import { WorldShell } from "./WorldShell";
+import { signOut } from "@/lib/world/sign-in-actions";
 
 /** hq: Pesta HQ is looking at this company's World as its PM sees it, read only. A banner says so, and nothing changes data.
+ *  hq.own: the client company itself, signed in with their Pesta login, looking at their own World (/world/mine).
  *  want: what the address asks for on the board (a town number, a landlord or a building), to pick the town to show. */
-export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq, want = {} }: { town: WorldTown; view: "board" | "list" | "landlords"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean }; want?: { t?: string; landlord?: string; b?: string } }) {
+export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq, want = {} }: { town: WorldTown; view: "board" | "list" | "landlords"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean; own?: boolean }; want?: { t?: string; landlord?: string; b?: string } }) {
   const menu = !hq;
+  const leasing = hq?.own ? "/world/mine/leasing" : hq?.orgId.startsWith("console-") ? `/world/hq/leasing?org=${encodeURIComponent(hq.orgId)}` : undefined;
   // A big portfolio is more than one town, so each board stays readable. A landlord is never split.
   const parts = splitTown(town);
   const part = pickPart(parts, town, want);
@@ -23,18 +26,28 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
   const screen = (
     <div className={`ws ws-${view}`}>
       <TownHeader town={town} view={view === "landlords" ? "list" : view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} menu={menu} />
-      {hq && (
+      {hq?.own ? (
+        <div className="ws-notice wh-banner wmine-bar" role="note">
+          <span>
+            <b>Your World.</b> Live from your Pesta voice console.
+          </span>
+          <Link className="wmine-go" href="/world/mine/leasing">Leasing</Link>
+          <form action={signOut}>
+            <button type="submit" className="wmine-out">Sign out</button>
+          </form>
+        </div>
+      ) : hq ? (
         <p className="ws-notice wh-banner" role="note">
           <b>Pesta HQ, read only.</b> You are looking at {whose(hq.company)} World the way {town.manager.name} sees it. Nothing here can be changed from
           HQ.{hq.demo && " Demo data."}{" "}
-          {hq.orgId.startsWith("console-") && (
+          {leasing && (
             <>
-              <Link href={`/world/hq/leasing?org=${encodeURIComponent(hq.orgId)}`}>Their Leasing</Link> ·{" "}
+              <Link href={leasing}>Their Leasing</Link> ·{" "}
             </>
           )}
           <Link href="/world/hq">Back to Pesta HQ</Link>
         </p>
-      )}
+      ) : null}
       {notice && !hq && <p className="ws-notice">{notice}</p>}
       <main className="ws-main">
         {view === "board" ? (
@@ -67,7 +80,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
         )}
         <Suspense fallback={null}>
           <BuildingCardHost town={{ districts: town.districts, buildings: town.buildings, manager: town.manager }} hqOrg={hq?.orgId} />
-          <TownHallHost managerId={town.manager.id} hqOrg={hq?.orgId} rooms={hq ? undefined : menuLinks(town.manager.id)} />
+          <TownHallHost managerId={town.manager.id} hqOrg={hq?.orgId} rooms={hq ? undefined : menuLinks(town.manager.id)} leasing={leasing} />
         </Suspense>
       </main>
     </div>
