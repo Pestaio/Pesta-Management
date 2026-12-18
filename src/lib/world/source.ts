@@ -1,5 +1,5 @@
 import "server-only";
-import type { Assignee, BillAction, OwnerPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { Assignee, BillAction, OwnerPortal, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -101,6 +101,18 @@ export interface OpsSource {
    * the job and put in the outbox. bill: amount in dollars, and the invoice number if they have one.
    */
   vendorStep(orgId: string, input: { vendorId: string; jobKey: string; step: VendorStep; visit?: number; amount?: number; invoice?: string | null }): Promise<Saved<{ done: string }>>;
+  /**
+   * The resident portal: one resident's own home, lease, rent and requests. residentId comes from the viewer on the
+   * server (src/lib/world/viewer.ts), never from the browser alone.
+   */
+  residentPortal(orgId: string, residentId: string): Promise<Loaded<ResidentPortal>>;
+  /** A few residents to look at the portal as. Demo data only: real residents sign in with their own link. */
+  residents(orgId: string): Promise<Loaded<{ id: string; name: string; home: string; city: string | null; note: string; managerId: string }[]>>;
+  /**
+   * The resident asks for something: a repair, rent, a question, or an emergency. Logged as a new request on their home
+   * and put in the outbox, where the agents pick it up. World answers nobody itself.
+   */
+  residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string }): Promise<Saved<{ done: string }>>;
   /** Picks and paid bills the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }

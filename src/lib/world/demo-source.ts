@@ -10,7 +10,9 @@ import { areaVendor, citySlug, TRADE_WORD, VENDOR_TRADES, vendorId, vendorIdPart
 import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
 import { billOf, Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
-import type { Assignee, BillAction, OwnerPortal, VendorPortal, VendorStep } from "./model";
+import type { Assignee, BillAction, OwnerPortal, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep } from "./model";
+import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
+import { checkAskText } from "./validate";
 import { addOwner, addProperty, nextId } from "./demo/store";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -377,11 +379,62 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: { done: done[input.step] } };
   }
 
+  async residentPortal(orgId: string, residentId: string): Promise<Loaded<ResidentPortal>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const here = residentHere(residentId);
+    const portal = here ? residentPortal(here, Date.now()) : null;
+    return portal ? { ok: true, value: portal } : { ok: false, missing: "This resident is not in the demo data." };
+  }
+
+  async residents(orgId: string): Promise<Loaded<{ id: string; name: string; home: string; city: string | null; note: string; managerId: string }[]>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const now = Date.now();
+    return { ok: true, value: DEMO_MANAGERS.flatMap((m) => demoResidents(m.id, now).map((r) => ({ ...r, managerId: m.id }))) };
+  }
+
+  async residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const here = residentHere(input.residentId);
+    const now = Date.now();
+    const home = here ? residentHome(here, now) : null;
+    if (!here || !home) return { ok: false, problem: "This resident is not in the demo data." };
+    if (!ASK_KINDS.includes(input.about)) return { ok: false, problem: "Pick what it is about." };
+    const t = checkAskText(input.text);
+    if (!t.ok) return t;
+    const asks = demoShared.residentAsks.get(here.id) ?? [];
+    // Two taps on Send, or a flood: the same words within a few minutes are already sent, and an hour holds ten.
+    if (asks.some((a) => a.text === t.value && now - a.at < 5 * 60_000)) return { ok: false, problem: "That is already sent. You can see it under My requests." };
+    if (asks.filter((a) => now - a.at < 3_600_000).length >= 10) return { ok: false, problem: "That is a lot of messages in one hour. Joy will answer the ones you sent. For an emergency, call 911." };
+    const key = `${here.id}-a${asks.length + 1}`;
+    demoShared.residentAsks.set(here.id, [...asks, { key, about: input.about, text: t.value, at: now }]);
+
+    const b = here.p.building;
+    outbox.push({
+      kind: "residentAsk",
+      id: crypto.randomUUID(),
+      requestKey: key,
+      resident: { id: here.id, name: home.resident! },
+      property: { address: b.address, city: b.place.city, state: b.place.state, zip: b.place.zip, unit: here.p.units.length === 1 ? null : home.label },
+      about: input.about,
+      text: t.value,
+      at: now,
+    });
+    const done: Record<ResidentAskKind, string> = {
+      fix: "Sent to Joy. Every step shows here, under My requests.",
+      rent: "Sent to Joy. The answer shows here, under My requests.",
+      other: "Sent to Joy. The answer shows here, under My requests.",
+      emergency: "Sent to Mike, who answers emergencies day or night. If anyone is in danger, call 911 now.",
+    };
+    return { ok: true, value: { done: done[input.about] } };
+  }
+
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: outbox.filter((a) => a.at > since) };
   }
 }
+
+const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
 
 /** A demo bill as it stands now. */
 function demoBillNow(p: DemoProperty, zone: string | null, key: string) {

@@ -1,8 +1,8 @@
 "use server";
 
 import { getCurrentUser } from "./current-user";
-import { landlordViewer, vendorViewer } from "./viewer";
-import type { Assignee, BillAction, BuildingDetail, NeedItem, VendorStep } from "./model";
+import { landlordViewer, residentViewer, vendorViewer } from "./viewer";
+import type { Assignee, BillAction, BuildingDetail, NeedItem, ResidentAskKind, VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -122,4 +122,16 @@ export async function stepAsVendor(asVendor: string, jobKey: string, step: Vendo
   const invoice = typeof more?.invoice === "string" ? more.invoice.slice(0, 200) : undefined;
   const source = await getSource();
   return source.vendorStep(v.orgId, { vendorId: v.vendorId, jobKey, step, visit, amount, invoice });
+}
+
+const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
+
+/** A resident asks for something in their portal. Whose home it is is decided here, on the server. */
+export async function askAsResident(asResident: string, about: ResidentAskKind, text: string): Promise<Saved<{ done: string }>> {
+  const v = await residentViewer(asResident);
+  if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
+  if (!ASK_KINDS.includes(about)) return { ok: false, problem: "Pick what it is about." };
+  if (typeof text !== "string") return { ok: false, problem: "Tell us what is going on, in a few words." };
+  const source = await getSource();
+  return source.residentAsk(v.orgId, { residentId: v.residentId, about, text: text.slice(0, 2000) });
 }

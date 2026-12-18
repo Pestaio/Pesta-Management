@@ -7,8 +7,8 @@
 // logged: the work order, the vendor for the area, the visit, the resident being told, the close. The work order,
 // emergency and activity tables are views of the same requests, so they always agree.
 import type { Assignee, OwnerJob, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
-import { demoShared, demoTown, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty } from "./portfolio";
-import type { VendorStage } from "../model";
+import { demoShared, demoTown, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty, type DemoResidentAsk } from "./portfolio";
+import type { ResidentAskKind, VendorStage, WindowState } from "../model";
 import { amount as billAmount, dateFormat, money, startOfDayIn } from "../dates";
 import { billNeed, NET_DAYS, whose, type Bill } from "../bills";
 import { areaVendor, buildingStaff, canTakeNewJobs, demoTeam, TRADE_WORD } from "./team";
@@ -127,14 +127,50 @@ export function demoBills(p: DemoProperty, zone: string | null, now = Date.now()
   return build(p, zone, now).bills;
 }
 
-function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[] } {
+/** One home in a building, from its resident's side: their lease, this month's rent and their own requests. */
+export interface DemoHome {
+  /** The resident's demo ID: the building and the home's place in it. */
+  id: string;
+  label: string;
+  state: WindowState;
+  beds: number;
+  resident: string | null;
+  start: number;
+  end: number;
+  rent: number;
+  month: string;
+  /** null before the lease starts. */
+  paid: number | null;
+  balance: number | null;
+  lastPaid: number | null;
+  /** Requests this resident made, newest first, with every step. */
+  requests: RequestView[];
+}
+
+/** Every home in the building with its resident's side of things. */
+export function demoHomes(p: DemoProperty, zone: string | null, now = Date.now()): DemoHome[] {
+  return build(p, zone, now).homes;
+}
+
+const ASK_KIND: Record<ResidentAskKind, RequestKind> = { fix: "maintenance", rent: "rent", other: "question", emergency: "emergency" };
+
+/** The first words of what a resident wrote, short enough for a title. */
+export function askTitle(text: string): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  const first = t.split(/(?<=[.!?])\s/)[0];
+  if (first.length <= 60) return cap(first.replace(/[.!?]+$/, ""));
+  const cut = first.slice(0, 60);
+  return `${cap(cut.slice(0, cut.lastIndexOf(" ") > 30 ? cut.lastIndexOf(" ") : 60))}...`;
+}
+
+function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[]; homes: DemoHome[] } {
   const tz = zone ?? "UTC";
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
   const slot = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
   const recent = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const managerId = managerOf(p.building.id);
   const manager = demoTown(managerId)?.town.manager.name ?? "The property manager";
-  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [], vendorJobs: [], summary: { month: dateFormat({ month: "long", timeZone: tz })(now), rentDue: 0, rentPaid: 0, homesOwing: 0, jobs: [] } };
+  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [], vendorJobs: [], homes: [], summary: { month: dateFormat({ month: "long", timeZone: tz })(now), rentDue: 0, rentPaid: 0, homesOwing: 0, jobs: [] } };
 
   const r = seeded(`detail:${p.building.id}`);
   // Midnight in the town, so made-up times fall in the town's day.
@@ -392,6 +428,26 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     });
   }
 
+  // What residents asked for in their portal. It waits for the agents, who answer from the console.
+  const portalEms: { key: string; home: string; what: string; at: number }[] = [];
+  units.forEach((u, i) => {
+    if (!u.resident) return;
+    const asks: DemoResidentAsk[] = demoShared.residentAsks.get(`${p.building.id}-h${i}`) ?? [];
+    for (const a of asks) {
+      const from = `${u.resident}, resident`;
+      const sos = a.about === "emergency";
+      const title = askTitle(a.text);
+      add({
+        at: a.at, channel: "portalChat", kind: ASK_KIND[a.about], status: "open", title: sos ? `Emergency: ${title}` : title, from, home: u.label,
+        log: [
+          [a.at, from, sos ? `Pressed Emergency in the resident portal: "${a.text}"` : `Wrote in the resident portal chat: "${a.text}"`],
+          [a.at, "Pesta World", sos ? "Waiting for Mike to call back." : `Waiting for ${a.about === "fix" ? "Joy to answer and open a work order" : "Joy to answer"}.`],
+        ],
+      });
+      if (sos) portalEms.push({ key: a.key, home: u.label, what: title, at: a.at });
+    }
+  });
+
   requests.sort((a, b) => b.at - a.at);
   const views: RequestView[] = requests.map(({ at, ...v }) => (void at, v));
 
@@ -440,7 +496,10 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     key: "emergencies",
     title: "Emergencies",
     columns: [{ label: "Home" }, { label: "What happened" }, { label: "Reported", numeric: true }, { label: "Answered in", numeric: true }, { label: "Handled by" }],
-    rows: ems.map((e, i) => ({ id: `e${i}`, cells: [e.home, e.what, when(e.at), `${e.ack} min`, "Mike, agent"] })),
+    rows: [
+      ...portalEms.map((e, i) => ({ id: `ep${i}`, cells: [e.home, e.what, when(e.at), "Not yet", "Mike, agent"] })),
+      ...ems.map((e, i) => ({ id: `e${i}`, cells: [e.home, e.what, when(e.at), `${e.ack} min`, "Mike, agent"] })),
+    ],
     empty: "No open emergencies",
   };
   const rent: DetailSection = {
@@ -469,6 +528,7 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
   const waiting = (days: number) => (days === 0 ? "New today" : `Waiting ${days} ${days === 1 ? "day" : "days"}`);
   const where = (home: string) => (p.units.length === 1 ? "" : ` in Unit ${home}`);
   const needs: NeedItem[] = [
+    ...portalEms.map((e): NeedItem => ({ id: e.key, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Sent from the resident portal. Waiting for Mike to call back.`, since: when(e.at), weight: now - e.at })),
     ...ems.map((e, i): NeedItem => ({ id: `${id}-e${i}`, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Mike is on it and help is on the way.`, since: when(e.at), weight: now - e.at })),
     ...wos.filter((w) => w.status === "New").map((w): NeedItem => ({ id: w.key, kind: "nobodyOnIt", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}.${w.declined.length ? ` ${w.declined.join(" and ")} can't do it.` : ""}`, since: waiting(w.days), weight: w.days, choices: jobChoices(p, w.trade, now, w.declined), job: { problem: w.problem, home: p.units.length === 1 ? null : w.home, trade: w.trade } })),
     ...wos.filter((w) => w.status === "Waiting on owner approval").map((w): NeedItem => ({ id: `${w.key}-o`, kind: "landlordOk", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. ${p.landlord} has to say yes to ${money(w.estimate)}.${w.calledFor ? ` ${p.landlord} asked for a call first.` : ""}`, since: waiting(w.days), weight: w.days, amount: w.estimate })),
@@ -484,8 +544,17 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     const n = owing.length;
     needs.push({ id: `${id}-r`, kind: "rentOwed", buildingId: id, address: p.building.address, what: `${n === 1 ? (p.units.length === 1 ? "The home" : "1 home") : `${n} homes`} still ${n === 1 ? "owes" : "owe"} ${money(total)} for ${month}.`, since: recent(today), weight: total });
   }
+  const homes: DemoHome[] = units.map((u, i) => {
+    const l = ledger.find((x) => x.u === u);
+    const mine = (q: RequestView & { at: number }) => q.home === u.label && (q.from === `${u.resident}, resident` || q.from === `${u.resident}, new resident`);
+    return {
+      id: `${id}-h${i}`, label: u.label, state: u.state, beds: u.beds, resident: u.resident, start: u.start, end: u.end, rent: u.rent, month,
+      paid: l ? l.paid : null, balance: l ? l.balance : null, lastPaid: l?.on ?? null,
+      requests: u.resident ? requests.filter(mine).map(({ at, ...v }) => (void at, v)) : [],
+    };
+  });
   const summary: DemoSummary = { month, rentDue: ledger.reduce((a, l) => a + l.u.rent, 0), rentPaid: ledger.reduce((a, l) => a + l.paid, 0), homesOwing: owing.length, jobs };
-  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, rent, unitsSection, leases, activity] }, needs, bills, summary, vendorJobs };
+  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, rent, unitsSection, leases, activity] }, needs, bills, summary, vendorJobs, homes };
 }
 
 /**

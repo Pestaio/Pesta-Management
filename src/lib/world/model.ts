@@ -341,3 +341,39 @@ export interface VendorPortal {
   finished: number;
   bills: { toBePaid: number; paid: number; list: { key: string; job: string; address: string; amount: number; status: BillStatus; next: string }[] };
 }
+
+/** What a resident asks for in their portal. emergency goes to Mike, the rest to Joy. */
+export type ResidentAskKind = "fix" | "rent" | "other" | "emergency";
+
+/** One of the resident's own requests, with the steps they may see: never a cost, a bill or the landlord's answer. */
+export interface ResidentRequest {
+  key: string;
+  title: string;
+  kind: RequestKind;
+  status: RequestStatus;
+  opened: string;
+  /** How it came in, in words ("Resident portal chat"). null when the console has not said. */
+  channel: string | null;
+  steps: RequestLogEntry[];
+  /** What happens next, when the request is still open and that is known. */
+  next: string | null;
+}
+
+/** The resident portal: one resident's own home, lease, rent and requests. Never another resident, the landlord's money or vendor bills. */
+export interface ResidentPortal {
+  resident: { id: string; name: string; first: string };
+  company: string;
+  home: { address: string; city: string | null; state: string | null; unit: string | null; beds: number };
+  /** true when the lease starts in the future. */
+  movingIn: boolean;
+  lease: { start: string; end: string; rent: number; daysLeft: number } | null;
+  /** This month's rent. null before the lease starts. */
+  rent: { month: string; due: number; paid: number; balance: number; lastPaid: string | null } | null;
+  /** The property manager's own payment page. World never takes a payment. null when it is not linked. */
+  payUrl: string | null;
+  /** The after-hours number Mike answers. null when the console has not given it. */
+  afterHours: string | null;
+  contacts: { name: string; role: string }[];
+  open: ResidentRequest[];
+  done: ResidentRequest[];
+}

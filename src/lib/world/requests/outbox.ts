@@ -5,7 +5,7 @@
 // When the office marks a vendor bill paid, a notice waits here too, so the agents can tell the vendor.
 // What landlords and vendors tap in their portals waits here as well, for the agents to pass on.
 
-import type { VendorStep } from "../model";
+import type { ResidentAskKind, VendorStep } from "../model";
 
 export interface Assignment {
   kind: "assign";
@@ -83,12 +83,42 @@ export interface VendorUpdate {
   at: number;
 }
 
-export type OutboxItem = Assignment | BillPaid | OwnerAnswer | VendorUpdate;
+/**
+ * A resident asked for something in their portal. The agents answer it from the console like any other message:
+ * Joy for a repair, rent or a question, Mike for an emergency. World answers nobody itself.
+ */
+export interface ResidentAsk {
+  kind: "residentAsk";
+  id: string;
+  /** World's key for the request, so the console's steps can come back to it. */
+  requestKey: string;
+  resident: { id: string; name: string };
+  property: Assignment["property"];
+  about: ResidentAskKind;
+  /** What they wrote, as they wrote it, checked for card, bank and Social Security numbers and codes first. */
+  text: string;
+  at: number;
+}
+
+export type OutboxItem = Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk;
 
 const VENDOR_STEP_WIRE = { took: "took", cantDo: "cant_do", booked: "booked", onTheWay: "on_the_way", started: "started", needPart: "need_part", backOn: "back_on", finished: "finished", bill: "bill" } as const;
 
 /** The outbox as the console reads it: snake case, ISO times. */
 export function toWire(a: OutboxItem) {
+  if (a.kind === "residentAsk") {
+    return {
+      id: a.id,
+      kind: "resident_request",
+      request_key: a.requestKey,
+      resident: a.resident,
+      property: a.property,
+      about: a.about,
+      channel: "portal_chat",
+      text: a.text,
+      asked_at: new Date(a.at).toISOString(),
+    };
+  }
   if (a.kind === "vendorUpdate") {
     return {
       id: a.id,

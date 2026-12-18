@@ -36,6 +36,20 @@ export async function vendorViewer(asked: unknown): Promise<VendorViewer | null>
   return id ? { orgId: user.orgId, vendorId: id, demo: true } : null;
 }
 
+export interface ResidentViewer {
+  orgId: string;
+  residentId: string;
+  demo: boolean;
+}
+
+/** Whose resident portal to show: the signed-in resident's own, or on demo data the one picked with "View as". */
+export async function residentViewer(asked: unknown): Promise<ResidentViewer | null> {
+  const user = await getCurrentUser();
+  if (user.residentId) return { orgId: user.orgId, residentId: user.residentId, demo: false };
+  const id = await demoViewAs(asked);
+  return id ? { orgId: user.orgId, residentId: id, demo: true } : null;
+}
+
 /** "View as" works on demo data only, and only with a plain ID. */
 async function demoViewAs(asked: unknown): Promise<string | null> {
   const source = await getSource();

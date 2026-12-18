@@ -13,8 +13,10 @@ export interface WorldUser {
   ownerId: string | null;
   /** The Vendor ID when this person is a vendor with portal access (item 9). They see only their own jobs and bills. */
   vendorId: string | null;
+  /** The resident's ID when this person is a resident with portal access (item 9). They see only their own home. */
+  residentId: string | null;
 }
 
 export async function getCurrentUser(): Promise<WorldUser> {
-  return { id: "demo-user", name: "Demo user", orgId: "demo-org", role: "org-user", staffId: null, ownerId: null, vendorId: null };
+  return { id: "demo-user", name: "Demo user", orgId: "demo-org", role: "org-user", staffId: null, ownerId: null, vendorId: null, residentId: null };
 }
