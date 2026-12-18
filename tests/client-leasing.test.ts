@@ -57,6 +57,25 @@ describe("Leasing in a client's World", () => {
     expect(v.span).toBe("Dec 17 to Dec 18");
   });
 
+  it("keeps a caller who rings again as one prospect, with a call back link", () => {
+    const calls = [
+      { id: "c9", at: "2026-12-18T19:00:00Z", agent: "Sarah", caller_type: "prospect", caller_number: "+14155550134", summary: "Called again about the tour.", booking: { what: "Tour of unit 2", when_text: "Sunday" } },
+      { id: "c8", at: "2026-12-16T19:00:00Z", agent: "Sarah", caller_type: "prospect", caller_number: "+14155550134", caller_name: "Rae T", summary: "Asked about a studio." },
+      { id: "c7", at: "2026-12-15T19:00:00Z", agent: "Sarah", caller_type: "prospect", caller_number: "not a number", caller_name: "Bo", summary: "Asked about parking." },
+    ];
+    const waiting = [{ id: "m9", kind: "Visit to schedule", at: "2026-12-16T19:05:00Z", from: "Rae T", phone: "+14155550134", summary: "Wants to visit." }];
+    const v = leasingFrom(world, calls, waiting, null, now);
+    expect(v.prospects.map((p) => [p.key, p.aliases, p.name, p.calls, p.stage, p.tour, p.phone, p.callBack, p.asked])).toEqual([
+      ["p-c8", ["p-c9", "p-c8"], "Rae T", 2, "Tour booked", "Tour of unit 2, Sunday", "+1 415 555 0134", "tel:+14155550134", "Called again about the tour."],
+      ["p-c7", ["p-c7"], "Bo", 1, "Contacted", null, null, null, "Asked about parking."],
+    ]);
+    expect(v.toSchedule.map((x) => [x.phone, x.callBack])).toEqual([["+1 415 555 0134", "tel:+14155550134"]]);
+    expect([v.zone, v.toScheduleRead, v.detailsRead]).toEqual(["America/Los_Angeles", true, true]);
+    // A list the console could not give is said so, never shown as "nobody waiting".
+    const blind = leasingFrom(world, calls, [], null, now, { waiting: false, details: false });
+    expect([blind.toScheduleRead, blind.detailsRead]).toEqual([false, false]);
+  });
+
   it("lists only homes listed for rent, and only the sheets about renting", () => {
     const v = leasingFrom(world, CALLS, WAITING, null, now);
     expect(v.homes).toEqual([{ buildingId: "b1", address: "12 Alder Way", home: "2", beds: 1, baths: 1, sizeSqFt: 600, rent: 2100 }]);

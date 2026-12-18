@@ -84,6 +84,25 @@ export type CheckedMove = { ok: true; kind: MoveKind; value: string } | { ok: fa
 const NOTE_MAX = 500;
 const NAME_MAX = 80;
 
+/** A password, PIN or door, gate, alarm or lockbox code followed by its digits. A zip, postal or area code is fine. */
+const SECRET_CODE =
+  /\b(password|passcode|pass code|pin|combo|combination|lock ?box|keypad|(?<!\b(?:zip|postal|area|promo|country)\s)code)\b\W{0,12}(is\W{0,4})?[A-Za-z]*\d{3,}/i;
+
+/** True when a note holds a Social Security number, or a long run of digits that is not a phone number: a card or bank
+ *  number. A phone number (10 digits, or 11 starting with 1) and a zip code are fine, so the office can write
+ *  "called back on 415 555 0134" or "wants 94110". */
+export function looksLikeSecretNumber(text: string): boolean {
+  if (/\b\d{3}[-\s.]\d{2}[-\s.]\d{4}\b/.test(text)) return true;
+  if (/\b(account|acct|routing|card|ssn|social security)\b\D{0,20}\d{4,}/i.test(text)) return true;
+  for (const run of text.match(/\+?\d[\d\s().-]{7,}\d/g) ?? []) {
+    const digits = run.replace(/\D/g, "");
+    if (digits.length < 9) continue;
+    if (digits.length === 10 || (digits.length === 11 && digits.startsWith("1"))) continue;
+    return true;
+  }
+  return false;
+}
+
 /** What the office sends, checked before anything is kept. World never keeps a card, bank or Social Security number,
  *  a password or a door or gate code, so a note that looks like one comes back to be fixed. */
 export function checkMove(kind: unknown, raw: unknown): CheckedMove {
@@ -99,10 +118,9 @@ export function checkMove(kind: unknown, raw: unknown): CheckedMove {
   if (kind === "note") {
     if (value.length < 2) return { ok: false, problem: "Write the note first." };
     if (value.length > NOTE_MAX) return { ok: false, problem: `That is a long note. Keep it under ${NOTE_MAX} letters.` };
-    if (/\d{9,}/.test(value.replace(/[\s.-]/g, "")) || /\b\d{3}-\d{2}-\d{4}\b/.test(value))
+    if (looksLikeSecretNumber(value))
       return { ok: false, problem: "That looks like a card, bank or Social Security number. Please take it out. World never keeps it." };
-    if (/\b(password|passcode|pass code|pin|code|combo|combination|lock ?box|keypad|gate)\b\W{0,12}(is\W{0,4})?[A-Za-z]*\d{3,}/i.test(value))
-      return { ok: false, problem: "Please take out the password or code. Door and gate codes never go in World." };
+    if (SECRET_CODE.test(value)) return { ok: false, problem: "Please take out the password or code. Door and gate codes never go in World." };
     return { ok: true, kind, value };
   }
   return { ok: false, problem: "Pick what to change." };

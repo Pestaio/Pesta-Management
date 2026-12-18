@@ -48,15 +48,15 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
         <ul className="wls-stats" aria-label="Leasing at a glance">
           <Stat n={d.prospects.length} label="Prospects" />
           <Stat n={booked} label="Tours booked" />
-          <Stat n={d.toSchedule.length} label="Visits to schedule" />
+          {d.toScheduleRead && <Stat n={d.toSchedule.length} label="Visits to schedule" />}
           {leased > 0 ? <Stat n={leased} label="Leases signed" /> : d.homes && <Stat n={d.homes.length} label="Homes listed for rent" />}
         </ul>
       </section>
 
       <div className="wls-cols">
         <div className="wls-col">
-          <ScheduleBox list={d.toSchedule} consoleUrl={d.consoleUrl} />
-          <ProspectsBox list={d.prospects} saving={d.saving} canChange={canChange} onSaved={(key, v) => setSaved((x) => ({ ...x, [key]: v }))} />
+          <ScheduleBox list={d.toSchedule} read={d.toScheduleRead} />
+          <ProspectsBox list={d.prospects} zone={d.zone} saving={d.saving} canChange={canChange} onSaved={(key, v) => setSaved((x) => ({ ...x, [key]: v }))} />
         </div>
         <div className="wls-col">
           <CalendarBox d={d} />
@@ -85,24 +85,28 @@ function OpenButton({ id, address }: { id: string; address: string }) {
   );
 }
 
-function ScheduleBox({ list, consoleUrl }: { list: ClientLeasingView["toSchedule"]; consoleUrl: string | null }) {
+/** A big button that opens the office's own phone to call the person back. World itself calls nobody. */
+function CallBack({ tel, phone, name }: { tel: string | null; phone: string | null; name: string }) {
+  if (!tel) return null;
+  return (
+    <a className="wls-call" href={tel} aria-label={`Call ${name} back on ${phone ?? "their number"}`}>
+      Call back <span className="w-num">{phone}</span>
+    </a>
+  );
+}
+
+function ScheduleBox({ list, read }: { list: ClientLeasingView["toSchedule"]; read: boolean }) {
   return (
     <section className="wls-box" aria-labelledby="wls-sched">
       <h2 id="wls-sched" className="w-head">
-        Visits to schedule <span className="wls-count w-num">{fmt(list.length)}</span>
+        Visits to schedule {read && <span className="wls-count w-num">{fmt(list.length)}</span>}
       </h2>
-      {list.length === 0 ? (
+      {!read ? (
+        <p className="wls-empty">The visits to schedule could not be read from the voice console just now. Reload the page in a minute.</p>
+      ) : list.length === 0 ? (
         <p className="wls-empty">Nobody is waiting for a visit to be scheduled.</p>
       ) : (
-        <p className="wls-hint">
-          Sarah took these and told them the office will set the time. Call them back from the voice console, where their number is
-          {consoleUrl && (
-            <>
-              {" "}(<a href={consoleUrl} target="_blank" rel="noreferrer">open the console</a>)
-            </>
-          )}
-          .
-        </p>
+        <p className="wls-hint">Sarah took these and told them the office will set the time. Tap Call back to ring them from your phone.</p>
       )}
       <ul className="wls-list">
         {list.map((v) => (
@@ -115,6 +119,7 @@ function ScheduleBox({ list, consoleUrl }: { list: ClientLeasingView["toSchedule
                   {v.where ? `, ${v.where}` : ""}
                 </span>
               </div>
+              <CallBack tel={v.callBack} phone={v.phone} name={v.name} />
             </div>
             <p className="wls-qa">
               <span>{v.what}</span>
@@ -126,7 +131,7 @@ function ScheduleBox({ list, consoleUrl }: { list: ClientLeasingView["toSchedule
   );
 }
 
-function ProspectsBox({ list, saving, canChange, onSaved }: { list: ClientProspect[]; saving: ClientLeasingView["saving"]; canChange: boolean; onSaved: (key: string, v: OfficeView) => void }) {
+function ProspectsBox({ list, zone, saving, canChange, onSaved }: { list: ClientProspect[]; zone: string; saving: ClientLeasingView["saving"]; canChange: boolean; onSaved: (key: string, v: OfficeView) => void }) {
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
   const canSave = canChange && saving.on && !saving.problem;
@@ -154,7 +159,9 @@ function ProspectsBox({ list, saving, canChange, onSaved }: { list: ClientProspe
                 <div className="wls-what">
                   <b>{p.name}</b>
                   <span>
+                    {p.calls > 1 ? "Last called " : ""}
                     <span className="w-num">{p.when}</span>
+                    {p.calls > 1 ? `, called ${p.calls} times` : ""}
                     {p.agent ? `, talked to ${p.agent}` : ""}
                     {p.address ? `, about ${p.address}` : ""}
                   </span>
@@ -164,6 +171,7 @@ function ProspectsBox({ list, saving, canChange, onSaved }: { list: ClientProspe
                   {p.wantsVisit && !p.office.stage && <span className="wls-chip is-late">Wants a visit</span>}
                 </span>
                 {p.buildingId && <OpenButton id={p.buildingId} address={p.address ?? "the building"} />}
+                <CallBack tel={p.callBack} phone={p.phone} name={p.name} />
               </div>
               <p className="wls-qa">
                 <span>{p.asked}</span>
@@ -178,7 +186,7 @@ function ProspectsBox({ list, saving, canChange, onSaved }: { list: ClientProspe
                   </span>
                 )}
               </p>
-              {p.office.notes.length > 0 && <Notes notes={p.office.notes} />}
+              {p.office.notes.length > 0 && <Notes notes={p.office.notes} zone={zone} />}
               {canSave && (
                 <button type="button" className="wls-upd" aria-expanded={open === p.key} aria-controls={`wls-up-${p.key}`} onClick={() => setOpen(open === p.key ? null : p.key)}>
                   {open === p.key ? "Close" : "Update"}
@@ -198,16 +206,23 @@ function ProspectsBox({ list, saving, canChange, onSaved }: { list: ClientProspe
   );
 }
 
-const noteTime = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+/** When a note was written, in the client's own time zone, so the server and the phone show the same words. */
+const noteTime = (iso: string, zone: string) => {
+  try {
+    return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
+  } catch {
+    return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+  }
+};
 
-function Notes({ notes }: { notes: OfficeView["notes"] }) {
+function Notes({ notes, zone }: { notes: OfficeView["notes"]; zone: string }) {
   const [all, setAll] = useState(false);
   const shown = all ? notes : notes.slice(-2);
   return (
     <ul className="wls-notes" aria-label="Notes">
       {shown.map((n, i) => (
         <li key={`${n.at}-${i}`}>
-          <span className="w-num">{noteTime(n.at)}</span> {n.text}
+          <span className="w-num">{noteTime(n.at, zone)}</span> {n.text}
         </li>
       ))}
       {notes.length > 2 && !all && (
@@ -234,7 +249,8 @@ function Updater({ p, stage, onSaved }: { p: ClientProspect; stage: LeadStatus; 
   const save = (kind: MoveKind, value: string, done: string, after?: () => void) =>
     start(async () => {
       setSaid("Saving…");
-      const r = await saveLeasingMove(p.key.replace(/[^A-Za-z0-9_-]/g, ""), kind, value);
+      const r = await saveLeasingMove(p.key.replace(/[^A-Za-z0-9_-]/g, ""), kind, value, p.office.stageAt).catch(() => null);
+      if (!r) return setSaid("That did not save. Check your internet and try again.");
       if (!r.ok) return setSaid(r.problem);
       onSaved(r.value);
       after?.();
@@ -301,7 +317,9 @@ function CalendarBox({ d }: { d: ClientLeasingView }) {
   return (
     <section className="wls-box" aria-labelledby="wls-cal">
       <h2 id="wls-cal" className="w-head">Showing calendar</h2>
-      {d.calendar.connected ? (
+      {!d.detailsRead ? (
+        <p className="wls-hint">Whether a calendar is connected could not be read from the voice console just now. Reload the page in a minute.</p>
+      ) : d.calendar.connected ? (
         <p className="wls-hint">
           <span className="wls-chip is-done">Connected</span> A calendar is connected in the voice console{d.calendar.since ? ` since ${d.calendar.since}` : ""}, so
           Sarah can offer real open times.

@@ -255,7 +255,9 @@ export async function pullConsoleCalls(managerId: string): Promise<Saved<Console
 // HQ only looks.
 
 /** Add one update to a prospect, and get back everything the office has said about them now. */
-export async function saveLeasingMove(prospect: string, kind: MoveKind, value: string): Promise<Saved<OfficeView>> {
+/** `seenStageAt` is when the stage on the office's screen was set. If someone else has moved the prospect since, the
+ *  stage is not changed, so an old screen never undoes newer work. */
+export async function saveLeasingMove(prospect: string, kind: MoveKind, value: string, seenStageAt: string | null = null): Promise<Saved<OfficeView>> {
   const me = await clientViewer();
   if (!me) return { ok: false, problem: "Only the company's own office can change this." };
   const store = movesStore();
@@ -263,6 +265,12 @@ export async function saveLeasingMove(prospect: string, kind: MoveKind, value: s
   if (!prospectKeyOk(prospect)) return { ok: false, problem: "That prospect is not in the list any more. Reload the page." };
   const move = checkMove(kind, value);
   if (!move.ok) return move;
+  if (move.kind === "stage") {
+    const before = await store.list(me.orgId);
+    if (!before.ok) return { ok: false, problem: "World could not check this prospect just now. Try again in a minute." };
+    const now = officeViews(before.value).get(prospect)?.stageAt ?? null;
+    if (now && (!seenStageAt || now > seenStageAt)) return { ok: false, problem: "Someone in your office just changed this prospect. Reload the page to see it." };
+  }
   const saved = await store.add(me.orgId, { prospect, kind: move.kind, value: move.value });
   if (!saved.ok) return saved;
   const all = await store.list(me.orgId);

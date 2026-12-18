@@ -614,8 +614,14 @@ export interface ClientLeasingView {
   span: string | null;
   /** Prospects, newest first. */
   prospects: ClientProspect[];
+  /** The client's time zone, for showing when a note was written. */
+  zone: string;
+  /** False when the console's list of what waits for a person could not be read just now. */
+  toScheduleRead: boolean;
+  /** False when the client's details (calendar, property system) could not be read just now. */
+  detailsRead: boolean;
   /** Visits a person has to schedule, from the console's list of what waits for a person. Oldest first. */
-  toSchedule: { key: string; name: string; when: string; what: string; where: string | null }[];
+  toSchedule: { key: string; name: string; when: string; what: string; where: string | null; phone: string | null; callBack: string | null }[];
   /** Homes listed for rent, from the client's property system. null: the console has no copy of it. */
   homes: { buildingId: string; address: string; home: string; beds: number | null; baths: number | null; sizeSqFt: number | null; rent: number | null }[] | null;
   /** The fact sheets about renting here, as Sarah answers from them. */
@@ -630,9 +636,18 @@ export interface ClientLeasingView {
 }
 
 export interface ClientProspect {
+  /** The key of the caller's first call in the list. Office moves are kept under it. */
   key: string;
+  /** Every call key of this caller, the first one included: older moves may be kept under any of them. */
+  aliases: string[];
   name: string;
+  /** Their last call. */
   when: string;
+  /** How many times they called in the calls World read. */
+  calls: number;
+  /** Their number to call them back from the office's own phone ("+1 415 555 0134"), and as a tel: link. */
+  phone: string | null;
+  callBack: string | null;
   /** What they asked, in one or two sentences. */
   asked: string;
   agent: string | null;

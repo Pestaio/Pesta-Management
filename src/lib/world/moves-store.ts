@@ -51,10 +51,11 @@ export class PgMovesStore implements MovesStore {
     try {
       await this.table();
       const r = await this.pool.query<{ id: string; prospect: string; kind: MoveKind; value: string; at: Date }>(
-        "SELECT id, prospect, kind, value, at FROM world_leasing_moves WHERE org_id = $1 ORDER BY at, id LIMIT $2",
+        "SELECT id, prospect, kind, value, at FROM world_leasing_moves WHERE org_id = $1 ORDER BY at DESC, id DESC LIMIT $2",
         [orgId, MAX_PER_ORG],
       );
-      return { ok: true, value: r.rows.map((x) => ({ id: x.id, prospect: x.prospect, kind: x.kind, value: x.value, at: x.at.toISOString() })) };
+      // The newest moves are read, so a busy office never loses today's work; they are handed back oldest first.
+      return { ok: true, value: r.rows.reverse().map((x) => ({ id: x.id, prospect: x.prospect, kind: x.kind, value: x.value, at: x.at.toISOString() })) };
     } catch {
       return { ok: false, missing: READ_FAILED };
     }

@@ -64,6 +64,16 @@ describe("leasing moves", () => {
     expect(checkMove("note", "SSN 123-45-6789").ok).toBe(false);
     expect(checkMove("note", "The gate code is 4417").ok).toBe(false);
     expect(checkMove("note", "x").ok).toBe(false);
+    // A phone number, a zip code and a date are everyday notes, so they are kept.
+    expect(checkMove("note", "Called back on 415 555 0134, wants 94110").ok).toBe(true);
+    expect(checkMove("note", "Her cell is +1 (415) 555-0134").ok).toBe(true);
+    expect(checkMove("note", "Zip code 94110 only").ok).toBe(true);
+    expect(checkMove("note", "Moving 12/01/2027 with 2 cats").ok).toBe(true);
+    // A bank number, an unformatted Social Security number and a door code are not.
+    expect(checkMove("note", "Account 000123456789").ok).toBe(false);
+    expect(checkMove("note", "Her number 123456789").ok).toBe(false);
+    expect(checkMove("note", "Door code 4417").ok).toBe(false);
+    expect(checkMove("note", "lockbox 9920 on the back door").ok).toBe(false);
     expect(checkMove("shownBy", "Dana")).toEqual({ ok: true, kind: "shownBy", value: "Dana" });
     expect(checkMove("shownBy", "").ok).toBe(true);
     expect(checkMove("shownBy", "Dana 555 0100").ok).toBe(false);
@@ -74,9 +84,13 @@ describe("leasing moves", () => {
   });
 
   it("show on each prospect, and say when saving is not switched on", () => {
-    const p: ClientProspect = { key: "p-1", name: "Rae", when: "Dec 18", asked: "Asked about a studio.", agent: "Sarah", stage: "Contacted", wantsVisit: false, tour: null, buildingId: null, address: null, office: NO_OFFICE };
-    const view: ClientLeasingView = { client: "Maple Homes", span: null, prospects: [p], toSchedule: [], homes: null, facts: [], calendar: { connected: false, since: null }, system: null, consoleUrl: null, saving: { on: false, problem: null } };
+    const p: ClientProspect = { key: "p-1", aliases: ["p-1"], name: "Rae", when: "Dec 18", calls: 1, phone: null, callBack: null, asked: "Asked about a studio.", agent: "Sarah", stage: "Contacted", wantsVisit: false, tour: null, buildingId: null, address: null, office: NO_OFFICE };
+    const view: ClientLeasingView = { client: "Maple Homes", zone: "UTC", toScheduleRead: true, detailsRead: true, span: null, prospects: [p], toSchedule: [], homes: null, facts: [], calendar: { connected: false, since: null }, system: null, consoleUrl: null, saving: { on: false, problem: null } };
     expect(withOffice(view, null).saving).toEqual({ on: false, problem: null });
+    // A move kept under any of a caller's calls shows on that caller.
+    const again: ClientLeasingView = { ...view, prospects: [{ ...p, key: "p-1", aliases: ["p-2", "p-1"] }] };
+    const seen = withOffice(again, { ok: true, value: [move("p-2", "stage", "Toured", "2026-12-18T10:00:00Z"), move("p-1", "note", "Liked it", "2026-12-18T11:00:00Z")] });
+    expect([seen.prospects[0].office.stage, seen.prospects[0].office.notes.map((n) => n.text)]).toEqual(["Toured", ["Liked it"]]);
     expect(withOffice(view, { ok: false, missing: "Could not read." }).saving).toEqual({ on: true, problem: "Could not read." });
     const done = withOffice(view, { ok: true, value: [move("p-1", "stage", "Applied", "2026-12-18T10:00:00Z")] });
     expect(done.prospects[0]!.office.stage).toBe("Applied");

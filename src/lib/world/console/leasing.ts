@@ -2,18 +2,22 @@ import "server-only";
 import type { Loaded } from "../source";
 import type { ClientLeasingView, ClientProspect } from "../model";
 import { dateFormat } from "../dates";
-import { consoleLink, callConsoleTool, listOf } from "./mcp";
+import { consoleLink, callConsoleTool, listOf, type ConsoleLink } from "./mcp";
 import { scrub } from "./knowledge";
 import { NO_OFFICE, officeViews, type LeasingMove } from "../leasing-moves";
 import { movesStore, type MovesStore } from "../moves-store";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
+import { readableNumber } from "./agents";
 
 // Leasing in a client's World (docs/plan.md, "Leasing in a client's World"), read live from the voice console and
 // never written: the prospects who called, the tours Sarah booked, the visits waiting for a person to schedule, the
 // homes listed for rent, what Sarah tells callers, and whether a showing calendar is connected.
 
 const OFFICE = "office";
-const CALLS = 100;
+const SOMEONE = "Someone looking for a home";
+/** list_calls gives at most 100 a page; World reads back three pages, so a busy month of prospects stays in the list. */
+const PAGE = 100;
+const PAGES = 3;
 const SYSTEM: Record<string, string> = { buildium: "Buildium", appfolio: "AppFolio", yardi: "Yardi", rentvine: "Rentvine", knock: "Knock" };
 /** Fact sheets about renting, by their title. */
 const RENTING = /leas|apply|applic|rent|pet|tour|show|qualif|move|deposit|fee|parking/i;
@@ -59,6 +63,11 @@ export function tourOf(booking: unknown): string | null {
   return parts.length ? parts.join(", ") : "A tour, time not given";
 }
 
+/** A caller's number from the console, readable and as a tel: link the office taps on its own phone. */
+function callBackOf(v: unknown): { phone: string | null; callBack: string | null } {
+  return typeof v === "string" && /^\+[1-9]\d{6,14}$/.test(v) ? { phone: readableNumber(v), callBack: `tel:${v}` } : { phone: null, callBack: null };
+}
+
 /** The client's leasing, from the console's answers. Pure. */
 export function leasingFrom(
   w: Pick<ConsoleWorld, "name" | "zone" | "town" | "units" | "sheets" | "placeOf">,
@@ -66,6 +75,7 @@ export function leasingFrom(
   waiting: Rec[],
   details: Rec | null,
   now: number,
+  read: { waiting: boolean; details: boolean } = { waiting: true, details: true },
 ): ClientLeasingView {
   const zone = w.zone ?? "UTC";
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
@@ -75,6 +85,9 @@ export function leasingFrom(
   const visits = waiting.filter((m) => /visit|tour|showing/i.test(String(m.kind ?? "")));
   const visitCalls = new Set(visits.map((m) => text(m.call_id, 100)).filter(Boolean));
   const seen = new Set<string>();
+  // One prospect per caller: a caller who rings again is the same person, so their calls are kept together. Calls
+  // come newest first, so the first call met is their last one and the last call met is their first.
+  const byCaller = new Map<string, ClientProspect>();
   const prospects: ClientProspect[] = [];
   let oldest = Infinity;
   for (const c of calls) {
@@ -84,11 +97,29 @@ export function leasingFrom(
     seen.add(id);
     oldest = Math.min(oldest, t);
     const tour = tourOf(c.booking);
+    const back = callBackOf(c.caller_number);
+    const number = back.callBack ? back.callBack.slice(4) : null;
+    const same = number ? byCaller.get(number) : undefined;
+    if (same) {
+      same.key = `p-${id}`;
+      same.aliases.push(same.key);
+      same.calls += 1;
+      if (!same.tour && tour) {
+        same.tour = tour;
+        same.stage = "Tour booked";
+      }
+      if (same.name === SOMEONE) same.name = text(c.caller_name, 60) ?? same.name;
+      if (visitCalls.has(id)) same.wantsVisit = !same.tour;
+      continue;
+    }
     const buildingId = w.placeOf(c.property);
-    prospects.push({
+    const p: ClientProspect = {
       key: `p-${id}`,
-      name: text(c.caller_name, 60) ?? text(c.booking && (c.booking as Rec).who, 60) ?? "Someone looking for a home",
+      aliases: [`p-${id}`],
+      name: text(c.caller_name, 60) ?? text(c.booking && (c.booking as Rec).who, 60) ?? SOMEONE,
       when: when(t),
+      calls: 1,
+      ...back,
       asked: tidy(c.summary) || "The call has no summary.",
       agent: text(c.agent, 60),
       stage: tour ? "Tour booked" : "Contacted",
@@ -97,7 +128,9 @@ export function leasingFrom(
       buildingId,
       address: buildingId ? (address.get(buildingId) ?? null) : null,
       office: NO_OFFICE,
-    });
+    };
+    if (number) byCaller.set(number, p);
+    prospects.push(p);
   }
 
   const toSchedule = visits
@@ -110,6 +143,7 @@ export function leasingFrom(
       when: when(t),
       what: tidy(m.summary ?? m.message) || "Wants to visit a home.",
       where: text(m.where, 120),
+      ...callBackOf(m.phone),
     }));
 
   let homes: ClientLeasingView["homes"] = null;
@@ -129,6 +163,9 @@ export function leasingFrom(
 
   return {
     client: w.name,
+    zone,
+    toScheduleRead: read.waiting,
+    detailsRead: read.details,
     span: Number.isFinite(oldest) ? `${day(oldest)} to ${day(now)}` : null,
     prospects,
     toSchedule,
@@ -145,8 +182,27 @@ export function leasingFrom(
 export function withOffice(view: ClientLeasingView, moves: Loaded<LeasingMove[]> | null): ClientLeasingView {
   if (!moves) return { ...view, saving: { on: false, problem: null } };
   if (!moves.ok) return { ...view, saving: { on: true, problem: moves.missing } };
-  const office = officeViews(moves.value);
+  // A caller's older moves may sit under any of their calls' keys: read them all as this prospect's.
+  const keyOf = new Map<string, string>();
+  for (const p of view.prospects) for (const a of p.aliases) keyOf.set(a, p.key);
+  const office = officeViews(moves.value.map((m) => (keyOf.has(m.prospect) ? { ...m, prospect: keyOf.get(m.prospect)! } : m)));
   return { ...view, prospects: view.prospects.map((p) => ({ ...p, office: office.get(p.key) ?? NO_OFFICE })), saving: { on: true, problem: null } };
+}
+
+/** Up to PAGES pages of calls, newest first, each page starting before the oldest call of the one before. */
+async function readCalls(link: ConsoleLink): Promise<{ ok: true; calls: Rec[] } | { ok: false; problem: string }> {
+  const calls: Rec[] = [];
+  let until: string | null = null;
+  for (let i = 0; i < PAGES; i++) {
+    const r: Awaited<ReturnType<typeof callConsoleTool<unknown>>> = await callConsoleTool<unknown>(link, "list_calls", until ? { limit: PAGE, until } : { limit: PAGE });
+    if (!r.ok) return i === 0 ? { ok: false, problem: r.problem } : { ok: true, calls };
+    const page: Rec[] = listOf<Rec>(r, "calls");
+    calls.push(...page);
+    const last: unknown = page.at(-1)?.at;
+    if (page.length < PAGE || typeof last !== "string" || last === until) break;
+    until = last;
+  }
+  return { ok: true, calls };
 }
 
 export async function consoleLeasing(orgId: string, managerId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now(), store: MovesStore | null = movesStore(env)): Promise<Loaded<ClientLeasingView>> {
@@ -157,12 +213,8 @@ export async function consoleLeasing(orgId: string, managerId: string, env: Node
   const w = await consoleWorld(orgId, env, now);
   if (!w.ok) return w;
   const link = { ...base, org: slug };
-  const [l, m, d] = await Promise.all([
-    callConsoleTool<unknown>(link, "list_calls", { limit: CALLS }),
-    callConsoleTool<unknown>(link, "list_messages"),
-    callConsoleTool<Rec>(link, "get_client_details"),
-  ]);
+  const [l, m, d] = await Promise.all([readCalls(link), callConsoleTool<unknown>(link, "list_messages"), callConsoleTool<Rec>(link, "get_client_details")]);
   if (!l.ok) return { ok: false, missing: l.problem };
-  const view = leasingFrom(w.value, listOf<Rec>(l, "calls"), m.ok ? listOf<Rec>(m, "waiting") : [], d.ok ? d.value : null, now);
+  const view = leasingFrom(w.value, l.calls, m.ok ? listOf<Rec>(m, "waiting") : [], d.ok ? d.value : null, now, { waiting: m.ok, details: d.ok });
   return { ok: true, value: withOffice(view, store ? await store.list(orgId) : null) };
 }
