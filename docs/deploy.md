@@ -102,7 +102,8 @@ is ever written in World's code. Callers show by name only; codes and card numbe
 
 A client signs in with the email and password they already use for the Pesta voice console: one button, "Sign in with
 Pesta", and they land in their own World and Leasing. They never see Pesta HQ or another company, and World never sees
-their password. Nothing in their World can be changed yet; it reads live from their console.
+their password. Their World reads live from their console; the one thing they can change is the leasing updates
+(see "Keep the office's leasing updates").
 
 1. Do "Show real clients in Pesta HQ" first. Only the companies in `PESTA_CONSOLE_CLIENTS` can sign in.
 2. Nothing else is needed on Render: World uses Render's own address for the way back. On another host, set
@@ -115,7 +116,7 @@ their password. Nothing in their World can be changed yet; it reads live from th
 
 ## Keep the office's leasing updates
 
-A client's office writes down what happened with each prospect (came to the tour, applied, signed the lease, notes).
+A client's office writes down what happened with each prospect (Tour booked, Toured, Applied, Lease signed, notes).
 Those must last, so World keeps them in a database. Without one, the Update button is hidden and Leasing says saving is
 not switched on yet.
 
