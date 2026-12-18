@@ -86,6 +86,9 @@
      first on repair costs and bills over the limit), this month's money, buildings, repairs with logs, vendor bills.
    - Built: the **vendor portal** (`/world/vendor`, demo "View as" until sign-ins): new jobs (take it or can't do it),
      today, pick a visit time, one big next step per job, send the bill, bills with their step, insurance and license.
+   - Built: the **resident portal** (`/world/resident`, demo "View as" until sign-ins): ask for something (to Joy),
+     emergency (911 first, then Mike), my requests with their steps, my rent with the PM's own payment page when
+     linked, my home, lease and who helps. Never other residents, costs, bills or the landlord.
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
    leading apostrophe. Anything that needs a new ID shows "Coming soon" until the console offers an ID endpoint.
 

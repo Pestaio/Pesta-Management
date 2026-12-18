@@ -103,6 +103,29 @@ For the resident on their phone. The front door to the agents.
 - **Emergency:** a red button with the after-hours number Mike answers.
 - Never sees: other residents, the landlord's numbers, vendor bills.
 
+**Built (2026-12-18), on demo data:** `/world/resident`. On demo data it first lists five demo residents per manager,
+each showing something different (a repair open, rent still due, moving in soon, all paid up, a repair done), labelled
+demo; `?as=` picks one (a home's demo ID). A real resident will land straight on their own home once the console gives
+sign-ins (item 9): `residentViewer` in `src/lib/world/viewer.ts`.
+- Ask for something: one big button, then what it is about (something needs fixing, a question about rent, something
+  else) and a few words. Sent to Joy. A note under the box says never to write a card or bank number, a password or a
+  door code, and text that looks like one (9 or more digits in a row, a Social Security number, a code or password
+  followed by digits) is sent back before anything is kept.
+- Emergency: a red button. It says first to leave and call 911 if anyone is in danger, then shows the after-hours
+  number Mike answers when the console gives it (the demo has none, and says so), and lets them tell Mike in a few
+  words. The office sees it at the top of Needs you now ("Sent from the resident portal. Waiting for Mike to call
+  back.") and in the building's Emergencies.
+- What they send is logged as a new request on their home (channel: resident portal chat), the same one the office sees
+  on the building card, and goes to the console's outbox as `resident_request`.
+- My requests: open first, then done lately, each with its steps as the resident may see them: "You" for them, and
+  never a cost, a bill, the landlord or the landlord's answer. What happens next shows under each open one.
+- My rent: what is still to pay this month (or that it is paid), the monthly rent and the last payment. "Pay rent" opens
+  the PM's own payment page once the console gives its link; until then it says so. World never takes payments.
+- My home: address, bedrooms, lease start and end, rent, days left on the lease, and who helps: Joy, Mike, Sarah, the
+  building's tech, the leasing agent and the property manager. Moving in shows the move in date.
+- Not yet: voice notes and photos (wait for a place to keep them), requests the console took by phone or text matched
+  to the resident (wait for a Resident ID on console events), the payment page link and the after-hours number.
+
 ## Access: how the PM gives and takes back a portal
 
 1. The PM taps "Give access" on a landlord, vendor or resident. World makes a single-use invite, tied to that person's
@@ -116,9 +139,9 @@ In the console this means new roles next to PLATFORM_ADMIN and ORG_ADMIN / ORG_M
 
 ## Build order (proposed)
 
-1. **Viewer and scoping** (built for landlords and vendors) under `OpsSource`, with a demo "View as" switch (labelled demo) so every portal can be seen today.
+1. **Viewer and scoping** (built for landlords, vendors and residents) under `OpsSource`, with a demo "View as" switch (labelled demo) so every portal can be seen today.
 2. **Landlord portal** (built), because it closes the vendor bills loop: bills over the limit get their yes from the landlord.
 3. **Vendor portal** (built), because vendors' progress and bills are the next thing asked for.
-4. **Resident portal.**
+4. **Resident portal** (built), the front door to the agents.
 5. **Pesta HQ.**
 6. The PM's "People with access" and the invite flow, once the console adds the roles (item 9).

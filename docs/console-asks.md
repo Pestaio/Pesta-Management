@@ -109,6 +109,16 @@ Pesta World never changes the console. These are the things it needs from it.
      the agents tell the resident; on `cant_do` the agents tell the office; on `finished` the agents ask the resident
      if all is well. Every step is already logged on the job in World. A vendor working through the console (texts,
      calls) keeps sending the same steps the console sends today; both land on the same log.
+   - **What residents ask for** (from the resident portal, `docs/portals.md`). Each one puts an entry in the outbox
+     with `"kind":"resident_request"`: `request_key` (World's key, for the steps to come back to), `resident`
+     `{ id, name }`, `property` (with `unit`), `about` (`fix`, `rent`, `other` or `emergency`), `channel`
+     (`portal_chat`), `text` (as they wrote it; World refuses card, bank and Social Security numbers, passwords and
+     door codes first), `asked_at`. Asked: Joy answers `fix`, `rent` and `other` like any portal chat, and opens the
+     work order for `fix`; Mike calls back on `emergency` right away. The console posts its steps back to
+     `/world/api/console` with the `request_key`, so they show on the resident's request. Also asked: the PM's
+     **payment page link** and the **after-hours number** per company (or per building), for the resident portal's
+     "Pay rent" and Emergency; and a **Resident ID** on console events, so requests taken by phone or text show in
+     the resident's own portal.
    - The agents tell the resident and the landlord (Activity kinds "Work order update" and "Owner update" already
      exist in the Operations template). World never sends these itself.
    - The Operations template has no tab for bills. Asked for in the contract: a **Vendor Bills** tab with Bill ID,
