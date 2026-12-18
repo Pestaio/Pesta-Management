@@ -1,6 +1,7 @@
 // The town as the board sees it. This is a view model: it holds no sheet column names and no status words.
 // Sources (FixtureSource now, SheetSource and ConsoleSource later) map their rows into it in src/lib/world/map/.
 
+import type { LeadStatus } from "@/contracts/ops";
 import type { OfficeView } from "./leasing-moves";
 
 /** How a unit shows as a window. "unknown" means the data has no usable status: shown as missing, never guessed. */
@@ -635,7 +636,11 @@ export interface ClientProspect {
   /** What they asked, in one or two sentences. */
   asked: string;
   agent: string | null;
-  stage: "tourBooked" | "toSchedule" | "asked";
+  /** From the agents' call: "Tour booked" when Sarah booked one, otherwise "Contacted" (an agent answered them).
+   *  Lead status words from src/contracts/ops.ts. */
+  stage: Extract<LeadStatus, "Tour booked" | "Contacted">;
+  /** They asked to visit and nobody has set a time yet: a person has to call them back. */
+  wantsVisit: boolean;
   /** The tour as booked: what, then when as the caller said it. */
   tour: string | null;
   buildingId: string | null;

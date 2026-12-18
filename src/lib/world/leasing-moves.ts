@@ -1,20 +1,22 @@
 // The office's leasing moves in a client's World (docs/plan.md, "Leasing moves"): what happened with each prospect
 // after the agents talked to them. Kept as a list of moves, never changed or removed, so the story of each prospect
-// is always there. Pure: the store (store/moves-store.ts) keeps them; this file checks and adds them up.
+// is always there. Pure: the store (moves-store.ts) keeps them; this file checks and adds them up.
 
-/** Where the office says a prospect is. The voice console's own stage (tour booked, visit to schedule, asked) shows
- *  until the office picks one of these. */
-export const OFFICE_STAGES = ["tourBooked", "toured", "noShow", "applied", "leased", "lost"] as const;
-export type OfficeStage = (typeof OFFICE_STAGES)[number];
+import { LISTS, type LeadStatus } from "@/contracts/ops";
 
-export const OFFICE_STAGE_WORDS: Record<OfficeStage, string> = {
-  tourBooked: "Tour booked",
-  toured: "Came to the tour",
-  noShow: "Did not come",
-  applied: "Applied",
-  leased: "Signed the lease",
-  lost: "Not moving forward",
-};
+/** Where the office says a prospect is: the Operations sheet's own Lead status words (src/contracts/ops.ts), so the same
+ *  word means the same thing in World, in the sheet and to the agents. "New" is left out: every prospect here already
+ *  talked to an agent. */
+export type OfficeStage = Exclude<LeadStatus, "New">;
+export const OFFICE_STAGES: readonly OfficeStage[] = LISTS["Lead status"].filter((s): s is OfficeStage => s !== "New");
+
+/** Moves saved before World took the sheet's words (2026-12-18), read as the word they meant. */
+const OLD_STAGE: Record<string, OfficeStage> = { tourBooked: "Tour booked", toured: "Toured", applied: "Applied", leased: "Lease signed", lost: "Lost" };
+
+/** The note a "Did not come" tap writes. A missed tour is not a Lead status in the sheet, so it is kept as a note. */
+export const NO_SHOW_NOTE = "Did not come to the tour.";
+
+const stageWord = (v: string): OfficeStage | null => (OFFICE_STAGES as readonly string[]).includes(v) ? (v as OfficeStage) : (OLD_STAGE[v] ?? null);
 
 export type MoveKind = "stage" | "note" | "shownBy";
 
@@ -44,10 +46,12 @@ export function officeViews(moves: LeasingMove[]): Map<string, OfficeView> {
   const sorted = [...moves].sort((a, b) => a.at.localeCompare(b.at));
   for (const m of sorted) {
     const v = out.get(m.prospect) ?? { ...NO_OFFICE, notes: [] };
-    if (m.kind === "stage" && (OFFICE_STAGES as readonly string[]).includes(m.value)) {
-      v.stage = m.value as OfficeStage;
+    const word = m.kind === "stage" ? stageWord(m.value) : null;
+    if (word) {
+      v.stage = word;
       v.stageAt = m.at;
-    } else if (m.kind === "note" && m.value) v.notes.push({ text: m.value, at: m.at });
+    } else if (m.kind === "stage" && m.value === "noShow") v.notes.push({ text: NO_SHOW_NOTE, at: m.at });
+    else if (m.kind === "note" && m.value) v.notes.push({ text: m.value, at: m.at });
     else if (m.kind === "shownBy") v.shownBy = m.value || null;
     out.set(m.prospect, v);
   }
@@ -56,21 +60,21 @@ export function officeViews(moves: LeasingMove[]): Map<string, OfficeView> {
 
 /** The next steps that make sense from where a prospect is, as big buttons. Every stage stays one tap away under
  *  "Something else", so a slip is easy to put right. */
-export function nextSteps(stage: OfficeStage | "toSchedule" | "asked"): OfficeStage[] {
+export function nextSteps(stage: LeadStatus): OfficeStage[] {
   switch (stage) {
-    case "asked":
-    case "toSchedule":
-      return ["tourBooked", "lost"];
-    case "tourBooked":
-      return ["toured", "noShow"];
-    case "toured":
-      return ["applied", "lost"];
-    case "noShow":
-      return ["tourBooked", "lost"];
-    case "applied":
-      return ["leased", "lost"];
-    case "leased":
-    case "lost":
+    case "New":
+    case "Contacted":
+      return ["Tour booked", "Lost"];
+    case "Tour booked":
+      return ["Toured", "Lost"];
+    case "Toured":
+      return ["Applied", "Lost"];
+    case "Applied":
+      return ["Approved", "Lost"];
+    case "Approved":
+      return ["Lease signed", "Lost"];
+    case "Lease signed":
+    case "Lost":
       return [];
   }
 }

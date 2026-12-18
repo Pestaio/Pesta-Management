@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { saveLeasingMove } from "@/lib/world/actions";
 import { money } from "@/lib/world/dates";
-import { nextSteps, OFFICE_STAGE_WORDS, OFFICE_STAGES, type MoveKind, type OfficeStage, type OfficeView } from "@/lib/world/leasing-moves";
+import type { LeadStatus } from "@/contracts/ops";
+import { nextSteps, NO_SHOW_NOTE, OFFICE_STAGES, type MoveKind, type OfficeView } from "@/lib/world/leasing-moves";
 import type { ClientLeasingView, ClientProspect } from "@/lib/world/model";
 import { fmt } from "../board/words";
 import { openBuilding } from "../card/url";
@@ -15,27 +16,26 @@ import { openBuilding } from "../card/url";
 
 const PAGE = 8;
 
-type Stage = ClientProspect["stage"] | OfficeStage;
-
-const STAGE: Record<Stage, { word: string; cls: string }> = {
-  asked: { word: "Asked", cls: "is-wait" },
-  toSchedule: { word: "Visit to schedule", cls: "is-late" },
-  tourBooked: { word: OFFICE_STAGE_WORDS.tourBooked, cls: "is-done" },
-  toured: { word: OFFICE_STAGE_WORDS.toured, cls: "is-done" },
-  noShow: { word: OFFICE_STAGE_WORDS.noShow, cls: "is-late" },
-  applied: { word: OFFICE_STAGE_WORDS.applied, cls: "is-done" },
-  leased: { word: OFFICE_STAGE_WORDS.leased, cls: "is-done" },
-  lost: { word: OFFICE_STAGE_WORDS.lost, cls: "is-wait" },
+// The chip shows the sheet's own Lead status word; only its colour is World's.
+const STAGE_CLS: Record<LeadStatus, string> = {
+  New: "is-wait",
+  Contacted: "is-wait",
+  "Tour booked": "is-done",
+  Toured: "is-done",
+  Applied: "is-done",
+  Approved: "is-done",
+  "Lease signed": "is-done",
+  Lost: "is-wait",
 };
 
-const stageOf = (p: ClientProspect): Stage => p.office.stage ?? p.stage;
+const stageOf = (p: ClientProspect): LeadStatus => p.office.stage ?? p.stage;
 
 export function ClientLeasingScreen({ data, canChange = false }: { data: ClientLeasingView; canChange?: boolean }) {
   // What the office saved on this page, on top of what the page loaded with.
   const [saved, setSaved] = useState<Record<string, OfficeView>>({});
   const d = { ...data, prospects: data.prospects.map((p) => (saved[p.key] ? { ...p, office: saved[p.key]! } : p)) };
-  const booked = d.prospects.filter((p) => stageOf(p) === "tourBooked").length;
-  const leased = d.prospects.filter((p) => stageOf(p) === "leased").length;
+  const booked = d.prospects.filter((p) => stageOf(p) === "Tour booked").length;
+  const leased = d.prospects.filter((p) => stageOf(p) === "Lease signed").length;
   return (
     <div className="wls">
       <section className="wls-hero">
@@ -147,7 +147,7 @@ function ProspectsBox({ list, saving, canChange, onSaved }: { list: ClientProspe
       {saving.problem && <p className="wls-hint">{saving.problem}</p>}
       <ul className="wls-list">
         {list.slice(0, shown).map((p) => {
-          const st = STAGE[stageOf(p)];
+          const stage = stageOf(p);
           return (
             <li key={p.key} className="wls-item">
               <div className="wls-row">
@@ -159,7 +159,10 @@ function ProspectsBox({ list, saving, canChange, onSaved }: { list: ClientProspe
                     {p.address ? `, about ${p.address}` : ""}
                   </span>
                 </div>
-                <span className={`wls-chip ${st.cls}`}>{st.word}</span>
+                <span className="wls-chips">
+                  <span className={`wls-chip ${STAGE_CLS[stage]}`}>{stage}</span>
+                  {p.wantsVisit && !p.office.stage && <span className="wls-chip is-late">Wants a visit</span>}
+                </span>
                 {p.buildingId && <OpenButton id={p.buildingId} address={p.address ?? "the building"} />}
               </div>
               <p className="wls-qa">
@@ -219,7 +222,7 @@ function Notes({ notes }: { notes: OfficeView["notes"] }) {
 }
 
 /** The office's choices for one prospect: what happened, who shows the home, and a note. Saved one at a time. */
-function Updater({ p, stage, onSaved }: { p: ClientProspect; stage: Stage; onSaved: (v: OfficeView) => void }) {
+function Updater({ p, stage, onSaved }: { p: ClientProspect; stage: LeadStatus; onSaved: (v: OfficeView) => void }) {
   const [busy, start] = useTransition();
   const [said, setSaid] = useState("");
   const [who, setWho] = useState(p.office.shownBy ?? "");
@@ -243,18 +246,23 @@ function Updater({ p, stage, onSaved }: { p: ClientProspect; stage: Stage; onSav
       <h3 className="wls-up-h">What happened?</h3>
       <div className="wls-up-steps">
         {steps.map((s) => (
-          <button key={s} type="button" className="wls-step" disabled={busy} onClick={() => save("stage", s, `Saved: ${OFFICE_STAGE_WORDS[s]}.`)}>
-            {OFFICE_STAGE_WORDS[s]}
+          <button key={s} type="button" className="wls-step" disabled={busy} onClick={() => save("stage", s, `Saved: ${s}.`)}>
+            {s}
           </button>
         ))}
+        {stage === "Tour booked" && (
+          <button type="button" className="wls-step" disabled={busy} onClick={() => save("note", NO_SHOW_NOTE, "Saved: did not come.")}>
+            Did not come
+          </button>
+        )}
       </div>
       {others.length > 0 && (
         <details className="wls-else">
           <summary>Something else</summary>
           <div className="wls-up-steps">
             {others.map((s) => (
-              <button key={s} type="button" className="wls-step is-quiet" disabled={busy} onClick={() => save("stage", s, `Saved: ${OFFICE_STAGE_WORDS[s]}.`)}>
-                {OFFICE_STAGE_WORDS[s]}
+              <button key={s} type="button" className="wls-step is-quiet" disabled={busy} onClick={() => save("stage", s, `Saved: ${s}.`)}>
+                {s}
               </button>
             ))}
           </div>

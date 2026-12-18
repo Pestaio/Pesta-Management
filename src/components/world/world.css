@@ -1370,6 +1370,7 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wls-chip.is-came, .wls-chip.is-done { color: var(--w-good); }
 .wls-chip.is-noShow, .wls-chip.is-cancelled, .wls-chip.is-late { color: var(--w-crit); }
 .wls-chip.is-wait { color: var(--w-gold-ink); }
+.wls-chips { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .wls-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
 .wls-ask span { flex: 1 1 100%; }
 .wls-yes, .wls-no { flex: 1 1 0; min-height: 44px; padding: 0 14px; border-radius: 12px; font: 600 0.9rem var(--w-font-text), sans-serif; cursor: pointer; }

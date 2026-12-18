@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
-import { checkMove, nextSteps, NO_OFFICE, officeViews, prospectKeyOk, type LeasingMove } from "@/lib/world/leasing-moves";
+import { checkMove, nextSteps, NO_OFFICE, NO_SHOW_NOTE, OFFICE_STAGES, officeViews, prospectKeyOk, type LeasingMove } from "@/lib/world/leasing-moves";
 import { movesStore, PgMovesStore } from "@/lib/world/moves-store";
 import { withOffice } from "@/lib/world/console/leasing";
 import type { ClientLeasingView, ClientProspect } from "@/lib/world/model";
@@ -13,8 +13,8 @@ describe("leasing moves", () => {
   it("add up in the order they were made, keeping every note", () => {
     const v = officeViews([
       move("p-1", "note", "Wants a ground floor home", "2026-12-18T10:05:00Z"),
-      move("p-1", "stage", "tourBooked", "2026-12-18T10:00:00Z"),
-      move("p-1", "stage", "toured", "2026-12-18T15:00:00Z"),
+      move("p-1", "stage", "Tour booked", "2026-12-18T10:00:00Z"),
+      move("p-1", "stage", "Toured", "2026-12-18T15:00:00Z"),
       move("p-1", "shownBy", "Dana", "2026-12-18T11:00:00Z"),
       move("p-1", "note", "Liked the light", "2026-12-18T15:01:00Z"),
       move("p-2", "shownBy", "Dana", "2026-12-18T09:00:00Z"),
@@ -22,7 +22,7 @@ describe("leasing moves", () => {
       move("p-2", "stage", "not-a-stage", "2026-12-18T09:40:00Z"),
     ]);
     expect(v.get("p-1")).toEqual({
-      stage: "toured",
+      stage: "Toured",
       stageAt: "2026-12-18T15:00:00Z",
       shownBy: "Dana",
       notes: [
@@ -35,15 +35,29 @@ describe("leasing moves", () => {
   });
 
   it("offer the next sensible steps", () => {
-    expect(nextSteps("asked")).toEqual(["tourBooked", "lost"]);
-    expect(nextSteps("tourBooked")).toEqual(["toured", "noShow"]);
-    expect(nextSteps("toured")).toEqual(["applied", "lost"]);
-    expect(nextSteps("applied")).toEqual(["leased", "lost"]);
-    expect(nextSteps("leased")).toEqual([]);
+    expect(nextSteps("Contacted")).toEqual(["Tour booked", "Lost"]);
+    expect(nextSteps("Tour booked")).toEqual(["Toured", "Lost"]);
+    expect(nextSteps("Toured")).toEqual(["Applied", "Lost"]);
+    expect(nextSteps("Applied")).toEqual(["Approved", "Lost"]);
+    expect(nextSteps("Approved")).toEqual(["Lease signed", "Lost"]);
+    expect(nextSteps("Lease signed")).toEqual([]);
+  });
+
+  it("use the sheet's own Lead status words, and read moves saved before that", () => {
+    expect(OFFICE_STAGES).toEqual(["Contacted", "Tour booked", "Toured", "Applied", "Approved", "Lease signed", "Lost"]);
+    const v = officeViews([
+      move("p-9", "stage", "tourBooked", "2026-12-18T10:00:00Z"),
+      move("p-9", "stage", "noShow", "2026-12-18T12:00:00Z"),
+      move("p-8", "stage", "leased", "2026-12-18T12:00:00Z"),
+    ]);
+    expect(v.get("p-9")).toMatchObject({ stage: "Tour booked", notes: [{ text: NO_SHOW_NOTE }] });
+    expect(v.get("p-8")!.stage).toBe("Lease signed");
   });
 
   it("check what the office types before it is kept", () => {
-    expect(checkMove("stage", "applied")).toEqual({ ok: true, kind: "stage", value: "applied" });
+    expect(checkMove("stage", "Applied")).toEqual({ ok: true, kind: "stage", value: "Applied" });
+    expect(checkMove("stage", "applied").ok).toBe(false);
+    expect(checkMove("stage", "New").ok).toBe(false);
     expect(checkMove("stage", "deleted").ok).toBe(false);
     expect(checkMove("note", "  Can   move in Feb 1  ")).toEqual({ ok: true, kind: "note", value: "Can move in Feb 1" });
     expect(checkMove("note", "Card 4111 1111 1111 1111").ok).toBe(false);
@@ -60,12 +74,12 @@ describe("leasing moves", () => {
   });
 
   it("show on each prospect, and say when saving is not switched on", () => {
-    const p: ClientProspect = { key: "p-1", name: "Rae", when: "Dec 18", asked: "Asked about a studio.", agent: "Sarah", stage: "asked", tour: null, buildingId: null, address: null, office: NO_OFFICE };
+    const p: ClientProspect = { key: "p-1", name: "Rae", when: "Dec 18", asked: "Asked about a studio.", agent: "Sarah", stage: "Contacted", wantsVisit: false, tour: null, buildingId: null, address: null, office: NO_OFFICE };
     const view: ClientLeasingView = { client: "Maple Homes", span: null, prospects: [p], toSchedule: [], homes: null, facts: [], calendar: { connected: false, since: null }, system: null, consoleUrl: null, saving: { on: false, problem: null } };
     expect(withOffice(view, null).saving).toEqual({ on: false, problem: null });
     expect(withOffice(view, { ok: false, missing: "Could not read." }).saving).toEqual({ on: true, problem: "Could not read." });
-    const done = withOffice(view, { ok: true, value: [move("p-1", "stage", "applied", "2026-12-18T10:00:00Z")] });
-    expect(done.prospects[0]!.office.stage).toBe("applied");
+    const done = withOffice(view, { ok: true, value: [move("p-1", "stage", "Applied", "2026-12-18T10:00:00Z")] });
+    expect(done.prospects[0]!.office.stage).toBe("Applied");
     expect(done.saving).toEqual({ on: true, problem: null });
   });
 
@@ -87,7 +101,7 @@ describe.skipIf(!url)("the Postgres store", () => {
   });
 
   it("adds moves with new random ids, keeps each company apart, and reads them back in order", async () => {
-    const a = await store.add(org, { prospect: "p-1", kind: "stage", value: "tourBooked" });
+    const a = await store.add(org, { prospect: "p-1", kind: "stage", value: "Tour booked" });
     const b = await store.add(org, { prospect: "p-1", kind: "note", value: "Wants parking" });
     await store.add(`${org}-other`, { prospect: "p-1", kind: "stage", value: "lost" });
     if (!a.ok || !b.ok) throw new Error("should save");
@@ -95,8 +109,8 @@ describe.skipIf(!url)("the Postgres store", () => {
     expect(a.value.id).not.toBe(b.value.id);
     const mine = await store.list(org);
     if (!mine.ok) throw new Error("should read");
-    expect(mine.value.map((m) => m.value)).toEqual(["tourBooked", "Wants parking"]);
-    expect(officeViews(mine.value).get("p-1")!.stage).toBe("tourBooked");
+    expect(mine.value.map((m) => m.value)).toEqual(["Tour booked", "Wants parking"]);
+    expect(officeViews(mine.value).get("p-1")!.stage).toBe("Tour booked");
     await pool.query("DELETE FROM world_leasing_moves WHERE org_id = $1", [`${org}-other`]);
   });
 

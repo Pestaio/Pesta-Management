@@ -47,9 +47,9 @@ describe("Leasing in a client's World", () => {
 
   it("logs each prospect once, newest first, with where they stand", () => {
     const v = leasingFrom(world, CALLS, WAITING, null, now);
-    expect(v.prospects.map((p) => [p.name, p.stage, p.tour, p.address])).toEqual([
-      ["Lena P", "tourBooked", "Tour of The Alder, unit 2, Saturday, 11am", "12 Alder Way"],
-      ["Omar K", "toSchedule", null, null],
+    expect(v.prospects.map((p) => [p.name, p.stage, p.wantsVisit, p.tour, p.address])).toEqual([
+      ["Lena P", "Tour booked", false, "Tour of The Alder, unit 2, Saturday, 11am", "12 Alder Way"],
+      ["Omar K", "Contacted", true, null, null],
     ]);
     // A sentence about a code never reaches the screen.
     expect(v.prospects[1].asked).toBe("Wants to see a studio.");

@@ -307,8 +307,12 @@ key is used once for `get_client` and revoked at once. Only a company in `PESTA_
 ### Leasing moves (built 2026-12-18)
 
 The client's own office writes down what happened with each prospect, on their Leasing page: one "Update" button opens
-"What happened?" with the next sensible steps as big buttons (Tour booked, Came to the tour, Did not come, Applied,
-Signed the lease, Not moving forward; the rest under "Something else"), "Who shows the home" and "Add a note".
+"What happened?" with the next sensible steps as big buttons, "Who shows the home" and "Add a note".
+- Since 2026-12-18 the stages are the Operations sheet's own Lead status words from `src/contracts/ops.ts`: Contacted,
+  Tour booked, Toured, Applied, Approved, Lease signed, Lost (New is left out: every prospect already talked to an
+  agent). A missed tour is not a Lead status, so "Did not come" (offered after Tour booked) writes a note. The console's
+  own read shows as Tour booked or Contacted, with a "Wants a visit" tag while a visit waits for a time. Moves saved
+  with the earlier words (tourBooked, toured and so on) are read as the sheet's word; a saved "noShow" reads as that note.
 - `src/lib/world/leasing-moves.ts` (pure): the stages, the checks (no card, bank or Social Security numbers, codes or
   passwords in notes; just a name for who shows it), and adding the moves up per prospect. The office's stage shows in
   place of the console's once set; "Leases signed" joins the numbers at the top.
