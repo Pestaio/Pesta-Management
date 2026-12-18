@@ -27,14 +27,49 @@ export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: str
     if (!live && d.open) d.close();
   }, [live]);
 
+  // The Talk to us button at the top opens the first agent who can talk, or this card.
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const f = () => {
+      const a = agents.find((x) => x.talkUrl && !x.urgent);
+      if (a) return setLive(a);
+      const t = agents.find((x) => x.tel && !x.urgent);
+      if (t?.tel) return void (window.location.href = t.tel);
+      sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      sectionRef.current?.focus();
+    };
+    window.addEventListener("w-talk", f);
+    return () => window.removeEventListener("w-talk", f);
+  }, [agents]);
+
   const close = () => {
     setLive(null);
     opener.current?.focus();
   };
 
   const none = agents.every((a) => !a.talkUrl && !a.tel);
+  if (none)
+    return (
+      <section ref={sectionRef} tabIndex={-1} id="wr-talk" className="wo-sec wr-talk is-off" aria-labelledby="wr-talk-h">
+        <div className="wr-talk-row">
+          <span className="wr-faces" aria-hidden>
+            {agents.map((a) => (
+              <span key={a.name} className={`wr-face${a.urgent ? " is-sos" : ""}`}>
+                {a.name[0]}
+              </span>
+            ))}
+          </span>
+          <span className="wr-who">
+            <b id="wr-talk-h">Joy, Sarah and Mike</b>
+            <span>
+              {company}&apos;s agents answer every message below, day or night. Talking with them live turns on here once {company} connects them.
+            </span>
+          </span>
+        </div>
+      </section>
+    );
   return (
-    <section className="wo-sec wr-talk" aria-labelledby="wr-talk-h">
+    <section ref={sectionRef} tabIndex={-1} id="wr-talk" className="wo-sec wr-talk" aria-labelledby="wr-talk-h">
       <h2 id="wr-talk-h" className="w-head">Talk to us now</h2>
       <p className="wr-talk-sub">Our agents answer right away, any time. Pick who you need.</p>
       <ul className="wr-agents">
@@ -65,16 +100,11 @@ export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: str
                   Call {a.name}
                 </a>
               )}
-              {!a.talkUrl && !a.tel && <span className="wr-off">Not connected yet</span>}
+              {!a.talkUrl && !a.tel && <span className="wr-off">Answers messages below</span>}
             </span>
           </li>
         ))}
       </ul>
-      {none && (
-        <p className="wr-talk-off">
-          {company} has not connected its agents to this portal yet. You can still send a message below and they will answer.
-        </p>
-      )}
       <dialog ref={dialog} className="wa wr-live" aria-label={live ? `Talking with ${live.name}` : "Talk"} onClose={() => live && close()} onCancel={close}>
         {live?.talkUrl && (
           <>

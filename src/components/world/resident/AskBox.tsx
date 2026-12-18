@@ -30,6 +30,23 @@ export function AskBox({ asResident, afterHours }: { asResident: string; afterHo
   useEffect(() => {
     if (open) boxRef.current?.focus();
   }, [open]);
+  // The big buttons at the top of the portal open this box at the right question.
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const f = (e: Event) => {
+      const kind = (e as CustomEvent<ResidentAskKind>).detail;
+      if (kind === "emergency") setOpen("emergency");
+      else {
+        setAbout(kind);
+        setOpen("ask");
+      }
+      setProblem(null);
+      setSaid(null);
+      sectionRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    };
+    window.addEventListener("w-ask", f);
+    return () => window.removeEventListener("w-ask", f);
+  }, []);
 
   const start = (which: "ask" | "emergency") => {
     setOpen(which);
@@ -54,7 +71,7 @@ export function AskBox({ asResident, afterHours }: { asResident: string; afterHo
   const hint = ABOUT.find((a) => a.kind === about)!.hint;
 
   return (
-    <section className="wo-sec wr-ask" aria-label="Ask for something">
+    <section ref={sectionRef} id="wr-ask" className="wo-sec wr-ask" aria-label="Ask for something">
       {said && (
         <p ref={saidRef} key={said.n} tabIndex={-1} className="wn-done wr-said" role="status">
           {said.text}

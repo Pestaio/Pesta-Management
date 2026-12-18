@@ -4,7 +4,9 @@ import { amount } from "@/lib/world/dates";
 import { fmt } from "../board/words";
 import type { ThemeChoice } from "../ThemeToggle";
 import { PortalHead } from "../landlord/LandlordScreen";
+import { HomeArt } from "../portal-art";
 import { AskBox } from "./AskBox";
+import { QuickActions } from "./QuickActions";
 import { TalkNow, type TalkAgent } from "./TalkNow";
 
 // The resident portal. Made for a resident on their phone: talk to an agent right now, pay the rent, then send a
@@ -16,11 +18,23 @@ const FIRST_DONE = 4;
 const STATUS = { open: ["Sent", "is-new"], inProgress: ["Being fixed", "is-on"], done: ["Done", "is-done"] } as const;
 const STATUS_OTHER = { open: ["Sent", "is-new"], inProgress: ["Being handled", "is-on"], done: ["Done", "is-done"] } as const;
 
+/** How far into the lease today is, 0 to 100, from its own dates. null when a date does not read. */
+function leaseDone(start: string, end: string, daysLeft: number): number | null {
+  const s = Date.parse(start);
+  const e = Date.parse(end);
+  if (Number.isNaN(s) || Number.isNaN(e) || e <= s) return null;
+  const total = (e - s) / 86_400_000;
+  return Math.max(0, Math.min(100, ((total - daysLeft) / total) * 100));
+}
+
 export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: ResidentPortal; theme: ThemeChoice; demo: { notice?: string; asResident: string } | null; agents: TalkAgent[] }) {
   const h = o.home;
   const where = `${h.address}${h.unit ? `, Unit ${h.unit}` : ""}`;
+  const owe = !!o.rent && o.rent.balance > 0;
+  const fixing = o.open.length;
+  const done = o.lease && !o.movingIn ? leaseDone(o.lease.start, o.lease.end, o.lease.daysLeft) : null;
   return (
-    <div className="wo">
+    <div className="wo wx-res">
       <PortalHead role="Resident" theme={theme} />
       {demo && (
         <p className="ws-notice">
@@ -28,46 +42,85 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
           or <Link href="/world">go back to the property manager</Link>.
         </p>
       )}
-      <main className="wo-main wr-main">
-        <section className="wo-hero">
-          <p className="wo-kicker">
-            {where}
-            {h.city && `, ${h.city}`}
-          </p>
-          <h1 className="w-play">Hi {o.resident.first}</h1>
-          {o.movingIn && o.lease && (
-            <p className="wr-welcome">
-              Welcome home. You move in on <span className="w-num">{o.lease.start}</span>.
+      <main className="wo-main wr-main wx-main">
+        <section className="wx-hello" id="wr-top" aria-labelledby="wr-hi">
+          <div className="wx-hello-text">
+            <p className="wx-kicker">
+              {where}
+              {h.city && `, ${h.city}`}
             </p>
-          )}
+            <h1 id="wr-hi" className="w-play">Hi {o.resident.first}</h1>
+            {o.movingIn && o.lease ? (
+              <p className="wx-lede">
+                Welcome home. You move in on <span className="w-num">{o.lease.start}</span>.
+              </p>
+            ) : (
+              <p className="wx-lede">Everything about your home, in one place.</p>
+            )}
+            <ul className="wx-pills" aria-label="Right now">
+              {o.rent && (
+                <li className={owe ? "is-due" : "is-ok"}>
+                  {owe ? (
+                    <>
+                      <span className="w-num">{amount(o.rent.balance)}</span> rent to pay
+                    </>
+                  ) : (
+                    <>{o.rent.month} rent paid</>
+                  )}
+                </li>
+              )}
+              <li className={fixing > 0 ? "is-on" : "is-ok"}>
+                {fixing > 0 ? (
+                  <>
+                    <span className="w-num">{fmt(fixing)}</span> {fixing === 1 ? "request" : "requests"} being handled
+                  </>
+                ) : (
+                  "No open requests"
+                )}
+              </li>
+              {o.lease && !o.movingIn && (
+                <li className={o.lease.daysLeft <= 60 ? "is-due" : "is-calm"}>
+                  Lease ends in <span className="w-num">{fmt(o.lease.daysLeft)}</span> {o.lease.daysLeft === 1 ? "day" : "days"}
+                </li>
+              )}
+            </ul>
+          </div>
+          <HomeArt />
         </section>
+
+        <QuickActions payUrl={o.payUrl} owe={owe} company={o.company} />
 
         <TalkNow agents={agents} company={o.company} />
 
-        <section className="wo-sec" aria-labelledby="wr-rent">
-          <h2 id="wr-rent" className="w-head">My rent</h2>
+        <section className="wo-sec" id="wr-rent" aria-labelledby="wr-rent-h">
+          <h2 id="wr-rent-h" className="w-head">My rent</h2>
           {o.rent ? (
             <>
-              <div className="wo-tiles wv-tiles">
-                <div className={`wo-tile wo-wide ${o.rent.balance > 0 ? "wr-owe" : "wr-paid"}`}>
-                  <span className="wo-label">{o.rent.balance > 0 ? `Still to pay for ${o.rent.month}` : `${o.rent.month} is paid`}</span>
-                  <span className="wo-big w-num">{amount(o.rent.balance > 0 ? o.rent.balance : o.rent.paid)}</span>
-                  {o.rent.balance > 0 && o.rent.paid > 0 && (
-                    <span className="wo-sub">
-                      You paid <span className="w-num">{amount(o.rent.paid)}</span> of <span className="w-num">{amount(o.rent.due)}</span>.
-                    </span>
-                  )}
-                </div>
-                <div className="wo-tile">
-                  <span className="wo-label">Rent each month</span>
-                  <span className="wo-big w-num">{amount(o.rent.due)}</span>
-                </div>
-                <div className="wo-tile">
-                  <span className="wo-label">Last payment</span>
-                  <span className="wo-big w-num">{o.rent.lastPaid ?? "None yet"}</span>
-                </div>
+              <div className={`wx-rent ${owe ? "is-due" : "is-ok"}`}>
+                <span className="wx-rent-word">{owe ? `Still to pay for ${o.rent.month}` : `${o.rent.month} is paid`}</span>
+                <span className="wx-rent-big w-num">{amount(owe ? o.rent.balance : o.rent.paid)}</span>
+                {o.rent.due > 0 && (
+                  <span className="wx-bar" role="img" aria-label={`You paid ${amount(o.rent.paid)} of ${amount(o.rent.due)}`}>
+                    <span style={{ width: `${Math.min(100, Math.round((o.rent.paid / o.rent.due) * 100))}%` }} />
+                  </span>
+                )}
+                {owe && o.rent.paid > 0 && (
+                  <span className="wx-rent-sub">
+                    You paid <span className="w-num">{amount(o.rent.paid)}</span> of <span className="w-num">{amount(o.rent.due)}</span>.
+                  </span>
+                )}
               </div>
-              <PayRent url={o.payUrl} owe={o.rent.balance > 0} company={o.company} />
+              <ul className="wx-facts">
+                <li>
+                  <span>Rent each month</span>
+                  <b className="w-num">{amount(o.rent.due)}</b>
+                </li>
+                <li>
+                  <span>Last payment</span>
+                  <b className="w-num">{o.rent.lastPaid ?? "None yet"}</b>
+                </li>
+              </ul>
+              <PayRent url={o.payUrl} owe={owe} company={o.company} />
             </>
           ) : (
             <>
@@ -83,8 +136,8 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
 
         <Requests open={o.open} done={o.done} />
 
-        <section className="wo-sec" aria-labelledby="wr-home">
-          <h2 id="wr-home" className="w-head">My home and lease</h2>
+        <section className="wo-sec" id="wr-home" aria-labelledby="wr-home-h">
+          <h2 id="wr-home-h" className="w-head">My home and lease</h2>
           <p className="wr-addr">
             <b>{where}</b>
             <span>
@@ -97,20 +150,33 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
             </span>
           </p>
           {o.lease ? (
-            <ul className="wr-facts">
-              <li>
-                <span>Lease starts</span>
-                <b className="w-num">{o.lease.start}</b>
-              </li>
-              <li>
-                <span>Lease ends</span>
-                <b className="w-num">{o.lease.end}</b>
-              </li>
-              <li>
-                <span>Rent</span>
-                <b className="w-num">{amount(o.lease.rent)}</b>
-              </li>
-            </ul>
+            <div className="wx-lease">
+              <div className="wx-lease-ends">
+                <span>
+                  <small>Starts</small>
+                  <b className="w-num">{o.lease.start}</b>
+                </span>
+                <span>
+                  <small>Ends</small>
+                  <b className="w-num">{o.lease.end}</b>
+                </span>
+              </div>
+              {done !== null && (
+                <span className="wx-bar is-lease" role="img" aria-label={`${fmt(o.lease.daysLeft)} days left on your lease`}>
+                  <span style={{ width: `${done}%` }} />
+                  <i style={{ left: `${done}%` }} aria-hidden />
+                </span>
+              )}
+              <p className="wx-lease-left">
+                {o.movingIn ? (
+                  "Your lease starts soon."
+                ) : (
+                  <>
+                    <b className="w-num">{fmt(o.lease.daysLeft)}</b> {o.lease.daysLeft === 1 ? "day" : "days"} left · <span className="w-num">{amount(o.lease.rent)}</span> a month
+                  </>
+                )}
+              </p>
+            </div>
           ) : (
             <p className="wk-empty">Your lease is not in the data yet.</p>
           )}
@@ -123,18 +189,20 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
             <p className="wr-nopay">Your signed lease agreement is not in this data yet. Talk to Sarah and she sends you a copy.</p>
           )}
           {o.lease && !o.movingIn && (
-            <p className="wo-hint wr-move">
-              Your lease ends in <span className="w-num">{fmt(o.lease.daysLeft)}</span> {o.lease.daysLeft === 1 ? "day" : "days"}. Staying or moving out? Ask for
-              something and Sarah sends you the next steps.
-            </p>
+            <p className="wo-hint wr-move">Staying or moving out? Ask for something and Sarah sends you the next steps.</p>
           )}
           {o.movingIn && <p className="wo-hint wr-move">Questions about moving in, keys or parking? Ask for something and Sarah answers.</p>}
           <h3 className="wr-sub">Who helps you</h3>
-          <ul className="wr-people">
+          <ul className="wx-people">
             {o.contacts.map((c) => (
               <li key={c.name}>
-                <b>{c.name}</b>
-                <span>{c.role}</span>
+                <span className={`wx-ava${/^Mike\b/.test(c.name) ? " is-sos" : /, agent$/.test(c.name) ? " is-agent" : ""}`} aria-hidden>
+                  {c.name[0]}
+                </span>
+                <span>
+                  <b>{c.name.replace(/, agent$/, "")}</b>
+                  <small>{/, agent$/.test(c.name) ? `Agent. ${c.role}` : c.role}</small>
+                </span>
               </li>
             ))}
           </ul>
@@ -142,6 +210,12 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
 
         <p className="wo-foot">Joy, Mike and Sarah are {o.company}&apos;s agents. Everything you send here reaches them, and every step shows under My requests.</p>
       </main>
+      <nav className="wx-tabs" aria-label="Go to">
+        <a href="#wr-top">Home</a>
+        <a href="#wr-rent">Rent</a>
+        <a href="#wr-reqs-sec">Requests</a>
+        <a href="#wr-home">Lease</a>
+      </nav>
     </div>
   );
 }
@@ -163,7 +237,7 @@ function PayRent({ url, owe, company }: { url: string | null; owe: boolean; comp
 
 function Requests({ open, done }: { open: ResidentRequest[]; done: ResidentRequest[] }) {
   return (
-    <section className="wo-sec" aria-labelledby="wr-reqs">
+    <section className="wo-sec" id="wr-reqs-sec" aria-labelledby="wr-reqs">
       <h2 id="wr-reqs" className="w-head">
         My requests {open.length > 0 && <span className="w-num wk-count">{fmt(open.length)}</span>}
       </h2>
@@ -202,6 +276,7 @@ function RequestList({ rows, openFirst = false }: { rows: ResidentRequest[]; ope
                   </span>
                 </span>
                 <span className={`wo-chip ${cls}`}>{word}</span>
+                <Steps status={q.status} kind={q.kind} />
                 <span className="wo-job-meta">
                   {q.next ? q.next : last ? `${last.who}: ${last.what}` : ""}
                 </span>
@@ -227,5 +302,21 @@ function RequestList({ rows, openFirst = false }: { rows: ResidentRequest[]; ope
         );
       })}
     </ul>
+  );
+}
+
+/** Where a request is, as three dots a child can read: sent, someone is on it, done. */
+function Steps({ status, kind }: { status: ResidentRequest["status"]; kind: ResidentRequest["kind"] }) {
+  const at = status === "open" ? 0 : status === "inProgress" ? 1 : 2;
+  const words = ["Sent", kind === "maintenance" || kind === "emergency" ? "Being fixed" : "Being handled", "Done"];
+  return (
+    <span className="wx-steps" aria-hidden>
+      {words.map((w, i) => (
+        <span key={w} className={i < at ? "is-past" : i === at ? "is-now" : ""}>
+          <i />
+          {w}
+        </span>
+      ))}
+    </span>
   );
 }
