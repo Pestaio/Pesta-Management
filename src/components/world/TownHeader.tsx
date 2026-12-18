@@ -4,7 +4,7 @@ import { AddButtons } from "./add/AddButtons";
 import { NeedsNow } from "./needs/NeedsNow";
 import { PmSwitcher } from "./PmSwitcher";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
-import { fmt } from "./board/words";
+import { fmt, homeCls, homeCount } from "./board/words";
 import { MenuButton } from "./WorldShell";
 
 /** The office's lists in the main menu. */
@@ -64,8 +64,8 @@ export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, pe
           <dl className="wt-stats">
             <div><dt>Landlords</dt><dd className="w-num">{fmt(town.districts.length)}</dd></div>
             <div><dt>Buildings</dt><dd className="w-num">{fmt(town.buildings.length)}</dd></div>
-            <div><dt>Homes</dt><dd className="w-num">{fmt(c.total)}</dd></div>
-            <div><dt>Occupied</dt><dd className="w-num">{fmt(c.occupied)}</dd></div>
+            <div><dt>Homes</dt><dd className={homeCls(c)}>{homeCount(c, c.total)}</dd></div>
+            <div><dt>Occupied</dt><dd className={homeCls(c)}>{homeCount(c, c.occupied)}</dd></div>
           </dl>
         </div>
       )}

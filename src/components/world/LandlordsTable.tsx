@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { fmt } from "./board/words";
+import { fmt, homeCls, homeCount } from "./board/words";
 
 export interface LandlordRow {
   id: string;
@@ -13,6 +13,8 @@ export interface LandlordRow {
   forRent: number;
   down: number;
   unknown: number;
+  /** Buildings of theirs whose number of homes is not known: then no count of homes is shown as a number. */
+  unsure: number;
   /** Which town of this manager's board they are in, when there is more than one. */
   town: number | null;
 }
@@ -57,11 +59,11 @@ export function LandlordsTable({ rows, pm }: { rows: LandlordRow[]; pm: string }
                   {r.town !== null && <span className="wll-town">Town {r.town}</span>}
                 </th>
                 <td className="w-num">{fmt(r.buildings)}</td>
-                <td className="w-num">{fmt(r.homes)}</td>
-                <td className="w-num">{fmt(r.occupied)}</td>
-                <td className="w-num">{fmt(r.forRent)}</td>
-                <td className="w-num">{fmt(r.down)}</td>
-                <td className="w-num">{fmt(r.unknown)}</td>
+                <td className={homeCls(r)}>{homeCount(r, r.homes)}</td>
+                <td className={homeCls(r)}>{homeCount(r, r.occupied)}</td>
+                <td className={homeCls(r)}>{homeCount(r, r.forRent)}</td>
+                <td className={homeCls(r)}>{homeCount(r, r.down)}</td>
+                <td className={homeCls(r)}>{homeCount(r, r.unknown)}</td>
                 <td className="wll-go">
                   <Link className="wt-btn" href={`/world?pm=${p}&landlord=${encodeURIComponent(r.id)}`}>See on the board</Link>
                   <Link className="wt-btn" href={`/world/list?pm=${p}#landlord-${encodeURIComponent(r.id)}`}>Properties</Link>

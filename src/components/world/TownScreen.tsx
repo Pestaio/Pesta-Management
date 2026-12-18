@@ -81,7 +81,7 @@ function landlordRows(town: WorldTown, parts: ReturnType<typeof splitTown>): Lan
   return [...town.districts]
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     .map((d) => {
-      const row: LandlordRow = { id: d.id, name: d.name, buildings: 0, homes: 0, occupied: 0, forRent: 0, down: 0, unknown: 0, town: parts.length > 1 ? (parts.find((p) => p.districtIds.includes(d.id))?.no ?? null) : null };
+      const row: LandlordRow = { id: d.id, name: d.name, buildings: 0, homes: 0, occupied: 0, forRent: 0, down: 0, unknown: 0, unsure: 0, town: parts.length > 1 ? (parts.find((p) => p.districtIds.includes(d.id))?.no ?? null) : null };
       for (const id of d.buildingIds) {
         const b = byId.get(id);
         if (!b) continue;
@@ -92,6 +92,7 @@ function landlordRows(town: WorldTown, parts: ReturnType<typeof splitTown>): Lan
         row.forRent += c.forRent;
         row.down += c.down;
         row.unknown += c.unknown;
+        row.unsure += c.unsure;
       }
       return row;
     });

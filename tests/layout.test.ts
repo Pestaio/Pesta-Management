@@ -119,7 +119,9 @@ describe("building sizes", () => {
   });
 
   it("counts windows by state", () => {
-    expect(countWindows("oorrmdu")).toEqual({ occupied: 2, forRent: 2, movingIn: 1, down: 1, unknown: 1, total: 7 });
-    expect(countWindows("?").unknown).toBe(1);
+    expect(countWindows("oorrmdu")).toEqual({ occupied: 2, forRent: 2, movingIn: 1, down: 1, unknown: 1, total: 7, unsure: 0 });
+    expect(countWindows("x").unknown).toBe(1);
+    // HOMES_NOT_KNOWN: the number of homes is not known, so nothing is counted as a home.
+    expect(countWindows("?")).toMatchObject({ total: 0, unknown: 0, unsure: 1 });
   });
 });

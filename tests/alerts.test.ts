@@ -37,7 +37,7 @@ describe("board alerts", () => {
 });
 
 describe("building health", () => {
-  const counts = (total: number, down = 0) => ({ occupied: total - down, forRent: 0, movingIn: 0, down, unknown: 0, total });
+  const counts = (total: number, down = 0) => ({ occupied: total - down, forRent: 0, movingIn: 0, down, unknown: 0, total, unsure: 0 });
   const alert = (emergency: number, needsYou: number) => ({ emergency, hazard: null, needsYou, rent: 0, first: "" });
   it("is Good with nothing open, and says why otherwise", () => {
     expect(healthOf(undefined, counts(200))).toEqual({ level: "good", why: [] });

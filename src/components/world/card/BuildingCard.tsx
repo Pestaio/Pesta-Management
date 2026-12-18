@@ -117,6 +117,9 @@ export function BuildingCard({ building: b, landlord, manager, onClose, hqOrg }:
         </div>
       </dl>
 
+      {c.unsure ? (
+        <p className="wk-note">How many homes it has is not in the data yet, so the board draws the smallest building.</p>
+      ) : (
       <section className="wk-homes" aria-label="Homes">
         <p className="wk-big">
           <span className="w-num">{fmt(c.total)}</span> {c.total === 1 ? "home" : "homes"}
@@ -139,6 +142,7 @@ export function BuildingCard({ building: b, landlord, manager, onClose, hqOrg }:
           ))}
         </ul>
       </section>
+      )}
 
       {!d && (
         <p className="wk-note" role="status">

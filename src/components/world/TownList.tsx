@@ -1,5 +1,5 @@
 import { countWindows, type WorldTown } from "@/lib/world/model";
-import { fmt } from "./board/words";
+import { homeCls, homeCount } from "./board/words";
 import { OpenBuilding } from "./card/OpenBuilding";
 
 // The plain list: same town, same numbers as the board. For power users, screen readers and very large portfolios.
@@ -40,12 +40,12 @@ export function TownList({ town }: { town: WorldTown }) {
                     return (
                       <tr key={b.id}>
                         <th scope="row"><OpenBuilding id={b.id} address={b.address} /></th>
-                        <td className="w-num">{fmt(c.total)}</td>
-                        <td className="w-num">{fmt(c.occupied)}</td>
-                        <td className="w-num">{fmt(c.forRent)}</td>
-                        <td className="w-num">{fmt(c.movingIn)}</td>
-                        <td className="w-num">{fmt(c.down)}</td>
-                        <td className="w-num">{fmt(c.unknown)}</td>
+                        <td className={homeCls(c)}>{homeCount(c, c.total)}</td>
+                        <td className={homeCls(c)}>{homeCount(c, c.occupied)}</td>
+                        <td className={homeCls(c)}>{homeCount(c, c.forRent)}</td>
+                        <td className={homeCls(c)}>{homeCount(c, c.movingIn)}</td>
+                        <td className={homeCls(c)}>{homeCount(c, c.down)}</td>
+                        <td className={homeCls(c)}>{homeCount(c, c.unknown)}</td>
                       </tr>
                     );
                   })}

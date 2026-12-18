@@ -9,6 +9,11 @@ export const WINDOW_STATES: readonly WindowState[] = ["occupied", "forRent", "mo
 /** One character per window state, so a building's windows travel to the browser as one short string. */
 export const WINDOW_CODE: Record<WindowState, string> = { occupied: "o", forRent: "r", movingIn: "m", down: "d", unknown: "u" };
 export const CODE_WINDOW: Record<string, WindowState> = { o: "occupied", r: "forRent", m: "movingIn", d: "down", u: "unknown" };
+/**
+ * The windows of a building whose number of homes the data does not give (a client's World read from the voice
+ * console). The board draws the smallest building; every count that takes it in says the homes are not known.
+ */
+export const HOMES_NOT_KNOWN = "?";
 
 /**
  * What kind of property it is, as the data says. null when the data does not say: the board then draws it by door count
@@ -77,10 +82,12 @@ export interface WorldTown {
   buildings: WorldBuilding[];
 }
 
-export type WindowCounts = Record<WindowState, number> & { total: number };
+/** unsure: buildings counted in whose number of homes is not known. Then no count of homes may be shown as a number. */
+export type WindowCounts = Record<WindowState, number> & { total: number; unsure: number };
 
 export function countWindows(windows: string): WindowCounts {
-  const c: WindowCounts = { occupied: 0, forRent: 0, movingIn: 0, down: 0, unknown: 0, total: windows.length };
+  if (windows === HOMES_NOT_KNOWN) return { ...EMPTY_COUNTS, unsure: 1 };
+  const c: WindowCounts = { occupied: 0, forRent: 0, movingIn: 0, down: 0, unknown: 0, total: windows.length, unsure: 0 };
   for (let i = 0; i < windows.length; i++) c[CODE_WINDOW[windows[i]] ?? "unknown"]++;
   return c;
 }
@@ -93,10 +100,11 @@ export function addCounts(a: WindowCounts, b: WindowCounts): WindowCounts {
     down: a.down + b.down,
     unknown: a.unknown + b.unknown,
     total: a.total + b.total,
+    unsure: a.unsure + b.unsure,
   };
 }
 
-export const EMPTY_COUNTS: WindowCounts = { occupied: 0, forRent: 0, movingIn: 0, down: 0, unknown: 0, total: 0 };
+export const EMPTY_COUNTS: WindowCounts = { occupied: 0, forRent: 0, movingIn: 0, down: 0, unknown: 0, total: 0, unsure: 0 };
 
 /**
  * A building's card details: units and residents, leases, work orders, emergencies, rent ledger, recent activity.

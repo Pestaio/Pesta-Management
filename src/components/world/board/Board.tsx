@@ -16,7 +16,7 @@ import { ParkGround, parkTrees, Walkers } from "./Parks";
 import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
 import { alertsByBuilding, alertTotals, freshEmergencies, hazards, HAZARD_WORD, type AlertKind, type BuildingAlert, type Hazard, type HazardReport } from "./alerts";
 import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
-import { fmt, homes } from "./words";
+import { fmt, homeCls, homeCount, homesIn } from "./words";
 
 export interface BoardTown {
   districts: WorldDistrict[];
@@ -502,7 +502,7 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
             {lod !== "far" && <Markings layout={layout} />}
             {layout.districts.map((d, di) => (
               <g key={d.id} className={`wd${d.color}${focusIdx >= 0 && di !== focusIdx ? " wb-dim" : ""}`} data-d={lod === "far" ? di : undefined}>
-                {lod === "far" && <title>{`${d.name}: ${homes(d.counts.total)}. Tap to see their properties`}</title>}
+                {lod === "far" && <title>{`${d.name}: ${homesIn(d.counts)}. Tap to see their properties`}</title>}
                 {d.blocks.map((k) => (
                   <Block key={k} b={layout.blocks[k]} raised={lod === "far"} />
                 ))}
@@ -689,7 +689,7 @@ function DistrictCard({ d, di, place, alerts, show }: { d: { name: string; count
   const yours = show.needsYou ? (alerts?.needsYou ?? 0) : 0;
   const said = [ems ? `${fmt(ems)} ${ems === 1 ? "emergency" : "emergencies"}` : "", yours ? `${fmt(yours)} waiting on you` : ""].filter(Boolean).join(", ");
   return (
-    <g data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}, ${fmt(d.counts.occupied)} occupied.${said ? ` ${said}.` : ""} See their properties`} className="wb-hit">
+    <g data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homesIn(d.counts)}${d.counts.unsure ? "" : `, ${fmt(d.counts.occupied)} occupied`}.${said ? ` ${said}.` : ""} See their properties`} className="wb-hit">
       {place && (
         <g transform={`translate(${place.at[0]} ${place.at[1]}) scale(${place.scale})`}>
           <rect x={-place.w / 2} y={small ? -12 : -22} width={place.w} height={small ? 28 : 48} rx={14} className="wb-sign-shadow" />
@@ -697,7 +697,7 @@ function DistrictCard({ d, di, place, alerts, show }: { d: { name: string; count
           <text y={small ? 5 : -5} textAnchor="middle" className="wb-t wb-t-name wb-t-on">{place.label}</text>
           {!small && (
             <text y={14} textAnchor="middle" className="wb-t wb-t-sub wb-t-on">
-              <tspan className="wb-t-num">{fmt(d.buildings.length)}</tspan> {d.buildings.length === 1 ? "building" : "buildings"} · <tspan className="wb-t-num">{fmt(d.counts.total)}</tspan> homes
+              <tspan className="wb-t-num">{fmt(d.buildings.length)}</tspan> {d.buildings.length === 1 ? "building" : "buildings"} · {d.counts.unsure ? "homes not known" : <><tspan className="wb-t-num">{fmt(d.counts.total)}</tspan> homes</>}
             </text>
           )}
           {(ems > 0 || yours > 0) && (
@@ -939,7 +939,7 @@ function DistrictSign({ d, at, di, s, dim, waiting, health }: { d: { name: strin
   const name = trim(d.name, 26);
   const w = signWidth(d.name);
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}.${health ? ` Health: ${HEALTH_WORD[health]}.` : ""}${waiting ? ` ${fmt(waiting)} waiting on you.` : ""} See their properties`} className={`wb-hit wb-sign wd${d.color}${dim ? " wb-dim" : ""}`}>
+    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homesIn(d.counts)}.${health ? ` Health: ${HEALTH_WORD[health]}.` : ""}${waiting ? ` ${fmt(waiting)} waiting on you.` : ""} See their properties`} className={`wb-hit wb-sign wd${d.color}${dim ? " wb-dim" : ""}`}>
       <rect x={-w / 2} y={-13} width={w} height={24} rx={12} className="wb-sign-shadow" />
       <rect x={-w / 2} y={-15} width={w} height={24} rx={12} className="wb-card-bg" />
       <circle cx={-w / 2 + 13} cy={-3} r={health ? 5 : 4} className={health ? `wb-sign-dot wb-hdot is-${health}` : "wb-sign-dot"} />
@@ -973,9 +973,9 @@ function LandlordPanel({ d, layout, byId, openId, health }: { d: TownLayout["dis
       </div>
       <dl className="wb-lp-sum">
         <div><dt>Buildings</dt><dd className="w-num">{fmt(rows.length)}</dd></div>
-        <div><dt>Homes</dt><dd className="w-num">{fmt(c.total)}</dd></div>
-        <div><dt>Occupied</dt><dd className="w-num">{fmt(c.occupied)}</dd></div>
-        <div><dt>For rent</dt><dd className="w-num">{fmt(c.forRent)}</dd></div>
+        <div><dt>Homes</dt><dd className={homeCls(c)}>{homeCount(c, c.total)}</dd></div>
+        <div><dt>Occupied</dt><dd className={homeCls(c)}>{homeCount(c, c.occupied)}</dd></div>
+        <div><dt>For rent</dt><dd className={homeCls(c)}>{homeCount(c, c.forRent)}</dd></div>
       </dl>
       <h3 className="wb-lp-sub">Their properties</h3>
       <ul className="wb-lp-list">
@@ -1030,7 +1030,7 @@ const Building = memo(function Building({ i, b, data, near, selected, s, color, 
   const glass = b.arch === "highrise";
   const [sideL, sideR] = sh.extraSide ? sh.extraSide.split("|") : ["", ""];
   return (
-    <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homes(b.counts.total)}, ${fmt(b.counts.occupied)} occupied.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
+    <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homesIn(b.counts)}${b.counts.unsure ? "" : `, ${fmt(b.counts.occupied)} occupied`}.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
       <polygon points={shadow} className="wb-shadow" />
       <polygon points={sh.left} className={glass ? "wb-glass-l" : "wb-wall-l"} />
       <polygon points={sh.right} className={glass ? "wb-glass-r" : "wb-wall-r"} />
