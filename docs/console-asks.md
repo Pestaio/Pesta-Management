@@ -135,6 +135,16 @@ Pesta World never changes the console. These are the things it needs from it.
      it single use. The PM makes it in World; the agents send it (World sends nothing).
    - Turning a portal off ends that Membership's sessions at once.
    - `getCurrentUser()` handing World the role and the record ID, so `src/lib/world/current-user.ts` can stop being a stub.
+   - **People with access is built in World** (2026-12-18, `/world/people`). Each change waits in the outbox as
+     `portal_access`: `change` (`invite`, `cancel` or `off`), `portal` (`landlord`, `vendor`, `resident`), `person`
+     (World's record ID and name), `property` (the resident's home; null for landlords and vendors), `changed_by` and
+     `changed_at`. Asked for, on the console's side:
+     - On `invite`: make the single-use invite tied to that record and org, and have the agents send it to the phone
+       or email the console holds for the person. World never sees or shows the invite.
+     - On `cancel`: make the unused invite stop working. On `off`: end the person's sign-ins at once.
+     - Tell World when an invite was sent and when it was used (a sign-in), so "Invite on its way" can become "Has
+       access" with the date. Today only demo data has people who already signed in.
+     - Keep the access states and their log, so they last past a restart.
 
 10. **Pesta HQ** (built in World on 2026-12-18 on demo data; `/world/hq`). Asked for:
    - `getCurrentUser()` saying when the user is PLATFORM_ADMIN, so `hqViewer()` in `src/lib/world/viewer.ts` opens HQ

@@ -92,6 +92,9 @@
    - Built: **Pesta HQ** (`/world/hq`, platform admin only; demo user on demo data): first things first (emergencies
      by company), each company as an island with its needs, rent and the agents' week, each property manager's health
      with a read-only Look into their World, and turning a portal off or on for a company, logged.
+   - Built: **People with access** (`/world/people`, from the town's header): the PM gives each landlord, area vendor
+     and resident their portal, takes back an invite or turns access off (at once, checked on every page and tap).
+     Logged, and sent to the console as `portal_access`; the console makes the invite and the agents send it.
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
    leading apostrophe. Anything that needs a new ID shows "Coming soon" until the console offers an ID endpoint.
 

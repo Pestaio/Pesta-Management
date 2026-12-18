@@ -151,6 +151,21 @@ sign-ins (item 9): `residentViewer` in `src/lib/world/viewer.ts`.
 In the console this means new roles next to PLATFORM_ADMIN and ORG_ADMIN / ORG_MEMBER, written down in
 `docs/console-asks.md` item 9.
 
+**Built (2026-12-18), on demo data:** People with access, at `/world/people`, opened from "People with access" in
+the town's header (not from Pesta HQ's read-only look). It shows:
+- Three tabs: Landlords, Vendors (the area vendors serving this town), Residents, each with how many have access.
+- Each person with where they stand: No access, Invite on its way, Has access (and when they signed in), Turned off.
+  One button each: Give access, Take back the invite, Turn off (two taps), Give access again. Invites on their way
+  and people turned off come first.
+- Residents: a town has thousands of homes, so the list holds only residents who were given access; "Find a
+  resident by name or street" finds anyone else (12 at most).
+- Every change is logged on the page and goes to the console's outbox as `portal_access`. World makes no invite
+  and shows none: the console makes the single-use invite and the agents send it.
+- Turning access off works at once: that person's portal shows a note and every tap is refused on the server.
+- When Pesta HQ has a portal off for the company, nobody can be given it, and the page says why.
+- On demo data some landlords, vendors and residents are made up as already signed in, so every state shows.
+  An invite stays "on its way" until the console says it was used (`docs/console-asks.md` item 9).
+
 ## Build order (proposed)
 
 1. **Viewer and scoping** (built for landlords, vendors and residents) under `OpsSource`, with a demo "View as" switch (labelled demo) so every portal can be seen today.
@@ -158,4 +173,5 @@ In the console this means new roles next to PLATFORM_ADMIN and ORG_ADMIN / ORG_M
 3. **Vendor portal** (built), because vendors' progress and bills are the next thing asked for.
 4. **Resident portal** (built), the front door to the agents.
 5. **Pesta HQ** (built): every company, first things first, each manager's health, read-only look, portal switches.
+6. **People with access** (built): the PM gives, takes back or turns off each person's portal.
 6. The PM's "People with access" and the invite flow, once the console adds the roles (item 9).
