@@ -1187,6 +1187,7 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 /* With the main menu beside the page, Needs now opens just right of it, never under it. */
 @media (min-width: 901px) {
   .wsh .wn { left: 248px; z-index: 30; }
+  .wsh.is-slim .wn { left: 80px; }
 }
 .wsh .wk { z-index: 29; }
 
@@ -1302,3 +1303,22 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wk-sos-what { font: 700 1.1rem var(--w-font-head), sans-serif; }
 .wk-sos-last { font-size: 0.86rem; }
 .wk-sos-note { font-size: 0.78rem; opacity: 0.88; }
+
+/* The main menu's top row: the button that makes it smaller, and the brand. */
+.wsh-top { display: flex; align-items: center; gap: 4px; }
+.wsh-top .wsh-brand { flex: 1; min-width: 0; padding-left: 2px; }
+.wsh-slim { flex: none; order: 2; display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 10px; border: 1px solid var(--w-hair); border-radius: 10px; background: var(--w-panel); color: var(--w-ink-soft); cursor: pointer; }
+.wsh-slim:hover { background: var(--w-panel-2); color: var(--w-ink); }
+.wsh-slim:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+/* Slim: a rail of icons only. The add buttons, portals and theme are one tap away, by opening the menu again. */
+@media (min-width: 901px) {
+  .wsh.is-slim { grid-template-columns: 68px minmax(0, 1fr); }
+  .wsh.is-slim .wsh-menu { padding: 14px 10px; align-items: center; }
+  .wsh.is-slim .wsh-top { flex-direction: column; }
+  .wsh.is-slim .wsh-brand, .wsh.is-slim .wsh-h, .wsh.is-slim .wsh-add, .wsh.is-slim .wsh-small, .wsh.is-slim .wsh-foot { display: none; }
+  .wsh.is-slim .wsh-slim { order: 0; margin-bottom: 12px; }
+  .wsh.is-slim .wsh-list a { width: 46px; min-height: 44px; padding: 0; justify-content: center; }
+  .wsh.is-slim .wsh-list a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Phones keep the slide-in menu: no slim button there. */
+@media (max-width: 900px) { .wsh-slim { display: none; } }

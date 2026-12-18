@@ -26,6 +26,8 @@ const ITEMS: Item[] = [
   { key: "people", path: "/world/people", label: "People with access", icon: I("M15 7a4 4 0 11-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0115 7z") },
 ];
 
+const SLIM_KEY = "w-menu-slim";
+
 const PORTALS = [
   { href: "/world/landlord", label: "Landlord portal" },
   { href: "/world/vendor", label: "Vendor portal" },
@@ -47,10 +49,34 @@ export function WorldShell({ links, theme, add, children }: { links: MenuLinks; 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+  // Wide screens: the menu can shrink to a slim rail of icons, for more room. Remembered on this device.
+  const [slim, setSlim] = useState(false);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(SLIM_KEY) === "1") setSlim(true);
+    } catch {
+      // Storage is off: the menu starts open.
+    }
+  }, []);
+  const toggleSlim = () => {
+    const next = !slim;
+    setSlim(next);
+    try {
+      localStorage.setItem(SLIM_KEY, next ? "1" : "0");
+    } catch {
+      // Storage is off: it still works until the page changes.
+    }
+  };
   const close = () => setOpen(false);
   return (
-    <div className={`wsh${open ? " is-open" : ""}`}>
+    <div className={`wsh${open ? " is-open" : ""}${slim ? " is-slim" : ""}`}>
       <nav className="wsh-menu" id="w-main-menu" aria-label="Main menu">
+        <div className="wsh-top">
+        <button type="button" className="wsh-slim" onClick={toggleSlim} aria-expanded={!slim} aria-controls="w-main-menu" aria-label={slim ? "Show the whole menu" : "Make the menu smaller"} title={slim ? "Show the whole menu" : "Make the menu smaller"}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            {slim ? <path d="M9 6l6 6-6 6" /> : <path d="M15 6l-6 6 6 6" />}
+          </svg>
+        </button>
         <Link href={links.board} className="wsh-brand" onClick={close}>
           {/* The official Pesta logo, unchanged (public/brand/README.md). The theme picks the light or dark version. */}
           {/* eslint-disable-next-line @next/next/no-img-element -- fixed-size static brand files */}
@@ -59,10 +85,11 @@ export function WorldShell({ links, theme, add, children }: { links: MenuLinks; 
           <img className="wt-logo wt-logo-rev" src="/brand/pesta-logo-reversed.png" alt="Pesta" width={91} height={32} />
           <span className="w-play wt-brand-word">World</span>
         </Link>
+        </div>
         <ul className="wsh-list">
           {ITEMS.map((it) => (
             <li key={it.key}>
-              <Link href={links[it.key]} aria-current={path === it.path ? "page" : undefined} onClick={close}>
+              <Link href={links[it.key]} aria-current={path === it.path ? "page" : undefined} onClick={close} title={slim ? it.label : undefined}>
                 {it.icon}
                 <span>{it.label}</span>
               </Link>
