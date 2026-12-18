@@ -196,6 +196,8 @@ export interface BuildingDetail {
   requests?: RequestView[];
   team?: TeamView;
   sections: DetailSection[];
+  /** What the agents know about the building, sentence by sentence, from the client's fact sheets. */
+  notes?: string[];
 }
 
 /**

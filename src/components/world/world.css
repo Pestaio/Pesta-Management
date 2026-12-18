@@ -625,6 +625,7 @@
 
 /* Vendor bills: totals under the card's Vendor Bills title, and the bill tiles in Needs you now. */
 .wk-sum { margin: -4px 0 8px; font: 500 0.82rem var(--w-font-text), sans-serif; color: var(--w-ink-soft); }
+.wk-notes { margin: 0 0 8px; padding-left: 1.1em; display: grid; gap: 4px; font: 400 0.9rem/1.45 var(--w-font-text), sans-serif; color: var(--w-ink); }
 .wn-tile.wn-billToOk { border-left-color: var(--w-navy); }
 .wn-tile.wn-billToPay { border-left-color: var(--w-good); }
 

@@ -81,6 +81,8 @@ export function callEvents(c: ConsoleCall, now = Date.now()): ConsoleEvent[] {
     const what = [str(b.what), str(b.when_text)].filter(Boolean).join(", ");
     wire.push({ event_id: `${request}-booked`, request_id: request, at, step: "note", by: { name: agent ?? "Agent", agent: true }, text: what ? `Booked: ${what}.` : "Booked an appointment." });
   }
+  // The agent settled it on the call: nothing is left for a person. An emergency stays open until the office closes it.
+  if (filed.includes("resolved") && kind !== "emergency") wire.push({ event_id: `${request}-closed`, request_id: request, at, step: "closed", by: { name: agent ?? "Agent", agent: true } });
   const out: ConsoleEvent[] = [];
   for (const w of wire) {
     const p = parseEvent(w, now);

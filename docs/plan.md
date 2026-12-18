@@ -259,6 +259,16 @@ first; then the leasing department, so a client can run leasing wholly in World 
   Properties in the console's own list that the copy does not have still join, with homes not known.
 - In a client's World the board leaves out the rent chip ("All rent paid" would be a guess): rent is not in the console.
 - Tenants, leases and owners are in the console's copy but `export_pms` does not give them: console ask 17.
+- What the agents know, from the console's Rules and facts page (`get_rules_and_facts`, read only;
+  `src/lib/world/console/knowledge.ts`). Only the "Knowledge:" sheets are read: the house rules are the agents'
+  instructions and a sheet about what is not published is private, so neither is shown. Every sentence that speaks of a
+  code, password, keypad, lockbox, alarm, Social Security number or bank or card number is dropped whole. A sheet about
+  the buildings gives a building for each paragraph that opens with an address ("The Alder, 12 Alder Way, Springfield
+  94110."). For a client with no property system copy these are their buildings (homes not known); for either, the
+  building card shows "What the agents know about it", sentence by sentence.
+- A call lands on a building by its street address or by the building's name, as callers say it.
+- A call the agent settled (`resolved`) is closed in World, so it no longer sits in Needs you now. An emergency stays
+  open until the office closes it.
 
 
 ## Town Hall: the office (built 2026-12-18)

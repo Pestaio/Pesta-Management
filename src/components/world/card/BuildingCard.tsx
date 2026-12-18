@@ -156,6 +156,17 @@ export function BuildingCard({ building: b, landlord, manager, onClose, hqOrg }:
         </div>
       )}
       {d?.ok && d.value.requests && <Requests requests={d.value.requests} />}
+      {d?.ok && d.value.notes && d.value.notes.length > 0 && (
+        <section className="wk-sec" aria-labelledby="wk-notes">
+          <h3 id="wk-notes" className="w-head">What the agents know about it</h3>
+          <ul className="wk-notes">
+            {d.value.notes.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+          <p className="wk-sum">From the fact sheets the agents answer from, in the voice console.</p>
+        </section>
+      )}
       {d?.ok &&
         d.value.sections.map((s) => (
           <section key={s.key} className="wk-sec" aria-labelledby={`wk-${s.key}`}>

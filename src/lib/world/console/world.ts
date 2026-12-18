@@ -9,6 +9,7 @@ import { openAt, parseConsoleHours } from "./hours";
 import { consoleStatus } from "./bridge";
 import { callConsoleTool, consoleLink, listOf, type ToolAnswer } from "./mcp";
 import { readPmsBuildings, type PmsBuilding, type PmsUnit } from "./pms";
+import { readFactSheets, sheetBuildings, type FactSheet } from "./knowledge";
 
 // A real client's World, built live from the voice console (docs/plan.md, "A client's World from the console"):
 // their properties are the buildings, their latest calls are the requests on them and in Needs you now, and their
@@ -68,6 +69,10 @@ export interface ConsoleWorld {
   notLive: { name: string; role: string; note: string }[];
   /** Each building's homes, from the console's copy of the client's property system. */
   units: Map<string, PmsUnit[]>;
+  /** What the agents know about each building, from the client's fact sheets. */
+  about: Map<string, string[]>;
+  /** The client's fact sheets, as the agents answer from them. null when the console gives none. */
+  sheets: FactSheet[] | null;
   /** When the console was read. */
   at: number;
 }
@@ -76,8 +81,13 @@ const shared = globalThis as typeof globalThis & { __pestaWorldConsoleWorlds?: M
 const fresh: Map<string, ConsoleWorld> = (shared.__pestaWorldConsoleWorlds ??= new Map());
 // The copy of a client's property system changes only when Pesta copies it again, so it is read at most every ten minutes.
 const PMS_FRESH_MS = 10 * 60_000;
-const sharedPms = globalThis as typeof globalThis & { __pestaWorldConsolePms?: Map<string, { at: number; value: PmsBuilding[] | null }> };
-const pmsKept: Map<string, { at: number; value: PmsBuilding[] | null }> = (sharedPms.__pestaWorldConsolePms ??= new Map());
+type Known = { pms: PmsBuilding[] | null; sheets: FactSheet[] | null };
+const sharedPms = globalThis as typeof globalThis & { __pestaWorldConsoleKnown?: Map<string, { at: number; value: Known }> };
+const knownKept: Map<string, { at: number; value: Known }> = (sharedPms.__pestaWorldConsoleKnown ??= new Map());
+const readKnown = async (link: Parameters<typeof readPmsBuildings>[0]): Promise<Known> => {
+  const [pms, sheets] = await Promise.all([readPmsBuildings(link), readFactSheets(link)]);
+  return { pms, sheets };
+};
 
 export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Loaded<ConsoleWorld>> {
   const slug = consoleSlugOf(orgId, env);
@@ -86,20 +96,24 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   const kept = fresh.get(slug);
   if (kept && now - kept.at < FRESH_MS) return { ok: true, value: kept };
   const link = { ...base, org: slug };
-  const pmsHit = pmsKept.get(slug);
-  const [c, a, l, pms] = await Promise.all([
+  const hit = knownKept.get(slug);
+  const stale = !hit || now - hit.at >= PMS_FRESH_MS;
+  const [c, a, l, known] = await Promise.all([
     callConsoleTool<Record<string, unknown>>(link, "get_client"),
     callConsoleTool<unknown>(link, "list_agents"),
     callConsoleTool<unknown>(link, "list_calls", { limit: CALLS }),
-    pmsHit && now - pmsHit.at < PMS_FRESH_MS ? pmsHit.value : readPmsBuildings(link),
+    stale ? readKnown(link) : hit.value,
   ]);
-  if (!pmsHit || now - pmsHit.at >= PMS_FRESH_MS) pmsKept.set(slug, { at: now, value: pms });
+  if (stale) knownKept.set(slug, { at: now, value: known });
+  const { pms, sheets } = known;
   if (!c.ok) return { ok: false, missing: c.problem };
   const name = typeof c.value.name === "string" && c.value.name.trim() ? c.value.name.trim().slice(0, 120) : "A client in the voice console";
   const zone = zoneOf(typeof c.value.office_hours === "string" ? c.value.office_hours : null);
 
   const buildings: WorldBuilding[] = [];
   const units = new Map<string, PmsUnit[]>();
+  const about = new Map<string, string[]>();
+  const names = new Map<string, string>();
   const seen = new Set<string>();
   for (const p of pms ?? []) {
     const id = buildingId(p.building.address);
@@ -118,6 +132,18 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     // count of homes says it is not known.
     buildings.push({ id, districtId: NO_LANDLORD, kind: null, address: p.address, place: { city: p.city, state: p.state, zip: p.zip, lat: null, lng: null }, windows: HOMES_NOT_KNOWN, yearBuilt: null });
   }
+  // The buildings the client's fact sheets describe: their notes go on the card, and without a copy of the client's
+  // property system they are the client's buildings (homes not known).
+  for (const b of sheetBuildings(sheets ?? [])) {
+    const id = buildingId(b.address);
+    if (!seen.has(id)) {
+      if (pms) continue;
+      seen.add(id);
+      buildings.push({ id, districtId: NO_LANDLORD, kind: null, address: b.address, place: { city: b.city, state: null, zip: b.zip, lat: null, lng: null }, windows: HOMES_NOT_KNOWN, yearBuilt: null });
+    }
+    if (b.about.length) about.set(id, b.about);
+    if (b.name) names.set(sameAddress(b.name), id);
+  }
   const manager: WorldManager = { id: OFFICE, name };
   const town: WorldTown = {
     orgId,
@@ -128,12 +154,22 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   };
 
   // The latest calls, as requests: on the building whose address matches, otherwise in Needs you now for the office.
-  const byAddress = new Map(buildings.map((b) => [sameAddress(b.address), b]));
+  // A call names its building by street address or, as people say it, by the building's name.
+  const byAddress = new Map(buildings.map((b) => [sameAddress(b.address), b.id]));
+  const placeOf = (property: unknown): string | null => {
+    if (typeof property !== "string") return null;
+    const parts = property.split(",").map((x) => sameAddress(x)).filter(Boolean);
+    for (const part of parts) {
+      const id = byAddress.get(part) ?? names.get(part);
+      if (id) return id;
+    }
+    return null;
+  };
   const journal = new Journal();
   for (const call of listOf<ConsoleCall>(l, "calls")) {
     const events = callEvents(call, now);
-    const where = typeof call.property === "string" ? byAddress.get(sameAddress(call.property.split(",")[0])) : undefined;
-    for (const e of events) journal.add(e, where?.id ?? null);
+    const where = placeOf(call.property);
+    for (const e of events) journal.add(e, where);
   }
   const agent = (x: Record<string, unknown>) => ({ name: String(x.name ?? "Agent").slice(0, 60), role: typeof x.job === "string" ? x.job.slice(0, 60) : "Agent" });
   const all = listOf<Record<string, unknown>>(a, "agents");
@@ -145,7 +181,7 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     notLive.push({ ...one, note: x.status === "paused" ? "Paused in the console" : x.status === "draft" ? "Draft in the console" : "Not live in the console yet" });
   }
 
-  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, units, at: now };
+  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, units, about, sheets, at: now };
   fresh.set(slug, world);
   return { ok: true, value: world };
 }
@@ -216,6 +252,7 @@ export async function consoleProperty(orgId: string, propertyId: string): Promis
       team: { staff: [], agents: w.value.agents, vendors: [] },
       // Residents, leases and rent are not in the console yet: the card says they are missing.
       sections: homesSection(w.value.units.get(propertyId)),
+      notes: w.value.about.get(propertyId),
     },
   };
 }
