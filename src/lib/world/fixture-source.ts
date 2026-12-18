@@ -1,4 +1,5 @@
 import "server-only";
+import { consoleLeasing } from "./console/leasing";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
@@ -6,7 +7,7 @@ import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
 import { consoleClientCards, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTeam, consoleTown, consoleWeek, consoleWorldStatus, isConsoleOrg } from "./console/world";
-import type { AgentWeek, ConsoleClientCard, DeskAgent, ConsoleClientProfile } from "./model";
+import type { AgentWeek, ClientLeasingView, ConsoleClientCard, DeskAgent, ConsoleClientProfile } from "./model";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { AgentResults, ConsolePull, ConsoleStatus, RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
 
@@ -159,6 +160,11 @@ export class FixtureSource implements OpsSource {
     void id;
     return { ok: false, missing: NOT_LOADED };
   }
+  async clientLeasing(orgId: string, managerId: string): Promise<Loaded<ClientLeasingView>> {
+    if (isConsoleOrg(orgId)) return consoleLeasing(orgId, managerId);
+    return { ok: false, missing: NOT_LOADED };
+  }
+
   async leasing(orgId: string, managerId: string): Promise<Loaded<LeasingView>> {
     void orgId;
     void managerId;

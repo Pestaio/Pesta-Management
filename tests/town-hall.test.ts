@@ -74,7 +74,7 @@ describe("Town Hall", () => {
     expect(v.team.ok && v.team.value).toEqual([{ name: "Joy", role: "Reception", note: null, requests: 1, afterHours: expect.any(Number) }, { name: "Mike", role: "After hours", note: "Draft in the console", requests: 1, afterHours: expect.any(Number) }]);
     expect(v.console.ok && v.console.value.week).toEqual({ calls: 41, minutes: 96, waiting: 2, outcomes: [{ word: "Answered", count: 30 }, { word: "Work order", count: 6 }, { word: "Spam", count: 5 }] });
     expect(v.rent).toEqual({ ok: false, missing: "Rent is not in the voice console yet." });
-    expect(v.showings).toEqual({ ok: false, missing: "Showings are not in the voice console yet." });
+    expect(v.showings).toEqual({ ok: false, missing: "Showings with a set time are not in the voice console yet. The prospects and the tours Sarah booked are in Leasing." });
     // The week is the client's own calls of the last seven days, read from the console.
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ limit: 100 });

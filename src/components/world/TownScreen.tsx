@@ -26,7 +26,13 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
       {hq && (
         <p className="ws-notice wh-banner" role="note">
           <b>Pesta HQ, read only.</b> You are looking at {whose(hq.company)} World the way {town.manager.name} sees it. Nothing here can be changed from
-          HQ.{hq.demo && " Demo data."} <Link href="/world/hq">Back to Pesta HQ</Link>
+          HQ.{hq.demo && " Demo data."}{" "}
+          {hq.orgId.startsWith("console-") && (
+            <>
+              <Link href={`/world/hq/leasing?org=${encodeURIComponent(hq.orgId)}`}>Their Leasing</Link> ·{" "}
+            </>
+          )}
+          <Link href="/world/hq">Back to Pesta HQ</Link>
         </p>
       )}
       {notice && !hq && <p className="ws-notice">{notice}</p>}

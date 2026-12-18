@@ -1369,6 +1369,12 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wls-group summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 4px; cursor: pointer; border-bottom: 1px solid var(--w-hair); font-size: 0.95rem; }
 .wls-group summary span { font-size: 0.82rem; color: var(--w-ink-soft); }
 .wls-qa { margin: 8px 0 0; display: grid; gap: 4px; font-size: 0.85rem; }
+.wls-cal-ways { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 0.9rem; }
+.wls-cta { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 12px; padding: 0 16px; border-radius: 12px; background: var(--w-navy); color: #fff; font: 600 0.9rem var(--w-font-text), sans-serif; text-decoration: none; }
+.wls-cta:focus-visible, .wls-fact summary:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wls-fact { border-bottom: 1px solid var(--w-hair); }
+.wls-fact summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+.wls-fact p { margin: 0 0 10px; font-size: 0.88rem; line-height: 1.5; color: var(--w-ink); }
 .wls-next { color: var(--w-ink-soft); }
 .wls-rules { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 0.95rem; }
 .wls-box .wt-btn { margin-top: 12px; }

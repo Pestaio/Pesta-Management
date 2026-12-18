@@ -5,7 +5,7 @@ import { Journal, needOf, toRequestView } from "../requests/intake";
 import { dateFormat, money } from "../dates";
 import { callEvents, kindOf, type ConsoleCall } from "./calls";
 import { consoleClientSlugs, hoursWords, zoneOf } from "./clients";
-import { openAt, parseConsoleHours } from "./hours";
+import { CONSOLE_ZONE, openAt, parseConsoleHours } from "./hours";
 import { consoleStatus } from "./bridge";
 import { callConsoleTool, consoleLink, listOf, type ToolAnswer } from "./mcp";
 import { readPmsBuildings, type PmsBuilding, type PmsUnit } from "./pms";
@@ -73,6 +73,8 @@ export interface ConsoleWorld {
   about: Map<string, string[]>;
   /** The client's fact sheets, as the agents answer from them. null when the console gives none. */
   sheets: FactSheet[] | null;
+  /** The building a call's property words name, by street address or building name. */
+  placeOf: (property: unknown) => string | null;
   /** When the console was read. */
   at: number;
 }
@@ -108,7 +110,8 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   const { pms, sheets } = known;
   if (!c.ok) return { ok: false, missing: c.problem };
   const name = typeof c.value.name === "string" && c.value.name.trim() ? c.value.name.trim().slice(0, 120) : "A client in the voice console";
-  const zone = zoneOf(typeof c.value.office_hours === "string" ? c.value.office_hours : null);
+  // Times show in the client's zone; with none on record, in the console's own (it reads such a client the same way).
+  const zone = zoneOf(typeof c.value.office_hours === "string" ? c.value.office_hours : null) ?? CONSOLE_ZONE;
 
   const buildings: WorldBuilding[] = [];
   const units = new Map<string, PmsUnit[]>();
@@ -181,7 +184,7 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     notLive.push({ ...one, note: x.status === "paused" ? "Paused in the console" : x.status === "draft" ? "Draft in the console" : "Not live in the console yet" });
   }
 
-  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, units, about, sheets, at: now };
+  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, units, about, sheets, placeOf, at: now };
   fresh.set(slug, world);
   return { ok: true, value: world };
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { consoleLeasing } from "./console/leasing";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import { NEED_ORDER, type BuildingDetail, type NeedItem, type WorldManager, type WorldTown } from "./model";
 import { approvalLimit, demoBills, demoDetail, demoHqSide, demoNeeds, demoSummary, jobChoices } from "./demo/detail";
@@ -22,7 +23,7 @@ import { demoAccess, demoAccessPerson, demoPeople } from "./demo/access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
 import { demoAgentResults } from "./demo/results";
-import type { AgentResults, AgentWeek, ConsolePull, DeskAgent, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
+import type { AgentResults, AgentWeek, ClientLeasingView, ConsolePull, DeskAgent, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 import { consoleClientCards, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTeam, consoleTown, consoleWeek, consoleWorldStatus, isConsoleOrg } from "./console/world";
@@ -652,6 +653,11 @@ export class DemoSource implements OpsSource {
 
   async consoleClient(slug: string): Promise<Loaded<ConsoleClientProfile>> {
     return consoleClientProfile(slug);
+  }
+
+  async clientLeasing(orgId: string, managerId: string): Promise<Loaded<ClientLeasingView>> {
+    if (isConsoleOrg(orgId)) return consoleLeasing(orgId, managerId);
+    return { ok: false, missing: WRONG_ORG };
   }
 
   async leasing(orgId: string, managerId: string): Promise<Loaded<LeasingView>> {

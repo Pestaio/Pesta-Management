@@ -235,7 +235,14 @@ export function TownHallCard({ managerId, hqOrg, rooms, onClose }: { managerId: 
                 {rooms && <Link className="wth-link" href={rooms.leasing}>Open Leasing</Link>}
               </>
             ) : (
-              <Missing part={v.showings} />
+              <>
+                <Missing part={v.showings} />
+                {hqOrg?.startsWith("console-") && (
+                  <Link className="wth-link" href={`/world/hq/leasing?org=${encodeURIComponent(hqOrg)}`}>
+                    Open Leasing
+                  </Link>
+                )}
+              </>
             )}
           </section>
 

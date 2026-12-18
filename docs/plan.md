@@ -271,6 +271,24 @@ first; then the leasing department, so a client can run leasing wholly in World 
   open until the office closes it.
 
 
+### Leasing in a client's World (started 2026-12-18)
+
+Each client World has a Leasing room (`/world/hq/leasing?org=console-<id>`, read only from Pesta HQ for now; links from
+the HQ banner and from Town Hall). `src/lib/world/console/leasing.ts` builds it from what the console already has:
+- Prospects: every call in the last 100 that came from someone looking for a home (caller type prospect, a booking, or
+  a call filed as booked or lead; spam and no contact left out), newest first, with the agent, the building and the
+  summary. The summary keeps whole sentences only, and a phone number or email in it reads "(number in the console)".
+- Stage: "Tour booked" when Sarah booked one (the day as the caller said it, until console ask 15 gives a timestamp),
+  "Visit to schedule" when the console's waiting list (`list_messages`) holds a visit for that call, else "Asked".
+- Homes listed for rent, from the property system copy, each opening its building card.
+- What Sarah tells callers: the knowledge sheets about renting, pets, fees, tours and moving in.
+- Showing calendar: whether a calendar is connected in the console (`get_client_details`), since when, the ways to
+  connect one (Google books live, Calendly sends a link, Outlook and others asked of the console) and a link to the
+  console's own page to change it. World holds no calendar sign-in.
+- Still to come so a client can run leasing wholly in World: their own sign-in, and the office's moves kept in World
+  (stage, notes, who shows it, came or not), sent to the console's outbox as in console ask 12. Times of tours need
+  console ask 15.
+
 ## Town Hall: the office (built 2026-12-18)
 
 Town Hall was a drawing. It is now the office in the middle of the board, and the first thing to open each morning.

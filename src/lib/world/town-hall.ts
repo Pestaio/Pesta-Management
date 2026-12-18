@@ -51,7 +51,7 @@ export async function townHall(source: OpsSource, orgId: string, managerId: stri
             return { name: a.name, role: a.role, note: a.note ?? null, requests: r ? r.requests : perAgent ? 0 : null, afterHours: r ? r.afterHours : null };
           }),
       ),
-      showings: notHere("Showings are not in the voice console yet.", part(leasing, (l) => ({
+      showings: notHere("Showings with a set time are not in the voice console yet. The prospects and the tours Sarah booked are in Leasing.", part(leasing, (l) => ({
         today: l.today.slice(0, 6).map((s) => ({ key: s.key, time: s.time, address: s.address, home: s.home, who: s.agent?.name ?? null, past: s.past })),
         needPerson: l.needs.length,
         leads: l.leads.length,

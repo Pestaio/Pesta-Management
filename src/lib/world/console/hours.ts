@@ -2,6 +2,9 @@
 // Days are a range (Mon-Fri) or a list (Mon,Wed,Fri); the time zone may be left out. Read exactly as the console
 // reads it (its office-hours.ts), so World and the console agree on which calls came in after hours. Pure.
 
+/** The voice console's own time zone for a client whose office hours name none, or who has no office hours yet. */
+export const CONSOLE_ZONE = "America/Los_Angeles";
+
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 /** Minutes from local midnight. zone: the console's own default when the line names none. */
@@ -36,7 +39,7 @@ export function parseConsoleHours(raw: unknown): ConsoleHours | null {
   const open = Number(m[2]) * 60 + Number(m[3]);
   const close = Number(m[4]) * 60 + Number(m[5]);
   if (!(open >= 0 && close <= 24 * 60 && open < close)) return null;
-  const zone = m[6] ?? "America/Los_Angeles";
+  const zone = m[6] ?? CONSOLE_ZONE;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: zone });
   } catch {

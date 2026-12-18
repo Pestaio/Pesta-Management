@@ -599,6 +599,45 @@ export interface LeasingView {
   week: { leads: number; showings: number; came: number; applied: number };
 }
 
+/**
+ * Leasing in a client's World, read live from the voice console (src/lib/world/console/leasing.ts). Only what the console
+ * has: each prospect who called, the tours Sarah booked (as the caller said the day, not a calendar time yet), the visits
+ * waiting for a person to schedule, the client's homes listed for rent, what Sarah tells callers, and whether a showing
+ * calendar is connected. World books nothing and calls nobody: that stays in the console.
+ */
+export interface ClientLeasingView {
+  client: string;
+  /** The days the prospects come from, in words: "Nov 20 to Dec 18". null when there are no calls. */
+  span: string | null;
+  /** Prospects, newest first. */
+  prospects: ClientProspect[];
+  /** Visits a person has to schedule, from the console's list of what waits for a person. Oldest first. */
+  toSchedule: { key: string; name: string; when: string; what: string; where: string | null }[];
+  /** Homes listed for rent, from the client's property system. null: the console has no copy of it. */
+  homes: { buildingId: string; address: string; home: string; beds: number | null; baths: number | null; sizeSqFt: number | null; rent: number | null }[] | null;
+  /** The fact sheets about renting here, as Sarah answers from them. */
+  facts: { title: string; paragraphs: string[] }[];
+  calendar: { connected: boolean; since: string | null };
+  /** The client's leasing or property system, in words ("Knock"). null when the console does not say. */
+  system: string | null;
+  /** The client's page in the voice console, where the calendar is connected. */
+  consoleUrl: string | null;
+}
+
+export interface ClientProspect {
+  key: string;
+  name: string;
+  when: string;
+  /** What they asked, in one or two sentences. */
+  asked: string;
+  agent: string | null;
+  stage: "tourBooked" | "toSchedule" | "asked";
+  /** The tour as booked: what, then when as the caller said it. */
+  tour: string | null;
+  buildingId: string | null;
+  address: string | null;
+}
+
 /** What the office can do to a showing: pick who shows it, or write down whether the visitor came. */
 export type ShowingAction = "give" | "came" | "noShow";
 

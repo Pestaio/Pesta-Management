@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { isProspectCall, leasingFrom, tourOf } from "@/lib/world/console/leasing";
+import type { PmsUnit } from "@/lib/world/console/pms";
+import type { WorldTown } from "@/lib/world/model";
+
+// Made-up calls and homes only. No real client.
+const now = Date.parse("2026-12-18T20:00:00Z");
+const town: WorldTown = {
+  orgId: "console-alder-homes",
+  manager: { id: "office", name: "Alder Homes" },
+  timeZone: "America/Los_Angeles",
+  districts: [],
+  buildings: [
+    { id: "b1", districtId: "x", kind: null, address: "12 Alder Way", place: { city: null, state: null, zip: null, lat: null, lng: null }, windows: "ro", yearBuilt: null },
+  ],
+};
+const unit = (number: string, occupied: boolean, listed: boolean, marketRent: number | null): PmsUnit => ({ number, bedrooms: 1, bathrooms: 1, sizeSqFt: 600, marketRent, occupied, listed });
+const world = {
+  name: "Alder Homes",
+  zone: "America/Los_Angeles",
+  town,
+  units: new Map([["b1", [unit("2", false, true, 2100), unit("1", true, false, 2000), unit("3", false, false, null)]]]),
+  sheets: [
+    { title: "Applying and leasing", paragraphs: ["Apply online. Income of three times the rent."] },
+    { title: "Who we are", paragraphs: ["A family company."] },
+  ],
+  placeOf: (p: unknown) => (typeof p === "string" && p.startsWith("The Alder") ? "b1" : null),
+};
+const CALLS = [
+  { id: "c1", at: "2026-12-18T18:00:00Z", agent: "Sarah", caller_type: "prospect", caller_name: "Lena P", summary: "Asked about a one-bedroom.", property: "The Alder", booking: { kind: "tour", what: "Tour of The Alder, unit 2", when_text: "Saturday, 11am", who: "Lena P" } },
+  { id: "c2", at: "2026-12-17T18:00:00Z", agent: "Sarah", caller_type: "prospect", caller_name: "Omar K", summary: "Wants to see a studio. The gate code is 1234." },
+  { id: "c3", at: "2026-12-16T18:00:00Z", agent: "Joy", caller_type: "resident", summary: "Leaky faucet." },
+  { id: "c4", at: "2026-12-15T18:00:00Z", agent: "Joy", caller_type: "prospect", call_type: "spam", summary: "Robocall." },
+  { id: "c1", at: "2026-12-18T18:00:00Z", agent: "Sarah", caller_type: "prospect", caller_name: "Lena P", summary: "Asked about a one-bedroom." },
+];
+const WAITING = [
+  { id: "m1", kind: "Visit to schedule", at: "2026-12-17T18:05:00Z", call_id: "c2", from: "Omar K", summary: "Wants to visit a studio this week.", where: "The Alder" },
+  { id: "m2", kind: "Message for the office", at: "2026-12-17T19:00:00Z", from: "Ana R", summary: "Call me back about a deposit." },
+];
+
+describe("Leasing in a client's World", () => {
+  it("knows a prospect's call", () => {
+    expect(CALLS.map((c) => isProspectCall(c))).toEqual([true, true, false, false, true]);
+    expect(tourOf({ what: "Tour of unit 2", when_text: "Saturday, 11am" })).toBe("Tour of unit 2, Saturday, 11am");
+    expect(tourOf(null)).toBeNull();
+  });
+
+  it("logs each prospect once, newest first, with where they stand", () => {
+    const v = leasingFrom(world, CALLS, WAITING, null, now);
+    expect(v.prospects.map((p) => [p.name, p.stage, p.tour, p.address])).toEqual([
+      ["Lena P", "tourBooked", "Tour of The Alder, unit 2, Saturday, 11am", "12 Alder Way"],
+      ["Omar K", "toSchedule", null, null],
+    ]);
+    // A sentence about a code never reaches the screen.
+    expect(v.prospects[1].asked).toBe("Wants to see a studio.");
+    expect(v.toSchedule.map((x) => [x.name, x.what, x.where])).toEqual([["Omar K", "Wants to visit a studio this week.", "The Alder"]]);
+    expect(v.span).toBe("Dec 17 to Dec 18");
+  });
+
+  it("lists only homes listed for rent, and only the sheets about renting", () => {
+    const v = leasingFrom(world, CALLS, WAITING, null, now);
+    expect(v.homes).toEqual([{ buildingId: "b1", address: "12 Alder Way", home: "2", beds: 1, baths: 1, sizeSqFt: 600, rent: 2100 }]);
+    expect(v.facts.map((f) => f.title)).toEqual(["Applying and leasing"]);
+    expect(leasingFrom({ ...world, units: new Map() }, CALLS, WAITING, null, now).homes).toBeNull();
+  });
+
+  it("says whether a showing calendar is connected, from the console", () => {
+    const none = leasingFrom(world, [], [], { connected_accounts: [], pms: "knock", console_url: "https://console.example.com/org/alder" }, now);
+    expect(none).toMatchObject({ calendar: { connected: false, since: null }, system: "Knock", consoleUrl: "https://console.example.com/org/alder", span: null });
+    const on = leasingFrom(world, [], [], { connected_accounts: [{ kind: "CALENDAR", status: "connected", since: "2026-10-01T15:00:00Z" }], pms: "buildium" }, now);
+    expect(on).toMatchObject({ calendar: { connected: true, since: "Oct 1" }, system: "Buildium", consoleUrl: null });
+  });
+});
+
+describe("A call's words in Leasing", () => {
+  it("keeps numbers and emails in the console, and cuts at a whole sentence", async () => {
+    const { tidy } = await import("@/lib/world/console/leasing");
+    expect(tidy("- Could you spell that? 845-55-86875. Mail me at a.b@example.com.")).toBe("Could you spell that? (number in the console). Mail me at (email in the console).");
+    expect(tidy("One. Two two two. Three three three three.", 12)).toBe("One.");
+    expect(tidy("The lockbox opens with 4417. Ask for Sam.")).toBe("Ask for Sam.");
+  });
+});
