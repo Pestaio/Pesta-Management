@@ -377,3 +377,37 @@ export interface ResidentPortal {
   open: ResidentRequest[];
   done: ResidentRequest[];
 }
+
+/** The portals a property management company can hand out. Pesta HQ can turn each one off for a company. */
+export type PortalKind = "landlord" | "vendor" | "resident";
+export const PORTAL_KINDS: PortalKind[] = ["landlord", "vendor", "resident"];
+
+/** One property manager's town, as Pesta HQ sees it: size, what needs someone, money, and the agents' week. */
+export interface HqTown {
+  managerId: string;
+  manager: string;
+  landlords: number;
+  buildings: number;
+  homes: WindowCounts;
+  /** Needs you now, by group, as the PM sees them. */
+  needs: Record<NeedKind, number>;
+  /** Vendor bills past their due date and not paid yet. */
+  billsLate: number;
+  rent: { due: number; paid: number; homesOwing: number };
+  /** Requests that came in over the last seven days, and how many each agent worked on. */
+  week: { requests: number; joy: number; sarah: number; mike: number };
+}
+
+/** A property management company, as Pesta HQ sees it. Never a Pesta or plan price. */
+export interface HqCompany {
+  orgId: string;
+  name: string;
+  towns: HqTown[];
+  /** Requests from the console that matched no building, for the whole company. */
+  unmatched: number;
+  /** When the Pesta voice console last sent anything, in words ("12 min ago"). null when it never has. */
+  lastHeard: string | null;
+  portals: Record<PortalKind, boolean>;
+  /** Who turned which portal on or off, newest first. */
+  log: { when: string; who: string; what: string }[];
+}

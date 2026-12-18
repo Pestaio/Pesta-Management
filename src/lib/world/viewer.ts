@@ -1,5 +1,6 @@
 import "server-only";
 import { getCurrentUser } from "./current-user";
+import type { PortalKind } from "./model";
 import { getSource } from "./source";
 
 // Who a portal is for. Decided on the server only: the browser can ask, but it never decides.
@@ -48,6 +49,33 @@ export async function residentViewer(asked: unknown): Promise<ResidentViewer | n
   if (user.residentId) return { orgId: user.orgId, residentId: user.residentId, demo: false };
   const id = await demoViewAs(asked);
   return id ? { orgId: user.orgId, residentId: id, demo: true } : null;
+}
+
+export interface HqViewer {
+  name: string;
+  /** On demo data, which has no sign-ins, anyone may look at Pesta HQ. The screen says so. */
+  demo: boolean;
+}
+
+/** Pesta HQ is for Pesta's own team: a platform admin. On demo data anyone may look, labelled demo. */
+export async function hqViewer(): Promise<HqViewer | null> {
+  const user = await getCurrentUser();
+  if (user.role === "platform-admin") return { name: user.name, demo: false };
+  const source = await getSource();
+  return source.name === "demo" ? { name: user.name, demo: true } : null;
+}
+
+const PORTAL_OFF: Record<PortalKind, string> = {
+  landlord: "The landlord portal is turned off for now. Your property manager can tell you more.",
+  vendor: "The vendor portal is turned off for now. Answer the agents' texts as before; your property manager can tell you more.",
+  resident: "The resident portal is turned off for now. You can still call or text the office as before.",
+};
+
+/** When Pesta HQ has turned this portal off for the company, the words to show instead of it. null when it is on. */
+export async function portalClosed(orgId: string, portal: PortalKind): Promise<string | null> {
+  const source = await getSource();
+  const on = await source.portalsOn(orgId);
+  return on.ok && !on.value[portal] ? PORTAL_OFF[portal] : null;
 }
 
 /** "View as" works on demo data only, and only with a plain ID. */

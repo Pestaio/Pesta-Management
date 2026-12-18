@@ -1,8 +1,8 @@
 "use server";
 
 import { getCurrentUser } from "./current-user";
-import { landlordViewer, residentViewer, vendorViewer } from "./viewer";
-import type { Assignee, BillAction, BuildingDetail, NeedItem, ResidentAskKind, VendorStep } from "./model";
+import { hqViewer, landlordViewer, portalClosed, residentViewer, vendorViewer } from "./viewer";
+import { PORTAL_KINDS, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -103,6 +103,8 @@ export async function approveBills(managerId: string, billKeys: string[]): Promi
 export async function answerAsLandlord(asOwner: string, askId: string, answer: "yes" | "callMe"): Promise<Saved<{ done: string }>> {
   const v = await landlordViewer(asOwner);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
+  const off = await portalClosed(v.orgId, "landlord");
+  if (off) return { ok: false, problem: off };
   if (typeof askId !== "string" || askId.length === 0 || askId.length > 200) return { ok: false, problem: "This was already taken care of." };
   if (answer !== "yes" && answer !== "callMe") return { ok: false, problem: "Tap Yes, go ahead or Call me first." };
   const source = await getSource();
@@ -115,6 +117,8 @@ const VENDOR_STEPS: VendorStep[] = ["took", "cantDo", "booked", "onTheWay", "sta
 export async function stepAsVendor(asVendor: string, jobKey: string, step: VendorStep, more: { visit?: number; amount?: number; invoice?: string } = {}): Promise<Saved<{ done: string }>> {
   const v = await vendorViewer(asVendor);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
+  const off = await portalClosed(v.orgId, "vendor");
+  if (off) return { ok: false, problem: off };
   if (typeof jobKey !== "string" || jobKey.length === 0 || jobKey.length > 200) return { ok: false, problem: "This job changed. Here are your jobs as they are now." };
   if (!VENDOR_STEPS.includes(step)) return { ok: false, problem: "Tap one of the buttons on the job." };
   const visit = typeof more?.visit === "number" ? more.visit : undefined;
@@ -130,8 +134,40 @@ const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
 export async function askAsResident(asResident: string, about: ResidentAskKind, text: string): Promise<Saved<{ done: string }>> {
   const v = await residentViewer(asResident);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
+  const off = await portalClosed(v.orgId, "resident");
+  if (off) return { ok: false, problem: off };
   if (!ASK_KINDS.includes(about)) return { ok: false, problem: "Pick what it is about." };
   if (typeof text !== "string") return { ok: false, problem: "Tell us what is going on, in a few words." };
   const source = await getSource();
   return source.residentAsk(v.orgId, { residentId: v.residentId, about, text: text.slice(0, 2000) });
+}
+
+// Pesta HQ. Only Pesta's own team (a platform admin) gets past hqViewer; on demo data anyone may look, labelled demo.
+// Looking at a company's World from HQ only reads: there is no HQ way to assign, OK or add anything.
+
+const HQ_ONLY = "Pesta HQ is for the Pesta team only.";
+const plainId = (v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 200;
+
+export async function loadNeedsAsHq(orgId: string, managerId: string): Promise<Loaded<NeedItem[]>> {
+  if (!(await hqViewer())) return { ok: false, missing: HQ_ONLY };
+  if (!plainId(orgId) || !plainId(managerId)) return { ok: false, missing: "Pick a company and a property manager first." };
+  const source = await getSource();
+  return source.needs(orgId, managerId);
+}
+
+export async function loadBuildingAsHq(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
+  if (!(await hqViewer())) return { ok: false, missing: HQ_ONLY };
+  if (!plainId(orgId) || !plainId(propertyId)) return { ok: false, missing: "That building is not in the data." };
+  const source = await getSource();
+  return source.property(orgId, propertyId);
+}
+
+/** Turn a portal on or off for one company. Off takes effect at once: its pages show a note and its taps are refused. */
+export async function switchPortal(orgId: string, portal: PortalKind, on: boolean): Promise<Saved<{ done: string }>> {
+  const v = await hqViewer();
+  if (!v) return { ok: false, problem: HQ_ONLY };
+  if (!plainId(orgId)) return { ok: false, problem: "Pick a company first." };
+  if (!PORTAL_KINDS.includes(portal) || typeof on !== "boolean") return { ok: false, problem: "Pick a portal and on or off." };
+  const source = await getSource();
+  return source.setPortal(orgId, { portal, on, by: v.name });
 }

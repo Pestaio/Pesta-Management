@@ -1,7 +1,7 @@
 // DEMO DATA. Made up to show how Pesta World works, for the made-up company "Pesta Property Management".
 // Every name, address, amount and event here is invented. The screens say so wherever this data shows.
 // Seeded, so the same building always has the same homes, residents and history.
-import { WINDOW_CODE, type BillAction, type ResidentAskKind, type VendorStep, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
+import { WINDOW_CODE, type BillAction, type PortalKind, type ResidentAskKind, type VendorStep, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
 import { METRO, REGION, REGION_ZONE, rng } from "../places";
 
 export const DEMO_ORG = "demo-org";
@@ -129,6 +129,13 @@ export interface DemoResidentAsk {
   text: string;
   at: number;
 }
+/** Pesta HQ turned a portal on or off for a company. */
+export interface DemoPortalSwitch {
+  portal: PortalKind;
+  on: boolean;
+  by: string;
+  at: number;
+}
 const shared = globalThis as typeof globalThis & {
   __pestaWorldDemo?: {
     towns: Map<string, DemoTown>;
@@ -139,14 +146,16 @@ const shared = globalThis as typeof globalThis & {
     ownerAnswers: Map<string, DemoOwnerAnswer[]>;
     jobSteps: Map<string, DemoJobStep[]>;
     residentAsks: Map<string, DemoResidentAsk[]>;
+    portalSwitches: Map<string, DemoPortalSwitch[]>;
   };
 };
-export const demoShared: NonNullable<typeof shared.__pestaWorldDemo> = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map(), jobSteps: new Map(), residentAsks: new Map() });
+export const demoShared: NonNullable<typeof shared.__pestaWorldDemo> = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map(), jobSteps: new Map(), residentAsks: new Map(), portalSwitches: new Map() });
 // A process that started before these existed (dev reloads) gets the new maps too.
 demoShared.billMarks ??= new Map();
 demoShared.ownerAnswers ??= new Map();
 demoShared.jobSteps ??= new Map();
 demoShared.residentAsks ??= new Map();
+demoShared.portalSwitches ??= new Map();
 const cache = demoShared.towns;
 
 export function demoTown(managerId: string): DemoTown | null {

@@ -5,7 +5,7 @@ import { Missing } from "@/components/world/Missing";
 import { getCurrentUser } from "@/lib/world/current-user";
 import { themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
-import { residentViewer } from "@/lib/world/viewer";
+import { portalClosed, residentViewer } from "@/lib/world/viewer";
 
 // The resident portal (docs/portals.md). A signed-in resident lands on their own home. On demo data, which has no
 // sign-ins, this page first lists a few demo residents to look at the portal as one of them.
@@ -20,6 +20,8 @@ export default async function ResidentPage({ searchParams }: { searchParams: Pro
   const viewer = await residentViewer(as);
 
   if (viewer) {
+    const off = await portalClosed(viewer.orgId, "resident");
+    if (off) return <Missing title="Resident portal" detail={off} />;
     const portal = await source.residentPortal(viewer.orgId, viewer.residentId);
     if (!portal.ok) return <Missing title="Resident portal" detail={portal.missing} />;
     return <ResidentScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asResident: viewer.residentId } : null} />;

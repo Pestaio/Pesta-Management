@@ -222,7 +222,11 @@ export class Journal {
   private byRequest = new Map<string, RequestRecord>();
 
   /** Adds the event. Returns false when the same event came before. */
+  /** When the console last sent an event (milliseconds, UTC), duplicates included: it is still talking. */
+  lastHeard: number | null = null;
+
   add(e: ConsoleEvent, propertyId: string | null): { duplicate: boolean; record: RequestRecord } {
+    this.lastHeard = Date.now();
     const key = `${e.requestId}/${e.eventId}`;
     let r = this.byRequest.get(e.requestId);
     if (this.seen.has(key) && r) return { duplicate: true, record: r };

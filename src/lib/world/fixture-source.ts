@@ -4,7 +4,7 @@ import path from "node:path";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
-import type { OwnerPortal, ResidentPortal, VendorPortal } from "./model";
+import type { HqCompany, OwnerPortal, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
 
 // Reads fixtures/demo/*.json, written by scripts/demo-to-json.ts from the 25K demo workbook.
@@ -115,6 +115,22 @@ export class FixtureSource implements OpsSource {
     return { ok: false, missing: NOT_LOADED };
   }
   async residentAsk(orgId: string, input: unknown): Promise<Saved<{ done: string }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
+  async companies(): Promise<Loaded<{ orgId: string; name: string }[]>> {
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async hqCompany(orgId: string): Promise<Loaded<HqCompany>> {
+    void orgId;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async portalsOn(orgId: string): Promise<Loaded<Record<PortalKind, boolean>>> {
+    void orgId;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async setPortal(orgId: string, input: unknown): Promise<Saved<{ done: string }>> {
     void orgId;
     void input;
     return { ok: false, problem: NOT_LOADED };

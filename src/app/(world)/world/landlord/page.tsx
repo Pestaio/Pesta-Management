@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/world/current-user";
 import { countWindows } from "@/lib/world/model";
 import { themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
-import { landlordViewer } from "@/lib/world/viewer";
+import { portalClosed, landlordViewer } from "@/lib/world/viewer";
 import { fmt } from "@/components/world/board/words";
 
 // The landlord portal (docs/portals.md). A signed-in landlord lands on their own. On demo data, which has no sign-ins,
@@ -21,6 +21,8 @@ export default async function LandlordPage({ searchParams }: { searchParams: Pro
   const viewer = await landlordViewer(as);
 
   if (viewer) {
+    const off = await portalClosed(viewer.orgId, "landlord");
+    if (off) return <Missing title="Landlord portal" detail={off} />;
     const portal = await source.ownerPortal(viewer.orgId, viewer.ownerId);
     if (!portal.ok) return <Missing title="Landlord portal" detail={portal.missing} />;
     return <LandlordScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asOwner: viewer.ownerId } : null} />;

@@ -1,16 +1,16 @@
 import "server-only";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import { NEED_ORDER, type BuildingDetail, type NeedItem, type WorldManager, type WorldTown } from "./model";
-import { approvalLimit, demoBills, demoDetail, demoNeeds, demoSummary, jobChoices } from "./demo/detail";
+import { approvalLimit, demoBills, demoDetail, demoHqSide, demoNeeds, demoSummary, jobChoices } from "./demo/detail";
 import { ownerPortal, type OwnerHere } from "./demo/owner";
 import { billSentWords, vendorJobsAt, vendorJobView, vendorPortal, visitWords, type VendorHere } from "./demo/vendor";
 import { actDone, billNeed, canAct, type BillPlace } from "./bills";
-import { dateFormat } from "./dates";
+import { ago, dateFormat } from "./dates";
 import { areaVendor, citySlug, TRADE_WORD, VENDOR_TRADES, vendorId, vendorIdParts } from "./demo/team";
-import { DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
+import { DEMO_COMPANY, DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
 import { billOf, Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
-import type { Assignee, BillAction, OwnerPortal, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep } from "./model";
+import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
 import { checkAskText } from "./validate";
 import { addOwner, addProperty, nextId } from "./demo/store";
@@ -428,6 +428,84 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: { done: done[input.about] } };
   }
 
+  async companies(): Promise<Loaded<{ orgId: string; name: string }[]>> {
+    return { ok: true, value: [{ orgId: DEMO_ORG, name: DEMO_COMPANY }] };
+  }
+
+  async hqCompany(orgId: string): Promise<Loaded<HqCompany>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const now = Date.now();
+    const towns: HqTown[] = [];
+    for (const m of DEMO_MANAGERS) {
+      const t = demoTown(m.id);
+      if (!t) continue;
+      const zone = t.town.timeZone ?? null;
+      const needs = Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<NeedKind, number>;
+      const town: HqTown = {
+        managerId: m.id,
+        manager: m.name,
+        landlords: t.town.districts.length,
+        buildings: t.town.buildings.length,
+        homes: t.town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS),
+        needs,
+        billsLate: 0,
+        rent: { due: 0, paid: 0, homesOwing: 0 },
+        week: { requests: 0, joy: 0, sarah: 0, mike: 0 },
+      };
+      for (const b of t.town.buildings) {
+        const p = demoProperty(b.id);
+        if (!p) continue;
+        const side = demoHqSide(p, zone, now);
+        for (const n of side.needs) needs[n.kind] += 1;
+        town.billsLate += side.billsLate;
+        town.rent.due += side.rent.due;
+        town.rent.paid += side.rent.paid;
+        town.rent.homesOwing += side.rent.homesOwing;
+        for (const k of ["requests", "joy", "sarah", "mike"] as const) town.week[k] += side.week[k];
+        // What the console sent live counts too, the same way Needs you now counts it.
+        for (const r of journal.forProperty(b.id)) {
+          const n = liveNeed(r, p, zone, now);
+          if (n) needs[n.kind] += 1;
+          const bill = liveBillNeed(r, p, zone, now);
+          if (bill) needs[bill.kind] += 1;
+          if (r.events[0] && r.events[0].at > now - 7 * DAY) town.week.requests += 1;
+        }
+      }
+      towns.push(town);
+    }
+    const day = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+    const switches = demoShared.portalSwitches.get(orgId) ?? [];
+    return {
+      ok: true,
+      value: {
+        orgId,
+        name: DEMO_COMPANY,
+        towns,
+        unmatched: journal.unmatched().length,
+        lastHeard: journal.lastHeard === null ? null : ago(now - journal.lastHeard),
+        portals: portalsOf(orgId),
+        log: [...switches].reverse().map((s) => ({ when: `${day(s.at)} UTC`, who: s.by, what: `Turned the ${s.portal} portal ${s.on ? "on" : "off"}.` })),
+      },
+    };
+  }
+
+  async portalsOn(orgId: string): Promise<Loaded<Record<PortalKind, boolean>>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    return { ok: true, value: portalsOf(orgId) };
+  }
+
+  async setPortal(orgId: string, input: { portal: PortalKind; on: boolean; by: string }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    if (!PORTAL_KINDS.includes(input.portal) || typeof input.on !== "boolean") return { ok: false, problem: "Pick a portal and on or off." };
+    if (portalsOf(orgId)[input.portal] === input.on) return { ok: false, problem: `The ${input.portal} portal is already ${input.on ? "on" : "off"}.` };
+    demoShared.portalSwitches.set(orgId, [...(demoShared.portalSwitches.get(orgId) ?? []), { portal: input.portal, on: input.on, by: input.by, at: Date.now() }]);
+    const who = { landlord: "landlords", vendor: "vendors", resident: "residents" }[input.portal];
+    return {
+      ok: true,
+      value: { done: input.on ? `The ${input.portal} portal is on again for ${DEMO_COMPANY}.` : `The ${input.portal} portal is off for ${DEMO_COMPANY}. Its ${who} see a note that it is turned off, and nothing they tap goes through.` },
+    };
+  }
+
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: outbox.filter((a) => a.at > since) };
@@ -435,6 +513,14 @@ export class DemoSource implements OpsSource {
 }
 
 const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
+const DAY = 86_400_000;
+
+/** Which portals a company has on: each starts on, and the last switch from Pesta HQ wins. */
+function portalsOf(orgId: string): Record<PortalKind, boolean> {
+  const on: Record<PortalKind, boolean> = { landlord: true, vendor: true, resident: true };
+  for (const s of demoShared.portalSwitches.get(orgId) ?? []) on[s.portal] = s.on;
+  return on;
+}
 
 /** A demo bill as it stands now. */
 function demoBillNow(p: DemoProperty, zone: string | null, key: string) {

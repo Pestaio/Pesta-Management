@@ -127,6 +127,25 @@ export function demoBills(p: DemoProperty, zone: string | null, now = Date.now()
   return build(p, zone, now).bills;
 }
 
+/** What Pesta HQ needs from one building, read once: its needs, late bills, rent and the agents' week. */
+export function demoHqSide(p: DemoProperty, zone: string | null, now = Date.now()): { needs: NeedItem[]; billsLate: number; rent: { due: number; paid: number; homesOwing: number }; week: AgentWeek } {
+  const b = build(p, zone, now);
+  return {
+    needs: b.needs,
+    billsLate: b.bills.filter((x) => x.status !== "Paid" && x.due < now).length,
+    rent: { due: b.summary.rentDue, paid: b.summary.rentPaid, homesOwing: b.summary.homesOwing },
+    week: b.week,
+  };
+}
+
+/** Requests in the last seven days, and how many each agent worked on. */
+export interface AgentWeek {
+  requests: number;
+  joy: number;
+  sarah: number;
+  mike: number;
+}
+
 /** One home in a building, from its resident's side: their lease, this month's rent and their own requests. */
 export interface DemoHome {
   /** The resident's demo ID: the building and the home's place in it. */
@@ -163,14 +182,14 @@ export function askTitle(text: string): string {
   return `${cap(cut.slice(0, cut.lastIndexOf(" ") > 30 ? cut.lastIndexOf(" ") : 60))}...`;
 }
 
-function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[]; homes: DemoHome[] } {
+function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[]; homes: DemoHome[]; week: AgentWeek } {
   const tz = zone ?? "UTC";
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
   const slot = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
   const recent = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const managerId = managerOf(p.building.id);
   const manager = demoTown(managerId)?.town.manager.name ?? "The property manager";
-  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [], vendorJobs: [], homes: [], summary: { month: dateFormat({ month: "long", timeZone: tz })(now), rentDue: 0, rentPaid: 0, homesOwing: 0, jobs: [] } };
+  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [], vendorJobs: [], homes: [], week: { requests: 0, joy: 0, sarah: 0, mike: 0 }, summary: { month: dateFormat({ month: "long", timeZone: tz })(now), rentDue: 0, rentPaid: 0, homesOwing: 0, jobs: [] } };
 
   const r = seeded(`detail:${p.building.id}`);
   // Midnight in the town, so made-up times fall in the town's day.
@@ -449,6 +468,9 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
   });
 
   requests.sort((a, b) => b.at - a.at);
+  const lastWeek = requests.filter((q) => q.at > now - 7 * DAY && q.at <= now);
+  const worked = (agent: string) => lastWeek.filter((q) => q.log.some((e) => e.who === agent)).length;
+  const week: AgentWeek = { requests: lastWeek.length, joy: worked("Joy, agent"), sarah: worked("Sarah, agent"), mike: worked("Mike, agent") };
   const views: RequestView[] = requests.map(({ at, ...v }) => (void at, v));
 
   const unitsSection: DetailSection = {
@@ -554,7 +576,7 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     };
   });
   const summary: DemoSummary = { month, rentDue: ledger.reduce((a, l) => a + l.u.rent, 0), rentPaid: ledger.reduce((a, l) => a + l.paid, 0), homesOwing: owing.length, jobs };
-  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, rent, unitsSection, leases, activity] }, needs, bills, summary, vendorJobs, homes };
+  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, rent, unitsSection, leases, activity] }, needs, bills, summary, vendorJobs, homes, week };
 }
 
 /**

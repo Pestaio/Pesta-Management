@@ -1,5 +1,5 @@
 import "server-only";
-import type { Assignee, BillAction, OwnerPortal, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { Assignee, BillAction, HqCompany, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -113,6 +113,17 @@ export interface OpsSource {
    * and put in the outbox, where the agents pick it up. World answers nobody itself.
    */
   residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string }): Promise<Saved<{ done: string }>>;
+  /**
+   * Every property management company on the platform. The one call without an orgId: it is for Pesta HQ only, and
+   * only a platform admin's viewer reaches it (src/lib/world/viewer.ts).
+   */
+  companies(): Promise<Loaded<{ orgId: string; name: string }[]>>;
+  /** One company as Pesta HQ sees it: each manager's town, what needs someone, money, the agents' week, portals. */
+  hqCompany(orgId: string): Promise<Loaded<HqCompany>>;
+  /** Which portals the company may hand out. Each starts on; Pesta HQ can turn one off. */
+  portalsOn(orgId: string): Promise<Loaded<Record<PortalKind, boolean>>>;
+  /** Pesta HQ turns a portal on or off for a company. Logged, with who did it. Off takes effect at once. */
+  setPortal(orgId: string, input: { portal: PortalKind; on: boolean; by: string }): Promise<Saved<{ done: string }>>;
   /** Picks and paid bills the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }

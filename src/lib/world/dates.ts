@@ -29,3 +29,13 @@ export function startOfDayIn(zone: string): (t: number) => number {
 const withCents = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** A bill's amount: whole dollars when it has no cents ($420), cents when it does ($420.50). */
 export const amount = (n: number) => (Number.isInteger(n) ? money(n) : `$${withCents.format(n)}`);
+
+/** How long ago, in plain words: "just now", "12 min ago", "3 hours ago", "2 days ago". */
+export function ago(ms: number): string {
+  const min = Math.floor(Math.max(0, ms) / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 48) return `${h} ${h === 1 ? "hour" : "hours"} ago`;
+  return `${Math.floor(h / 24)} days ago`;
+}
