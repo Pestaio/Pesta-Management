@@ -14,7 +14,10 @@ import { CAR_L, CYCLE, entryPoint, stepLane, warmLane, type SimLane, type Stop }
 
 const CAR_W = 0.42;
 /** Most car elements on the board at once. */
-const MAX_CARS = 160;
+const MAX_CARS = 36;
+/** A calm town: a few cars per lane at most, well apart, and some quiet lanes with none. */
+const LANE_MAX = 2;
+const QUIET = 0.45;
 export const COLORS = 6;
 
 type Axis = "x" | "y";
@@ -107,12 +110,13 @@ export function lanesFor(layout: TownLayout, view: { x0: number; y0: number; x1:
   const total = room.reduce((a, b) => a + b, 0);
   const share = Math.min(1, MAX_CARS / Math.max(1, total));
   const road = lanes.reduce((a, l) => a + (l.uEnd - l.uStart), 0);
-  const headway = 1.6 * Math.max(1, road / (MAX_CARS * 2.6));
+  const headway = 9 * Math.max(1, road / (MAX_CARS * 12));
   lanes.forEach((l, i) => {
-    l.cap = Math.max(1, Math.floor(room[i] * share));
+    l.cap = Math.min(LANE_MAX, Math.max(1, Math.floor(room[i] * share)));
     l.headway = headway;
   });
-  return lanes;
+  // Quiet lanes have no cars at all, picked by the lane so the same ones stay quiet as the view moves.
+  return lanes.filter((l) => hash([...l.key].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) | 0, 3) >= QUIET);
 }
 
 interface CarShape {
