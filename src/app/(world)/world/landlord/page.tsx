@@ -21,7 +21,7 @@ export default async function LandlordPage({ searchParams }: { searchParams: Pro
   const viewer = await landlordViewer(as);
 
   if (viewer) {
-    const off = await portalClosed(viewer.orgId, "landlord");
+    const off = await portalClosed(viewer.orgId, "landlord", viewer.ownerId);
     if (off) return <Missing title="Landlord portal" detail={off} />;
     const portal = await source.ownerPortal(viewer.orgId, viewer.ownerId);
     if (!portal.ok) return <Missing title="Landlord portal" detail={portal.missing} />;

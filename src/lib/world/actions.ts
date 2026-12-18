@@ -2,7 +2,7 @@
 
 import { getCurrentUser } from "./current-user";
 import { hqViewer, landlordViewer, portalClosed, residentViewer, vendorViewer } from "./viewer";
-import { PORTAL_KINDS, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
+import { PORTAL_KINDS, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -103,7 +103,7 @@ export async function approveBills(managerId: string, billKeys: string[]): Promi
 export async function answerAsLandlord(asOwner: string, askId: string, answer: "yes" | "callMe"): Promise<Saved<{ done: string }>> {
   const v = await landlordViewer(asOwner);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
-  const off = await portalClosed(v.orgId, "landlord");
+  const off = await portalClosed(v.orgId, "landlord", v.ownerId);
   if (off) return { ok: false, problem: off };
   if (typeof askId !== "string" || askId.length === 0 || askId.length > 200) return { ok: false, problem: "This was already taken care of." };
   if (answer !== "yes" && answer !== "callMe") return { ok: false, problem: "Tap Yes, go ahead or Call me first." };
@@ -117,7 +117,7 @@ const VENDOR_STEPS: VendorStep[] = ["took", "cantDo", "booked", "onTheWay", "sta
 export async function stepAsVendor(asVendor: string, jobKey: string, step: VendorStep, more: { visit?: number; amount?: number; invoice?: string } = {}): Promise<Saved<{ done: string }>> {
   const v = await vendorViewer(asVendor);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
-  const off = await portalClosed(v.orgId, "vendor");
+  const off = await portalClosed(v.orgId, "vendor", v.vendorId);
   if (off) return { ok: false, problem: off };
   if (typeof jobKey !== "string" || jobKey.length === 0 || jobKey.length > 200) return { ok: false, problem: "This job changed. Here are your jobs as they are now." };
   if (!VENDOR_STEPS.includes(step)) return { ok: false, problem: "Tap one of the buttons on the job." };
@@ -134,7 +134,7 @@ const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
 export async function askAsResident(asResident: string, about: ResidentAskKind, text: string): Promise<Saved<{ done: string }>> {
   const v = await residentViewer(asResident);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
-  const off = await portalClosed(v.orgId, "resident");
+  const off = await portalClosed(v.orgId, "resident", v.residentId);
   if (off) return { ok: false, problem: off };
   if (!ASK_KINDS.includes(about)) return { ok: false, problem: "Pick what it is about." };
   if (typeof text !== "string") return { ok: false, problem: "Tell us what is going on, in a few words." };
@@ -170,4 +170,19 @@ export async function switchPortal(orgId: string, portal: PortalKind, on: boolea
   if (!PORTAL_KINDS.includes(portal) || typeof on !== "boolean") return { ok: false, problem: "Pick a portal and on or off." };
   const source = await getSource();
   return source.setPortal(orgId, { portal, on, by: v.name });
+}
+
+// People with access: the office gives a landlord, vendor or resident their portal, takes back an invite, or turns it
+// off. Only the office: a landlord, vendor or resident signed in to their own portal never gets here.
+
+const ACCESS_CHANGES: AccessChange[] = ["invite", "cancel", "off"];
+
+/** The office gives, takes back or turns off one person's access, for someone in this manager's town. */
+export async function changeAccess(managerId: string, portal: PortalKind, personId: string, change: AccessChange): Promise<Saved<{ done: string }>> {
+  const user = await getCurrentUser();
+  if (user.ownerId || user.vendorId || user.residentId) return { ok: false, problem: "Only the office can give access." };
+  const r = await ready(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (!PORTAL_KINDS.includes(portal) || !ACCESS_CHANGES.includes(change) || !plainId(personId)) return { ok: false, problem: "Pick a person and what to do." };
+  return r.source.setAccess(r.user.orgId, { managerId: r.managerId, portal, id: personId, change, by: r.user.name });
 }

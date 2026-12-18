@@ -20,7 +20,7 @@ export default async function ResidentPage({ searchParams }: { searchParams: Pro
   const viewer = await residentViewer(as);
 
   if (viewer) {
-    const off = await portalClosed(viewer.orgId, "resident");
+    const off = await portalClosed(viewer.orgId, "resident", viewer.residentId);
     if (off) return <Missing title="Resident portal" detail={off} />;
     const portal = await source.residentPortal(viewer.orgId, viewer.residentId);
     if (!portal.ok) return <Missing title="Resident portal" detail={portal.missing} />;

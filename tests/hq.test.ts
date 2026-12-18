@@ -46,8 +46,8 @@ describe("Pesta HQ", () => {
     const off = await switchPortal("demo-org", "resident", false);
     expect(off.ok && off.value.done).toContain("The resident portal is off for Pesta Property Management");
     expect((await switchPortal("demo-org", "resident", false)).ok).toBe(false);
-    expect(await portalClosed("demo-org", "resident")).toContain("turned off");
-    expect(await portalClosed("demo-org", "vendor")).toBeNull();
+    expect(await portalClosed("demo-org", "resident", "pm-1-p2-h0")).toContain("turned off");
+    expect(await portalClosed("demo-org", "vendor", "v-plumbing-irvine")).toBeNull();
 
     // Nothing a resident taps goes through while it is off; vendors are not touched.
     const asked = await askAsResident("pm-1-p2-h0", "fix", "The heater makes a loud noise");
@@ -58,7 +58,7 @@ describe("Pesta HQ", () => {
 
     const on = await switchPortal("demo-org", "resident", true);
     expect(on.ok).toBe(true);
-    expect(await portalClosed("demo-org", "resident")).toBeNull();
+    expect(await portalClosed("demo-org", "resident", "pm-1-p2-h0")).toBeNull();
     expect((await askAsResident("pm-1-p2-h0", "fix", "The heater makes a loud noise")).ok).toBe(true);
 
     const c = await company();

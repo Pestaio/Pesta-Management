@@ -1,5 +1,5 @@
 import "server-only";
-import type { Assignee, BillAction, HqCompany, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AccessChange, AccessState, Assignee, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -124,6 +124,18 @@ export interface OpsSource {
   portalsOn(orgId: string): Promise<Loaded<Record<PortalKind, boolean>>>;
   /** Pesta HQ turns a portal on or off for a company. Logged, with who did it. Off takes effect at once. */
   setPortal(orgId: string, input: { portal: PortalKind; on: boolean; by: string }): Promise<Saved<{ done: string }>>;
+  /**
+   * People with access, for one manager's town: every landlord and area vendor with where they stand, the residents who
+   * were given access, and when `find` is set, residents whose name or street matches it (at most 12).
+   */
+  people(orgId: string, managerId: string, find: string | null): Promise<Loaded<PeopleAccess>>;
+  /**
+   * The PM gives access, takes back an invite not used yet, or turns access off, for one person in their town. Logged,
+   * and put in the outbox: the console makes the invite and the agents send it. World never sees or shows the invite.
+   */
+  setAccess(orgId: string, input: { managerId: string; portal: PortalKind; id: string; change: AccessChange; by: string }): Promise<Saved<{ done: string }>>;
+  /** Where one person stands with their portal. Every portal page and tap checks it: when it is off, nothing goes through. */
+  accessOf(orgId: string, portal: PortalKind, id: string): Promise<Loaded<AccessState>>;
   /** Picks and paid bills the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }

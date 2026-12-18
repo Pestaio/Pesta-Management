@@ -71,11 +71,22 @@ const PORTAL_OFF: Record<PortalKind, string> = {
   resident: "The resident portal is turned off for now. You can still call or text the office as before.",
 };
 
-/** When Pesta HQ has turned this portal off for the company, the words to show instead of it. null when it is on. */
-export async function portalClosed(orgId: string, portal: PortalKind): Promise<string | null> {
+const ACCESS_OFF: Record<PortalKind, string> = {
+  landlord: "Your access to the landlord portal is turned off. Your property manager can tell you more.",
+  vendor: "Your access to the vendor portal is turned off. Answer the agents' texts as before; your property manager can tell you more.",
+  resident: "Your access to the resident portal is turned off. You can still call or text the office as before.",
+};
+
+/**
+ * The words to show instead of a portal, or null when it is open to this person: Pesta HQ may have turned the portal
+ * off for the whole company, or the PM may have turned off this one person's access. Checked on every page and tap.
+ */
+export async function portalClosed(orgId: string, portal: PortalKind, personId: string): Promise<string | null> {
   const source = await getSource();
   const on = await source.portalsOn(orgId);
-  return on.ok && !on.value[portal] ? PORTAL_OFF[portal] : null;
+  if (on.ok && !on.value[portal]) return PORTAL_OFF[portal];
+  const access = await source.accessOf(orgId, portal, personId);
+  return access.ok && access.value === "off" ? ACCESS_OFF[portal] : null;
 }
 
 /** "View as" works on demo data only, and only with a plain ID. */

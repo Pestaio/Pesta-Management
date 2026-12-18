@@ -411,3 +411,41 @@ export interface HqCompany {
   /** Who turned which portal on or off, newest first. */
   log: { when: string; who: string; what: string }[];
 }
+
+/**
+ * Where one person stands with their portal. The PM gives access; the agents send the invite from the console; the person
+ * signs in once with it. "off" ends it at once, and every tap they make after that is refused on the server.
+ */
+export type AccessState = "none" | "invited" | "active" | "off";
+/** What the PM can do: give access (or give it again), take back an invite not used yet, or turn access off. */
+export type AccessChange = "invite" | "cancel" | "off";
+
+/** One landlord, vendor or resident in the PM's People with access, and where they stand. */
+export interface AccessPerson {
+  kind: PortalKind;
+  id: string;
+  name: string;
+  /** What ties them to this town, in words: "12 buildings", "Plumbing in Irvine", "4510 Oak Dr, Unit 3, Irvine". */
+  about: string;
+  state: AccessState;
+  /** When they got to this state, in words, or null when nothing ever changed. */
+  since: string | null;
+}
+
+/** People with access, for one property manager's town. */
+export interface PeopleAccess {
+  managerId: string;
+  manager: string;
+  /** The company's portal switches from Pesta HQ. A portal that is off can not be given to anyone. */
+  portals: Record<PortalKind, boolean>;
+  landlords: AccessPerson[];
+  vendors: AccessPerson[];
+  /** Only residents who were ever given access: a town has thousands of homes, so the rest are found by search. */
+  residents: AccessPerson[];
+  /** Homes in the town where someone lives. */
+  lived: number;
+  /** What a search for a resident found, or null when nothing was searched. At most 12. */
+  found: AccessPerson[] | null;
+  /** Who gave or took access, newest first. */
+  log: { when: string; who: string; what: string }[];
+}

@@ -4,7 +4,7 @@ import path from "node:path";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
-import type { HqCompany, OwnerPortal, PortalKind, ResidentPortal, VendorPortal } from "./model";
+import type { AccessState, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
 
 // Reads fixtures/demo/*.json, written by scripts/demo-to-json.ts from the 25K demo workbook.
@@ -134,6 +134,23 @@ export class FixtureSource implements OpsSource {
     void orgId;
     void input;
     return { ok: false, problem: NOT_LOADED };
+  }
+  async people(orgId: string, managerId: string, find: string | null): Promise<Loaded<PeopleAccess>> {
+    void orgId;
+    void managerId;
+    void find;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async setAccess(orgId: string, input: unknown): Promise<Saved<{ done: string }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
+  async accessOf(orgId: string, portal: PortalKind, id: string): Promise<Loaded<AccessState>> {
+    void orgId;
+    void portal;
+    void id;
+    return { ok: false, missing: NOT_LOADED };
   }
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     void orgId;

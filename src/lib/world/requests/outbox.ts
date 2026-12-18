@@ -5,7 +5,7 @@
 // When the office marks a vendor bill paid, a notice waits here too, so the agents can tell the vendor.
 // What landlords and vendors tap in their portals waits here as well, for the agents to pass on.
 
-import type { ResidentAskKind, VendorStep } from "../model";
+import type { AccessChange, PortalKind, ResidentAskKind, VendorStep } from "../model";
 
 export interface Assignment {
   kind: "assign";
@@ -100,12 +100,41 @@ export interface ResidentAsk {
   at: number;
 }
 
-export type OutboxItem = Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk;
+/**
+ * The PM gave a landlord, vendor or resident access to their portal, took back an invite not used yet, or turned access
+ * off. The console makes the single-use invite tied to the person's record and has the agents send it to the phone or
+ * email it holds for them; World never sees or shows the invite. Off ends their sign-ins at once.
+ */
+export interface PortalAccess {
+  kind: "portalAccess";
+  id: string;
+  change: AccessChange;
+  portal: PortalKind;
+  person: { id: string; name: string };
+  /** The resident's home, so the console can find the right person. null for landlords and vendors. */
+  property: Assignment["property"] | null;
+  by: string;
+  at: number;
+}
+
+export type OutboxItem = Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess;
 
 const VENDOR_STEP_WIRE = { took: "took", cantDo: "cant_do", booked: "booked", onTheWay: "on_the_way", started: "started", needPart: "need_part", backOn: "back_on", finished: "finished", bill: "bill" } as const;
 
 /** The outbox as the console reads it: snake case, ISO times. */
 export function toWire(a: OutboxItem) {
+  if (a.kind === "portalAccess") {
+    return {
+      id: a.id,
+      kind: "portal_access",
+      change: a.change,
+      portal: a.portal,
+      person: a.person,
+      property: a.property,
+      changed_by: a.by,
+      changed_at: new Date(a.at).toISOString(),
+    };
+  }
   if (a.kind === "residentAsk") {
     return {
       id: a.id,

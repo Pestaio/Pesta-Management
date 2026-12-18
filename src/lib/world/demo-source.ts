@@ -10,9 +10,10 @@ import { areaVendor, citySlug, TRADE_WORD, VENDOR_TRADES, vendorId, vendorIdPart
 import { DEMO_COMPANY, DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
 import { billOf, Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
-import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorPortal, type VendorStep } from "./model";
+import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
 import { checkAskText } from "./validate";
+import { demoAccess, demoAccessPerson, demoPeople } from "./demo/access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -506,6 +507,49 @@ export class DemoSource implements OpsSource {
     };
   }
 
+  async people(orgId: string, managerId: string, find: string | null): Promise<Loaded<PeopleAccess>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const q = typeof find === "string" ? find.replace(/\s+/g, " ").trim() : "";
+    const people = demoPeople(managerId, q.length >= 2 && q.length <= 60 ? q : null, portalsOf(orgId), Date.now());
+    return people ? { ok: true, value: people } : { ok: false, missing: "Pick a property manager first." };
+  }
+
+  async setAccess(orgId: string, input: { managerId: string; portal: PortalKind; id: string; change: AccessChange; by: string }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    if (!PORTAL_KINDS.includes(input.portal) || !ACCESS_CHANGES.includes(input.change)) return { ok: false, problem: "Pick a person and what to do." };
+    const now = Date.now();
+    const person = demoAccessPerson(input.portal, input.id, input.managerId, now);
+    if (!person) return { ok: false, problem: "That person is not in this town." };
+    const name = person.name;
+    if (input.change === "invite" && !portalsOf(orgId)[input.portal]) return { ok: false, problem: `Pesta HQ has turned the ${input.portal} portal off for ${DEMO_COMPANY}, so nobody can be given it now.` };
+    const was = person.state;
+    const refused: Record<AccessChange, [AccessState[], string]> = {
+      invite: [["none", "off"], was === "invited" ? `An invite for ${name} is already on its way.` : `${name} already has access.`],
+      cancel: [["invited"], `There is no invite for ${name} to take back.`],
+      off: [["active"], was === "invited" ? `${name} has not signed in yet. Take back the invite instead.` : `${name} does not have access to turn off.`],
+    };
+    const [from, problem] = refused[input.change];
+    if (!from.includes(was)) return { ok: false, problem };
+
+    const key = `${input.portal}:${input.id}`;
+    demoShared.access.set(key, [...(demoShared.access.get(key) ?? []), { manager: input.managerId, name, change: input.change, by: input.by, at: now }]);
+    outbox.push({ kind: "portalAccess", id: crypto.randomUUID(), change: input.change, portal: input.portal, person: { id: input.id, name }, property: person.property, by: input.by, at: now });
+    const theirs = { landlord: "their own buildings", vendor: "their own jobs and bills", resident: "their own home" }[input.portal];
+    const done: Record<AccessChange, string> = {
+      invite: `Done. The agents send ${name} an invite by text or email. It works once, and shows only ${theirs}.`,
+      cancel: `The invite for ${name} is taken back. It will not work.`,
+      off: `${name}'s access is off. Nothing they tap in the portal goes through now.`,
+    };
+    return { ok: true, value: { done: done[input.change] } };
+  }
+
+  async accessOf(orgId: string, portal: PortalKind, id: string): Promise<Loaded<AccessState>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    if (!PORTAL_KINDS.includes(portal) || typeof id !== "string") return { ok: false, missing: "Pick a portal." };
+    const managerId = portal === "resident" ? (residentHere(id)?.managerId ?? "") : "";
+    return { ok: true, value: demoAccess(portal, id, managerId, Date.now()).state };
+  }
+
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: outbox.filter((a) => a.at > since) };
@@ -513,6 +557,7 @@ export class DemoSource implements OpsSource {
 }
 
 const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
+const ACCESS_CHANGES: AccessChange[] = ["invite", "cancel", "off"];
 const DAY = 86_400_000;
 
 /** Which portals a company has on: each starts on, and the last switch from Pesta HQ wins. */

@@ -20,7 +20,7 @@ export default async function VendorPage({ searchParams }: { searchParams: Promi
   const viewer = await vendorViewer(as);
 
   if (viewer) {
-    const off = await portalClosed(viewer.orgId, "vendor");
+    const off = await portalClosed(viewer.orgId, "vendor", viewer.vendorId);
     if (off) return <Missing title="Vendor portal" detail={off} />;
     const portal = await source.vendorPortal(viewer.orgId, viewer.vendorId);
     if (!portal.ok) return <Missing title="Vendor portal" detail={portal.missing} />;
