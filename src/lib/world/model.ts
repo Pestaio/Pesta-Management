@@ -800,6 +800,31 @@ export interface ConsoleClientProfile {
   consoleHref: string | null;
 }
 
+/**
+ * What the agents did for one town in the last seven days, for Town Hall. For a client's World it is counted from
+ * the client's own calls in the voice console, against the office hours on record there.
+ */
+export interface AgentWeek {
+  /** "Dec 12 to Dec 18". */
+  span: string;
+  /** The office hours the after-hours count uses, in words. null: none on record, so nothing is after hours. */
+  hours: string | null;
+  requests: number;
+  answered: number;
+  waiting: number;
+  /** Came in while the office was closed. null when the office hours are not on record. */
+  afterHours: number | null;
+  afterHoursAnswered: number | null;
+  /** Half of the answers came faster than this. null when the data does not say. */
+  medianReplySec: number | null;
+  workOrders: number;
+  toursBooked: number;
+  emergencies: number;
+  agents: { name: string; requests: number; afterHours: number | null }[];
+  /** More came in than World read: the numbers count the latest ones only. */
+  partial: boolean;
+}
+
 /** One part of Town Hall: its value, or why the data does not have it (the same shape as source.ts Loaded). */
 export type HallPart<T> = { ok: true; value: T } | { ok: false; missing: string };
 
@@ -812,7 +837,7 @@ export interface TownHallView {
   manager: string;
   needs: HallPart<{ total: number; kinds: { kind: NeedKind; count: number }[] }>;
   /** World's own log of the agents' work, the last seven days. */
-  week: HallPart<{ span: string; requests: number; answered: number; waiting: number; afterHours: number; afterHoursAnswered: number; medianReplySec: number | null; workOrders: number; toursBooked: number; emergencies: number }>;
+  week: HallPart<AgentWeek>;
   /** The agents at the front desk. requests: this week, when World's log has it. */
   team: HallPart<{ name: string; role: string; requests: number | null; afterHours: number | null }[]>;
   showings: HallPart<{ today: { key: string; time: string; address: string; home: string | null; who: string | null; past: boolean }[]; needPerson: number; leads: number }>;

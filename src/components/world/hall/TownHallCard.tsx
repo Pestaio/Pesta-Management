@@ -110,7 +110,9 @@ export function TownHallCard({ managerId, hqOrg, rooms, onClose }: { managerId: 
             {v.week.ok ? (
               <>
                 <p className="wth-lead">
-                  {v.week.value.afterHours === 0 ? (
+                  {v.week.value.afterHours === null || v.week.value.afterHoursAnswered === null ? (
+                    <>The office hours are not on record, so World cannot tell which requests came in after hours.</>
+                  ) : v.week.value.afterHours === 0 ? (
                     <>Nothing came in after hours in the last seven days.</>
                   ) : (
                     <>
@@ -122,12 +124,21 @@ export function TownHallCard({ managerId, hqOrg, rooms, onClose }: { managerId: 
                 <dl className="wth-stats">
                   <div><dt>Requests</dt><dd className="w-num">{fmt(v.week.value.requests)}</dd></div>
                   <div><dt>Answered</dt><dd className="w-num">{fmt(v.week.value.answered)}</dd></div>
-                  <div><dt>Half answered within</dt><dd className={v.week.value.medianReplySec === null ? undefined : "w-num"}>{v.week.value.medianReplySec === null ? "Missing" : replyWords(v.week.value.medianReplySec)}</dd></div>
+                  <div><dt>Half answered within</dt><dd className={v.week.value.medianReplySec === null ? undefined : "w-num"}>{v.week.value.medianReplySec === null ? "Not in the data" : replyWords(v.week.value.medianReplySec)}</dd></div>
                   <div><dt>Work orders</dt><dd className="w-num">{fmt(v.week.value.workOrders)}</dd></div>
                   <div><dt>Tours booked</dt><dd className="w-num">{fmt(v.week.value.toursBooked)}</dd></div>
                   <div><dt>Emergencies</dt><dd className="w-num">{fmt(v.week.value.emergencies)}</dd></div>
                 </dl>
-                <p className="wth-small">{v.week.value.span}.{v.week.value.waiting > 0 && ` ${plural(v.week.value.waiting, "request is", "requests are")} still waiting for an agent.`}</p>
+                <p className="wth-small">
+                  {[
+                    `${v.week.value.span}.`,
+                    v.week.value.hours && `Office hours: ${v.week.value.hours}.`,
+                    v.week.value.partial && "Counted from the latest requests only: more came in than World read.",
+                    v.week.value.waiting > 0 && `${plural(v.week.value.waiting, "request was", "requests were")} not answered by an agent.`,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                </p>
                 {rooms && <Link className="wth-link" href={rooms.results}>See Agent results</Link>}
               </>
             ) : (

@@ -53,15 +53,17 @@ describe("Town Hall", () => {
     vi.stubEnv("PESTA_CONSOLE_URL", "https://console.example.com");
     vi.stubEnv("PESTA_CONSOLE_MCP_KEY", "pk_staff_test-abcdefghijkl");
     vi.stubEnv("PESTA_CONSOLE_CLIENTS", "elm-homes");
+    const asked: Record<string, unknown>[] = [];
     const TOOLS: Record<string, unknown> = {
       get_client: { name: "Elm Homes", office_hours: "Mon-Fri 09:00-17:00 America/Chicago", properties: ["5 Elm St, Austin, TX 78701"] },
       list_agents: [{ name: "Joy", job: "Reception", status: "live" }, { name: "Sarah", job: "Leasing", status: "paused" }],
-      list_calls: [{ id: "e1", at: "2026-12-18T09:00:00Z", agent: "Joy", summary: "Pipe burst under the sink", urgent: true, property: "5 Elm St" }],
+      list_calls: [{ id: "e1", at: new Date(Date.now() - 3_600_000).toISOString(), agent: "Joy", summary: "Pipe burst under the sink", urgent: true, property: "5 Elm St" }],
       call_stats: { calls: 41, minutes: 96, messages_waiting: 2, by_outcome: { resolved: 30, work_order: 6, spam: 5 } },
     };
     vi.stubGlobal("fetch", vi.fn(async (_: unknown, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       expect(body.params.arguments.org).toBe("elm-homes");
+      if (body.params.name === "list_calls" && body.params.arguments.since) asked.push(body.params.arguments);
       return consoleAnswer(body.id, body.params.name, TOOLS[body.params.name]);
     }));
     const hall = await townHall(src, "console-elm-homes", "office");
@@ -69,10 +71,15 @@ describe("Town Hall", () => {
     const v = hall.value;
     expect(v.manager).toBe("Elm Homes");
     expect(v.needs.ok && v.needs.value.kinds).toEqual([{ kind: "emergency", count: 1 }]);
-    expect(v.team.ok && v.team.value).toEqual([{ name: "Joy", role: "Reception", requests: null, afterHours: null }]);
+    expect(v.team.ok && v.team.value).toEqual([{ name: "Joy", role: "Reception", requests: 1, afterHours: expect.any(Number) }]);
     expect(v.console.ok && v.console.value.week).toEqual({ calls: 41, minutes: 96, waiting: 2, outcomes: [{ word: "Answered", count: 30 }, { word: "Work order", count: 6 }, { word: "Spam", count: 5 }] });
     expect(v.rent).toEqual({ ok: false, missing: "Rent is not in the voice console yet." });
     expect(v.showings).toEqual({ ok: false, missing: "Showings are not in the voice console yet." });
-    expect(v.week.ok).toBe(false);
+    // The week is the client's own calls of the last seven days, read from the console.
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ limit: 100 });
+    if (!v.week.ok) throw new Error(v.week.missing);
+    expect(v.week.value).toMatchObject({ requests: 1, answered: 1, waiting: 0, emergencies: 1, partial: false });
+    expect(v.week.value.hours).toBe("Mon-Fri 09:00-17:00, Chicago time");
   });
 });

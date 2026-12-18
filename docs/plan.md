@@ -265,3 +265,10 @@ Tap it on the board (or "Town Hall" in the menu, from any page) and its card ope
 loads on its own: one the data does not have says so in plain words, and the rest still show. In a client's World from
 the console, Town Hall shows the console's week and live agents, and says showings and rent are not in the console yet.
 Pesta HQ sees it read only, without the office rooms.
+
+A client's "While the office was closed" is counted from that client's own console calls of the last seven days
+(`list_calls` with `since`, paged back with `until`, up to 1,000 calls; past that it says it counted the latest only).
+Spam and calls with no one on the line are left out, and each call counts once. After hours means outside the office
+hours the console keeps for the client, read the console's way (`src/lib/world/console/hours.ts`; no zone means Los
+Angeles). With no office hours on record it says so and counts nothing as after hours. Half answered within stays
+"Not in the data" until the console sends reply times. Tests: `tests/agent-week.test.ts`.

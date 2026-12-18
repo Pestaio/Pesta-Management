@@ -20,7 +20,7 @@ export async function townHall(source: OpsSource, orgId: string, managerId: stri
 
   const [needs, results, desk, leasing, rent, console] = await Promise.allSettled([
     source.needs(orgId, managerId),
-    source.agentResults(orgId, managerId),
+    source.agentWeek(orgId, managerId),
     source.frontDesk(orgId, managerId),
     source.leasing(orgId, managerId),
     source.rent(orgId, managerId, { find: null, show: "all", page: 1 }),
@@ -29,7 +29,7 @@ export async function townHall(source: OpsSource, orgId: string, managerId: stri
 
   // A client's World from the voice console has no week, showings or rent in World yet: say where they are instead.
   const notHere = <T,>(what: string, r: HallPart<T>): HallPart<T> => (isConsoleOrg(orgId) && !r.ok ? { ok: false, missing: what } : r);
-  const perAgent = results.status === "fulfilled" && results.value.ok ? new Map(results.value.value.agents.map((a) => [a.name as string, a])) : null;
+  const perAgent = results.status === "fulfilled" && results.value.ok ? new Map(results.value.value.agents.map((a) => [a.name, a])) : null;
 
   return {
     ok: true,
@@ -40,22 +40,12 @@ export async function townHall(source: OpsSource, orgId: string, managerId: stri
         for (const n of items) count.set(n.kind, (count.get(n.kind) ?? 0) + 1);
         return { total: items.length, kinds: NEED_ORDER.filter((k) => count.has(k)).map((kind) => ({ kind, count: count.get(kind)! })) };
       }),
-      week: notHere("This client's week is in the voice console's numbers below.", part(results, (r) => ({
-        span: r.span,
-        requests: r.requests,
-        answered: r.answered,
-        waiting: r.waiting,
-        afterHours: r.afterHours,
-        afterHoursAnswered: r.afterHoursAnswered,
-        medianReplySec: r.medianReplySec,
-        workOrders: r.workOrders,
-        toursBooked: r.tours.booked,
-        emergencies: r.emergencies.count,
-      }))),
+      // The client's own calls in the console are counted too, so a client's World keeps this part.
+      week: part(results, (w) => w),
       team: part(desk, (list) =>
         list.map((a) => {
           const r = perAgent?.get(a.name);
-          return { name: a.name, role: a.role, requests: r ? r.requests : null, afterHours: r ? r.afterHours : null };
+          return { name: a.name, role: a.role, requests: r ? r.requests : perAgent ? 0 : null, afterHours: r ? r.afterHours : null };
         }),
       ),
       showings: notHere("Showings are not in the voice console yet.", part(leasing, (l) => ({

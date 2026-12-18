@@ -1,11 +1,13 @@
 import "server-only";
 import type { Loaded } from "../source";
-import { HOMES_NOT_KNOWN, NEED_ORDER, type BuildingDetail, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
+import { HOMES_NOT_KNOWN, NEED_ORDER, type AgentWeek, type BuildingDetail, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
 import { Journal, needOf, toRequestView } from "../requests/intake";
-import { callEvents, type ConsoleCall } from "./calls";
-import { consoleClientSlugs, zoneOf } from "./clients";
+import { dateFormat } from "../dates";
+import { callEvents, kindOf, type ConsoleCall } from "./calls";
+import { consoleClientSlugs, hoursWords, zoneOf } from "./clients";
+import { openAt, parseConsoleHours } from "./hours";
 import { consoleStatus } from "./bridge";
-import { callConsoleTool, consoleLink, listOf } from "./mcp";
+import { callConsoleTool, consoleLink, listOf, type ToolAnswer } from "./mcp";
 
 // A real client's World, built live from the voice console (docs/plan.md, "A client's World from the console"):
 // their properties are the buildings, their latest calls are the requests on them and in Needs you now, and their
@@ -179,3 +181,108 @@ export async function consoleTeam(orgId: string): Promise<Loaded<{ name: string;
   const w = await consoleWorld(orgId);
   return w.ok ? { ok: true, value: w.value.agents } : w;
 }
+
+const DAY_MS = 86_400_000;
+/** list_calls gives 100 at a time; a week reads at most this many pages, then says it counted the latest only. */
+const WEEK_PAGES = 10;
+const sharedWeeks = globalThis as typeof globalThis & { __pestaWorldConsoleWeeks?: Map<string, { at: number; value: AgentWeek }> };
+const weeks: Map<string, { at: number; value: AgentWeek }> = (sharedWeeks.__pestaWorldConsoleWeeks ??= new Map());
+
+const word = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+
+/**
+ * The client's last seven days from their own calls (pure). A call is a request unless it was filed as spam or
+ * nobody was on the line. After hours: outside the office hours on record in the console, read as the console
+ * reads them; with none on record, after hours is not counted. How long callers waited is not in the console.
+ */
+export function weekFromCalls(calls: ConsoleCall[], officeHours: unknown, now: number, partial = false): AgentWeek {
+  const hours = parseConsoleHours(officeHours);
+  const since = now - 7 * DAY_MS;
+  const day = dateFormat({ month: "short", day: "numeric", timeZone: hours?.zone ?? "UTC" });
+  const seen = new Set<string>();
+  const agents = new Map<string, { name: string; requests: number; afterHours: number | null }>();
+  const w: AgentWeek = {
+    span: `${day(since)} to ${day(now)}`,
+    hours: null,
+    requests: 0,
+    answered: 0,
+    waiting: 0,
+    afterHours: hours ? 0 : null,
+    afterHoursAnswered: hours ? 0 : null,
+    medianReplySec: null,
+    workOrders: 0,
+    toursBooked: 0,
+    emergencies: 0,
+    agents: [],
+    partial,
+  };
+  if (hours) {
+    const raw = String(officeHours).trim();
+    w.hours = zoneOf(raw) ? hoursWords(raw) : `${raw}, ${hours.zone.split("/").at(-1)!.replace(/_/g, " ")} time`;
+  }
+  for (const c of calls) {
+    const t = typeof c.at === "string" ? Date.parse(c.at) : NaN;
+    if (!Number.isFinite(t) || t < since || t > now + 60_000) continue;
+    const id = typeof c.id === "string" ? c.id : null;
+    if (id) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
+    const filed = [word(c.filed_as), word(c.outcome)];
+    if (filed.includes("spam") || filed.includes("no_contact")) continue;
+    w.requests++;
+    const agent = typeof c.agent === "string" && c.agent.trim() ? c.agent.trim().slice(0, 60) : null;
+    const after = hours ? !openAt(hours, t) : null;
+    if (agent) w.answered++;
+    if (after) {
+      w.afterHours!++;
+      if (agent) w.afterHoursAnswered!++;
+    }
+    if (filed.includes("work_order")) w.workOrders++;
+    if ((c.booking && typeof c.booking === "object") || filed.includes("tour_booked")) w.toursBooked++;
+    if (kindOf(c) === "emergency") w.emergencies++;
+    if (agent) {
+      const a = agents.get(agent) ?? { name: agent, requests: 0, afterHours: hours ? 0 : null };
+      a.requests++;
+      if (after) a.afterHours!++;
+      agents.set(agent, a);
+    }
+  }
+  w.waiting = w.requests - w.answered;
+  w.agents = [...agents.values()].sort((a, b) => b.requests - a.requests || a.name.localeCompare(b.name));
+  return w;
+}
+
+/** The client's last seven days, read from the console a minute ago at most. Nothing is written. */
+export async function consoleWeek(orgId: string, managerId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Loaded<AgentWeek>> {
+  const slug = consoleSlugOf(orgId, env);
+  const base = consoleLink(env);
+  if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
+  if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
+  const kept = weeks.get(slug);
+  if (kept && now - kept.at < FRESH_MS) return { ok: true, value: kept.value };
+  const link = { ...base, org: slug };
+  const c = await callConsoleTool<Record<string, unknown>>(link, "get_client");
+  if (!c.ok) return { ok: false, missing: c.problem };
+  const calls: ConsoleCall[] = [];
+  let until: string | null = null;
+  let partial = false;
+  for (let page = 0; page < WEEK_PAGES; page++) {
+    const got: ToolAnswer<unknown> = await callConsoleTool<unknown>(link, "list_calls", { since: new Date(now - 7 * DAY_MS).toISOString(), limit: 100, ...(until ? { until } : {}) });
+    if (!got.ok) {
+      if (!calls.length) return { ok: false, missing: got.problem };
+      partial = true;
+      break;
+    }
+    const list: ConsoleCall[] = listOf<ConsoleCall>(got, "calls");
+    calls.push(...list);
+    const oldest: unknown = list[list.length - 1]?.at;
+    if (list.length < 100 || typeof oldest !== "string") break;
+    until = oldest;
+    if (page === WEEK_PAGES - 1) partial = true;
+  }
+  const value = weekFromCalls(calls, c.value.office_hours, now, partial);
+  weeks.set(slug, { at: now, value });
+  return { ok: true, value };
+}
+
