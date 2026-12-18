@@ -1,0 +1,34 @@
+# Pesta World on Render, for the Pesta team (how to: docs/deploy.md).
+# It runs on made-up demo data for "Pesta Property Management" until the console's contract files arrive.
+services:
+  - type: web
+    name: pesta-world
+    runtime: node
+    # Always on. A free instance sleeps when idle and forgets every demo tap each time it wakes.
+    plan: starter
+    region: oregon
+    branch: main
+    # One instance only: the demo keeps what the team taps in this server's memory.
+    numInstances: 1
+    buildCommand: npm ci && npm run build
+    # Next itself, not through npm: less memory, and it listens on Render's PORT.
+    startCommand: node_modules/.bin/next start
+    healthCheckPath: /world/api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # The voice console's shared secret for /world/api/console and its outbox. Render makes a random one;
+      # copy it from the Environment tab into the console's settings. Never into chat, email or git.
+      - key: PESTA_WORLD_INTAKE_SECRET
+        generateValue: true
+      - key: PESTA_WORLD_INTAKE_ORG
+        value: demo-org
+      # Street map (optional). Without them the Streets tab says it is not set up yet; everything else works.
+      - key: MAPBOX_PUBLIC_TOKEN
+        sync: false
+      - key: MAPBOX_GEOCODING_TOKEN
+        sync: false
+      - key: MAPBOX_STYLE_LIGHT
+        sync: false
+      - key: MAPBOX_STYLE_DARK
+        sync: false
