@@ -69,6 +69,30 @@ For each agent you want live:
 An agent without a key shows "Not connected yet". Live voice works with every engine the console has; typing works
 where the agent's engine offers it (see docs/console-asks.md item 11).
 
+## Turn on the sign-in
+
+Until World moves into the console and uses its logins, World has one team password. With it on, every World page asks
+for it first; the console's own doors (`/world/api/...`) keep their own keys and the health check stays open.
+
+1. In Render, open pesta-world, then Environment, and set `PESTA_WORLD_PASSWORD` to a password of 12 or more
+   characters. Share it with the team in person or in a password manager, never in chat or email.
+2. `PESTA_WORLD_SESSION_SECRET` is already there (Render made it). Changing it signs everyone out.
+3. Save. Render redeploys. A sign-in lasts 12 hours. "Sign out" is at the bottom of Pesta HQ.
+
+## Show real clients in Pesta HQ
+
+Pesta HQ can show the real client companies straight from the voice console: who they are, office hours, their
+agents (live, paused or not live yet), the phone lines that ring each one, the last 7 days and the latest calls. It is
+read live each time the page opens, and World stores none of it. Their names come from the console, so no client's name
+is ever written in World's code. Callers show by name only; codes and card numbers are taken out.
+
+1. Turn on the sign-in first. Without it, nothing real shows.
+2. Make a staff key in the console (Settings, API keys, in the staff area for all clients) with no extra boxes
+   ticked, so it can only read. Put it in Render as `PESTA_CONSOLE_MCP_KEY`, with `PESTA_CONSOLE_URL`.
+3. Set `PESTA_CONSOLE_CLIENTS` to the console ids of the clients to show, separated by commas. The id is the part
+   after `/org/` in the client's console address.
+4. Save. Open Pesta HQ: "Clients in the voice console" lists them. Tap one for the full profile.
+
 ## Connect World to the voice console
 
 World reads the console over the console's own MCP server (`/api/mcp`), from the server only. It reads the company's

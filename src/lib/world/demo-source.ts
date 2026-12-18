@@ -24,6 +24,8 @@ import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./de
 import { demoAgentResults } from "./demo/results";
 import type { AgentResults, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
+import { consoleClientCards, consoleClientProfile } from "./console/clients";
+import type { ConsoleClientCard, ConsoleClientProfile } from "./model";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
@@ -603,6 +605,15 @@ export class DemoSource implements OpsSource {
     if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
     // The calls land exactly where the console's own posts land: on the building whose address and ZIP match.
     return pullConsoleCalls(orgId, (e) => this.recordConsoleEvent(orgId, e));
+  }
+
+  // Real clients, read live from the console: the same whichever data World runs on (console/clients.ts).
+  async consoleClients(): Promise<Loaded<ConsoleClientCard[]>> {
+    return { ok: true, value: await consoleClientCards() };
+  }
+
+  async consoleClient(slug: string): Promise<Loaded<ConsoleClientProfile>> {
+    return consoleClientProfile(slug);
   }
 
   async leasing(orgId: string, managerId: string): Promise<Loaded<LeasingView>> {

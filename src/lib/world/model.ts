@@ -758,3 +758,36 @@ export interface ConsolePull {
   /** Calls World already had. */
   already: number;
 }
+
+/** A client company as the voice console keeps it, read live by Pesta HQ. Nothing of it is stored in World. */
+export interface ConsoleClientCard {
+  /** The console's id for the client (its address there). */
+  slug: string;
+  name: string;
+  /** "live", "onboarding", ... as the console says it, in plain words. */
+  status: string;
+  agents: number;
+  agentsLive: number;
+  messagesWaiting: number;
+  callsWeek: number | null;
+  /** Why the card could not be read. null when it was. */
+  problem: string | null;
+}
+
+export interface ConsoleClientProfile {
+  slug: string;
+  name: string;
+  status: string;
+  industry: string | null;
+  website: string | null;
+  officeHours: string | null;
+  /** Only who it is; the number stays in the console. */
+  emergencyContact: string | null;
+  properties: string[];
+  lines: { number: string; rings: string | null }[];
+  agents: { name: string; job: string | null; state: "live" | "paused" | "notLive"; channels: string[]; numbers: string[]; greeting: string | null }[];
+  week: { calls: number; minutes: number; waiting: number; outcomes: { word: string; count: number }[] } | null;
+  calls: { at: string; agent: string | null; channel: string | null; who: string | null; what: string | null; filed: string | null; where: string | null; urgent: boolean }[];
+  /** The client's page in the console, for the Pesta team. */
+  consoleHref: string | null;
+}

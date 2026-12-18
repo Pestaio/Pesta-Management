@@ -31,7 +31,7 @@ const OUTCOME_WORD: Record<string, string> = {
   no_contact: "No one on the line",
   none: "Not filed yet",
 };
-const outcomeWord = (k: string) => OUTCOME_WORD[k] ?? (k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) || "Other");
+export const outcomeWord = (k: string) => OUTCOME_WORD[k] ?? (k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) || "Other");
 
 const shared = globalThis as typeof globalThis & { __pestaWorldConsole?: Map<string, { cursor: number; at: number }> };
 /** Each company's last pull, by World's org id: the newest call it brought in (where the next pull starts) and when. */

@@ -1772,3 +1772,44 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 @media (max-width: 640px) { .wre-funnel { grid-template-columns: 1fr 1fr; } }
 .wre-chart.is-narrow { display: none; }
 @media (max-width: 640px) { .wre-chart.is-wide { display: none; } .wre-chart.is-narrow { display: block; } }
+
+/* Team sign-in (world/sign-in). */
+.wsi { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: var(--w-ground); }
+.wsi-card { width: min(400px, 100%); display: grid; gap: 10px; padding: 28px 24px; border-radius: 22px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); }
+.wsi-h { margin: 6px 0 0; font-size: 2rem; color: var(--w-ink); }
+.wsi-s { margin: 0; color: var(--w-ink-soft); }
+.wsi-form { display: grid; gap: 8px; margin-top: 6px; }
+.wsi-label { font-weight: 600; color: var(--w-ink); }
+.wsi-input { min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font: inherit; font-size: 1rem; }
+.wsi-input:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; border-color: var(--w-navy); }
+.wsi-go { min-height: 48px; }
+.wsi-go:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wsi-said { margin: 0; min-height: 1.4em; font-size: 0.9rem; color: var(--wcl-bad); }
+
+/* Pesta HQ: clients in the voice console (hq/ConsoleClients.tsx, hq/ClientProfile.tsx). */
+.whc { display: grid; gap: 10px; }
+.whc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.whc-card { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--w-panel-2); color: var(--w-ink); text-decoration: none; border: 1.5px solid transparent; min-height: 44px; }
+.whc-card:hover { border-color: color-mix(in srgb, var(--w-navy) 35%, var(--w-hair)); }
+.whc-card:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.whc-name { font-family: var(--w-font-head), system-ui, sans-serif; font-weight: 700; font-size: 1.1rem; color: var(--w-navy); }
+.whc-facts { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 0.88rem; color: var(--w-ink-soft); }
+.whc-chip { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--w-navy) 12%, var(--w-panel)); color: var(--w-navy); }
+.whc-bad { font-size: 0.88rem; color: var(--wcl-bad); }
+.whc-out { display: flex; justify-content: flex-end; }
+.wcp-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 0; }
+.wcp-dl dt { color: var(--w-ink-soft); font-size: 0.9rem; }
+.wcp-dl dd { margin: 0; color: var(--w-ink); }
+.wcp-props, .wcp-lines { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 4px; color: var(--w-ink); }
+.wcp-agent { align-items: flex-start; }
+.wcp-state { font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--w-panel); color: var(--w-ink-soft); border: 1px solid var(--w-hair); }
+.wcp-state.is-live { color: var(--wcl-on); border-color: currentColor; }
+.wcp-state.is-paused, .wcp-state.is-off { color: var(--wcl-bad); border-color: currentColor; }
+.wcp-greet { margin: 6px 0 0; font-size: 0.88rem; color: var(--w-ink); font-style: italic; }
+.wcp-calls { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.wcp-calls li { padding: 12px 14px; border-radius: 14px; background: var(--w-panel-2); display: grid; gap: 4px; }
+.wcp-calls li.is-urgent { box-shadow: inset 4px 0 0 var(--wcl-bad); }
+.wcp-call-top { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 0.85rem; color: var(--w-ink-soft); }
+.wcp-call-what { margin: 0; color: var(--w-ink); }
+.wcp-urgent { font-weight: 700; color: var(--wcl-bad); }
+@media (max-width: 520px) { .wcp-dl { grid-template-columns: 1fr; gap: 2px; } .wcp-dl dd { margin-bottom: 6px; } }

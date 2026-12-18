@@ -24,6 +24,12 @@ services:
         generateValue: true
       - key: PESTA_WORLD_INTAKE_ORG
         value: demo-org
+      # The team sign-in (docs/deploy.md "Turn on the sign-in"). Set a password of 12 or more characters and every
+      # World page asks for it. Real client companies show in Pesta HQ only while it is on. Never in chat or git.
+      - key: PESTA_WORLD_PASSWORD
+        sync: false
+      - key: PESTA_WORLD_SESSION_SECRET
+        generateValue: true
       # Street map (optional). Without them the Streets tab says it is not set up yet; everything else works.
       - key: MAPBOX_PUBLIC_TOKEN
         sync: false
@@ -57,4 +63,8 @@ services:
       - key: PESTA_CONSOLE_MCP_KEY
         sync: false
       - key: PESTA_CONSOLE_ORG
+        sync: false
+      # Pesta HQ, clients in the voice console: the console ids of the clients to show, separated by commas.
+      # Needs a staff key above and the sign-in on.
+      - key: PESTA_CONSOLE_CLIENTS
         sync: false

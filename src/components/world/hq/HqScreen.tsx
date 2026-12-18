@@ -5,6 +5,7 @@ import { fmt } from "../board/words";
 import type { ThemeChoice } from "../ThemeToggle";
 import { PortalHead } from "../landlord/LandlordScreen";
 import { PortalSwitches } from "./PortalSwitches";
+import { signOut as signOutAction } from "@/lib/world/sign-in-actions";
 
 // Pesta HQ: Pesta's own team, looking after every property management company on the platform. Each company is an
 // island sized by its homes. What needs attention comes first. Every number is counted from the company's data;
@@ -53,7 +54,7 @@ function totals(c: HqCompany): Totals {
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "None yet");
 const look = (c: HqCompany, managerId: string, view?: "list") => `/world/hq/look?org=${encodeURIComponent(c.orgId)}&pm=${encodeURIComponent(managerId)}${view ? "&view=list" : ""}`;
 
-export function HqScreen({ companies, theme, demo }: { companies: HqCompany[]; theme: ThemeChoice; demo: { notice?: string } | null }) {
+export function HqScreen({ companies, theme, demo, clients, signOut }: { companies: HqCompany[]; theme: ThemeChoice; demo: { notice?: string } | null; clients?: React.ReactNode; signOut?: boolean }) {
   const all = companies.map((c) => ({ c, t: totals(c) }));
   // What needs someone first: companies with emergencies, then the most open needs.
   all.sort((a, b) => b.t.needs.emergency - a.t.needs.emergency || b.t.needs.nobodyOnIt - a.t.needs.nobodyOnIt || b.t.homes - a.t.homes);
@@ -103,9 +104,16 @@ export function HqScreen({ companies, theme, demo }: { companies: HqCompany[]; t
           )}
         </section>
 
+        {clients}
+
         {all.map(({ c, t }) => (
           <Company key={c.orgId} c={c} t={t} size={Math.sqrt(t.homes / biggest)} />
         ))}
+        {signOut && (
+          <form action={signOutAction} className="whc-out">
+            <button type="submit" className="wof-btn">Sign out</button>
+          </form>
+        )}
       </main>
     </div>
   );

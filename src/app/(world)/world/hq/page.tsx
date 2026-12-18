@@ -1,4 +1,6 @@
+import { ConsoleClients } from "@/components/world/hq/ConsoleClients";
 import { HqScreen } from "@/components/world/hq/HqScreen";
+import { signInOn } from "@/lib/world/sign-in";
 import { Missing } from "@/components/world/Missing";
 import type { HqCompany } from "@/lib/world/model";
 import { themeChoice } from "@/lib/world/screen";
@@ -24,5 +26,15 @@ export default async function HqPage() {
     if (!one.ok) return <Missing title={`Pesta HQ: ${c.name}`} detail={one.missing} />;
     companies.push(one.value);
   }
-  return <HqScreen companies={companies} theme={theme} demo={viewer.demo ? { notice: source.notice } : null} />;
+  const clients = await source.consoleClients();
+  const on = signInOn() && clients.ok;
+  return (
+    <HqScreen
+      companies={companies}
+      theme={theme}
+      demo={viewer.demo ? { notice: source.notice } : null}
+      clients={<ConsoleClients clients={clients.ok ? clients.value : []} on={on} />}
+      signOut={signInOn()}
+    />
+  );
 }

@@ -220,3 +220,16 @@ card and in Needs you now; one without lands in every town's Needs you now, so n
 This is how a company starts: forward the calls to the agents, connect World, and every call shows up here. They move
 the rest over one piece at a time. Settings: docs/deploy.md "Connect World to the voice console". Tests:
 `tests/console-mcp.test.ts`.
+
+## Team sign-in and real clients in Pesta HQ (built 2026-12-18)
+
+The sign-in comes first so real data is never on an open page. One team password in the server's settings, a signed
+cookie for 12 hours, checked in `src/proxy.ts` for every World page (`src/lib/world/sign-in.ts`). It is a bridge: when
+World moves into the console it uses the console's logins and roles instead.
+
+With the sign-in on and a read only staff key, Pesta HQ lists the clients picked in the settings and shows each one live
+from the console (`src/lib/world/console/clients.ts`, `/world/hq/client/<id>`): who they are, office hours, emergency
+contact by name, properties, the workforce and whether each agent is live, the phone lines, the week, and the latest 25
+calls. Nothing is stored; names come from the console, never from World's code. Agents still in draft show as "Not live
+yet", so the team can spot one that should be answering. Next: the client's own login, then their buildings on the board
+once their properties are in the console or imported from their old software. Tests: `tests/sign-in.test.ts`.
