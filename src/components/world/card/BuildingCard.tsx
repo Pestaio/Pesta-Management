@@ -6,6 +6,7 @@ import { countWindows, KIND_LABEL, type BuildingDetail, type WorldBuilding } fro
 import type { Loaded } from "@/lib/world/source";
 import { fmt } from "../board/words";
 import { Requests, Team } from "./Requests";
+import { hazardOf, HAZARD_WORD } from "../board/alerts";
 
 // A building's card. The top half is what the town already knows (where, whose, what kind, homes by status).
 // The details below come from the source: units and residents, leases, work orders, emergencies, rent and activity.
@@ -73,6 +74,29 @@ export function BuildingCard({ building: b, landlord, manager, onClose, hqOrg }:
           ×
         </button>
       </header>
+
+      {d?.ok &&
+        (d.value.requests ?? [])
+          .filter((q) => q.kind === "emergency" && q.status !== "done")
+          .map((q) => {
+            const h = hazardOf(q.title);
+            const last = q.log[q.log.length - 1];
+            return (
+              <section key={q.id} className={`wk-sos is-${h ?? "emergency"}`} role="alert" aria-label={h ? HAZARD_WORD[h] : "Emergency"}>
+                <p className="wk-sos-h">
+                  {h ? HAZARD_WORD[h] : "Emergency"}
+                  {q.home ? `, ${q.home}` : ""}
+                </p>
+                <p className="wk-sos-what">{q.title}</p>
+                {last && (
+                  <p className="wk-sos-last">
+                    {last.who}: {last.what} <span className="w-num">{last.when}</span>
+                  </p>
+                )}
+                <p className="wk-sos-note">Every step is in the log under Requests.</p>
+              </section>
+            );
+          })}
 
       <dl className="wk-facts">
         <div>
