@@ -5,9 +5,10 @@ import { fmt } from "../board/words";
 import type { ThemeChoice } from "../ThemeToggle";
 import { PortalHead } from "../landlord/LandlordScreen";
 import { AskBox } from "./AskBox";
+import { TalkNow, type TalkAgent } from "./TalkNow";
 
-// The resident portal. Made for a resident on their phone: one big button to ask for something, a red one for an
-// emergency, then their requests with every step, their rent and their home. Only their own; the server builds it
+// The resident portal. Made for a resident on their phone: talk to an agent right now, pay the rent, then send a
+// message or an emergency, their requests with every step, and their home and lease. Only their own; the server builds it
 // for them alone (src/lib/world/viewer.ts). Never another resident, the landlord's money or vendor bills.
 
 const FIRST_DONE = 4;
@@ -15,7 +16,7 @@ const FIRST_DONE = 4;
 const STATUS = { open: ["Sent", "is-new"], inProgress: ["Being fixed", "is-on"], done: ["Done", "is-done"] } as const;
 const STATUS_OTHER = { open: ["Sent", "is-new"], inProgress: ["Being handled", "is-on"], done: ["Done", "is-done"] } as const;
 
-export function ResidentScreen({ portal: o, theme, demo }: { portal: ResidentPortal; theme: ThemeChoice; demo: { notice?: string; asResident: string } | null }) {
+export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: ResidentPortal; theme: ThemeChoice; demo: { notice?: string; asResident: string } | null; agents: TalkAgent[] }) {
   const h = o.home;
   const where = `${h.address}${h.unit ? `, Unit ${h.unit}` : ""}`;
   return (
@@ -41,9 +42,7 @@ export function ResidentScreen({ portal: o, theme, demo }: { portal: ResidentPor
           )}
         </section>
 
-        <AskBox asResident={demo?.asResident ?? ""} afterHours={o.afterHours} />
-
-        <Requests open={o.open} done={o.done} />
+        <TalkNow agents={agents} company={o.company} />
 
         <section className="wo-sec" aria-labelledby="wr-rent">
           <h2 id="wr-rent" className="w-head">My rent</h2>
@@ -80,8 +79,12 @@ export function ResidentScreen({ portal: o, theme, demo }: { portal: ResidentPor
           )}
         </section>
 
+        <AskBox asResident={demo?.asResident ?? ""} afterHours={o.afterHours} />
+
+        <Requests open={o.open} done={o.done} />
+
         <section className="wo-sec" aria-labelledby="wr-home">
-          <h2 id="wr-home" className="w-head">My home</h2>
+          <h2 id="wr-home" className="w-head">My home and lease</h2>
           <p className="wr-addr">
             <b>{where}</b>
             <span>
@@ -110,6 +113,14 @@ export function ResidentScreen({ portal: o, theme, demo }: { portal: ResidentPor
             </ul>
           ) : (
             <p className="wk-empty">Your lease is not in the data yet.</p>
+          )}
+          {o.agreementUrl ? (
+            <a className="wn-give is-second wr-doc" href={o.agreementUrl} rel="noopener noreferrer" target="_blank">
+              See my lease agreement
+              <small>Opens the signed document</small>
+            </a>
+          ) : (
+            <p className="wr-nopay">Your signed lease agreement is not in this data yet. Talk to Sarah and she sends you a copy.</p>
           )}
           {o.lease && !o.movingIn && (
             <p className="wo-hint wr-move">

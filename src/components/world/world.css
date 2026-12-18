@@ -1092,3 +1092,36 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
   .wsh-small a { min-height: 32px; }
   .wsh-h { margin-top: 10px; }
 }
+
+/* Resident portal: talk to an agent right now. */
+.wr-talk { grid-column: 1 / -1; border-top: 5px solid var(--w-gold); }
+.wr-talk h2 { margin: 0; }
+.wr-talk-sub { margin: 4px 0 12px; color: var(--w-ink-soft); font-size: 0.92rem; }
+.wr-agents { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.wr-agent { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; padding: 14px; border-radius: 16px; border: 1px solid var(--w-hair); background: var(--w-panel-2); }
+.wr-agent.is-sos { border-color: color-mix(in oklab, var(--w-crit) 45%, var(--w-hair)); }
+.wr-face { width: 46px; height: 46px; border-radius: 99px; display: grid; place-items: center; background: var(--w-navy); color: #fff; font: 700 1.2rem var(--w-font-head), sans-serif; flex: none; }
+.wr-agent.is-sos .wr-face { background: var(--w-crit); }
+.wr-who { display: flex; flex-direction: column; min-width: 0; }
+.wr-who b { font: 700 1.1rem var(--w-font-head), sans-serif; }
+.wr-who span { font-size: 0.84rem; color: var(--w-ink-soft); }
+.wr-acts { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.wr-act { flex: 1; min-height: 48px; display: grid; place-items: center; padding: 0 14px; border-radius: 14px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font: 700 0.95rem var(--w-font-text), sans-serif; text-decoration: none; cursor: pointer; }
+.wr-act.is-main { background: var(--w-navy); border-color: transparent; color: #fff; }
+.wr-agent.is-sos .wr-act.is-main { background: var(--w-crit); }
+.wr-act:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wr-off { font-size: 0.84rem; color: var(--w-ink-soft); padding: 6px 0; }
+.wr-talk-off { margin: 12px 0 0; font-size: 0.88rem; color: var(--w-ink-soft); }
+.world[data-theme="dark"] .wr-agent:not(.is-sos) .wr-act.is-main { background: var(--w-gold); color: #111a2e; }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] .wr-agent:not(.is-sos) .wr-act.is-main { background: var(--w-gold); color: #111a2e; } }
+.wr-doc { margin-top: 12px; }
+
+/* The live conversation: the console's own page, in a window over the portal. */
+.wr-live { width: min(460px, 96vw); height: min(680px, 92dvh); padding: 0; display: none; flex-direction: column; overflow: hidden; }
+.wr-live[open] { display: flex; }
+.wr-live-head { display: flex; align-items: center; gap: 12px; padding: 14px; border-bottom: 1px solid var(--w-hair); }
+.wr-live-head .wr-who { flex: 1; }
+.wr-live-x { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--w-crit); color: #fff; font: 700 0.85rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wr-live-x:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wr-live-frame { flex: 1; width: 100%; border: 0; background: var(--w-panel); }
+.wr-live-foot { margin: 0; padding: 8px 14px 12px; font-size: 0.74rem; color: var(--w-ink-soft); }

@@ -90,7 +90,9 @@ export function residentPortal(h: ResidentHere, now: number): ResidentPortal | n
     movingIn,
     lease: { start: day(home.start), end: day(home.end), rent: home.rent, daysLeft: Math.max(0, Math.ceil((home.end - now) / DAY)) },
     rent: home.paid === null ? null : { month: home.month, due: home.rent, paid: home.paid, balance: home.balance!, lastPaid: home.lastPaid ? short(home.lastPaid) : null },
-    // The demo has no payment page or after-hours number: the console gives both (docs/console-asks.md).
+    // The demo has no lease documents, payment page or after-hours number: the data and the console give them
+    // (docs/console-asks.md).
+    agreementUrl: null,
     payUrl: null,
     afterHours: null,
     contacts: [

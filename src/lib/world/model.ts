@@ -367,6 +367,8 @@ export interface ResidentPortal {
   /** true when the lease starts in the future. */
   movingIn: boolean;
   lease: { start: string; end: string; rent: number; daysLeft: number } | null;
+  /** The signed lease agreement, as a link to the document where the property manager keeps it. null when the data has none. */
+  agreementUrl: string | null;
   /** This month's rent. null before the lease starts. */
   rent: { month: string; due: number; paid: number; balance: number; lastPaid: string | null } | null;
   /** The property manager's own payment page. World never takes a payment. null when it is not linked. */
