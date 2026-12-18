@@ -12,6 +12,8 @@ import { boxFaces, poly, shell, windowPaths } from "./geometry";
 import { useSearchParams } from "next/navigation";
 import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../card/url";
 import { Traffic } from "./Traffic";
+import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
+import { alertsByBuilding, alertTotals, freshEmergencies, type AlertKind, type BuildingAlert } from "./alerts";
 import { fmt, homes } from "./words";
 
 export interface BoardTown {
@@ -52,8 +54,52 @@ function onTrafficChange(cb: () => void) {
   };
 }
 
-export function Board({ town, label }: { town: BoardTown; label: string }) {
+/** How often the board asks again what needs someone, so a new emergency pops up without a reload. */
+const ALERT_MS = 20_000;
+
+/** What needs someone, by building, asked again every ALERT_MS while the page is on screen. */
+function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
+  const [state, setState] = useState<{ alerts: Map<string, BuildingAlert>; fresh: Set<string>; at: number } | null>(null);
+  const last = useRef<Map<string, BuildingAlert> | null>(null);
+  useEffect(() => {
+    if (!managerId) return;
+    let stop = false;
+    const look = () => {
+      if (document.hidden) return;
+      (hqOrg !== undefined ? loadNeedsAsHq(hqOrg, managerId) : loadNeeds(managerId)).then(
+        (r) => {
+          if (stop || !r.ok) return;
+          const alerts = alertsByBuilding(r.value);
+          const fresh = freshEmergencies(last.current, alerts);
+          last.current = alerts;
+          setState({ alerts, fresh, at: Date.now() });
+        },
+        () => {},
+      );
+    };
+    look();
+    const t = window.setInterval(look, ALERT_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      stop = true;
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [managerId, hqOrg]);
+  return state;
+}
+
+export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; label: string; managerId?: string; hqOrg?: string }) {
   const layout = useMemo(() => layoutTown(town), [town]);
+  const live = useAlerts(managerId, hqOrg);
+  const [show, setShow] = useState<Record<AlertKind, boolean>>({ emergency: true, needsYou: true, rent: true });
+  const onBoard = useMemo(() => new Set(town.buildings.map((b) => b.id)), [town]);
+  const totals = useMemo(() => (live ? alertTotals(live.alerts, onBoard) : null), [live, onBoard]);
+  // Per landlord, for the badges on their card at the whole town view.
+  const byDistrict = useMemo(() => {
+    if (!live) return null;
+    return layout.districts.map((d) => alertTotals(live.alerts, new Set(d.buildings.map((i) => layout.buildings[i].id))));
+  }, [live, layout]);
   const byId = useMemo(() => new Map(town.buildings.map((b) => [b.id, b])), [town]);
   // Buildings and trees share one back to front paint list, so a tree never draws over a building in front of it.
   const items = useMemo(() => {
@@ -374,7 +420,11 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
   const B = layout.bounds;
   const s = 1 / k;
   // The overview helps only once part of the town is off screen.
-  const zoomedIn = !!view && !!size && view.k > fitView(B, size.w, size.h).k * 1.25; // board units per screen pixel, for text that keeps its size
+  const fitK = size ? fitView(B, size.w, size.h).k : 1;
+  const zoomedIn = !!view && !!size && view.k > fitK * 1.25;
+  // Pins by how close the camera is, so the whole town stays calm: emergencies always, what waits on the office once
+  // zoomed in, rent owed only up close. The landlord signs carry the counts for the rest.
+  const pinKinds: AlertKind[] = lod === "near" ? ["emergency", "needsYou", "rent"] : view && view.k > fitK * 1.15 ? ["emergency", "needsYou"] : ["emergency"]; // board units per screen pixel, for text that keeps its size
   const viewBox = size && view ? `0 0 ${size.w} ${size.h}` : `${B.x0 - 20} ${B.y0 - 20} ${B.x1 - B.x0 + 40} ${B.y1 - B.y0 + 40}`;
   const camera = view ? `translate(${view.x} ${view.y}) scale(${view.k})` : undefined;
 
@@ -431,7 +481,7 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
             {lod === "far" &&
               layout.districts.map((d, di) => (
                 <g key={`c${d.id}`} className={`wd${d.color}${focusIdx >= 0 && di !== focusIdx ? " wb-dim" : ""}`}>
-                  <DistrictCard d={d} di={di} place={cards?.get(di) ?? null} />
+                  <DistrictCard d={d} di={di} place={cards?.get(di) ?? null} alerts={byDistrict?.[di] ?? null} show={show} />
                 </g>
               ))}
           </g>
@@ -448,13 +498,25 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
               it.t === "t" ? (
                 <Tree key={`t${it.x},${it.y}`} x={it.x} y={it.y} />
               ) : (
-                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} />
+                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} alert={live?.alerts.get(layout.buildings[it.i].id)?.first ?? null} />
               ),
             )}
             {lod !== "far" &&
               layout.districts.map((d, di) => (
-                <DistrictSign key={d.id} d={d} at={layout.blocks[d.blocks[0]]} di={di} s={s} dim={focusIdx >= 0 && di !== focusIdx} />
+                <DistrictSign key={d.id} d={d} at={layout.blocks[d.blocks[0]]} di={di} s={s} dim={focusIdx >= 0 && di !== focusIdx} waiting={show.needsYou && !pinKinds.includes("needsYou") ? (byDistrict?.[di]?.needsYou ?? 0) : 0} />
               ))}
+            {live && (
+              <g className="wb-pins">
+                {(lod === "far" ? layout.buildings.map((_, i) => i) : visible.flatMap((it) => (it.t === "b" ? [it.i] : []))).map((i) => {
+                  const b = layout.buildings[i];
+                  const a = live.alerts.get(b.id);
+                  if (!a) return null;
+                  const kinds = pinKinds.filter((k) => show[k] && a[k] > 0);
+                  if (kinds.length === 0) return null;
+                  return <Pins key={b.id} i={i} b={b} a={a} kinds={kinds} s={s} fresh={live.fresh.has(b.id)} dim={focusIdx >= 0 && b.district !== focusIdx} />;
+                })}
+              </g>
+            )}
           </g>
         </svg>
         {!view && <p className="wb-loading">Drawing the town</p>}
@@ -462,6 +524,8 @@ export function Board({ town, label }: { town: BoardTown; label: string }) {
 
       {zoomedIn && focusIdx < 0 && <Overview layout={layout} frameRef={frameRef} onJump={jumpTo} />}
       {focusIdx >= 0 && <LandlordPanel d={layout.districts[focusIdx]} layout={layout} byId={byId} openId={openId} />}
+
+      {totals && <RightNow totals={totals} show={show} onToggle={(k) => setShow((v) => ({ ...v, [k]: !v[k] }))} />}
 
       <div className="wb-tools" role="toolbar" aria-label="Board view">
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1.4)} aria-label="Zoom in">+</button>
@@ -521,8 +585,8 @@ function Block({ b, raised }: { b: CityBlock; raised: boolean }) {
     <>
       <polygon points={f.left} className="wb-curb-l" />
       <polygon points={f.right} className="wb-curb-r" />
-      <polygon points={f.top} className={raised ? "wb-slab-top" : "wb-sidewalk"} />
-      {!raised && <polygon points={poly(iso(b.x + i, b.y + i, h), iso(b.x + b.w - i, b.y + i, h), iso(b.x + b.w - i, b.y + b.d - i, h), iso(b.x + i, b.y + b.d - i, h))} fill="var(--df)" />}
+      <polygon points={f.top} className={raised ? "wb-slab-top" : "wb-lot-walk"} />
+      {!raised && <polygon points={poly(iso(b.x + i, b.y + i, h), iso(b.x + b.w - i, b.y + i, h), iso(b.x + b.w - i, b.y + b.d - i, h), iso(b.x + i, b.y + b.d - i, h))} className="wb-lot" vectorEffect="non-scaling-stroke" />}
     </>
   );
 }
@@ -576,23 +640,90 @@ function cardChoices(d: { center: [number, number]; room: number; name: string }
   return list;
 }
 
-function DistrictCard({ d, di, place }: { d: { name: string; counts: WindowCounts; buildings: number[] }; di: number; place: CardPlace | null }) {
+function DistrictCard({ d, di, place, alerts, show }: { d: { name: string; counts: WindowCounts; buildings: number[] }; di: number; place: CardPlace | null; alerts: ReturnType<typeof alertTotals> | null; show: Record<AlertKind, boolean> }) {
   const small = place?.mode !== "full";
+  const ems = show.emergency ? (alerts?.emergency ?? 0) : 0;
+  const yours = show.needsYou ? (alerts?.needsYou ?? 0) : 0;
+  const said = [ems ? `${fmt(ems)} ${ems === 1 ? "emergency" : "emergencies"}` : "", yours ? `${fmt(yours)} waiting on you` : ""].filter(Boolean).join(", ");
   return (
-    <g data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}, ${fmt(d.counts.occupied)} occupied. See their properties`} className="wb-hit">
+    <g data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}, ${fmt(d.counts.occupied)} occupied.${said ? ` ${said}.` : ""} See their properties`} className="wb-hit">
       {place && (
         <g transform={`translate(${place.at[0]} ${place.at[1]}) scale(${place.scale})`}>
           <rect x={-place.w / 2} y={small ? -12 : -22} width={place.w} height={small ? 28 : 48} rx={14} className="wb-sign-shadow" />
-          <rect x={-place.w / 2} y={small ? -14 : -24} width={place.w} height={small ? 28 : 48} rx={14} fill="var(--w-panel)" stroke="var(--de)" strokeWidth={1.5} />
-          <text y={small ? 5 : -5} textAnchor="middle" className="wb-t wb-t-name">{place.label}</text>
+          <rect x={-place.w / 2} y={small ? -14 : -24} width={place.w} height={small ? 28 : 48} rx={14} className="wb-card-bg" />
+          <text y={small ? 5 : -5} textAnchor="middle" className="wb-t wb-t-name wb-t-on">{place.label}</text>
           {!small && (
-            <text y={14} textAnchor="middle" className="wb-t wb-t-sub">
+            <text y={14} textAnchor="middle" className="wb-t wb-t-sub wb-t-on">
               <tspan className="wb-t-num">{fmt(d.buildings.length)}</tspan> {d.buildings.length === 1 ? "building" : "buildings"} · <tspan className="wb-t-num">{fmt(d.counts.total)}</tspan> homes
             </text>
+          )}
+          {(ems > 0 || yours > 0) && (
+            <g transform={`translate(${place.w / 2 - 4} ${small ? -14 : -24})`} aria-hidden>
+              {ems > 0 && <Badge x={0} n={ems} cls="wb-badge-sos" />}
+              {yours > 0 && <Badge x={ems > 0 ? -24 : 0} n={yours} cls="wb-badge-you" />}
+            </g>
           )}
         </g>
       )}
     </g>
+  );
+}
+
+function Badge({ x, n, cls }: { x: number; n: number; cls: string }) {
+  const t = n > 99 ? "99+" : String(n);
+  const w = Math.max(20, t.length * 7 + 10);
+  return (
+    <g transform={`translate(${x} 0)`} className={cls}>
+      <rect x={-w / 2} y={-10} width={w} height={20} rx={10} className="wb-badge-bg" />
+      <text y={4} textAnchor="middle" className="wb-t wb-t-badge">{t}</text>
+    </g>
+  );
+}
+
+const PIN_WORD: Record<AlertKind, string> = { emergency: "!", needsYou: "", rent: "$" };
+
+/** The alerts over one building: a red pin for an emergency, a gold bubble with how many wait on the office, a navy
+ *  coin for rent still owed. Tapping one opens the building, like tapping the building. */
+function Pins({ i, b, a, kinds, s, fresh, dim }: { i: number; b: LaidBuilding; a: BuildingAlert; kinds: AlertKind[]; s: number; fresh: boolean; dim: boolean }) {
+  const [x, y] = iso(b.x + b.w / 2, b.y + b.d / 2, b.height + b.roof + 6);
+  const step = 26;
+  const x0 = -((kinds.length - 1) * step) / 2;
+  return (
+    <g data-b={i} transform={`translate(${x} ${y}) scale(${s})`} className={`wb-hit wb-pin-row${dim ? " wb-dim" : ""}`} aria-hidden>
+      <title>{a.first}</title>
+      {kinds.map((k, j) => (
+        <g key={k} transform={`translate(${x0 + j * step} -14)`}>
+          <g className={`wb-pin wb-pin-${k}${fresh && k === "emergency" ? " is-new" : ""}`}>
+            {k === "emergency" && <circle r={13} className="wb-pin-pulse" />}
+            <path d="M0 13 L-5 6 L5 6 Z" className="wb-pin-tail" />
+            <circle r={11} className="wb-pin-bg" />
+            <text y={4.5} textAnchor="middle" className="wb-t wb-t-pin">{k === "needsYou" ? (a.needsYou > 9 ? "9+" : String(a.needsYou)) : PIN_WORD[k]}</text>
+          </g>
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** Over the board: what needs someone right now in this town. Each one shows or hides its pins. */
+function RightNow({ totals, show, onToggle }: { totals: ReturnType<typeof alertTotals>; show: Record<AlertKind, boolean>; onToggle: (k: AlertKind) => void }) {
+  const money = (n: number) => `$${fmt(Math.round(n))}`;
+  const items: { k: AlertKind; n: number; text: React.ReactNode; none: string }[] = [
+    { k: "emergency", n: totals.emergency, text: <><span className="w-num">{fmt(totals.emergency)}</span> {totals.emergency === 1 ? "emergency" : "emergencies"}</>, none: "No emergencies" },
+    { k: "needsYou", n: totals.needsYou, text: <><span className="w-num">{fmt(totals.needsYou)}</span> waiting on you</>, none: "Nothing waiting on you" },
+    { k: "rent", n: totals.rent, text: <><span className="w-num">{money(totals.rent)}</span> rent owed</>, none: "All rent paid" },
+  ];
+  return (
+    <div className="wb-now" role="group" aria-label="Right now. Each button shows or hides its pins on the board.">
+      <span className="wb-now-live" aria-hidden />
+      <span className="wb-now-h">Right now</span>
+      {items.map((it) => (
+        <button key={it.k} type="button" className={`wb-now-chip is-${it.k}`} aria-pressed={show[it.k]} disabled={it.n === 0} onClick={() => onToggle(it.k)}>
+          <i aria-hidden className={`wb-now-dot is-${it.k}`} />
+          {it.n === 0 ? it.none : it.text}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -644,16 +775,21 @@ const Overview = memo(function Overview({ layout, frameRef, onJump }: { layout: 
   );
 });
 
-function DistrictSign({ d, at, di, s, dim }: { d: { name: string; color: number; counts: WindowCounts }; at: CityBlock; di: number; s: number; dim: boolean }) {
+function DistrictSign({ d, at, di, s, dim, waiting }: { d: { name: string; color: number; counts: WindowCounts }; at: CityBlock; di: number; s: number; dim: boolean; waiting: number }) {
   const [x, y] = iso(at.x + 0.3, at.y + 0.3, 2);
   const name = trim(d.name, 26);
   const w = name.length * 6.6 + 30;
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}. See their properties`} className={`wb-hit wb-sign wd${d.color}${dim ? " wb-dim" : ""}`}>
+    <g transform={`translate(${x} ${y}) scale(${s})`} data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homes(d.counts.total)}.${waiting ? ` ${fmt(waiting)} waiting on you.` : ""} See their properties`} className={`wb-hit wb-sign wd${d.color}${dim ? " wb-dim" : ""}`}>
       <rect x={-w / 2} y={-13} width={w} height={24} rx={12} className="wb-sign-shadow" />
-      <rect x={-w / 2} y={-15} width={w} height={24} rx={12} className="wb-sign-bg" />
-      <circle cx={-w / 2 + 13} cy={-3} r={4} fill="var(--de)" />
-      <text x={-w / 2 + 23} y={1.2} className="wb-t wb-t-sign">{name}</text>
+      <rect x={-w / 2} y={-15} width={w} height={24} rx={12} className="wb-card-bg" />
+      <circle cx={-w / 2 + 13} cy={-3} r={4} className="wb-sign-dot" />
+      <text x={-w / 2 + 23} y={1.2} className="wb-t wb-t-sign wb-t-on">{name}</text>
+      {waiting > 0 && (
+        <g transform={`translate(${w / 2} -14)`} aria-hidden>
+          <Badge x={0} n={waiting} cls="wb-badge-you" />
+        </g>
+      )}
     </g>
   );
 }
@@ -719,7 +855,7 @@ function Tree({ x, y }: { x: number; y: number }) {
   );
 }
 
-const Building = memo(function Building({ i, b, data, near, selected, s, color, dim }: { color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; selected: boolean; s: number; dim: boolean }) {
+const Building = memo(function Building({ i, b, data, near, selected, s, color, dim, alert }: { color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; selected: boolean; s: number; dim: boolean; alert: string | null }) {
   const sh = useMemo(() => shell(b), [b]);
   const w = useMemo(() => (near ? windowPaths(b, data.windows) : null), [near, b, data.windows]);
   const X = b.x + b.w;
@@ -731,7 +867,7 @@ const Building = memo(function Building({ i, b, data, near, selected, s, color, 
   const glass = b.arch === "highrise";
   const [sideL, sideR] = sh.extraSide ? sh.extraSide.split("|") : ["", ""];
   return (
-    <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homes(b.counts.total)}, ${fmt(b.counts.occupied)} occupied`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
+    <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homes(b.counts.total)}, ${fmt(b.counts.occupied)} occupied.${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
       <polygon points={shadow} className="wb-shadow" />
       <polygon points={sh.left} className={glass ? "wb-glass-l" : "wb-wall-l"} />
       <polygon points={sh.right} className={glass ? "wb-glass-r" : "wb-wall-r"} />
@@ -782,6 +918,12 @@ function Legend() {
         <li><i className="wb-sw wb-sw-move" /> Moving in</li>
         <li><i className="wb-sw wb-sw-down" /> Down</li>
         <li><i className="wb-sw wb-sw-unk" /> No status in the data</li>
+      </ul>
+      <ul className="wb-legend-pins">
+        <li><i className="wb-now-dot is-emergency" /> Emergency</li>
+        <li><i className="wb-now-dot is-needsYou" /> Waiting on you, with how many</li>
+        <li><i className="wb-now-dot is-rent" /> Rent still owed</li>
+        <li><i className="wb-sw wb-sw-lot" /> Each landlord has their own color</li>
       </ul>
     </details>
   );

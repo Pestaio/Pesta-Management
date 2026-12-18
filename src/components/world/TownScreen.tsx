@@ -51,7 +51,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
                 </ul>
               </nav>
             )}
-            <Board key={part.no} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} />
+            <Board key={part.no} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} managerId={town.manager.id} hqOrg={hq?.orgId} />
           </>
         ) : view === "landlords" ? (
           <LandlordsTable rows={landlordRows(town, parts)} pm={town.manager.id} />

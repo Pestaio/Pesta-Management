@@ -276,9 +276,9 @@
 .wm { max-width: 560px; margin: 12vh auto; padding: 28px; background: var(--w-panel); border: 1px solid var(--w-hair); border-radius: 22px; box-shadow: var(--w-shadow); }
 .wm h1 { margin: 0 0 8px; font-size: 1.6rem; color: var(--w-navy); }
 .wm p { margin: 0; color: var(--w-ink-soft); }
-.wb-roof { fill: color-mix(in oklab, var(--de) 9%, var(--wb-roof-flat)); }
+.wb-roof { fill: color-mix(in oklab, var(--dr) 72%, var(--wb-roof-flat)); }
 .wb-roof-shade { fill: color-mix(in oklch, var(--dr) 78%, #000); }
-.wb-slab-top { fill: color-mix(in oklch, var(--dr) 40%, var(--df)); }
+.wb-slab-top { fill: color-mix(in oklch, var(--de) 62%, var(--df)); }
 .wb-wall-l { fill: var(--wb-wall-l); }
 .wb-glass-l { fill: var(--wb-glass-l); }
 .wb-glass-r { fill: var(--wb-glass-r); }
@@ -315,7 +315,7 @@
 .wb-sidewalk { fill: var(--wb-sidewalk); }
 .wb-curb-l { fill: var(--wb-curb-l); }
 .wb-curb-r { fill: var(--wb-curb-r); }
-.world[data-theme=dark] .wb-slab-top { fill: color-mix(in oklab, var(--de) 34%, #1a2b52); }
+.world[data-theme=dark] .wb-slab-top { fill: color-mix(in oklab, var(--de) 55%, #1a2b52); }
 @media (prefers-color-scheme: dark) { .world[data-theme=auto] .wb-slab-top { fill: color-mix(in oklab, var(--de) 34%, #1a2b52); } }
 
 /* Map view: every building on a map of the United States. */
@@ -1125,3 +1125,62 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wr-live-x:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wr-live-frame { flex: 1; width: 100%; border: 0; background: var(--w-panel); }
 .wr-live-foot { margin: 0; padding: 8px 14px 12px; font-size: 0.74rem; color: var(--w-ink-soft); }
+
+/* Landlord colors on the board: each landlord's lots, sidewalks, roofs and name sign carry their own strong color. */
+.wb-lot { fill: var(--df); stroke: var(--de); stroke-width: 2; stroke-linejoin: round; }
+.wb-lot-walk { fill: color-mix(in oklab, var(--de) 30%, var(--wb-sidewalk)); }
+.wb-roof-back { fill: color-mix(in oklab, var(--dr) 45%, var(--wb-slate-back)); }
+.wb-roof-front { fill: color-mix(in oklab, var(--dr) 45%, var(--wb-slate)); }
+.wb-card-bg { fill: var(--ds); stroke: color-mix(in oklab, var(--ds) 70%, #000); stroke-width: 1; }
+.wb-sign:focus-visible .wb-card-bg, .wb-hit:focus-visible .wb-card-bg { stroke: var(--w-gold); stroke-width: 3; }
+.wb-t-on { fill: #ffffff; }
+.wb-t-sub.wb-t-on { fill: rgba(255, 255, 255, 0.88); }
+.wb-sign-dot { fill: #ffffff; opacity: 0.9; }
+.wb-mini-block { opacity: 0.9; }
+
+/* Alerts over buildings, from Needs now. Red: emergency. Gold: waiting on the office. Navy coin: rent owed. */
+.wb-pins .wb-pin-row { cursor: pointer; }
+.wb-t-pin { font-family: var(--w-font-num), monospace; font-size: 12px; font-weight: 700; fill: #ffffff; }
+.wb-pin-bg { stroke: #ffffff; stroke-width: 2; }
+.wb-pin-emergency .wb-pin-bg, .wb-pin-emergency .wb-pin-tail { fill: var(--w-crit); }
+.wb-pin-needsYou .wb-pin-bg, .wb-pin-needsYou .wb-pin-tail { fill: var(--w-gold); }
+.wb-pin-needsYou .wb-t-pin { fill: #0b2a63; }
+.wb-pin-rent .wb-pin-bg, .wb-pin-rent .wb-pin-tail { fill: #134294; }
+.wb-pin-rent .wb-t-pin { fill: #fdac0f; }
+.wb-pin-pulse { fill: var(--w-crit); opacity: 0; }
+.wb-pin { filter: drop-shadow(0 1.5px 1.5px rgba(11, 42, 99, 0.28)); }
+@media (prefers-reduced-motion: no-preference) {
+  .wb-pin-pulse { transform-box: fill-box; transform-origin: center; animation: wb-pulse 2.4s ease-out infinite; }
+  .wb-pin.is-new { animation: wb-pop 600ms cubic-bezier(0.3, 1.6, 0.5, 1) both; transform-box: fill-box; transform-origin: center bottom; }
+  .wb-pin-row:hover .wb-pin { transform: translateY(-2px); }
+}
+@keyframes wb-pulse { 0% { opacity: 0.45; transform: scale(1); } 80%, 100% { opacity: 0; transform: scale(2.1); } }
+@keyframes wb-pop { 0% { transform: scale(0.2); } 100% { transform: scale(1); } }
+.wb-badge-bg { stroke: #ffffff; stroke-width: 1.5; }
+.wb-badge-sos .wb-badge-bg { fill: var(--w-crit); }
+.wb-badge-you .wb-badge-bg { fill: var(--w-gold); }
+.wb-t-badge { font-family: var(--w-font-num), monospace; font-size: 11px; font-weight: 700; fill: #ffffff; }
+.wb-badge-you .wb-t-badge { fill: #0b2a63; }
+
+/* Right now: what needs someone in this town, over the board. */
+.wb-now { position: absolute; top: 12px; left: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 6px 8px; background: color-mix(in oklab, var(--w-panel) 92%, transparent); border: 1px solid var(--w-hair); border-radius: 16px; box-shadow: var(--w-shadow); backdrop-filter: blur(6px); }
+.wb-now-h { font-family: var(--w-font-head), sans-serif; font-weight: 700; font-size: 0.82rem; color: var(--w-navy); margin-right: 2px; }
+.wb-now-live { width: 8px; height: 8px; border-radius: 99px; background: #1f8a4c; box-shadow: 0 0 0 3px color-mix(in oklab, #1f8a4c 22%, transparent); }
+.wb-now-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 11px; border-radius: 99px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font: 600 0.8rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wb-now-chip[aria-pressed="false"] { opacity: 0.55; text-decoration: line-through; }
+.wb-now-chip:disabled { cursor: default; opacity: 0.7; text-decoration: none; }
+.wb-now-chip:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 1px; }
+.wb-now-chip.is-emergency:not(:disabled) { border-color: color-mix(in oklab, var(--w-crit) 45%, transparent); color: var(--w-crit); }
+.wb-now-dot { width: 10px; height: 10px; border-radius: 99px; flex: none; }
+.wb-now-dot.is-emergency { background: var(--w-crit); }
+.wb-now-dot.is-needsYou { background: var(--w-gold); }
+.wb-now-dot.is-rent { background: #134294; }
+.world[data-theme="dark"] .wb-now-chip.is-emergency:not(:disabled) { color: #ff8a80; }
+@media (prefers-reduced-motion: no-preference) {
+  .wb-now-live { animation: wb-live 2s ease-in-out infinite; }
+}
+@keyframes wb-live { 50% { box-shadow: 0 0 0 6px color-mix(in oklab, #1f8a4c 0%, transparent); } }
+@media (max-width: 640px) { .wb-now-h { display: none; } .wb-now-chip { font-size: 0.74rem; padding: 3px 9px; } }
+.wb-legend .wb-legend-pins { margin-top: 6px; }
+.wb-sw-lot { background: linear-gradient(90deg, oklch(0.5 0.15 255) 0 33%, oklch(0.62 0.15 70) 33% 66%, oklch(0.55 0.15 155) 66%); }
+.wb-now ~ .wb-mini, .wb-mini { top: 66px; }
