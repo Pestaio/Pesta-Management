@@ -69,6 +69,24 @@ For each agent you want live:
 An agent without a key shows "Not connected yet". Live voice works with every engine the console has; typing works
 where the agent's engine offers it (see docs/console-asks.md item 11).
 
+## Connect World to the voice console
+
+World reads the console over the console's own MCP server (`/api/mcp`), from the server only. It reads the company's
+name, the week's numbers and its calls, and brings each call into World's log, on the building whose address and ZIP
+match. It never changes anything in the console. The key never reaches the browser.
+
+1. In the console, sign in as an admin of the company (Pesta Property Management for the demo), open Settings, find the
+   API keys card, and make a key named "Pesta World". Leave every extra box unticked: reading is always on, so the key
+   can only read. Copy it once, straight into the next step. Never into chat, email or git.
+2. In Render, open pesta-world, then Environment, and fill in:
+   - `PESTA_CONSOLE_URL`: the console's address, starting with `https://` (already there if live talk is on).
+   - `PESTA_CONSOLE_MCP_KEY`: the key from step 1.
+   - `PESTA_CONSOLE_ORG`: leave empty. Only a Pesta staff key needs it.
+3. Save. Render redeploys. Open Agent results: "Live from your voice console" says Connected and shows the week.
+   Tap "Bring in new calls". The first time brings in the last 7 days; after that, what came in since.
+
+A key that was ever pasted into a chat, an email or a ticket must be revoked in the console and made again.
+
 ## Plugging in the voice console (when its side is built)
 
 Render made a random `PESTA_WORLD_INTAKE_SECRET` for this service. When the console team adds the `pesta_world`

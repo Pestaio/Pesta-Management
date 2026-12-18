@@ -204,3 +204,10 @@ Pesta World never changes the console. These are the things it needs from it.
      so it says that is missing (the demo uses weekdays 8 AM to 6 PM and says so).
    - Keep the exact time (`at`) on every intake step already sent, including the agent's first answer (`answered`) and,
      for an emergency, when the paged vendor or tech answered. World measures from these and never from typed-in totals.
+15. **What World needs from the MCP server's calls** (asked for on 2026-12-18; World reads `list_calls`, `call_stats` and
+   `get_client` today, read only). Asked for:
+   - In `list_calls`, the property as a street address with its ZIP code (or the console's property id), so each call
+     lands on the right building. Today it is free text, and a call World cannot place goes to Needs you now.
+   - In `booking`, the time as a timestamp next to `when_text`, so a tour Sarah booked can go in the calendar and in
+     Leasing, not only as a note.
+   - The company's office hours in `get_client` (same as item 14).

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { BuildingCardHost } from "@/components/world/card/BuildingCardHost";
 import { menuLinks } from "@/components/world/menu-links";
 import { Missing } from "@/components/world/Missing";
+import { ConsolePanel } from "@/components/world/results/ConsolePanel";
 import { ResultsScreen } from "@/components/world/results/ResultsScreen";
 import { TownHeader } from "@/components/world/TownHeader";
 import { WorldShell } from "@/components/world/WorldShell";
@@ -24,7 +25,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
   if (!managers.ok) return <Missing title="Agent results" detail={managers.missing} />;
   const current = managers.value.find((m) => m.id === pm) ?? managers.value.find((m) => m.id === user.staffId) ?? managers.value[0];
   if (!current) return <Missing title="Agent results" detail="The data has no staff with the property manager role." />;
-  const [town, results] = await Promise.all([source.town(user.orgId, current.id), source.agentResults(user.orgId, current.id)]);
+  const [town, results, live] = await Promise.all([source.town(user.orgId, current.id), source.agentResults(user.orgId, current.id), source.consoleStatus(user.orgId, current.id)]);
   if (!town.ok) return <Missing title="Agent results" detail={town.missing} />;
   const theme = await themeChoice();
   const links = screenLinks("/world", managers.value, current.id, "results");
@@ -40,6 +41,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
         {source.notice && <p className="ws-notice">{source.notice} The office hours here are made up too.</p>}
         <main className="ws-main">
           {results.ok ? <ResultsScreen data={results.value} leasingHref={menu.leasing} repairsHref={menu.repairs} /> : <Missing title="Agent results" detail={results.missing} />}
+          <ConsolePanel status={live.ok ? live.value : null} managerId={current.id} />
           <Suspense fallback={null}>
             <BuildingCardHost town={{ districts: town.value.districts, buildings: town.value.buildings, manager: town.value.manager }} />
           </Suspense>

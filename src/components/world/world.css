@@ -1739,6 +1739,26 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .wre-ch-bar span { display: block; height: 100%; border-radius: 4px; background: var(--wre-in); }
 .wre-ch-n { text-align: right; }
 .wre-foot { margin: 0; font-size: 0.82rem; color: var(--w-ink-soft); }
+
+/* Live from your voice console (results/ConsolePanel.tsx). */
+.wcl { margin-top: 16px; display: grid; gap: 10px; }
+.wcl-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--w-panel-2); color: var(--w-ink-soft); }
+.wcl-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.wcl-dot.is-on { color: var(--wcl-on); background: color-mix(in srgb, #1a9d57 14%, var(--w-panel)); }
+.world { --wcl-on: #0f6b3a; --wcl-bad: #a4281f; }
+.world[data-theme="dark"] { --wcl-on: #7ad9a2; --wcl-bad: #ff9b8f; }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] { --wcl-on: #7ad9a2; --wcl-bad: #ff9b8f; } }
+.wcl-steps { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; color: var(--w-ink); font-size: 0.92rem; }
+.wcl-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.wcl-tile { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--w-panel-2); }
+.wcl-n { font-size: 1.6rem; font-weight: 600; color: var(--w-ink); line-height: 1.15; }
+.wcl-out { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.wcl-out li { font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; background: var(--w-panel-2); color: var(--w-ink); }
+.wcl-pull { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wcl-pull .wof-go[disabled] { opacity: 0.7; cursor: progress; }
+.wcl-pull .wof-go:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wcl-said { margin: 0; font-size: 0.9rem; color: var(--w-ink); }
+.wcl-said.is-bad { color: var(--wcl-bad); }
 @media (max-width: 640px) {
   .wre-band { padding: 20px; }
   .wre-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }

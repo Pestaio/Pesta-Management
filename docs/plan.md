@@ -201,3 +201,22 @@ checks in light and dark. Tests: `tests/results.test.ts`.
 
 Why this page: a company can start by forwarding its calls to the agents, the way one client does today, and see every
 call logged here. They move the rest of their work over one piece at a time.
+
+## World and the voice console together, over MCP (built 2026-12-18)
+
+The console already has an MCP server (`/api/mcp`, JSON-RPC over one POST, a console API key as Bearer). World is a
+client of it, on the server only and read only (`src/lib/world/console/`):
+- `mcp.ts` calls one tool and turns every failure into one plain sentence, never the key.
+- `calls.ts` turns each call from `list_calls` into the same steps the console's intake posts (received, answered, a
+  work order, a booked tour as a note), through `parseEvent`, so codes and card numbers are taken out the same way. The
+  caller's phone number is not kept.
+- `bridge.ts` gives the status (`get_client`, `call_stats` for 7 days) and the pull (`list_calls` since the last pull,
+  up to 500 calls a time). A call already in World's log is counted, not added again.
+
+On screen: "Live from your voice console" on Agent results, kept apart from the demo numbers: connected or not (and how
+to connect), the console's own week, and "Bring in new calls". A call whose address World knows lands on that building's
+card and in Needs you now; one without lands in every town's Needs you now, so nobody misses it.
+
+This is how a company starts: forward the calls to the agents, connect World, and every call shows up here. They move
+the rest over one piece at a time. Settings: docs/deploy.md "Connect World to the voice console". Tests:
+`tests/console-mcp.test.ts`.

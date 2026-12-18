@@ -51,3 +51,10 @@ services:
         sync: false
       - key: PESTA_AGENT_MIKE_PHONE
         sync: false
+      # World reading the voice console over its MCP server (optional; docs/deploy.md "Connect World to the voice
+      # console"). A console API key that can only read, made in the console's Settings, API keys. Server only.
+      # PESTA_CONSOLE_ORG only for a Pesta staff key: the console's id for the company.
+      - key: PESTA_CONSOLE_MCP_KEY
+        sync: false
+      - key: PESTA_CONSOLE_ORG
+        sync: false
