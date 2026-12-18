@@ -13,7 +13,8 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false }:
       <TownHeader town={town} view={view} links={links} theme={theme} canAdd={canAdd} />
       {notice && (
         <p className="ws-notice">
-          {notice} See the <Link href="/world/landlord">landlord portal</Link> or the <Link href="/world/vendor">vendor portal</Link>.
+          {notice} See the <Link href="/world/landlord">landlord portal</Link>, the <Link href="/world/vendor">vendor portal</Link> or the{" "}
+          <Link href="/world/resident">resident portal</Link>.
         </p>
       )}
       <main className="ws-main">

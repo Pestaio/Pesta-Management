@@ -1,0 +1,139 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { askAsResident } from "@/lib/world/actions";
+import type { ResidentAskKind } from "@/lib/world/model";
+
+// The resident's one big button: ask for something. And the red one, for an emergency. What they write goes to the
+// agents through the console; World itself answers nobody, calls nobody and texts nobody.
+
+const ABOUT: { kind: Exclude<ResidentAskKind, "emergency">; label: string; hint: string }[] = [
+  { kind: "fix", label: "Something needs fixing", hint: "What is broken, and where in your home?" },
+  { kind: "rent", label: "A question about rent", hint: "What would you like to know?" },
+  { kind: "other", label: "Something else", hint: "How can we help?" },
+];
+
+export function AskBox({ asResident, afterHours }: { asResident: string; afterHours: string | null }) {
+  const router = useRouter();
+  const [open, setOpen] = useState<"ask" | "emergency" | null>(null);
+  const [about, setAbout] = useState<Exclude<ResidentAskKind, "emergency">>("fix");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ n: number; text: string } | null>(null);
+  const saidRef = useRef<HTMLParagraphElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (said) saidRef.current?.focus();
+  }, [said]);
+  useEffect(() => {
+    if (open) boxRef.current?.focus();
+  }, [open]);
+
+  const start = (which: "ask" | "emergency") => {
+    setOpen(which);
+    setProblem(null);
+    setSaid(null);
+  };
+  const send = async (kind: ResidentAskKind) => {
+    setBusy(true);
+    setProblem(null);
+    const r = await askAsResident(asResident, kind, text).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    setBusy(false);
+    if (!r.ok) {
+      setProblem(r.problem);
+      boxRef.current?.focus();
+      return;
+    }
+    setText("");
+    setOpen(null);
+    setSaid((cur) => ({ n: (cur?.n ?? 0) + 1, text: r.value.done }));
+    router.refresh();
+  };
+  const hint = ABOUT.find((a) => a.kind === about)!.hint;
+
+  return (
+    <section className="wo-sec wr-ask" aria-label="Ask for something">
+      {said && (
+        <p ref={saidRef} key={said.n} tabIndex={-1} className="wn-done wr-said" role="status">
+          {said.text}
+        </p>
+      )}
+      {open !== "ask" && (
+        <button type="button" className="wr-big" onClick={() => start("ask")} aria-expanded={false}>
+          Ask for something
+          <small>A repair, your rent, or anything else. Joy answers day or night.</small>
+        </button>
+      )}
+      {open === "ask" && (
+        <form
+          className="wr-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(about);
+          }}
+        >
+          <fieldset className="wr-about">
+            <legend>What is it about?</legend>
+            {ABOUT.map((a) => (
+              <label key={a.kind} className={about === a.kind ? "is-on" : ""}>
+                <input type="radio" name="about" value={a.kind} checked={about === a.kind} onChange={() => setAbout(a.kind)} />
+                {a.label}
+              </label>
+            ))}
+          </fieldset>
+          <label className="wr-text">
+            <span>{hint}</span>
+            <textarea ref={boxRef} rows={4} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} aria-invalid={problem ? true : undefined} />
+          </label>
+          <p className="wr-note">Never write a card or bank number, a password or a door code here.</p>
+          {problem && <p className="wa-problem">{problem}</p>}
+          <button type="submit" className="wn-give wr-send" disabled={busy || text.trim().length === 0}>
+            {busy ? "Sending..." : "Send to Joy"}
+          </button>
+          <button type="button" className="wn-other" onClick={() => setOpen(null)} disabled={busy}>
+            Not now
+          </button>
+        </form>
+      )}
+
+      {open !== "emergency" && (
+        <button type="button" className="wr-sos" onClick={() => start("emergency")} aria-expanded={false}>
+          Emergency
+        </button>
+      )}
+      {open === "emergency" && (
+        <form
+          className="wr-form wr-sosform"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send("emergency");
+          }}
+        >
+          <p className="wr-911">
+            <b>If anyone is in danger, or you see fire or smell gas, leave and call 911 now.</b>
+          </p>
+          {afterHours ? (
+            <p className="wr-line">
+              Then call the after-hours line: <a href={`tel:${afterHours.replace(/[^\d+]/g, "")}`} className="w-num">{afterHours}</a>. Mike, agent, answers day or night.
+            </p>
+          ) : (
+            <p className="wr-line">The after-hours number is not in this data yet. Tell Mike here and he will call you back.</p>
+          )}
+          <label className="wr-text">
+            <span>What is happening?</span>
+            <textarea ref={boxRef} rows={3} maxLength={600} value={text} onChange={(e) => setText(e.target.value)} aria-invalid={problem ? true : undefined} />
+          </label>
+          {problem && <p className="wa-problem">{problem}</p>}
+          <button type="submit" className="wr-sos" disabled={busy || text.trim().length === 0}>
+            {busy ? "Sending..." : "Send to Mike now"}
+          </button>
+          <button type="button" className="wn-other" onClick={() => setOpen(null)} disabled={busy}>
+            Not an emergency
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}

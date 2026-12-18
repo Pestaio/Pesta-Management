@@ -83,7 +83,7 @@ describe("resident portal", () => {
     // The office sees it on the building's card, as the resident's own request.
     const h = residentHere(r.id)!;
     const d = demoDetail(h.p, zoneOf(h.p.building.id));
-    const q = d.requests.find((x) => x.title === mine.title)!;
+    const q = d.requests!.find((x) => x.title === mine.title)!;
     expect(q.from).toBe(`${r.name}, resident`);
     expect(q.channel).toBe("portalChat");
 
