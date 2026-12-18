@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { newSession, nextPath, passwordOk, sessionOk, signInOn } from "@/lib/world/sign-in";
-import { clientsSetting, consoleClientCards, consoleClientProfile, consoleClientSlugs, forgetEveryClient, hoursWords, zoneOf } from "@/lib/world/console/clients";
+import { CARDS_PER_PAGE, clientsSetting, consoleClientCards, consoleClientPage, consoleClientProfile, consoleClientSlugs, forgetEveryClient, hoursWords, zoneOf } from "@/lib/world/console/clients";
 import { pestaLoginOn } from "@/lib/world/pesta-login";
 import { consoleAnswer } from "./support/console-answer";
 
@@ -92,6 +92,35 @@ describe("clients in the voice console", () => {
     const { PESTA_WORLD_PASSWORD: _, ...off } = ALL;
     void _;
     expect(clientsSetting(off as NodeJS.ProcessEnv)).toEqual([]);
+  });
+
+  it("lists thousands of clients by name, and reads only the page on screen from the console", async () => {
+    forgetEveryClient();
+    const ALL = { ...CONSOLE, PESTA_CONSOLE_CLIENTS: "all" } as NodeJS.ProcessEnv;
+    // Made-up clients only.
+    const list = Array.from({ length: 3000 }, (_, i) => ({ org: `client-${i}`, name: i === 2042 ? "Birch Lane Homes" : `Example Homes ${i}`, status: "live" }));
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (body.params.name === "list_clients") return consoleAnswer(body.id, "list_clients", list);
+      asked.push(`${body.params.name}:${body.params.arguments.org}`);
+      if (body.params.name === "get_client") return consoleAnswer(body.id, "get_client", { name: `Name of ${body.params.arguments.org}`, status: "live", messages_waiting: 1 });
+      if (body.params.name === "list_agents") return consoleAnswer(body.id, "list_agents", []);
+      return consoleAnswer(body.id, body.params.name, { calls: 3 });
+    }));
+    const first = await consoleClientPage({}, ALL, NOW);
+    expect([first.total, first.found, first.page, first.pages, first.cards.length]).toEqual([3000, 3000, 1, Math.ceil(3000 / CARDS_PER_PAGE), CARDS_PER_PAGE]);
+    expect(asked.filter((a) => a.startsWith("get_client")).length).toBe(CARDS_PER_PAGE);
+    // Search by name, without reading every client.
+    const found = await consoleClientPage({ query: "birch" }, ALL, NOW);
+    expect([found.found, found.cards.map((c) => c.slug)]).toEqual([1, ["client-2042"]]);
+    // A page past the end is the last page; a card read a moment ago is not read again.
+    const before = asked.length;
+    const again = await consoleClientPage({ page: 1 }, ALL, NOW + 10_000);
+    expect(again.cards.length).toBe(CARDS_PER_PAGE);
+    expect(asked.length).toBe(before);
+    expect((await consoleClientPage({ page: 99_999 }, ALL, NOW)).page).toBe(first.pages);
+    forgetEveryClient();
   });
 
   it("reads office hours in plain words", () => {

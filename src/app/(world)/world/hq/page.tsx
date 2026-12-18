@@ -1,4 +1,5 @@
-import { ConsoleClients } from "@/components/world/hq/ConsoleClients";
+import { Suspense } from "react";
+import { ConsoleClients, ConsoleClientsWaiting } from "@/components/world/hq/ConsoleClients";
 import { HqScreen } from "@/components/world/hq/HqScreen";
 import { signInOn } from "@/lib/world/sign-in";
 import { Missing } from "@/components/world/Missing";
@@ -13,7 +14,17 @@ import { hqViewer } from "@/lib/world/viewer";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pesta HQ · Pesta World", robots: { index: false } };
 
-export default async function HqPage() {
+/** The client list, streamed in after the rest of HQ, so a slow console never holds the page. */
+async function ClientList({ query, page }: { query: string; page: number }) {
+  const source = await getSource();
+  const clients = await source.consoleClients({ query, page });
+  return <ConsoleClients list={clients.ok ? clients.value : null} on={signInOn() && clients.ok} />;
+}
+
+export default async function HqPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
+  const { q, page } = await searchParams;
+  const query = typeof q === "string" ? q.slice(0, 80) : "";
+  const pageNo = Number.parseInt(typeof page === "string" ? page : "1", 10) || 1;
   const viewer = await hqViewer();
   if (!viewer) return <Missing title="Pesta HQ" detail="Pesta HQ is for the Pesta team only." />;
   const theme = await themeChoice();
@@ -26,14 +37,16 @@ export default async function HqPage() {
     if (!one.ok) return <Missing title={`Pesta HQ: ${c.name}`} detail={one.missing} />;
     companies.push(one.value);
   }
-  const clients = await source.consoleClients();
-  const on = signInOn() && clients.ok;
   return (
     <HqScreen
       companies={companies}
       theme={theme}
       demo={viewer.demo ? { notice: source.notice } : null}
-      clients={<ConsoleClients clients={clients.ok ? clients.value : []} on={on} />}
+      clients={
+        <Suspense key={`${query}|${pageNo}`} fallback={<ConsoleClientsWaiting />}>
+          <ClientList query={query} page={pageNo} />
+        </Suspense>
+      }
       signOut={signInOn()}
     />
   );

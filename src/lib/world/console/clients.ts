@@ -1,7 +1,7 @@
 import "server-only";
 import { dateFormat } from "../dates";
 import type { Loaded } from "../source";
-import type { ConsoleClientCard, ConsoleClientProfile } from "../model";
+import type { ConsoleClientCard, ConsoleClientPage, ConsoleClientProfile } from "../model";
 import { signInOn } from "../sign-in";
 import { redact } from "../requests/intake";
 import { outcomeWord } from "./bridge";
@@ -30,27 +30,73 @@ export function clientsSetting(env: Env = process.env): "all" | string[] {
 }
 
 const EVERY_CLIENT_MS = 5 * 60_000;
-const MAX_CLIENTS = 500;
-let everyClient: { url: string; at: number; slugs: string[] } | null = null;
+/** After the console's list could not be read, World asks again this soon, not on every page. */
+const LIST_RETRY_MS = 30_000;
+/** list_clients gives every client in one answer; World keeps up to this many. */
+const MAX_CLIENTS = 20_000;
 
-/** The clients HQ may show and who may sign in. With "all", the console's own list, read again after 5 minutes; when
- *  the console cannot be reached, the last list it gave (or none). */
-export async function consoleClientSlugs(env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<string[]> {
-  const set = clientsSetting(env);
-  if (set !== "all") return set;
-  const link = consoleLink(env)!;
-  if (everyClient && everyClient.url === link.url && now - everyClient.at < EVERY_CLIENT_MS) return everyClient.slugs;
-  const answer = await callConsoleTool<unknown>({ ...link, org: null }, "list_clients", {}, fetcher);
-  if (!answer.ok) return everyClient?.url === link.url ? everyClient.slugs : [];
-  const orgs = listOf<{ org?: unknown }>(answer, "clients").map((c) => (typeof c.org === "string" ? c.org.trim().toLowerCase() : ""));
-  const slugs = [...new Set(orgs.filter((s) => SLUG.test(s)))].slice(0, MAX_CLIENTS);
-  everyClient = { url: link.url, at: now, slugs };
-  return slugs;
+/** A client as list_clients gives it: enough for HQ's list without asking anything else. */
+export interface ClientRow {
+  slug: string;
+  name: string | null;
+  status: string | null;
 }
 
-/** Forget the console's list (tests). */
+// Kept on globalThis so every request in this server shares one copy (and a dev reload keeps it).
+type ListKept = { url: string; at: number; rows: ClientRow[]; failedAt: number | null };
+const kept = globalThis as unknown as { __pestaWorldEveryClient?: ListKept | null; __pestaWorldClientList?: Promise<ClientRow[]> | null };
+
+/** Every client in the console, read with list_clients at most every 5 minutes and once at a time. When the console
+ *  cannot be reached, the last list it gave (or none, asked again after 30 seconds). */
+async function everyClientRow(link: ConsoleLink, now: number, fetcher: typeof fetch): Promise<ClientRow[]> {
+  const hit = kept.__pestaWorldEveryClient;
+  if (hit && hit.url === link.url) {
+    if (now - hit.at < EVERY_CLIENT_MS) return hit.rows;
+    if (hit.failedAt !== null && now - hit.failedAt < LIST_RETRY_MS) return hit.rows;
+  }
+  kept.__pestaWorldClientList ??= (async () => {
+    try {
+      const answer = await callConsoleTool<unknown>({ ...link, org: null }, "list_clients", {}, fetcher);
+      const last = kept.__pestaWorldEveryClient?.url === link.url ? kept.__pestaWorldEveryClient : null;
+      if (!answer.ok) {
+        kept.__pestaWorldEveryClient = { url: link.url, at: last?.at ?? 0, rows: last?.rows ?? [], failedAt: now };
+        return last?.rows ?? [];
+      }
+      const seen = new Set<string>();
+      const rows: ClientRow[] = [];
+      for (const c of listOf<Record<string, unknown>>(answer, "clients")) {
+        const slug = typeof c.org === "string" ? c.org.trim().toLowerCase() : "";
+        if (!SLUG.test(slug) || seen.has(slug)) continue;
+        seen.add(slug);
+        rows.push({ slug, name: str(c.name, 120), status: c.status === undefined || c.status === null ? null : statusWord(c.status) });
+        if (rows.length >= MAX_CLIENTS) break;
+      }
+      kept.__pestaWorldEveryClient = { url: link.url, at: now, rows, failedAt: null };
+      return rows;
+    } finally {
+      kept.__pestaWorldClientList = null;
+    }
+  })();
+  return kept.__pestaWorldClientList;
+}
+
+/** The clients HQ may show, with their names when the console's list gives them. */
+export async function consoleClientRows(env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<ClientRow[]> {
+  const set = clientsSetting(env);
+  if (set !== "all") return set.map((slug) => ({ slug, name: null, status: null }));
+  return everyClientRow(consoleLink(env)!, now, fetcher);
+}
+
+/** The clients HQ may show and who may sign in: every client in the console ("all"), or the ones set. */
+export async function consoleClientSlugs(env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<string[]> {
+  return (await consoleClientRows(env, now, fetcher)).map((r) => r.slug);
+}
+
+/** Forget the console's list and the cards (tests). */
 export function forgetEveryClient(): void {
-  everyClient = null;
+  kept.__pestaWorldEveryClient = null;
+  kept.__pestaWorldClientList = null;
+  cards.__pestaWorldClientCards?.clear();
 }
 
 async function linkFor(slug: string, env: Env): Promise<ConsoleLink | null> {
@@ -101,27 +147,62 @@ export function hoursWords(hours: string | null): string | null {
   return `${hours.slice(0, hours.lastIndexOf(z)).trim()}, ${z.split("/").at(-1)!.replace(/_/g, " ")} time`;
 }
 
-export async function consoleClientCards(env: Env = process.env): Promise<ConsoleClientCard[]> {
-  return fewAtATime(await consoleClientSlugs(env), async (slug): Promise<ConsoleClientCard> => {
-      const link = (await linkFor(slug, env))!;
-      const [c, a, s] = await Promise.all([
-        callConsoleTool<Record<string, unknown>>(link, "get_client"),
-        callConsoleTool<unknown>(link, "list_agents"),
-        callConsoleTool<Record<string, unknown>>(link, "call_stats", { days: 7 }),
-      ]);
-      if (!c.ok) return { slug, name: "A client in the voice console", status: "Not known", agents: null, agentsLive: null, messagesWaiting: null, callsWeek: null, problem: c.problem };
-      const agents = listOf(a, "agents");
-      return {
-        slug,
-        name: str(c.value.name, 120) ?? "A client in the voice console",
-        status: statusWord(c.value.status),
-        agents: a.ok ? agents.length : null,
-        agentsLive: a.ok ? agents.filter((x) => agentState(x.status) === "live").length : null,
-        messagesWaiting: num(c.value.messages_waiting),
-        callsWeek: s.ok ? num(s.value.calls) : null,
-        problem: null,
-      };
+const CARD_MS = 60_000;
+const CARD_RETRY_MS = 15_000;
+/** Cards on one page of HQ: only these are read from the console, so HQ stays quick with thousands of clients. */
+export const CARDS_PER_PAGE = 24;
+const cards = globalThis as unknown as { __pestaWorldClientCards?: Map<string, { at: number; card: Promise<ConsoleClientCard> }> };
+
+/** One client's card, read from the console at most once a minute (15 seconds after a failure), and once at a time. */
+function cardOf(slug: string, env: Env, now: number): Promise<ConsoleClientCard> {
+  const all = (cards.__pestaWorldClientCards ??= new Map());
+  const hit = all.get(slug);
+  if (hit && now - hit.at < CARD_MS) return hit.card;
+  const card = readCard(slug, env);
+  all.set(slug, { at: now, card });
+  void card.then((c) => {
+    if (c.problem && all.get(slug)?.card === card) all.set(slug, { at: now - CARD_MS + CARD_RETRY_MS, card });
   });
+  if (all.size > 5_000) all.delete(all.keys().next().value!);
+  return card;
+}
+
+async function readCard(slug: string, env: Env): Promise<ConsoleClientCard> {
+  const link = await linkFor(slug, env);
+  if (!link) return { slug, name: "A client in the voice console", status: "Not known", agents: null, agentsLive: null, messagesWaiting: null, callsWeek: null, problem: "This client is not one Pesta HQ shows." };
+  const [c, a, s] = await Promise.all([
+    callConsoleTool<Record<string, unknown>>(link, "get_client"),
+    callConsoleTool<unknown>(link, "list_agents"),
+    callConsoleTool<Record<string, unknown>>(link, "call_stats", { days: 7 }),
+  ]);
+  if (!c.ok || !c.value || typeof c.value !== "object") return { slug, name: "A client in the voice console", status: "Not known", agents: null, agentsLive: null, messagesWaiting: null, callsWeek: null, problem: c.ok ? "The voice console's answer could not be read." : c.problem };
+  const agents = listOf(a, "agents");
+  return {
+    slug,
+    name: str(c.value.name, 120) ?? "A client in the voice console",
+    status: statusWord(c.value.status),
+    agents: a.ok ? agents.length : null,
+    agentsLive: a.ok ? agents.filter((x) => agentState(x.status) === "live").length : null,
+    messagesWaiting: num(c.value.messages_waiting),
+    callsWeek: s.ok ? num(s.value.calls) : null,
+    problem: null,
+  };
+}
+
+/** Every client's card (small client lists and tests). HQ reads one page at a time with consoleClientPage. */
+export async function consoleClientCards(env: Env = process.env, now = Date.now()): Promise<ConsoleClientCard[]> {
+  return fewAtATime(await consoleClientSlugs(env, now), (slug) => cardOf(slug, env, now));
+}
+
+/** One page of HQ's client list: every client is counted and searched by name, but only this page's cards are read. */
+export async function consoleClientPage(q: { query?: string; page?: number }, env: Env = process.env, now = Date.now()): Promise<ConsoleClientPage> {
+  const rows = await consoleClientRows(env, now);
+  const words = (q.query ?? "").trim().toLowerCase().slice(0, 80);
+  const found = words ? rows.filter((r) => r.slug.includes(words) || (r.name ?? "").toLowerCase().includes(words)) : rows;
+  const pages = Math.max(1, Math.ceil(found.length / CARDS_PER_PAGE));
+  const page = Math.min(Math.max(1, Math.floor(q.page ?? 1) || 1), pages);
+  const shown = found.slice((page - 1) * CARDS_PER_PAGE, page * CARDS_PER_PAGE);
+  return { total: rows.length, found: found.length, page, pages, query: words, cards: await fewAtATime(shown, (r) => cardOf(r.slug, env, now)) };
 }
 
 export async function consoleClientProfile(slug: string, env: Env = process.env): Promise<Loaded<ConsoleClientProfile>> {

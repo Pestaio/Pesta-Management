@@ -835,6 +835,18 @@ export interface ConsolePull {
 }
 
 /** A client company as the voice console keeps it, read live by Pesta HQ. Nothing of it is stored in World. */
+/** One page of Pesta HQ's client list. */
+export interface ConsoleClientPage {
+  /** Every client HQ may show. */
+  total: number;
+  /** The clients the search found. */
+  found: number;
+  page: number;
+  pages: number;
+  query: string;
+  cards: ConsoleClientCard[];
+}
+
 export interface ConsoleClientCard {
   /** The console's id for the client (its address there). */
   slug: string;

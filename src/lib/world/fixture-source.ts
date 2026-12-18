@@ -5,9 +5,9 @@ import path from "node:path";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
-import { consoleClientCards, consoleClientProfile } from "./console/clients";
+import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTeam, consoleTown, consoleWeek, consoleWorldStatus, isConsoleOrg } from "./console/world";
-import type { AgentWeek, ClientLeasingView, ConsoleClientCard, DeskAgent, ConsoleClientProfile } from "./model";
+import type { AgentWeek, ClientLeasingView, ConsoleClientPage, DeskAgent, ConsoleClientProfile } from "./model";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { AgentResults, ConsolePull, ConsoleStatus, RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
 
@@ -240,8 +240,8 @@ export class FixtureSource implements OpsSource {
   }
 
   // Real clients, read live from the console: the same whichever data World runs on (console/clients.ts).
-  async consoleClients(): Promise<Loaded<ConsoleClientCard[]>> {
-    return { ok: true, value: await consoleClientCards() };
+  async consoleClients(q: { query?: string; page?: number } = {}): Promise<Loaded<ConsoleClientPage>> {
+    return { ok: true, value: await consoleClientPage(q) };
   }
 
   async consoleClient(slug: string): Promise<Loaded<ConsoleClientProfile>> {

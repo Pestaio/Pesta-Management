@@ -25,9 +25,9 @@ import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./de
 import { demoAgentResults } from "./demo/results";
 import type { AgentResults, AgentWeek, ClientLeasingView, ConsolePull, DeskAgent, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
-import { consoleClientCards, consoleClientProfile } from "./console/clients";
+import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTeam, consoleTown, consoleWeek, consoleWorldStatus, isConsoleOrg } from "./console/world";
-import type { ConsoleClientCard, ConsoleClientProfile } from "./model";
+import type { ConsoleClientPage, ConsoleClientProfile } from "./model";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
@@ -647,8 +647,8 @@ export class DemoSource implements OpsSource {
   }
 
   // Real clients, read live from the console: the same whichever data World runs on (console/clients.ts).
-  async consoleClients(): Promise<Loaded<ConsoleClientCard[]>> {
-    return { ok: true, value: await consoleClientCards() };
+  async consoleClients(q: { query?: string; page?: number } = {}): Promise<Loaded<ConsoleClientPage>> {
+    return { ok: true, value: await consoleClientPage(q) };
   }
 
   async consoleClient(slug: string): Promise<Loaded<ConsoleClientProfile>> {

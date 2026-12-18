@@ -1,5 +1,5 @@
 import "server-only";
-import type { AgentResults, AgentWeek, ClientLeasingView, DeskAgent, ConsoleClientCard, ConsoleClientProfile, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, AgentWeek, ClientLeasingView, DeskAgent, ConsoleClientPage, ConsoleClientProfile, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -170,7 +170,8 @@ export interface OpsSource {
   /** Brings the console's new calls into World's log, read only on the console's side. */
   pullConsole(orgId: string): Promise<Saved<ConsolePull>>;
   /** Pesta HQ only: the real client companies, read live from the voice console. Empty until set up and signed in. */
-  consoleClients(): Promise<Loaded<ConsoleClientCard[]>>;
+  /** One page of the real clients, searched by name. Only that page is read from the console. */
+  consoleClients(q?: { query?: string; page?: number }): Promise<Loaded<ConsoleClientPage>>;
   /** Pesta HQ only: one client company in full, read live from the voice console. */
   consoleClient(slug: string): Promise<Loaded<ConsoleClientProfile>>;
 }
