@@ -27,12 +27,15 @@ starts it from `main`, and builds again on every push to `main`.
 
 - **Demo data only.** Everything is made up for "Pesta Property Management", and every screen says so. What the team
   taps (picks, OKs, new buildings, access) is kept in the server's memory: it is gone after each deploy or restart.
-  That is also why the service runs as one always-on instance (`plan: starter`, `numInstances: 1`).
+  That is also why the service runs as one instance (`numInstances: 1`).
+- **Free plan for now.** `plan: free` costs nothing, but the server sleeps after about 15 minutes with no visitors.
+  The next visitor waits up to about a minute while it wakes, and the demo starts fresh. When the team needs it always
+  on and taps to last, change `plan: free` to `plan: starter` in `render.yaml` (paid) and push.
 - **Who can see it.** Anyone with the address, as there are no sign-ins until the console provides them
   (`docs/console-asks.md` items 9 and 10). Search engines are told to stay out. To keep it to the team, put the address
   behind a team sign-in in front of Render, for example Cloudflare Access on a Pesta domain. World itself never gets a
   password screen: sign-in belongs to the console.
-- **Memory.** The running server uses about 230 MB with every screen loaded (Starter has 512 MB). A full build
+- **Memory.** The running server uses about 230 MB with every screen loaded (the free and Starter plans have 512 MB). A full build
   peaked at about 850 MB on a test machine; if Render's build stops for lack of memory, move the service to a
   larger instance type in its Settings.
 - **Health check.** Render checks `/world/api/health`, which only says the server is up.

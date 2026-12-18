@@ -4,8 +4,9 @@ services:
   - type: web
     name: pesta-world
     runtime: node
-    # Always on. A free instance sleeps when idle and forgets every demo tap each time it wakes.
-    plan: starter
+    # Free for now: it sleeps after about 15 idle minutes, takes up to a minute to wake, and forgets every
+    # demo tap when it does. Change to "starter" (paid, always on) when the team needs taps to last.
+    plan: free
     region: oregon
     branch: main
     # One instance only: the demo keeps what the team taps in this server's memory.
