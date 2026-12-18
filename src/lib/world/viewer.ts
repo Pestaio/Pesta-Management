@@ -1,5 +1,8 @@
 import "server-only";
+import { cookies } from "next/headers";
+import { consoleClientSlugs } from "./console/clients";
 import { getCurrentUser } from "./current-user";
+import { SESSION_COOKIE, sessionOf, signInOn } from "./sign-in";
 import type { PortalKind } from "./model";
 import { getSource } from "./source";
 
@@ -57,12 +60,37 @@ export interface HqViewer {
   demo: boolean;
 }
 
-/** Pesta HQ is for Pesta's own team: a platform admin. On demo data anyone may look, labelled demo. */
+/** Pesta HQ is for Pesta's own team: a platform admin. On demo data anyone may look, labelled demo. A client signed in
+ *  with their Pesta login never gets in: they see only their own World (clientViewer). */
 export async function hqViewer(): Promise<HqViewer | null> {
+  if (await clientViewer()) return null;
   const user = await getCurrentUser();
   if (user.role === "platform-admin") return { name: user.name, demo: false };
   const source = await getSource();
   return source.name === "demo" ? { name: user.name, demo: true } : null;
+}
+
+export interface ClientViewer {
+  /** Their company's World: "console-<their id in the voice console>". */
+  orgId: string;
+  slug: string;
+}
+
+/** The client company signed in with their Pesta login, from the signed session cookie only (never the address), and
+ *  only while the Pesta team still has their World switched on. */
+export async function clientViewer(): Promise<ClientViewer | null> {
+  // With the sign-in off there are no sessions at all, so no client.
+  if (!signInOn()) return null;
+  const session = await sessionOf((await cookies()).get(SESSION_COOKIE)?.value);
+  if (session?.kind !== "client" || !consoleClientSlugs().includes(session.slug)) return null;
+  return { orgId: `console-${session.slug}`, slug: session.slug };
+}
+
+/** May this person read this company's World: the Pesta team (HQ), or the client company itself. */
+export async function mayLookAt(orgId: string): Promise<boolean> {
+  const client = await clientViewer();
+  if (client) return client.orgId === orgId;
+  return (await hqViewer()) !== null;
 }
 
 const PORTAL_OFF: Record<PortalKind, string> = {
@@ -91,6 +119,7 @@ export async function portalClosed(orgId: string, portal: PortalKind, personId: 
 
 /** "View as" works on demo data only, and only with a plain ID. */
 async function demoViewAs(asked: unknown): Promise<string | null> {
+  if (await clientViewer()) return null;
   const source = await getSource();
   return source.name === "demo" && typeof asked === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(asked) ? asked : null;
 }

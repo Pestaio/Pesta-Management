@@ -1,7 +1,7 @@
 "use server";
 
 import { getCurrentUser } from "./current-user";
-import { hqViewer, landlordViewer, portalClosed, residentViewer, vendorViewer } from "./viewer";
+import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, vendorViewer } from "./viewer";
 import { PORTAL_KINDS, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type TownHallView, type ResidentAskKind, type VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { townHall } from "./town-hall";
@@ -37,6 +37,8 @@ type Problem = { ok: false; problem: string; field?: string };
 
 /** The manager must be one of this organization's. */
 async function ready(managerId: unknown) {
+  // A client signed in with their Pesta login reads their own World; changes from World come later (docs/plan.md).
+  if (await clientViewer()) return { problem: "Changes are not open yet in your World. Make them in the voice console for now." } as const;
   const user = await getCurrentUser();
   const source = await getSource();
   if (!source.canWrite) return { problem: "Adding is not open yet for this data." } as const;
@@ -152,26 +154,27 @@ export async function askAsResident(asResident: string, about: ResidentAskKind, 
 }
 
 // Pesta HQ. Only Pesta's own team (a platform admin) gets past hqViewer; on demo data anyone may look, labelled demo.
+// A client signed in with their Pesta login may read only their own company's World with these (mayLookAt).
 // Looking at a company's World from HQ only reads: there is no HQ way to assign, OK or add anything.
 
 const HQ_ONLY = "Pesta HQ is for the Pesta team only.";
 const plainId = (v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 200;
 
 export async function loadNeedsAsHq(orgId: string, managerId: string): Promise<Loaded<NeedItem[]>> {
-  if (!(await hqViewer())) return { ok: false, missing: HQ_ONLY };
+  if (!(await mayLookAt(orgId))) return { ok: false, missing: HQ_ONLY };
   if (!plainId(orgId) || !plainId(managerId)) return { ok: false, missing: "Pick a company and a property manager first." };
   const source = await getSource();
   return source.needs(orgId, managerId);
 }
 
 export async function loadTownHallAsHq(orgId: string, managerId: string): Promise<Loaded<TownHallView>> {
-  if (!(await hqViewer())) return { ok: false, missing: HQ_ONLY };
+  if (!(await mayLookAt(orgId))) return { ok: false, missing: HQ_ONLY };
   if (!plainId(orgId) || !plainId(managerId)) return { ok: false, missing: "Pick a company and a property manager first." };
   return townHall(await getSource(), orgId, managerId);
 }
 
 export async function loadBuildingAsHq(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
-  if (!(await hqViewer())) return { ok: false, missing: HQ_ONLY };
+  if (!(await mayLookAt(orgId))) return { ok: false, missing: HQ_ONLY };
   if (!plainId(orgId) || !plainId(propertyId)) return { ok: false, missing: "That building is not in the data." };
   const source = await getSource();
   return source.property(orgId, propertyId);

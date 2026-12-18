@@ -2,6 +2,9 @@
 // its logins. One team password, kept only in the server's settings; a signed cookie that lasts 12 hours. Runs in the
 // proxy and on the server, so it uses Web Crypto only, and never logs or returns the password or the secret.
 //
+// A client signs in with their own Pesta voice console login instead (pesta-login.ts): their session names their company
+// ("<until>.<slug>.<signature>") and opens only their own World.
+//
 // Settings:
 //   PESTA_WORLD_PASSWORD        the team password. Unset: no sign-in, and World shows demo data only.
 //   PESTA_WORLD_SESSION_SECRET  signs the cookie (Render makes a random one). Unset: derived from the password.
@@ -52,14 +55,43 @@ export async function newSession(now = Date.now(), env: NodeJS.ProcessEnv = proc
   return `${until}.${await hmac(secret, `session:${until}`)}`;
 }
 
-/** Whether a session cookie is ours and not over. */
-export async function sessionOk(token: string | undefined, now = Date.now(), env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+/** A company's id in the voice console: lowercase letters, digits and dashes. */
+export const CLIENT_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+/** A new session for one client company, signed in with their Pesta login: "<until>.<slug>.<signature>". */
+export async function newClientSession(slug: string, now = Date.now(), env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
   const secret = secretOf(env);
-  if (!secret || !token || token.length > 200) return false;
-  const [until, sig] = token.split(".");
-  if (!/^\d{10,16}$/.test(until ?? "") || !sig) return false;
-  if (Number(until) <= now || Number(until) > now + SESSION_HOURS * 3_600_000) return false;
-  return same(sig, await hmac(secret, `session:${until}`));
+  if (!secret || !CLIENT_SLUG.test(slug)) return null;
+  const until = String(now + SESSION_HOURS * 3_600_000);
+  return `${until}.${slug}.${await hmac(secret, `client:${slug}:${until}`)}`;
+}
+
+/** Who a session is: the Pesta team, or one client company. Null when the cookie is not ours or is over. */
+export type Session = { kind: "team" } | { kind: "client"; slug: string };
+
+export async function sessionOf(token: string | undefined, now = Date.now(), env: NodeJS.ProcessEnv = process.env): Promise<Session | null> {
+  const secret = secretOf(env);
+  if (!secret || !token || token.length > 200) return null;
+  const parts = token.split(".");
+  const until = parts[0] ?? "";
+  if (!/^\d{10,16}$/.test(until)) return null;
+  if (Number(until) <= now || Number(until) > now + SESSION_HOURS * 3_600_000) return null;
+  if (parts.length === 2 && parts[1]) return same(parts[1], await hmac(secret, `session:${until}`)) ? { kind: "team" } : null;
+  if (parts.length === 3 && parts[2] && CLIENT_SLUG.test(parts[1] ?? "")) {
+    const slug = parts[1]!;
+    return same(parts[2], await hmac(secret, `client:${slug}:${until}`)) ? { kind: "client", slug } : null;
+  }
+  return null;
+}
+
+/** Whether a session cookie is ours and not over, team or client. */
+export async function sessionOk(token: string | undefined, now = Date.now(), env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  return (await sessionOf(token, now, env)) !== null;
+}
+
+/** The pages a client's session may open: their own World, and signing in or out. Everything else sends them home. */
+export function clientMayOpen(path: string): boolean {
+  return path === "/world/mine" || path.startsWith("/world/mine/") || path === "/world/sign-in" || path.startsWith("/world/sign-in/");
 }
 
 /** Where to go after signing in: only a page of World itself, never another site. */
