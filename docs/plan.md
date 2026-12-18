@@ -326,6 +326,10 @@ The client's own office writes down what happened with each prospect, on their L
 
 ## Town Hall: the office (built 2026-12-18)
 
+**Removed on 2026-12-18 (owner: "that town hall is useless").** It only repeated what the menu and the alerts in
+the top right corner already give. The board is now just the landlords' blocks and parks; Repairs, Rent, Leasing,
+Residents, Vendors and Agent results are in the menu. What follows is kept as a record.
+
 Town Hall was a drawing. It is now the office in the middle of the board, and the first thing to open each morning.
 Tap it on the board (or "Town Hall" in the menu, from any page) and its card opens (`?hall=1`, so Back closes it):
 - Needs you now, by group, with a button that opens the list.

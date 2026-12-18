@@ -19,15 +19,14 @@ describe("Board Town layout", () => {
     }
   });
 
-  it("gives every block to one landlord, and Town Hall its own", () => {
-    expect(L.hall.district).toBe(-1);
+  it("gives every block to one landlord", () => {
     const owners = new Map<number, number>();
     L.districts.forEach((d, di) => d.blocks.forEach((k) => {
       expect(owners.has(k)).toBe(false);
       owners.set(k, di);
       expect(L.blocks[k].district).toBe(di);
     }));
-    expect(owners.size + 1).toBe(L.blocks.length);
+    expect(owners.size).toBe(L.blocks.length);
   });
 
   it("never overlaps two blocks or two buildings, and keeps roads between blocks", () => {

@@ -53,7 +53,7 @@ export function NeedsNow({ managerId, managerName, boardHref, hqOrg }: { manager
     refresh();
   }, [refresh]);
 
-  // Town Hall's "Open Needs you now" opens this list where it is, at the top of the screen.
+  // Anything that asks for "Needs you now" (the w-open-needs event) opens this list where it is, at the top of the screen.
   useEffect(() => {
     const f = () => {
       refresh();

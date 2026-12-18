@@ -4,7 +4,6 @@ import { pickPart, splitTown, townOf } from "@/lib/world/towns";
 import { Suspense } from "react";
 import { Board } from "./board/Board";
 import { BuildingCardHost } from "./card/BuildingCardHost";
-import { TownHallHost } from "./hall/TownHallHost";
 import { LandlordsTable, type LandlordRow } from "./LandlordsTable";
 import { menuLinks } from "./menu-links";
 import { TownHeader, type ScreenLinks } from "./TownHeader";
@@ -80,7 +79,6 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
         )}
         <Suspense fallback={null}>
           <BuildingCardHost town={{ districts: town.districts, buildings: town.buildings, manager: town.manager }} hqOrg={hq?.orgId} />
-          <TownHallHost managerId={town.manager.id} hqOrg={hq?.orgId} rooms={hq ? undefined : menuLinks(town.manager.id)} leasing={leasing} />
         </Suspense>
       </main>
     </div>

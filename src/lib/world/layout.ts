@@ -42,7 +42,7 @@ export interface LaidBuilding {
   box: Box;
 }
 
-/** A city block, in tiles. Town Hall has its own block (district -1). */
+/** A city block, in tiles. A park has district -2. */
 export interface CityBlock {
   x: number;
   y: number;
@@ -73,8 +73,6 @@ export interface TownLayout {
   buildings: LaidBuilding[];
   districts: LaidDistrict[];
   blocks: CityBlock[];
-  /** Town Hall's block. */
-  hall: CityBlock;
   /** Parks: one between each landlord and the next, so every landlord has room around them. */
   parks: CityBlock[];
   /** Avenue strips (run along y) and street strips (run along x), in tiles. */
@@ -172,12 +170,12 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
     return { d, items };
   });
 
-  // Blocks are handed out one after another: Town Hall first, then each landlord's blocks side by side.
+  // Blocks are handed out one after another: each landlord's blocks side by side.
   const cellX = BLOCK_W + AVENUE;
   const cellY = BLOCK_D + STREET;
   const lotsNeeded = plans.reduce((sum, p) => sum + p.items.reduce((a, it) => a + it.s.lots, 0), 0);
   // Pick rows and columns so the board is about square: columns are narrow, rows are long. A little room for gaps.
-  const estimate = 1 + Math.ceil((lotsNeeded * 1.1) / PER_BLOCK) + plans.length * 2;
+  const estimate = Math.ceil((lotsNeeded * 1.1) / PER_BLOCK) + plans.length * 2;
   const rows = Math.max(1, Math.round(Math.sqrt((estimate * cellX) / cellY)));
   const blockAt = (k: number): CityBlock => {
     const col = Math.floor(k / rows);
@@ -187,10 +185,10 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
     return { x: AVENUE + col * cellX, y: STREET + row * cellY, w: BLOCK_W, d: BLOCK_D, district: -1 };
   };
 
-  const blocks: CityBlock[] = [blockAt(0)];
+  const blocks: CityBlock[] = [];
   const parks: CityBlock[] = [];
-  // Slots on the grid, in order: Town Hall, then each landlord's blocks, with a park before every landlord but the first.
-  let slot = 1;
+  // Slots on the grid, in order: each landlord's blocks, with a park before every landlord but the first.
+  let slot = 0;
   const buildings: LaidBuilding[] = [];
   const laid: LaidDistrict[] = plans.map((p, di) => {
     const own: number[] = [];
@@ -294,7 +292,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
       return A.x + A.w / 2 + A.y + A.d / 2 - (B.x + B.w / 2 + B.y + B.d / 2) || A.x - B.x;
     });
 
-  return { buildings, districts: laid, blocks, hall: blocks[0], parks, avenues, streets, width, depth, bounds: footBox(0, 0, width, depth, 60), paintOrder };
+  return { buildings, districts: laid, blocks, parks, avenues, streets, width, depth, bounds: footBox(0, 0, width, depth, 60), paintOrder };
 }
 
 /** A grid of screen cells, so the board only looks at buildings near the camera. */

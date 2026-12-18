@@ -10,7 +10,7 @@ import { layoutTown, SpatialIndex, iso, TILE, SIDEWALK, type Box, type CityBlock
 import { KIND_LABEL, type WindowCounts, type WorldBuilding, type WorldDistrict } from "@/lib/world/model";
 import { boxFaces, poly, shell, windowPaths } from "./geometry";
 import { useSearchParams } from "next/navigation";
-import { closeBuilding, closeLandlord, openBuilding, openHall, openLandlord } from "../card/url";
+import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../card/url";
 import { Traffic } from "./Traffic";
 import { ParkGround, parkTrees, Walkers } from "./Parks";
 import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
@@ -363,9 +363,8 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
       if (pointers.current.size === 0) commit();
       return;
     }
-    const hit = gesture.current.target?.closest("[data-b],[data-d],[data-hall]");
+    const hit = gesture.current.target?.closest("[data-b],[data-d]");
     if (!hit) return openId ? closeBuilding() : closeLandlord();
-    if (hit.hasAttribute("data-hall")) return openHall();
     const b = hit.getAttribute("data-b");
     if (b != null) openBuilding(layout.buildings[Number(b)].id);
     const d = hit.getAttribute("data-d");
@@ -381,7 +380,6 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
     if ((key === "Enter" || key === " ") && t !== wrapRef.current) {
       const b = t.getAttribute("data-b");
       const d = t.getAttribute("data-d");
-      if (t.hasAttribute("data-hall")) openHall();
       if (b != null) openBuilding(layout.buildings[Number(b)].id);
       if (d != null) openLandlord(layout.districts[Number(d)].id);
       e.preventDefault();
@@ -445,9 +443,7 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
   const cards = useMemo(() => {
     if (lod !== "far") return null;
     const out = new Map<number, CardPlace>();
-    const h = layout.hall;
-    const [hx, hy] = iso(h.x + h.w / 2, h.y + h.d / 2, 52);
-    const taken: Box[] = [{ x0: hx - 40 * s, y0: hy - 16 * s, x1: hx + 40 * s, y1: hy + 14 * s }];
+    const taken: Box[] = [];
     const gap = 6 * s;
     const order = layout.districts.map((_, i) => i).sort((a, b) => layout.districts[b].counts.total - layout.districts[a].counts.total);
     for (const di of order) {
@@ -531,7 +527,6 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
         </svg>
         <svg className="wb-svg wb-top" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden={false}>
           <g ref={topCamRef} transform={camera}>
-            <CivicBlock b={layout.hall} lod={lod} s={s} />
             {visible.map((it) =>
               it.t === "t" ? (
                 <Tree key={`t${it.x},${it.y}`} x={it.x} y={it.y} />
@@ -633,41 +628,6 @@ function Block({ b, raised }: { b: CityBlock; raised: boolean }) {
       <polygon points={f.top} className={raised ? "wb-slab-top" : "wb-lot-walk"} />
       {!raised && <polygon points={poly(iso(b.x + i, b.y + i, h), iso(b.x + b.w - i, b.y + i, h), iso(b.x + b.w - i, b.y + b.d - i, h), iso(b.x + i, b.y + b.d - i, h))} className="wb-lot" vectorEffect="non-scaling-stroke" />}
     </>
-  );
-}
-
-function CivicBlock({ b, lod, s }: { b: CityBlock; lod: string; s: number }) {
-  const i = SIDEWALK;
-  const top = boxFaces(b.x, b.y, b.w, b.d, 1.5, false);
-  const hx = b.x + b.w / 2 - 1.5;
-  const hy = b.y + b.d / 2 - 2.4;
-  const f = boxFaces(hx, hy, 3, 4.8, 24, false);
-  const [lx, ly] = iso(hx + 1.5, hy + 2.4, 52);
-  const trees: [number, number][] = [
-    [b.x + 1.1, b.y + 1.3],
-    [b.x + b.w - 1.1, b.y + 1.3],
-    [b.x + 1.1, b.y + b.d - 1.3],
-    [b.x + b.w - 1.1, b.y + b.d - 1.3],
-  ];
-  // Town Hall is the office: a tap opens its card (what came in, what needs you, every office room).
-  return (
-    <g data-hall="" tabIndex={0} role="button" aria-label="Town Hall, your office. Open what came in, what needs you, and every office room" className="wb-hit wb-hall">
-      <polygon points={top.left} className="wb-curb-l" />
-      <polygon points={top.right} className="wb-curb-r" />
-      <polygon points={top.top} className="wb-sidewalk" />
-      <polygon points={poly(iso(b.x + i, b.y + i, 1.5), iso(b.x + b.w - i, b.y + i, 1.5), iso(b.x + b.w - i, b.y + b.d - i, 1.5), iso(b.x + i, b.y + b.d - i, 1.5))} fill="var(--wb-plaza)" />
-      {lod !== "far" && trees.slice(0, 2).map(([x, y]) => <Tree key={`${x},${y}`} x={x} y={y} />)}
-      <polygon points={f.left} className="wb-wall-l" />
-      <polygon points={f.right} className="wb-wall-r" />
-      <polygon points={f.top} fill="var(--w-gold)" />
-      {lod !== "far" && trees.slice(2).map(([x, y]) => <Tree key={`${x},${y}`} x={x} y={y} />)}
-      <g transform={`translate(${lx} ${ly}) scale(${s})`}>
-        <rect x={-40} y={-10} width={80} height={34} rx={13} className="wb-sign-shadow" />
-        <rect x={-40} y={-12} width={80} height={34} rx={13} className="wb-sign-bg" />
-        <text y={3} textAnchor="middle" className="wb-t wb-t-hall">Town Hall</text>
-        <text y={16} textAnchor="middle" className="wb-t wb-t-hall-sub">Tap for your office</text>
-      </g>
-    </g>
   );
 }
 
@@ -933,7 +893,6 @@ const Overview = memo(function Overview({ layout, frameRef, onJump }: { layout: 
         {layout.parks.map((b, k) => (
           <polygon key={`p${k}`} points={top(b)} className="wb-park-far" />
         ))}
-        <polygon points={top(layout.hall)} fill="var(--w-gold)" />
         <rect ref={frameRef} className="wb-mini-frame" vectorEffect="non-scaling-stroke" />
       </svg>
     </div>
