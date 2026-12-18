@@ -1,6 +1,6 @@
 import "server-only";
 import type { Loaded } from "../source";
-import { HOMES_NOT_KNOWN, NEED_ORDER, type AgentWeek, type BuildingDetail, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
+import { HOMES_NOT_KNOWN, NEED_ORDER, type AgentWeek, type BuildingDetail, type DeskAgent, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
 import { Journal, needOf, toRequestView } from "../requests/intake";
 import { dateFormat } from "../dates";
 import { callEvents, kindOf, type ConsoleCall } from "./calls";
@@ -62,6 +62,8 @@ export interface ConsoleWorld {
   journal: Journal;
   zone: string | null;
   agents: { name: string; role: string }[];
+  /** Agents set up in the console but not live there (draft or paused), with their state in words. */
+  notLive: { name: string; role: string; note: string }[];
   /** When the console was read. */
   at: number;
 }
@@ -114,11 +116,17 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     const where = typeof call.property === "string" ? byAddress.get(sameAddress(call.property.split(",")[0])) : undefined;
     for (const e of events) journal.add(e, where?.id ?? null);
   }
-  const agents = listOf(a, "agents")
-    .filter((x) => x.status === "live")
-    .map((x) => ({ name: String(x.name ?? "Agent").slice(0, 60), role: typeof x.job === "string" ? x.job.slice(0, 60) : "Agent" }));
+  const agent = (x: Record<string, unknown>) => ({ name: String(x.name ?? "Agent").slice(0, 60), role: typeof x.job === "string" ? x.job.slice(0, 60) : "Agent" });
+  const all = listOf<Record<string, unknown>>(a, "agents");
+  const agents = all.filter((x) => x.status === "live").map(agent);
+  const notLive: ConsoleWorld["notLive"] = [];
+  for (const x of all) {
+    const one = agent(x);
+    if (x.status === "live" || agents.some((g) => g.name === one.name) || notLive.some((g) => g.name === one.name)) continue;
+    notLive.push({ ...one, note: x.status === "paused" ? "Paused in the console" : x.status === "draft" ? "Draft in the console" : "Not live in the console yet" });
+  }
 
-  const world: ConsoleWorld = { name, town, journal, zone, agents, at: now };
+  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, at: now };
   fresh.set(slug, world);
   return { ok: true, value: world };
 }
@@ -176,10 +184,10 @@ export async function consoleWorldStatus(orgId: string, managerId: string): Prom
   return { ok: true, value: await consoleStatus(orgId, w.value.zone, process.env, { ...base, org: slug }) };
 }
 
-/** The client's live agents, for Town Hall's front desk. */
-export async function consoleTeam(orgId: string): Promise<Loaded<{ name: string; role: string }[]>> {
+/** The client's agents for Town Hall's front desk: live ones, then the rest with their state in the console. */
+export async function consoleTeam(orgId: string): Promise<Loaded<DeskAgent[]>> {
   const w = await consoleWorld(orgId);
-  return w.ok ? { ok: true, value: w.value.agents } : w;
+  return w.ok ? { ok: true, value: [...w.value.agents, ...w.value.notLive] } : w;
 }
 
 const DAY_MS = 86_400_000;

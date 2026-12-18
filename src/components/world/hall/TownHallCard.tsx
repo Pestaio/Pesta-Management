@@ -184,7 +184,7 @@ export function TownHallCard({ managerId, hqOrg, rooms, onClose }: { managerId: 
                       <span className="wth-face" aria-hidden>{a.name.slice(0, 1)}</span>
                       <span>
                         <b>{a.name}</b>
-                        <span className="wth-role">{a.role}</span>
+                        <span className="wth-role">{a.note ? `${a.role}. ${a.note}.` : a.role}</span>
                       </span>
                       {a.requests !== null && (
                         <span className="wth-did">

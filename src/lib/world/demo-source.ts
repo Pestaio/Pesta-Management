@@ -22,7 +22,7 @@ import { demoAccess, demoAccessPerson, demoPeople } from "./demo/access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
 import { demoAgentResults } from "./demo/results";
-import type { AgentResults, AgentWeek, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
+import type { AgentResults, AgentWeek, ConsolePull, DeskAgent, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 import { consoleClientCards, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTeam, consoleTown, consoleWeek, consoleWorldStatus, isConsoleOrg } from "./console/world";
@@ -624,7 +624,7 @@ export class DemoSource implements OpsSource {
     };
   }
 
-  async frontDesk(orgId: string, managerId: string): Promise<Loaded<{ name: string; role: string }[]>> {
+  async frontDesk(orgId: string, managerId: string): Promise<Loaded<DeskAgent[]>> {
     if (isConsoleOrg(orgId)) return consoleTeam(orgId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoAgentResults(managerId);

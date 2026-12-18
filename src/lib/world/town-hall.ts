@@ -42,11 +42,14 @@ export async function townHall(source: OpsSource, orgId: string, managerId: stri
       }),
       // The client's own calls in the console are counted too, so a client's World keeps this part.
       week: part(results, (w) => w),
+      // Agents not live in the console stay off the desk, unless they answered someone this week.
       team: part(desk, (list) =>
-        list.map((a) => {
-          const r = perAgent?.get(a.name);
-          return { name: a.name, role: a.role, requests: r ? r.requests : perAgent ? 0 : null, afterHours: r ? r.afterHours : null };
-        }),
+        list
+          .filter((a) => !a.note || (perAgent?.get(a.name)?.requests ?? 0) > 0)
+          .map((a) => {
+            const r = perAgent?.get(a.name);
+            return { name: a.name, role: a.role, note: a.note ?? null, requests: r ? r.requests : perAgent ? 0 : null, afterHours: r ? r.afterHours : null };
+          }),
       ),
       showings: notHere("Showings are not in the voice console yet.", part(leasing, (l) => ({
         today: l.today.slice(0, 6).map((s) => ({ key: s.key, time: s.time, address: s.address, home: s.home, who: s.agent?.name ?? null, past: s.past })),

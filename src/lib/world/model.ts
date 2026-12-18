@@ -833,13 +833,20 @@ export type HallPart<T> = { ok: true; value: T } | { ok: false; missing: string 
  * away, what needs someone, today's showings and this month's rent, with a door to each office page. Each part is
  * read on its own: one the data does not have says so in plain words, and the others still show.
  */
+/** An agent at the front desk. note: their state in the console when they are not live there. */
+export interface DeskAgent {
+  name: string;
+  role: string;
+  note?: string;
+}
+
 export interface TownHallView {
   manager: string;
   needs: HallPart<{ total: number; kinds: { kind: NeedKind; count: number }[] }>;
   /** World's own log of the agents' work, the last seven days. */
   week: HallPart<AgentWeek>;
   /** The agents at the front desk. requests: this week, when World's log has it. */
-  team: HallPart<{ name: string; role: string; requests: number | null; afterHours: number | null }[]>;
+  team: HallPart<{ name: string; role: string; note: string | null; requests: number | null; afterHours: number | null }[]>;
   showings: HallPart<{ today: { key: string; time: string; address: string; home: string | null; who: string | null; past: boolean }[]; needPerson: number; leads: number }>;
   rent: HallPart<{ month: string; due: number; paid: number; homesOwing: number }>;
   console: HallPart<ConsoleStatus>;
