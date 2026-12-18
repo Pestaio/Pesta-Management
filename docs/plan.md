@@ -89,6 +89,9 @@
    - Built: the **resident portal** (`/world/resident`, demo "View as" until sign-ins): ask for something (to Joy),
      emergency (911 first, then Mike), my requests with their steps, my rent with the PM's own payment page when
      linked, my home, lease and who helps. Never other residents, costs, bills or the landlord.
+   - Built: **Pesta HQ** (`/world/hq`, platform admin only; demo user on demo data): first things first (emergencies
+     by company), each company as an island with its needs, rent and the agents' week, each property manager's health
+     with a read-only Look into their World, and turning a portal off or on for a company, logged.
 8. **SheetSource**, read-only first. Header row first, columns by name, never write calculated columns, text written with a
    leading apostrophe. Anything that needs a new ID shows "Coming soon" until the console offers an ID endpoint.
 

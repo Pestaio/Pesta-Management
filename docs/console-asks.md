@@ -136,3 +136,12 @@ Pesta World never changes the console. These are the things it needs from it.
    - Turning a portal off ends that Membership's sessions at once.
    - `getCurrentUser()` handing World the role and the record ID, so `src/lib/world/current-user.ts` can stop being a stub.
 
+10. **Pesta HQ** (built in World on 2026-12-18 on demo data; `/world/hq`). Asked for:
+   - `getCurrentUser()` saying when the user is PLATFORM_ADMIN, so `hqViewer()` in `src/lib/world/viewer.ts` opens HQ
+     on real data. Today only the demo user can open it.
+   - A list of every company (org ID and display name) for a platform admin, so `OpsSource.companies()` can list them.
+     This is the one call that is not tied to one org, and only HQ makes it.
+   - A place to keep each company's portal switches (landlord, vendor, resident on or off) and the log of who changed
+     them, so they last past a restart. While a portal is off, the console also stops its sign-ins (item 9).
+   - The time the console last sent each company something, so HQ can show when an org's data stopped coming in.
+

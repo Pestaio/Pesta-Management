@@ -29,6 +29,20 @@ For the Pesta team running many PM companies. Never shows Pesta or plan prices (
 - Health: which companies have emergencies open, jobs nobody has, bills late, data that stopped coming in.
 - Access: see who has which portal in each company, and turn a portal off for a company.
 
+**Built (2026-12-18), on demo data:** `/world/hq`. On real data only a platform admin opens it; on demo data it opens
+for the demo user, labelled demo. It shows:
+- **First things first:** each company with emergencies open, and one button to the town with the most.
+- **Each company** as an island (bigger for more homes, one hill per manager's town, a red flag where an emergency is
+  open), its managers, landlords, buildings, homes and occupancy, and when the voice console last sent something.
+- **Needs someone now:** the same counts as each manager's Needs you now, added up, plus bills past their due date.
+- **Rent this month** collected against due, and **the agents' last 7 days**: requests Joy, Sarah and Mike were on.
+- **Each property manager:** homes, occupied, emergencies, nobody on it, bills past due, rent in, requests in 7 days,
+  and a Look button that opens that manager's World read only (`/world/hq/look`), with a banner saying so: no add
+  buttons, no give or OK buttons, the building card opens to read.
+- **Portals:** turn the landlord, vendor or resident portal off or on for a company (two taps to turn off). A portal
+  that is off shows its people a plain note and refuses every tap on the server. Each switch is logged with who and when.
+- Who has a portal shows "nobody yet" until the console gives sign-ins (`docs/console-asks.md` item 9).
+
 ## 2. Property manager (exists today)
 
 The town board, Needs you now, the building card, one tap assign, vendor bills. Added for the portals:
@@ -143,5 +157,5 @@ In the console this means new roles next to PLATFORM_ADMIN and ORG_ADMIN / ORG_M
 2. **Landlord portal** (built), because it closes the vendor bills loop: bills over the limit get their yes from the landlord.
 3. **Vendor portal** (built), because vendors' progress and bills are the next thing asked for.
 4. **Resident portal** (built), the front door to the agents.
-5. **Pesta HQ.**
+5. **Pesta HQ** (built): every company, first things first, each manager's health, read-only look, portal switches.
 6. The PM's "People with access" and the invite flow, once the console adds the roles (item 9).
