@@ -1,5 +1,5 @@
 import "server-only";
-import type { AccessChange, AccessState, Assignee, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -136,6 +136,20 @@ export interface OpsSource {
   setAccess(orgId: string, input: { managerId: string; portal: PortalKind; id: string; change: AccessChange; by: string }): Promise<Saved<{ done: string }>>;
   /** Where one person stands with their portal. Every portal page and tap checks it: when it is off, nothing goes through. */
   accessOf(orgId: string, portal: PortalKind, id: string): Promise<Loaded<AccessState>>;
+  /**
+   * Leasing for one manager's town: showings today and this week, showings Sarah could not book, people who asked and
+   * have no showing yet, the showing agents and their calendars, the homes Sarah offers and the rules she tells callers.
+   */
+  leasing(orgId: string, managerId: string): Promise<Loaded<LeasingView>>;
+  /**
+   * The office acts on a showing: picks who shows a home Sarah could not book (one of its choices), or writes down
+   * whether the visitor came. Logged on the request and put in the outbox; the console books and Sarah tells the visitor.
+   */
+  showingAction(orgId: string, input: { managerId: string; key: string; action: ShowingAction; to?: string; by: string }): Promise<Saved<{ done: string }>>;
+  /** Ask a showing agent to connect their calendar. The console sends them its own sign-in link; World never sees it. */
+  calendarLink(orgId: string, input: { managerId: string; agentId: string; by: string }): Promise<Saved<{ done: string }>>;
+  /** Change what Sarah tells callers it takes to rent in this manager's buildings. Put in the outbox for the console. */
+  setLeasingRules(orgId: string, input: { managerId: string; rules: Pick<LeasingRules, "income" | "deposit" | "pets">; by: string }): Promise<Saved<{ done: string }>>;
   /** Picks and paid bills the console has not collected yet, oldest first: everything after `since` (milliseconds, UTC). */
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
 }

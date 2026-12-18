@@ -3,7 +3,7 @@
 //   Vendors: per area and trade. One vendor covers every building in its city for its trade, whoever the landlord is,
 //   the way the console's Vendor record covers a list of properties (or all of them).
 //   Agents: Joy, Sarah and Mike, who answer every channel in the console.
-import type { TeamView } from "../model";
+import type { CalendarKind, TeamView } from "../model";
 import { personName, pick, seeded, demoTown, type DemoProperty } from "./portfolio";
 
 /** The console's trades (app-pesta-io src/lib/trade-scenarios.ts TRADES), in plain words. */
@@ -129,4 +129,44 @@ export function vendorPapers(city: string, trade: string, now: number): { insura
 /** Whether the office can give this vendor a new job: not when their insurance has run out. */
 export function canTakeNewJobs(city: string, trade: string, now: number): boolean {
   return vendorPapers(city, trade, now).insurance.state !== "expired";
+}
+
+/** The area's leasing agents: the people who show homes in a city. */
+export function areaLeasing(city: string): string[] {
+  return areaStaff(city).leasing;
+}
+
+/** A showing agent's demo ID: their city and name. */
+export function showingAgentId(city: string, name: string): string {
+  return `sa-${slug(city)}-${slug(name)}`;
+}
+
+/**
+ * DEMO DATA. The calendar each showing agent connected in the console, so Sarah can book them. Most use Google
+ * Calendar, some Outlook, a few Apple Calendar or Calendly, and about one in six has not connected one yet: Sarah cannot
+ * book them, and the office picks someone else.
+ */
+export function demoCalendar(city: string, name: string): { kind: CalendarKind | null; connected: boolean } {
+  const r = seeded(`cal6:${city}:${name}`);
+  const x = r();
+  if (x < 0.17) return { kind: null, connected: false };
+  const y = r();
+  return { kind: y < 0.66 ? "google" : y < 0.86 ? "microsoft" : y < 0.94 ? "apple" : "calendly", connected: true };
+}
+
+/** Every showing agent in a manager's town, by city: the two leasing agents of each city the town has buildings in. */
+export function townShowingAgents(managerId: string): { id: string; name: string; city: string }[] {
+  const t = demoTown(managerId);
+  if (!t) return [];
+  const cities = [...new Set(t.town.buildings.map((b) => b.place.city ?? "").filter(Boolean))].sort();
+  const seen = new Set<string>();
+  const out: { id: string; name: string; city: string }[] = [];
+  for (const city of cities)
+    for (const name of areaLeasing(city)) {
+      const id = showingAgentId(city, name);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, name, city });
+    }
+  return out;
 }

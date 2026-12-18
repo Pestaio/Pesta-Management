@@ -1,7 +1,7 @@
 // DEMO DATA. Made up to show how Pesta World works, for the made-up company "Pesta Property Management".
 // Every name, address, amount and event here is invented. The screens say so wherever this data shows.
 // Seeded, so the same building always has the same homes, residents and history.
-import { WINDOW_CODE, type AccessChange, type BillAction, type PortalKind, type ResidentAskKind, type VendorStep, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
+import { WINDOW_CODE, type LeasingRules, type ShowingAction, type AccessChange, type BillAction, type PortalKind, type ResidentAskKind, type VendorStep, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
 import { METRO, REGION, REGION_ZONE, rng } from "../places";
 
 export const DEMO_ORG = "demo-org";
@@ -144,6 +144,27 @@ export interface DemoAccessChange {
   by: string;
   at: number;
 }
+/** What the office did to a showing, oldest first: picked who shows it, or wrote down whether the visitor came. */
+export interface DemoShowingMark {
+  action: ShowingAction;
+  by: string;
+  at: number;
+  /** give: the showing agent picked. */
+  to?: string;
+}
+/** The office asked a showing agent to connect their calendar. Keyed by the showing agent's ID. */
+export interface DemoCalendarLink {
+  by: string;
+  at: number;
+}
+/** What Sarah tells callers it takes to rent, as the office set it, per manager. */
+export interface DemoLeasingRules {
+  income: LeasingRules["income"];
+  deposit: LeasingRules["deposit"];
+  pets: LeasingRules["pets"];
+  by: string;
+  at: number;
+}
 const shared = globalThis as typeof globalThis & {
   __pestaWorldDemo?: {
     towns: Map<string, DemoTown>;
@@ -156,9 +177,12 @@ const shared = globalThis as typeof globalThis & {
     residentAsks: Map<string, DemoResidentAsk[]>;
     portalSwitches: Map<string, DemoPortalSwitch[]>;
     access: Map<string, DemoAccessChange[]>;
+    showingMarks: Map<string, DemoShowingMark[]>;
+    calendarLinks: Map<string, DemoCalendarLink>;
+    leasingRules: Map<string, DemoLeasingRules>;
   };
 };
-export const demoShared: NonNullable<typeof shared.__pestaWorldDemo> = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map(), jobSteps: new Map(), residentAsks: new Map(), portalSwitches: new Map(), access: new Map() });
+export const demoShared: NonNullable<typeof shared.__pestaWorldDemo> = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map(), jobSteps: new Map(), residentAsks: new Map(), portalSwitches: new Map(), access: new Map(), showingMarks: new Map(), calendarLinks: new Map(), leasingRules: new Map() });
 // A process that started before these existed (dev reloads) gets the new maps too.
 demoShared.billMarks ??= new Map();
 demoShared.ownerAnswers ??= new Map();
@@ -166,6 +190,9 @@ demoShared.jobSteps ??= new Map();
 demoShared.residentAsks ??= new Map();
 demoShared.portalSwitches ??= new Map();
 demoShared.access ??= new Map();
+demoShared.showingMarks ??= new Map();
+demoShared.calendarLinks ??= new Map();
+demoShared.leasingRules ??= new Map();
 const cache = demoShared.towns;
 
 export function demoTown(managerId: string): DemoTown | null {

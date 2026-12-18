@@ -110,7 +110,7 @@ export interface DetailColumn {
 }
 
 export interface DetailSection {
-  key: "units" | "leases" | "workOrders" | "emergencies" | "rent" | "bills" | "activity";
+  key: "units" | "leases" | "workOrders" | "emergencies" | "rent" | "bills" | "showings" | "activity";
   title: string;
   columns: DetailColumn[];
   rows: { id: string; cells: (string | null)[] }[];
@@ -194,8 +194,8 @@ export interface BuildingDetail {
  * Needs you now: the few things in a town a person has to act on, so a whole portfolio fits on one short list.
  * Each item is one plain sentence and one place to go.
  */
-export type NeedKind = "emergency" | "nobodyOnIt" | "landlordOk" | "billToOk" | "billToPay" | "rentOwed" | "noBuilding";
-export const NEED_ORDER: NeedKind[] = ["emergency", "nobodyOnIt", "landlordOk", "billToOk", "billToPay", "rentOwed", "noBuilding"];
+export type NeedKind = "emergency" | "nobodyOnIt" | "showing" | "landlordOk" | "billToOk" | "billToPay" | "rentOwed" | "noBuilding";
+export const NEED_ORDER: NeedKind[] = ["emergency", "nobodyOnIt", "showing", "landlordOk", "billToOk", "billToPay", "rentOwed", "noBuilding"];
 
 /** What one tap does to a bill: the office OKs it, records that the landlord said yes, or records that it was paid. */
 export type BillAction = "approve" | "landlordApproved" | "paid";
@@ -212,7 +212,7 @@ export interface NeedItem {
   since: string;
   /** Bigger comes first within its group: days waiting, amount owed. */
   weight: number;
-  /** For a job nobody has: who can take it, the best choice first. */
+  /** For a job nobody has, or a showing nobody can do: who can take it, the best choice first. */
   choices?: Assignee[];
   /** The dollars at stake, when it is a cost or a bill. */
   amount?: number;
@@ -228,6 +228,8 @@ export interface Assignee {
   role: "vendor" | "inHouse";
   /** Under the name, in plain words: "Plumbing vendor for San Diego". */
   note: string;
+  /** The button's words when "Give it to <name>" does not fit, for example "I will show it". */
+  label?: string;
 }
 
 /**
@@ -455,3 +457,137 @@ export interface PeopleAccess {
   /** Who gave or took access, newest first. */
   log: { when: string; who: string; what: string }[];
 }
+
+/**
+ * Leasing: people who do not live here yet call or write to Sarah, the leasing agent, from outside (the company's
+ * website chat, its phone line, email, text). Sarah answers what is open, the rent, what it takes to qualify, and books
+ * a showing in the calendar of whoever shows the home. The console holds the calendars and books; World shows it all
+ * and keeps the office's decisions (docs/console-asks.md item 12).
+ */
+export type CalendarKind = "google" | "microsoft" | "apple" | "calendly";
+export const CALENDAR_WORD: Record<CalendarKind, string> = { google: "Google Calendar", microsoft: "Outlook", apple: "Apple Calendar", calendly: "Calendly" };
+
+/** Where a showing agent's calendar stands. connected: Sarah books them. linkSent: asked to connect, not yet. none: Sarah cannot book them. */
+export type CalendarState = "connected" | "linkSent" | "none";
+
+/** Someone who shows homes: the company's leasing staff for an area. */
+export interface ShowingAgent {
+  id: string;
+  name: string;
+  role: string;
+  /** The cities they show homes in. */
+  area: string[];
+  /** Buildings they show for in this town. */
+  buildings: number;
+  calendar: { kind: CalendarKind | null; state: CalendarState; since: string | null };
+  /** Showings booked with them today, and over the next six days. */
+  today: number;
+  later: number;
+}
+
+/** booked: in the showing agent's calendar. came and noShow: after the time. needsAgent: Sarah could not book anyone. */
+export type ShowingState = "booked" | "came" | "noShow" | "cancelled" | "needsAgent";
+
+export interface ShowingView {
+  key: string;
+  /** When the showing is: milliseconds since 1970, UTC. */
+  at: number;
+  /** 0 today, 1 tomorrow; below 0 for a day gone by. In the town's own time. */
+  day: number;
+  /** "Today", "Tomorrow", "Sat, Dec 20". */
+  dayWord: string;
+  /** "11:00 AM". */
+  time: string;
+  /** The time has gone by. */
+  past: boolean;
+  buildingId: string;
+  address: string;
+  city: string | null;
+  /** "Unit 1203", or null for a one-home building. */
+  home: string | null;
+  beds: number | null;
+  rent: number | null;
+  /** The person looking. Never an ID number. */
+  prospect: string;
+  /** How Sarah reaches them, in words: "by text". The number or address stays in the console. */
+  reach: string;
+  channel: RequestChannel | null;
+  agent: { id: string; name: string } | null;
+  state: ShowingState;
+  /** For needsAgent: why nobody has it, in one sentence. */
+  why: string | null;
+  /** For needsAgent: who can show it, the best choice first. */
+  choices?: Assignee[];
+  /** They applied after the showing. */
+  applied: boolean;
+  log: RequestLogEntry[];
+}
+
+/** Someone who asked Sarah about a home and has no showing yet. */
+export interface LeadView {
+  key: string;
+  name: string;
+  channel: RequestChannel | null;
+  /** When they asked, in words. */
+  when: string;
+  /** What they asked, in one sentence. */
+  asked: string;
+  /** What Sarah told them, in one sentence. */
+  answer: string;
+  /** What happens next. */
+  next: string;
+  buildingId: string | null;
+  address: string | null;
+  log: RequestLogEntry[];
+}
+
+/** What Sarah tells callers it takes to rent here. The office sets them; Sarah reads them on every call. */
+export interface LeasingRules {
+  /** Monthly income, as times the rent. */
+  income: 2 | 2.5 | 3;
+  /** Deposit, in months of rent. */
+  deposit: 0.5 | 1 | 2;
+  pets: "yes" | "cats" | "no";
+  /** Shown under the rules: who changed them last. */
+  changed: string | null;
+}
+
+export const RULE_WORDS = {
+  income: (x: LeasingRules["income"]) => `Monthly income of at least ${x} times the rent`,
+  deposit: (x: LeasingRules["deposit"]) => (x === 0.5 ? "A deposit of half a month's rent" : x === 1 ? "A deposit of one month's rent" : "A deposit of two months' rent"),
+  pets: (x: LeasingRules["pets"]) => (x === "yes" ? "Cats and dogs are welcome, with a pet deposit" : x === "cats" ? "Cats only" : "No pets"),
+} as const;
+
+/** A building with homes Sarah can offer. */
+export interface AvailableBuilding {
+  buildingId: string;
+  address: string;
+  city: string | null;
+  landlord: string;
+  homes: { label: string | null; beds: number; rent: number; ready: string; showings: number }[];
+}
+
+/** Leasing for one property manager's town. */
+export interface LeasingView {
+  managerId: string;
+  manager: string;
+  /** Homes for rent now, and homes with a new resident moving in. */
+  forRent: number;
+  movingIn: number;
+  /** Showings Sarah could not book: someone has to pick who shows the home. Soonest first. */
+  needs: ShowingView[];
+  /** Today's showings, by time. */
+  today: ShowingView[];
+  /** The next six days, by time. */
+  later: ShowingView[];
+  /** People who asked and have no showing yet, newest first. */
+  leads: LeadView[];
+  agents: ShowingAgent[];
+  available: AvailableBuilding[];
+  rules: LeasingRules;
+  /** The last seven days. */
+  week: { leads: number; showings: number; came: number; applied: number };
+}
+
+/** What the office can do to a showing: pick who shows it, or write down whether the visitor came. */
+export type ShowingAction = "give" | "came" | "noShow";

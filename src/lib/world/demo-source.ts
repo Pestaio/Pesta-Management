@@ -8,7 +8,12 @@ import { actDone, billNeed, canAct, type BillPlace } from "./bills";
 import { ago, dateFormat } from "./dates";
 import { areaVendor, citySlug, TRADE_WORD, VENDOR_TRADES, vendorId, vendorIdParts } from "./demo/team";
 import { DEMO_COMPANY, DEMO_MANAGERS, DEMO_ORG, demoProperty, demoShared, demoTown, findDemoProperty, managerOf, type DemoProperty } from "./demo/portfolio";
-import { billOf, Journal, needOf, toRequestView, tradeOf, type ConsoleEvent, type RequestRecord } from "./requests/intake";
+import { billOf, Journal, needOf, showingOf, toRequestView, tradeOf, type ConsoleEvent, type LiveShowing, type RequestRecord } from "./requests/intake";
+import { demoLeasing } from "./demo/leasing";
+import { demoLeasingSide, showingChoices } from "./demo/detail";
+import { buildingStaff, demoCalendar, townShowingAgents } from "./demo/team";
+import { startOfDayIn } from "./dates";
+import type { LeasingRules, LeasingView, RequestView, ShowingAction, ShowingView, WorldBuilding } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
@@ -32,6 +37,7 @@ const outbox = (shared.__pestaWorldOutbox ??= []);
 /** A console request's need, with who can take it when it is a job nobody has. */
 function liveNeed(r: RequestRecord, p: DemoProperty | null, zone: string | null, now: number) {
   const n = needOf(r, p ? { id: p.building.id, address: p.building.address } : null, zone, now);
+  if (n && p && n.kind === "showing") return { ...n, choices: showingChoices(managerOf(p.building.id), p.building.place.city ?? "", "") };
   if (n && p && n.kind === "nobodyOnIt") {
     const trade = tradeOf(r, TRADE_WORD);
     const problem = [...r.events].reverse().find((e) => e.step === "work_order")?.problem ?? r.events.find((e) => e.step === "received")?.about ?? "Repair";
@@ -551,10 +557,137 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: demoAccess(portal, id, managerId, Date.now()).state };
   }
 
+  async leasing(orgId: string, managerId: string): Promise<Loaded<LeasingView>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const now = Date.now();
+    const v = demoLeasing(managerId, now);
+    const t = demoTown(managerId);
+    if (!v || !t) return { ok: false, missing: "This property manager is not in the demo data." };
+    // What the console sent: showings Sarah booked or could not book, and people who asked.
+    const zone = t.town.timeZone ?? null;
+    const live: ShowingView[] = [];
+    for (const b of t.town.buildings) {
+      const p = demoProperty(b.id);
+      for (const r of journal.forProperty(b.id)) {
+        const q = toRequestView(r, zone);
+        if (q.kind !== "leasing") continue;
+        const s = showingOf(r);
+        const who = q.from?.split(",")[0] ?? "A visitor";
+        if (!s) {
+          v.leads.unshift({ key: q.id, name: who, channel: q.channel, when: q.opened, asked: q.title, answer: q.log.find((e) => e.who.endsWith(", agent"))?.what ?? "Not answered yet.", next: "Sarah follows up.", buildingId: b.id, address: b.address, log: q.log });
+          continue;
+        }
+        live.push(liveShowingView(r, q, s, b, p ? showingChoices(managerId, b.place.city ?? "", "") : [], zone, now));
+      }
+    }
+    const ahead = live.filter((x) => x.day >= 0 && x.day <= 6);
+    const merge = (a: ShowingView[], b: ShowingView[]) => [...a, ...b].sort((x, y) => x.day - y.day || x.at - y.at);
+    return {
+      ok: true,
+      value: {
+        ...v,
+        needs: merge(v.needs, ahead.filter((x) => x.state === "needsAgent" && !x.past)),
+        today: merge(v.today, ahead.filter((x) => x.day === 0 && x.state !== "needsAgent")),
+        later: merge(v.later, ahead.filter((x) => x.day > 0 && x.state !== "needsAgent")),
+      },
+    };
+  }
+
+  async showingAction(orgId: string, input: { managerId: string; key: string; action: ShowingAction; to?: string; by: string }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    if (!SHOWING_ACTIONS.includes(input.action)) return { ok: false, problem: "Pick one of the buttons shown." };
+    const gone = { ok: false as const, problem: "Someone already took care of this showing." };
+    const now = Date.now();
+    const live = input.key.startsWith("live-") ? journal.get(input.key.slice(5)) : null;
+    const buildingId = live ? live.propertyId : input.key.slice(0, input.key.lastIndexOf("-s"));
+    if (!buildingId || managerOf(buildingId) !== input.managerId) return { ok: false, problem: "This showing is not in this town." };
+    const p = demoProperty(buildingId);
+    const t = demoTown(input.managerId);
+    if (!p || !t) return { ok: false, problem: "This showing is not in this town." };
+    const zone = t.town.timeZone ?? null;
+
+    // The showing as it stands now, so two people tapping at once cannot both act on it.
+    const seed = live ? null : demoLeasingSide(p, zone, now).showings.find((x) => x.key === input.key);
+    const ls = live ? showingOf(live) : null;
+    const s = seed ? { at: seed.at, state: seed.state, agent: seed.agent, visitor: seed.prospect, home: seed.home } : ls && live ? { at: ls.at, state: ls.state, agent: ls.agent, visitor: toRequestView(live, zone).from?.split(",")[0] ?? "the visitor", home: live.unit } : null;
+    if (!s) return { ok: false, problem: "This showing is not in the data." };
+    const first = s.visitor.split(" ")[0];
+    let to: { id: string; name: string } | null = null;
+    if (input.action === "give") {
+      if (s.state !== "needsAgent" || s.at < now) return gone;
+      const choices = seed ? showingChoices(input.managerId, p.building.place.city ?? "", buildingStaff(p).leasing) : showingChoices(input.managerId, p.building.place.city ?? "", "");
+      const c = choices.find((x) => x.name === input.to);
+      if (!c) return { ok: false, problem: "Pick one of the choices shown." };
+      const a = townShowingAgents(input.managerId).find((x) => x.name === c.name);
+      to = { id: a?.id ?? c.name, name: c.name };
+    } else if (s.state !== "booked" || s.at > now) return gone;
+
+    const step = input.action === "give" ? "showingPicked" : input.action === "came" ? "showingCame" : "showingNoShow";
+    if (live) journal.add({ eventId: `${step}-${now}`, requestId: live.id, at: now, step, by: input.by, to: to?.name }, buildingId);
+    else demoShared.showingMarks.set(input.key, [...(demoShared.showingMarks.get(input.key) ?? []), { action: input.action, by: input.by, at: now, to: to?.name }]);
+    const pl = p.building.place;
+    outbox.push({
+      kind: "showing",
+      id: crypto.randomUUID(),
+      requestId: live?.id ?? null,
+      showingKey: input.key,
+      change: input.action,
+      agent: to,
+      visitor: s.visitor,
+      property: { address: p.building.address, city: pl.city, state: pl.state, zip: pl.zip, unit: p.units.length === 1 ? null : s.home },
+      showingAt: s.at,
+      by: input.by,
+      at: now,
+    });
+    const done = input.action === "give" ? `${to!.name} will show it. Sarah books it in their calendar and tells ${first}.` : input.action === "came" ? `Noted. Sarah sends ${first} the link to apply.` : `Noted. Sarah offers ${first} a new time.`;
+    return { ok: true, value: { done } };
+  }
+
+  async calendarLink(orgId: string, input: { managerId: string; agentId: string; by: string }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const a = townShowingAgents(input.managerId).find((x) => x.id === input.agentId);
+    if (!a) return { ok: false, problem: "This showing agent is not in this town." };
+    if (demoCalendar(a.city, a.name).connected) return { ok: false, problem: `${whose(a.name)} calendar is already connected.` };
+    const now = Date.now();
+    demoShared.calendarLinks.set(a.id, { by: input.by, at: now });
+    outbox.push({ kind: "calendarLink", id: crypto.randomUUID(), agent: { id: a.id, name: a.name, city: a.city }, by: input.by, at: now });
+    return { ok: true, value: { done: `Asked. The console sends ${a.name} a link to connect their calendar. Once they do, Sarah can book them.` } };
+  }
+
+  async setLeasingRules(orgId: string, input: { managerId: string; rules: Pick<LeasingRules, "income" | "deposit" | "pets">; by: string }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    if (!demoTown(input.managerId)) return { ok: false, problem: "This property manager is not in the demo data." };
+    const r = input.rules;
+    if (![2, 2.5, 3].includes(r?.income) || ![0.5, 1, 2].includes(r?.deposit) || !["yes", "cats", "no"].includes(r?.pets)) return { ok: false, problem: "Pick one of the choices for each rule." };
+    const now = Date.now();
+    demoShared.leasingRules.set(input.managerId, { income: r.income, deposit: r.deposit, pets: r.pets, by: input.by, at: now });
+    outbox.push({ kind: "leasingRules", id: crypto.randomUUID(), managerId: input.managerId, income: r.income, deposit: r.deposit, pets: r.pets, by: input.by, at: now });
+    return { ok: true, value: { done: "Saved. Sarah tells callers the new rules from now on." } };
+  }
+
   async outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: outbox.filter((a) => a.at > since) };
   }
+}
+
+const SHOWING_ACTIONS: ShowingAction[] = ["give", "came", "noShow"];
+
+/** A console request's showing, the way the Leasing screen shows it. */
+function liveShowingView(r: RequestRecord, q: RequestView, s: LiveShowing, b: WorldBuilding, choices: Assignee[], zone: string | null, now: number): ShowingView {
+  const tz = zone ?? "UTC";
+  const startOfDay = startOfDayIn(tz);
+  const day = Math.floor((startOfDay(s.at) - startOfDay(now) + 3_600_000) / DAY);
+  const p = demoProperty(b.id);
+  const u = p?.units.find((x) => x.label === r.unit);
+  return {
+    key: q.id, at: s.at, day, dayWord: day === 0 ? "Today" : day === 1 ? "Tomorrow" : dateFormat({ weekday: "short", month: "short", day: "numeric", timeZone: tz })(s.at),
+    time: dateFormat({ hour: "numeric", minute: "2-digit", timeZone: tz })(s.at), past: s.at < now,
+    buildingId: b.id, address: b.address, city: b.place.city, home: r.unit && (p?.units.length ?? 2) > 1 ? `Unit ${r.unit}` : null, beds: u?.beds ?? null, rent: u?.rent ?? null,
+    prospect: q.from?.split(",")[0] ?? "A visitor", reach: q.channel === "email" ? "by email" : q.channel === "call" ? "by phone" : "by text", channel: q.channel,
+    agent: s.agent ? { id: s.agent, name: s.agent } : null, state: s.state, why: s.state === "needsAgent" ? "Nobody could be booked to show it." : null,
+    ...(s.state === "needsAgent" ? { choices } : {}), applied: s.applied, log: q.log,
+  };
 }
 
 const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];

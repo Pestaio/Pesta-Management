@@ -5,7 +5,7 @@
 // When the office marks a vendor bill paid, a notice waits here too, so the agents can tell the vendor.
 // What landlords and vendors tap in their portals waits here as well, for the agents to pass on.
 
-import type { AccessChange, PortalKind, ResidentAskKind, VendorStep } from "../model";
+import type { AccessChange, LeasingRules, PortalKind, ResidentAskKind, ShowingAction, VendorStep } from "../model";
 
 export interface Assignment {
   kind: "assign";
@@ -117,12 +117,85 @@ export interface PortalAccess {
   at: number;
 }
 
-export type OutboxItem = Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess;
+/**
+ * The office acted on a showing. give: Sarah could not book anyone, so the office picked who shows the home; the console
+ * books it in that person's calendar and Sarah tells the visitor. came: Sarah sends the application link. noShow: Sarah
+ * offers a new time.
+ */
+export interface ShowingUpdate {
+  kind: "showing";
+  id: string;
+  /** The console's request, or null for a showing only World knows (demo). */
+  requestId: string | null;
+  showingKey: string;
+  change: ShowingAction;
+  /** give: who shows it. */
+  agent: { id: string; name: string } | null;
+  visitor: string;
+  property: Assignment["property"];
+  /** When the showing is (milliseconds, UTC). */
+  showingAt: number;
+  by: string;
+  at: number;
+}
+
+/** The office asked a showing agent to connect their calendar. The console sends them its own sign-in link. */
+export interface CalendarLink {
+  kind: "calendarLink";
+  id: string;
+  agent: { id: string; name: string; city: string };
+  by: string;
+  at: number;
+}
+
+/** The office changed what Sarah tells callers it takes to rent in one property manager's buildings. */
+export interface LeasingRulesChange {
+  kind: "leasingRules";
+  id: string;
+  managerId: string;
+  income: LeasingRules["income"];
+  deposit: LeasingRules["deposit"];
+  pets: LeasingRules["pets"];
+  by: string;
+  at: number;
+}
+
+export type OutboxItem = Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange;
 
 const VENDOR_STEP_WIRE = { took: "took", cantDo: "cant_do", booked: "booked", onTheWay: "on_the_way", started: "started", needPart: "need_part", backOn: "back_on", finished: "finished", bill: "bill" } as const;
 
 /** The outbox as the console reads it: snake case, ISO times. */
 export function toWire(a: OutboxItem) {
+  if (a.kind === "showing") {
+    return {
+      id: a.id,
+      kind: "showing",
+      request_id: a.requestId,
+      showing_key: a.showingKey,
+      change: a.change === "noShow" ? "no_show" : a.change,
+      shown_by: a.agent,
+      visitor: a.visitor,
+      property: a.property,
+      showing_at: new Date(a.showingAt).toISOString(),
+      changed_by: a.by,
+      changed_at: new Date(a.at).toISOString(),
+    };
+  }
+  if (a.kind === "calendarLink") {
+    return { id: a.id, kind: "calendar_link", agent: a.agent, asked_by: a.by, asked_at: new Date(a.at).toISOString() };
+  }
+  if (a.kind === "leasingRules") {
+    return {
+      id: a.id,
+      kind: "leasing_rules",
+      manager_id: a.managerId,
+      income_times_rent: a.income,
+      deposit_months: a.deposit,
+      pets: a.pets,
+      changed_by: a.by,
+      changed_at: new Date(a.at).toISOString(),
+    };
+  }
   if (a.kind === "portalAccess") {
     return {
       id: a.id,

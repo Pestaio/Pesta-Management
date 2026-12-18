@@ -9,14 +9,14 @@
 // The contract is written out for the console team in docs/console-asks.md.
 import { amount, dateFormat } from "../dates";
 import { NET_DAYS, type Bill } from "../bills";
-import type { NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
+import { CALENDAR_WORD, type NeedItem, type RequestChannel, type RequestKind, type RequestLogEntry, type RequestStatus, type RequestView, type ShowingState } from "../model";
 
-export const STEPS = ["received", "answered", "work_order", "dispatch", "scheduled", "started", "waiting", "finished", "bill", "told", "closed", "note"] as const;
+export const STEPS = ["received", "answered", "work_order", "dispatch", "scheduled", "started", "waiting", "finished", "bill", "showing", "applied", "told", "closed", "note"] as const;
 /**
  * World's own steps, which the console cannot send: the office picked who fixes it, OKed the vendor's bill, wrote down
- * that the landlord said yes to it, or marked it paid.
+ * that the landlord said yes to it, or marked it paid; picked who shows a home, or wrote down whether the visitor came.
  */
-export type OfficeStep = "picked" | "billApproved" | "billLandlordYes" | "billPaid";
+export type OfficeStep = "picked" | "billApproved" | "billLandlordYes" | "billPaid" | "showingPicked" | "showingCame" | "showingNoShow";
 export type Step = (typeof STEPS)[number] | OfficeStep;
 
 const WIRE_CHANNEL: Record<string, RequestChannel> = {
@@ -35,6 +35,12 @@ const VIA = ["sms", "email", "call"] as const;
 const VIA_WORD: Record<(typeof VIA)[number], string> = { sms: "by text", email: "by email", call: "by phone" };
 const OUTCOMES = ["sent", "accepted", "declined", "no_answer"] as const;
 const MEDIA = ["recording", "photo", "voice_note"] as const;
+/**
+ * Where a showing stands, as Sarah or the showing agent says. wanted: the visitor asked for a time and nobody could be
+ * booked. booked and moved: in the showing agent's calendar. came and no_show: after the time.
+ */
+export const SHOW_STATUS = ["wanted", "booked", "moved", "cancelled", "came", "no_show"] as const;
+const CALENDARS = ["google", "microsoft", "apple", "calendly"] as const;
 
 /** One step, as World keeps it: checked, trimmed, and with codes and card numbers taken out. */
 export interface ConsoleEvent {
@@ -69,6 +75,10 @@ export interface ConsoleEvent {
   invoice?: string;
   /** For "picked": who the office picked. */
   pickedRole?: "vendor" | "inHouse";
+  /** For "showing": where it stands, who shows the home, and the calendar it is in. The time is visitAt. */
+  showStatus?: (typeof SHOW_STATUS)[number];
+  shownBy?: string;
+  calendar?: (typeof CALENDARS)[number];
 }
 
 export type Parsed = { ok: true; event: ConsoleEvent } | { ok: false; problem: string };
@@ -192,6 +202,15 @@ export function parseEvent(body: unknown, now = Date.now()): Parsed {
       case "note":
         e.text = text(b.text, "text", true);
         break;
+      case "showing": {
+        // A showing, as Sarah booked it in the showing agent's calendar, or as the agent reported it after.
+        e.visitAt = time(b.showing_at, "showing_at", true);
+        e.showStatus = oneOf(b.status, SHOW_STATUS, "status", true);
+        e.shownBy = text(b.shown_by, "shown_by");
+        if ((e.showStatus === "booked" || e.showStatus === "moved") && !e.shownBy) throw new Error("shown_by is missing: who shows the home.");
+        e.calendar = oneOf(b.calendar, CALENDARS, "calendar");
+        break;
+      }
       case "bill": {
         // The vendor's bill for the job, as the agents read it from the vendor's email or text.
         e.vendor = text(b.vendor, "vendor", true);
@@ -346,6 +365,34 @@ export function toRequestView(r: RequestRecord, zone: string | null): RequestVie
         by = `${e.by}, office`;
         what = "Marked the bill paid.";
         break;
+      case "showing": {
+        const t = slot(e.visitAt!);
+        if (e.showStatus === "came" || e.showStatus === "no_show") by = e.shownBy ?? by;
+        what =
+          e.showStatus === "wanted" ? `Could not book a showing for ${t}: nobody could be booked to show it.`
+          : e.showStatus === "booked" ? `Booked a showing for ${t} with ${e.shownBy}${e.calendar ? `, in their ${CALENDAR_WORD[e.calendar]}` : ""}.`
+          : e.showStatus === "moved" ? `Moved the showing to ${t}, with ${e.shownBy}.`
+          : e.showStatus === "cancelled" ? "Cancelled the showing."
+          : e.showStatus === "came" ? "Showed the home."
+          : "The visitor did not come.";
+        break;
+      }
+      case "applied":
+        by = from ?? "The visitor";
+        what = "Applied.";
+        break;
+      case "showingPicked":
+        by = `${e.by}, office`;
+        what = `Picked ${e.to} to show it.`;
+        break;
+      case "showingCame":
+        by = `${e.by}, office`;
+        what = "Wrote down that the visitor came.";
+        break;
+      case "showingNoShow":
+        by = `${e.by}, office`;
+        what = "Wrote down that the visitor did not come.";
+        break;
       case "closed":
         status = "done";
         what = "Closed the request.";
@@ -385,6 +432,11 @@ export function needOf(r: RequestRecord, building: { id: string; address: string
   if (v.kind === "emergency") return { ...base, kind: "emergency", what: `${v.title}${home}. The agents are on it.` };
   const last = [...r.events].reverse().find((e) => e.step !== "note" && e.step !== "told");
   if (last?.step === "waiting" && last.waitingFor === "owner") return { ...base, kind: "landlordOk", what: `${v.title}${home}. The landlord has to say yes to the cost.` };
+  const show = showingOf(r);
+  if (v.kind === "leasing" && show?.state === "needsAgent" && show.at > now) {
+    const t = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone ?? "UTC" })(show.at).replace(":00 ", " ");
+    return { ...base, kind: "showing", what: `Showing of ${v.home ? `Unit ${v.home}` : "the home"} for ${v.from?.split(",")[0] ?? "a visitor"}, ${t}. Nobody could be booked to show it.`, weight: 1e13 - show.at };
+  }
   const sent = r.events.some((e) => e.step === "picked" || (e.step === "dispatch" && (e.outcome === "sent" || e.outcome === "accepted")));
   if (v.kind === "maintenance" && !sent) return { ...base, kind: "nobodyOnIt", what: `${v.title}${home}.` };
   return null;
@@ -418,4 +470,33 @@ export function billOf(r: RequestRecord): Bill | null {
     due: sent.at + NET_DAYS * 86_400_000,
     paid: after.find((e) => e.step === "billPaid")?.at,
   };
+}
+
+/**
+ * A console request's showing as it stands: when, who shows it, and whether the visitor came, after the office's taps.
+ * null when the request has no showing (a question, or someone who has not picked a time).
+ */
+export interface LiveShowing {
+  at: number;
+  agent: string | null;
+  state: ShowingState;
+  applied: boolean;
+  calendar: string | null;
+}
+
+export function showingOf(r: RequestRecord): LiveShowing | null {
+  let out = null as LiveShowing | null;
+  for (const e of r.events) {
+    if (e.step === "showing") {
+      const st = e.showStatus!;
+      const at = e.visitAt!;
+      if (st === "wanted") out = { at, agent: null, state: "needsAgent", applied: false, calendar: null };
+      else if (st === "booked" || st === "moved") out = { at, agent: e.shownBy ?? null, state: "booked", applied: out?.applied ?? false, calendar: e.calendar ? CALENDAR_WORD[e.calendar] : null };
+      else if (out) out = { ...out, state: st === "cancelled" ? "cancelled" : st === "came" ? "came" : "noShow", agent: e.shownBy ?? out.agent };
+    } else if (out && e.step === "showingPicked") out = { ...out, agent: e.to ?? null, state: "booked" };
+    else if (out && e.step === "showingCame") out = { ...out, state: "came" };
+    else if (out && e.step === "showingNoShow") out = { ...out, state: "noShow" };
+    else if (out && e.step === "applied") out = { ...out, applied: true };
+  }
+  return out;
 }

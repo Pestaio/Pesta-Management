@@ -8,10 +8,10 @@
 // emergency and activity tables are views of the same requests, so they always agree.
 import type { Assignee, OwnerJob, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
 import { demoShared, demoTown, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty, type DemoResidentAsk } from "./portfolio";
-import type { ResidentAskKind, VendorStage, WindowState } from "../model";
+import { CALENDAR_WORD, RULE_WORDS, type LeasingRules, type ResidentAskKind, type ShowingState, type VendorStage, type WindowState } from "../model";
 import { amount as billAmount, dateFormat, money, startOfDayIn } from "../dates";
 import { billNeed, NET_DAYS, whose, type Bill } from "../bills";
-import { areaVendor, buildingStaff, canTakeNewJobs, demoTeam, TRADE_WORD } from "./team";
+import { areaVendor, buildingStaff, canTakeNewJobs, demoCalendar, demoTeam, townShowingAgents, TRADE_WORD } from "./team";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -140,6 +140,69 @@ export function demoHqSide(p: DemoProperty, zone: string | null, now = Date.now(
   };
 }
 
+/** A showing at this building: who is looking, when, who shows it, and its whole log. */
+export interface DemoShowing {
+  key: string;
+  /** When the showing is. */
+  at: number;
+  /** When they first asked. */
+  asked: number;
+  home: string | null;
+  beds: number;
+  rent: number;
+  prospect: string;
+  reach: string;
+  channel: RequestChannel;
+  agent: string | null;
+  state: ShowingState;
+  why: string | null;
+  applied: boolean;
+  log: RequestLogEntry[];
+}
+
+/** Someone who asked Sarah about this building and has no showing yet. */
+export interface DemoLead {
+  key: string;
+  name: string;
+  channel: RequestChannel;
+  at: number;
+  asked: string;
+  answer: string;
+  next: string;
+  log: RequestLogEntry[];
+}
+
+export interface DemoLeasing {
+  showings: DemoShowing[];
+  leads: DemoLead[];
+}
+
+/** What Sarah has from one building: its showings and the people who asked about it. */
+export function demoLeasingSide(p: DemoProperty, zone: string | null, now = Date.now()): DemoLeasing {
+  return build(p, zone, now).leasing;
+}
+
+const DEFAULT_RULES: Pick<LeasingRules, "income" | "deposit" | "pets"> = { income: 3, deposit: 1, pets: "yes" };
+
+/** DEMO DATA. What Sarah tells callers it takes to rent in a manager's buildings: the office's own, or the demo's start. */
+export function demoRules(managerId: string): LeasingRules {
+  const set = demoShared.leasingRules.get(managerId);
+  if (!set) return { ...DEFAULT_RULES, changed: null };
+  const day = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: demoTown(managerId)?.town.timeZone ?? "UTC" });
+  return { income: set.income, deposit: set.deposit, pets: set.pets, changed: `Changed by ${set.by}, ${day(set.at)}` };
+}
+
+/**
+ * Who can show a home Sarah could not book: the other leasing agent of the city first, then leasing agents from the
+ * town's other cities, only ones whose calendar is connected, so Sarah can book them. At most three.
+ */
+export function showingChoices(managerId: string, city: string, skip: string): Assignee[] {
+  const all = townShowingAgents(managerId).filter((a) => a.name !== skip && demoCalendar(a.city, a.name).connected);
+  const here = all.filter((a) => a.city === city);
+  const there = all.filter((a) => a.city !== city);
+  return [...here, ...there].slice(0, 3).map((a) => ({ name: a.name, role: "inHouse" as const, note: a.city === city ? `Shows homes in ${city}` : `Shows homes in ${a.city}, and can drive over` }));
+}
+
 /** Requests in the last seven days, and how many each agent worked on. */
 export interface AgentWeek {
   requests: number;
@@ -184,14 +247,14 @@ export function askTitle(text: string): string {
   return `${cap(cut.slice(0, cut.lastIndexOf(" ") > 30 ? cut.lastIndexOf(" ") : 60))}...`;
 }
 
-function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[]; homes: DemoHome[]; week: AgentWeek } {
+function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[]; homes: DemoHome[]; week: AgentWeek; leasing: DemoLeasing } {
   const tz = zone ?? "UTC";
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
   const slot = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
   const recent = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const managerId = managerOf(p.building.id);
   const manager = demoTown(managerId)?.town.manager.name ?? "The property manager";
-  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [], vendorJobs: [], homes: [], week: { requests: 0, joy: 0, sarah: 0, mike: 0 }, summary: { month: dateFormat({ month: "long", timeZone: tz })(now), rentDue: 0, rentPaid: 0, homesOwing: 0, jobs: [] } };
+  if (p.added) return { detail: addedDetail(p, when(p.added.at), p.added.by), needs: [], bills: [], vendorJobs: [], homes: [], week: { requests: 0, joy: 0, sarah: 0, mike: 0 }, summary: { month: dateFormat({ month: "long", timeZone: tz })(now), rentDue: 0, rentPaid: 0, homesOwing: 0, jobs: [] }, leasing: { showings: [], leads: [] } };
 
   const r = seeded(`detail:${p.building.id}`);
   // Midnight in the town, so made-up times fall in the town's day.
@@ -393,21 +456,111 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     ems.push({ home: u.label, what, at, ack });
   }
 
-  // Leasing: every home for rent gets leads, from outside: the website chat, calls and email. Sarah answers.
-  for (const u of units.filter((x) => x.state === "forRent").slice(0, 4)) {
+  // Leasing: every home for rent gets people asking, from outside: the website chat, calls, email and texts. Sarah
+  // answers and books a showing in the calendar of the building's leasing agent. When that agent's calendar is not
+  // connected, Sarah cannot book it, and the office picks who shows the home. Its own seed, so the rest of the
+  // building's story stays the same.
+  const lr = seeded(`lease:${p.building.id}`);
+  const rules = demoRules(managerId);
+  const slotFull = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
+  /** "Sat, Dec 20, 11 AM" or "Sat, Dec 20, 11:30 AM". */
+  const slotAt = (t: number) => slotFull(t).replace(":00 ", " ");
+  const showings: DemoShowing[] = [];
+  const leads: DemoLead[] = [];
+  const myCal = demoCalendar(city, crew.leasing);
+  units.filter((x) => x.state === "forRent").slice(0, 4).forEach((u, k) => {
     const lead = personName(r);
-    const at = now - Math.floor(2 + r() * 96) * HOUR;
+    const at0 = now - Math.floor(2 + r() * 96) * HOUR;
     const channel = channelFor(r, "leasing");
-    const showing = today + Math.floor(1 + r() * 5) * DAY + Math.floor(10 + r() * 7) * HOUR;
-    add({
-      at, channel, kind: "leasing", status: "open", title: `Showing of ${homeName(u.label)}`, from: `${lead}, new lead`, home: u.label,
-      log: [
-        [at, `${lead}, new lead`, `${cap(ASKED[channel])} about ${homeName(u.label)}.`],
-        [at + (channel === "call" ? 3000 : 2 * MIN), "Sarah, agent", `Answered: ${u.beds} bed, ${money(u.rent)} a month, ready now.`],
-        [at + 6 * MIN, "Sarah, agent", `Booked a showing for ${slot(showing)} with ${crew.leasing}.`],
-        [at + 7 * MIN, "Sarah, agent", `Sent ${lead} a confirmation by ${channel === "email" ? "email" : "text"}.`],
-      ],
-    });
+    // The two draws that once made the showing time, kept so the rest of the story stays the same.
+    r();
+    r();
+    const key = `${p.building.id}-s${k}`;
+    const first = lead.split(" ")[0];
+    const at = today + Math.floor(lr() * 6) * DAY + Math.floor(9 + lr() * 9) * HOUR + (lr() < 0.5 ? 0 : 30 * MIN);
+    const asked = Math.min(at0, at - 3 * HOUR, now - 20 * MIN);
+    const reach = channel === "email" ? "by email" : channel === "call" ? "by phone" : "by text";
+    const home = homeName(u.label);
+    const log: [number, string, string][] = [
+      [asked, `${lead}, new lead`, `${cap(ASKED[channel])} about ${home}.`],
+      [asked + (channel === "call" ? 3000 : 2 * MIN), "Sarah, agent", `Answered: ${u.beds} bed, ${money(u.rent)} a month, ready now. Told ${first} what it takes to qualify.`],
+    ];
+    let agent: string | null = crew.leasing;
+    let state: ShowingState = "booked";
+    let why: string | null = null;
+    if (myCal.connected) {
+      log.push(
+        [asked + 6 * MIN, "Sarah, agent", `Booked a showing for ${slotAt(at)} with ${crew.leasing}, in their ${CALENDAR_WORD[myCal.kind!]}.`],
+        [asked + 7 * MIN, "Sarah, agent", `Sent ${first} a confirmation ${reach === "by phone" ? "by text" : reach}.`],
+      );
+    } else {
+      agent = null;
+      state = "needsAgent";
+      why = `${whose(crew.leasing)} calendar is not connected, so Sarah could not book it.`;
+      log.push(
+        [asked + 6 * MIN, "Sarah, agent", `${first} wants to see it ${slotAt(at)}. Could not book it: ${whose(crew.leasing)} calendar is not connected.`],
+        [asked + 7 * MIN, "Sarah, agent", "Asked the office to pick who shows it."],
+      );
+    }
+    // What happened after the time, as the showing agent reported it. Some are not reported yet.
+    let applied = false;
+    const x = lr();
+    const late = lr();
+    if (state === "booked" && at + HOUR < now) {
+      if (x < 0.62) {
+        state = "came";
+        log.push([at + 40 * MIN, agent!, "Showed the home."]);
+        if (late < 0.45 && at + 3 * HOUR < now) {
+          applied = true;
+          log.push([at + 3 * HOUR, `${lead}, new lead`, "Applied online."]);
+        }
+      } else if (x < 0.8) {
+        state = "noShow";
+        log.push([at + 20 * MIN, agent!, `${first} did not come.`], [at + 25 * MIN, "Sarah, agent", `Texted ${first} to offer a new time.`]);
+      }
+    }
+    // What the office did in the app.
+    for (const m of demoShared.showingMarks.get(key) ?? []) {
+      if (m.action === "give" && m.to) {
+        agent = m.to;
+        state = "booked";
+        why = null;
+        log.push([m.at, `${m.by}, office`, `Picked ${m.to} to show it.`], [m.at + 1000, "Pesta World", `Waiting for Sarah to book it in ${whose(m.to)} calendar and tell ${first}.`]);
+      } else if (m.action === "came") {
+        state = "came";
+        log.push([m.at, `${m.by}, office`, `Wrote down that ${first} came.`], [m.at + 1000, "Pesta World", `Waiting for Sarah to send ${first} the application link.`]);
+      } else if (m.action === "noShow") {
+        state = "noShow";
+        log.push([m.at, `${m.by}, office`, `Wrote down that ${first} did not come.`], [m.at + 1000, "Pesta World", `Waiting for Sarah to offer ${first} a new time.`]);
+      }
+    }
+    add({ at: asked, channel, kind: "leasing", status: applied ? "done" : "open", title: `Showing of ${home}`, from: `${lead}, new lead`, home: u.label, log });
+    showings.push({ key, at, asked, home: p.units.length === 1 ? null : u.label, beds: u.beds, rent: u.rent, prospect: lead, reach, channel, agent, state, why, applied, log: requests[requests.length - 1].log });
+  });
+
+  // People who asked and have no showing yet: what it takes to qualify, pets, what is open. Sarah answers from the
+  // office's rules and the homes for rent.
+  const open = units.filter((x) => x.state === "forRent");
+  const askCount = open.length === 0 ? 0 : lr() < 0.45 ? 0 : lr() < 0.75 ? 1 : 2;
+  for (let k = 0; k < askCount; k++) {
+    const name = personName(lr);
+    const first = name.split(" ")[0];
+    const at = now - Math.floor(1 + lr() * 140) * HOUR;
+    const channel = channelFor(lr, "leasing");
+    const y = lr();
+    const fit = open.slice(0, 2).map((u) => homeName(u.label));
+    const [asked, answer] =
+      y < 0.4 ? ["Asked what it takes to qualify.", `${RULE_WORDS.income(rules.income)}. ${RULE_WORDS.deposit(rules.deposit)}. ${RULE_WORDS.pets(rules.pets)}.`]
+      : y < 0.65 ? ["Asked if a dog is OK.", rules.pets === "yes" ? "Yes: cats and dogs are welcome, with a pet deposit." : rules.pets === "cats" ? "Only cats here, so a dog is not OK." : "No pets here."]
+      : [`Asked what is open with ${open[0].beds} ${open[0].beds === 1 ? "bed" : "beds"}.`, `Sent the homes that fit: ${fit.join(" and ")}.`];
+    const next = y < 0.65 ? `Sarah checks in with ${first} in two days.` : `Waiting for ${first} to pick a time to see one.`;
+    const log: [number, string, string][] = [
+      [at, `${name}, new lead`, `${cap(ASKED[channel])}. ${asked}`],
+      [at + (channel === "call" ? 3000 : 2 * MIN), "Sarah, agent", `Answered: ${answer}`],
+      [at + (channel === "call" ? 4 * MIN : 6 * MIN), "Sarah, agent", y < 0.65 ? `Offered ${first} a showing. ${first} wants to think first.` : `Offered ${first} times to see them.`],
+    ];
+    add({ at, channel, kind: "leasing", status: "open", title: y < 0.4 ? "Question about what it takes to qualify" : y < 0.65 ? "Question about pets" : "Looking for a home", from: `${name}, new lead`, home: null, log });
+    leads.push({ key: `${p.building.id}-q${k}`, name, channel, at, asked, answer, next, log: requests[requests.length - 1].log });
   }
   for (const u of units.filter((x) => x.state === "movingIn").slice(0, 2)) {
     const at = now - Math.floor(30 + r() * 200) * HOUR;
@@ -548,6 +701,17 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     empty: "Nothing new in the last two weeks",
   };
 
+  const SHOW_WORD: Record<ShowingState, string> = { booked: "Booked", came: "Came", noShow: "Did not come", cancelled: "Cancelled", needsAgent: "Nobody can show it yet" };
+  const shown = [...showings].sort((a, b) => a.at - b.at);
+  const showingsSection: DetailSection = {
+    key: "showings",
+    title: "Showings",
+    summary: shown.length ? `Sarah books them in the calendar of whoever shows the home.` : undefined,
+    columns: [{ label: "When", numeric: true }, { label: "Home" }, { label: "Visitor" }, { label: "Shown by" }, { label: "Status" }],
+    rows: shown.map((v, i) => ({ id: `s${i}`, cells: [slotAt(v.at), v.home ? `Unit ${v.home}` : "The home", v.prospect, v.agent ?? "Nobody yet", v.state === "booked" && v.at + HOUR < now ? "Did they come?" : SHOW_WORD[v.state]] })),
+    empty: "No showings booked",
+  };
+
   const id = p.building.id;
   const waiting = (days: number) => (days === 0 ? "New today" : `Waiting ${days} ${days === 1 ? "day" : "days"}`);
   const where = (home: string) => (p.units.length === 1 ? "" : ` in Unit ${home}`);
@@ -557,6 +721,11 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     ...wos.filter((w) => w.status === "New").map((w): NeedItem => ({ id: w.key, kind: "nobodyOnIt", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}.${w.declined.length ? ` ${w.declined.join(" and ")} can't do it.` : ""}`, since: waiting(w.days), weight: w.days, choices: jobChoices(p, w.trade, now, w.declined), job: { problem: w.problem, home: p.units.length === 1 ? null : w.home, trade: w.trade } })),
     ...wos.filter((w) => w.status === "Waiting on owner approval").map((w): NeedItem => ({ id: `${w.key}-o`, kind: "landlordOk", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. ${p.landlord} has to say yes to ${money(w.estimate)}.${w.calledFor ? ` ${p.landlord} asked for a call first.` : ""}`, since: waiting(w.days), weight: w.days, amount: w.estimate })),
   ];
+  // A showing Sarah could not book, still ahead: someone has to pick who shows the home.
+  for (const v of shown) {
+    if (v.state !== "needsAgent" || v.at < now) continue;
+    needs.push({ id: v.key, kind: "showing", buildingId: id, address: p.building.address, what: `Showing of ${v.home ? `Unit ${v.home}` : "the home"} for ${v.prospect}, ${slotAt(v.at)}. ${v.why}`, since: when(v.asked), weight: 1e13 - v.at, choices: showingChoices(managerId, city, crew.leasing) });
+  }
   const place = { buildingId: id, address: p.building.address, landlord: p.landlord, limit, where: (h: string | null) => (h ? ` in Unit ${h}` : ""), day: recent };
   for (const b of bills) {
     const n = billNeed(b, place, now);
@@ -578,7 +747,7 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     };
   });
   const summary: DemoSummary = { month, rentDue: ledger.reduce((a, l) => a + l.u.rent, 0), rentPaid: ledger.reduce((a, l) => a + l.paid, 0), homesOwing: owing.length, jobs };
-  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, rent, unitsSection, leases, activity] }, needs, bills, summary, vendorJobs, homes, week };
+  return { detail: { requests: views, team: demoTeam(p, managerId, manager), sections: [emergencies, workOrders, billsSection, showingsSection, rent, unitsSection, leases, activity] }, needs, bills, summary, vendorJobs, homes, week, leasing: { showings, leads } };
 }
 
 /**

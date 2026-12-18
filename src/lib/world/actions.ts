@@ -2,7 +2,7 @@
 
 import { getCurrentUser } from "./current-user";
 import { hqViewer, landlordViewer, portalClosed, residentViewer, vendorViewer } from "./viewer";
-import { PORTAL_KINDS, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
+import { PORTAL_KINDS, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -185,4 +185,42 @@ export async function changeAccess(managerId: string, portal: PortalKind, person
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   if (!PORTAL_KINDS.includes(portal) || !ACCESS_CHANGES.includes(change) || !plainId(personId)) return { ok: false, problem: "Pick a person and what to do." };
   return r.source.setAccess(r.user.orgId, { managerId: r.managerId, portal, id: personId, change, by: r.user.name });
+}
+
+// Leasing: Sarah answers people looking for a home and books showings; the office picks who shows a home Sarah could not
+// book, writes down whether the visitor came, asks a showing agent to connect their calendar, and sets what Sarah tells
+// callers it takes to rent. Only the office.
+
+const SHOWING_ACTIONS: ShowingAction[] = ["give", "came", "noShow"];
+
+/** The office, and only the office, for this manager's town. */
+async function office(managerId: string) {
+  const user = await getCurrentUser();
+  if (user.ownerId || user.vendorId || user.residentId) return { problem: "This is for the office only." } as const;
+  return ready(managerId);
+}
+
+/** Pick who shows a home Sarah could not book, or write down whether the visitor came. */
+export async function actOnShowing(managerId: string, key: string, action: ShowingAction, to?: string): Promise<Saved<{ done: string }>> {
+  const r = await office(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (!plainId(key) || !SHOWING_ACTIONS.includes(action)) return { ok: false, problem: "This showing is not in the data." };
+  if (action === "give" && (typeof to !== "string" || to.length === 0 || to.length > 120)) return { ok: false, problem: "Pick one of the choices shown." };
+  return r.source.showingAction(r.user.orgId, { managerId: r.managerId, key, action, to: action === "give" ? to : undefined, by: r.user.name });
+}
+
+/** Ask a showing agent to connect their calendar. The console sends them the link. */
+export async function askForCalendar(managerId: string, agentId: string): Promise<Saved<{ done: string }>> {
+  const r = await office(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (!plainId(agentId)) return { ok: false, problem: "This showing agent is not in this town." };
+  return r.source.calendarLink(r.user.orgId, { managerId: r.managerId, agentId, by: r.user.name });
+}
+
+/** Change what Sarah tells callers it takes to rent here. */
+export async function saveLeasingRules(managerId: string, rules: Pick<LeasingRules, "income" | "deposit" | "pets">): Promise<Saved<{ done: string }>> {
+  const r = await office(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (!rules || typeof rules !== "object") return { ok: false, problem: "Pick one of the choices for each rule." };
+  return r.source.setLeasingRules(r.user.orgId, { managerId: r.managerId, rules: { income: rules.income, deposit: rules.deposit, pets: rules.pets }, by: r.user.name });
 }
