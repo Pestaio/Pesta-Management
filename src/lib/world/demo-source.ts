@@ -22,7 +22,8 @@ import { demoAccess, demoAccessPerson, demoPeople } from "./demo/access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
 import { demoAgentResults } from "./demo/results";
-import type { AgentResults, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
+import type { AgentResults, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
+import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
@@ -589,6 +590,19 @@ export class DemoSource implements OpsSource {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoAgentResults(managerId);
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
+  }
+
+  async consoleStatus(orgId: string, managerId: string): Promise<Loaded<ConsoleStatus>> {
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const t = demoTown(managerId);
+    if (!t) return { ok: false, missing: NO_MANAGER };
+    return { ok: true, value: await consoleStatus(orgId, t.town.timeZone ?? null) };
+  }
+
+  async pullConsole(orgId: string): Promise<Saved<ConsolePull>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    // The calls land exactly where the console's own posts land: on the building whose address and ZIP match.
+    return pullConsoleCalls(orgId, (e) => this.recordConsoleEvent(orgId, e));
   }
 
   async leasing(orgId: string, managerId: string): Promise<Loaded<LeasingView>> {

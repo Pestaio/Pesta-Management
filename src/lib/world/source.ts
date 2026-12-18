@@ -1,5 +1,5 @@
 import "server-only";
-import type { AgentResults, ListQuery, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -159,6 +159,10 @@ export interface OpsSource {
   /** What the agents did for one manager's town in the last seven days, counted from each request's own times. */
   agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>>;
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
+  /** The link to the voice console's MCP server: connected or not, and the console's own week. Times in the manager's town. */
+  consoleStatus(orgId: string, managerId: string): Promise<Loaded<ConsoleStatus>>;
+  /** Brings the console's new calls into World's log, read only on the console's side. */
+  pullConsole(orgId: string): Promise<Saved<ConsolePull>>;
 }
 
 export async function getSource(): Promise<OpsSource> {

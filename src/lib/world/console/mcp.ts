@@ -1,0 +1,75 @@
+import "server-only";
+import { consoleOrigin } from "../live-agents";
+
+/**
+ * World as a client of the Pesta voice console's MCP server (app-pesta-io src/app/api/mcp/route.ts): JSON-RPC 2.0 over
+ * one HTTP POST, stateless, so each tool call stands alone. World only reads: list_calls, call_stats, get_client.
+ *
+ * Settings, on the server only (render.yaml, docs/deploy.md). The key never reaches the browser, git, logs or chat:
+ *   PESTA_CONSOLE_URL       the console's address, e.g. https://app.pesta.io
+ *   PESTA_CONSOLE_MCP_KEY   a console API key with the read scope, made in the console's Settings, API keys, for the
+ *                           company whose calls World shows
+ *   PESTA_CONSOLE_ORG       only for a Pesta staff key: the console's id for that company (its org)
+ */
+
+export interface ConsoleLink {
+  url: string;
+  key: string;
+  org: string | null;
+}
+
+/** The console connection, when both settings are there and the address is safe. */
+export function consoleLink(env: NodeJS.ProcessEnv = process.env): ConsoleLink | null {
+  const url = consoleOrigin(env.PESTA_CONSOLE_URL);
+  const key = env.PESTA_CONSOLE_MCP_KEY?.trim();
+  if (!url || !key || !/^pk_[A-Za-z0-9_-]{8,200}$/.test(key)) return null;
+  const org = env.PESTA_CONSOLE_ORG?.trim();
+  return { url, key, org: org && /^[a-z0-9-]{1,80}$/.test(org) ? org : null };
+}
+
+export type ToolAnswer<T> = { ok: true; value: T } | { ok: false; problem: string };
+
+const TIMEOUT_MS = 15_000;
+let nextId = 1;
+
+/** Calls one of the console's tools. Every failure comes back as one plain sentence, never the key or the raw error. */
+export async function callConsoleTool<T>(link: ConsoleLink, name: string, args: Record<string, unknown> = {}, fetcher: typeof fetch = fetch): Promise<ToolAnswer<T>> {
+  const body = { jsonrpc: "2.0", id: nextId++, method: "tools/call", params: { name, arguments: link.org ? { ...args, org: link.org } : args } };
+  let res: Response;
+  try {
+    res = await fetcher(`${link.url}/api/mcp`, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { "content-type": "application/json", accept: "application/json", authorization: `Bearer ${link.key}`, "user-agent": "Pesta-World/1" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    return { ok: false, problem: "The voice console did not answer. Try again in a minute." };
+  }
+  if (res.status === 401) return { ok: false, problem: "The voice console did not accept World's key. Make a new read key in the console and put it in World's settings." };
+  if (res.status === 429) return { ok: false, problem: "The voice console asked World to slow down. Try again in a minute." };
+  if (!res.ok) return { ok: false, problem: `The voice console answered with an error (${res.status}). Try again later.` };
+  let json: { result?: { isError?: boolean; structuredContent?: unknown; content?: { type: string; text?: string }[] }; error?: { message?: string } };
+  try {
+    json = await res.json();
+  } catch {
+    return { ok: false, problem: "The voice console's answer could not be read." };
+  }
+  if (json.error) return { ok: false, problem: "The voice console could not run that request." };
+  const r = json.result;
+  const text = r?.content?.find((c) => c.type === "text")?.text ?? "";
+  // A tool that could not do it answers in plain words meant for people (the console's own ApiError messages).
+  if (r?.isError) return { ok: false, problem: text.slice(0, 200) || "The voice console could not do that." };
+  let value: unknown = r?.structuredContent;
+  if (value && typeof value === "object" && !Array.isArray(value) && "result" in value && Object.keys(value).length === 1) value = (value as { result: unknown }).result;
+  if (value === undefined) {
+    try {
+      value = JSON.parse(text);
+    } catch {
+      return { ok: false, problem: "The voice console's answer could not be read." };
+    }
+  }
+  return { ok: true, value: value as T };
+}

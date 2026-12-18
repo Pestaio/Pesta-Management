@@ -2,7 +2,7 @@
 
 import { getCurrentUser } from "./current-user";
 import { hqViewer, landlordViewer, portalClosed, residentViewer, vendorViewer } from "./viewer";
-import { PORTAL_KINDS, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
+import { PORTAL_KINDS, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -223,4 +223,11 @@ export async function saveLeasingRules(managerId: string, rules: Pick<LeasingRul
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   if (!rules || typeof rules !== "object") return { ok: false, problem: "Pick one of the choices for each rule." };
   return r.source.setLeasingRules(r.user.orgId, { managerId: r.managerId, rules: { income: rules.income, deposit: rules.deposit, pets: rules.pets }, by: r.user.name });
+}
+
+/** Bring the voice console's new calls into World's log. Office only; World only reads from the console. */
+export async function pullConsoleCalls(managerId: string): Promise<Saved<ConsolePull>> {
+  const r = await office(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  return r.source.pullConsole(r.user.orgId);
 }

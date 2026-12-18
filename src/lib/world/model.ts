@@ -735,3 +735,26 @@ export interface AgentResults {
   /** Oldest first, one per day of the span. */
   byDay: { label: string; date: string; office: number; after: number }[];
 }
+
+/** The link to the Pesta voice console's MCP server, as the office sees it. */
+export interface ConsoleStatus {
+  connected: boolean;
+  /** Why it is not connected, in plain words. null when it is. */
+  why: string | null;
+  /** The company's name in the console. */
+  company: string | null;
+  /** The console's own numbers for the last seven days. null when it could not say. */
+  week: { calls: number; minutes: number; waiting: number; outcomes: { word: string; count: number }[] } | null;
+  /** When World last brought calls in, in the town's time. null: never yet. */
+  lastPull: string | null;
+}
+
+/** What one "Bring in new calls" did. */
+export interface ConsolePull {
+  /** New calls added to World's log. */
+  calls: number;
+  /** Of those, how many World could put on a building. */
+  matched: number;
+  /** Calls World already had. */
+  already: number;
+}
