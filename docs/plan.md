@@ -133,6 +133,23 @@ as missing and is left out of the stars, never guessed.
   The whole town shows emergencies only, with a count on each landlord's sign; zooming in shows the rest. "Right now"
   over the board totals them and shows or hides each kind.
 
+## Building health, fire and flood (2026-12-18)
+- Every building has one of four health levels, worked out from the same list as Needs now
+  (`src/components/world/board/health.ts`): Emergency (an emergency is open), Behind (too much waits on the office:
+  at least 3, or 1 in 20 homes, or more than 5% of homes with a home down), Needs care (something waits), Good. Each
+  level shows its reasons in plain words. There is no score and no reward: the level changes as soon as the office
+  acts, because Needs now tells the board right after each action.
+- Fire, flood and gas are read from the emergency's own words (`hazardOf` in `alerts.ts`). The board then shows the
+  hazard on the building itself (flames and smoke, water spreading round the lot, a gas cloud pin), a banner over the
+  board that stays until the emergency is closed, the count in the browser tab, and the emergency first on the
+  building card with the last step from the log. World notifies nobody itself; console item 13 asks for that.
+- Landlord signs carry a health dot and a waiting count. The landlord panel lists that landlord's buildings worst first.
+
+## Phones (2026-12-18)
+Property managers do everything from a phone as well: the header shrinks to one row, the board fills the screen,
+Right now scrolls as one row, alerts show one line with Open, and Needs now, the building card and the landlord panel
+open as sheets from the bottom with big buttons. One tap assign and approve work the same on a phone.
+
 ## Next: prospects and showings (asked for on 2026-12-18)
 Outside callers reach Sarah to ask what is available, the rent, what it takes to qualify, and to book a showing.
 Showings go into the calendar of the person who shows the home, whatever calendar they use. The console holds the
