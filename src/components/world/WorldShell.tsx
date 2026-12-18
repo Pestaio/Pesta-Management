@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { AddButtons } from "./add/AddButtons";
 import type { MenuLinks } from "./menu-links";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
@@ -22,11 +22,25 @@ const ITEMS: Item[] = [
   { key: "board", path: "/world", label: "Town board", icon: I("M3 12l9-5 9 5-9 5-9-5zM3 12v3l9 5 9-5v-3") },
   { key: "landlords", path: "/world/landlords", label: "Landlords", icon: I("M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6") },
   { key: "list", path: "/world/list", label: "Properties", icon: I("M4 21V8l8-5 8 5v13M9 21v-6h6v6M4 21h16") },
+  { key: "leasing", path: "/world/leasing", label: "Leasing", icon: I("M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4") },
   { key: "map", path: "/world/map", label: "Map", icon: I("M12 21s-7-6.2-7-11.5A7 7 0 0112 2.5a7 7 0 017 7C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5z") },
   { key: "people", path: "/world/people", label: "People with access", icon: I("M15 7a4 4 0 11-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0115 7z") },
 ];
 
 const SLIM_KEY = "w-menu-slim";
+
+function readSlim() {
+  try {
+    return localStorage.getItem(SLIM_KEY) === "1";
+  } catch {
+    return false; // Storage is off: the menu starts open.
+  }
+}
+
+function onSlimChange(cb: () => void) {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+}
 
 const PORTALS = [
   { href: "/world/landlord", label: "Landlord portal" },
@@ -50,17 +64,12 @@ export function WorldShell({ links, theme, add, children }: { links: MenuLinks; 
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   // Wide screens: the menu can shrink to a slim rail of icons, for more room. Remembered on this device.
-  const [slim, setSlim] = useState(false);
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(SLIM_KEY) === "1") setSlim(true);
-    } catch {
-      // Storage is off: the menu starts open.
-    }
-  }, []);
+  const stored = useSyncExternalStore(onSlimChange, readSlim, () => false);
+  const [forced, setForced] = useState<boolean | null>(null);
+  const slim = forced ?? stored;
   const toggleSlim = () => {
     const next = !slim;
-    setSlim(next);
+    setForced(next);
     try {
       localStorage.setItem(SLIM_KEY, next ? "1" : "0");
     } catch {
