@@ -30,7 +30,8 @@ services:
         sync: false
       - key: PESTA_WORLD_SESSION_SECRET
         generateValue: true
-      # Street map (optional). Without them the Streets tab says it is not set up yet; everything else works.
+      # Street map. It works with nothing set: OpenStreetMap streets from OpenFreeMap, no key. Set a Mapbox public
+      # token only to draw it with Mapbox instead. The geocoding token finds exact positions from addresses.
       - key: MAPBOX_PUBLIC_TOKEN
         sync: false
       - key: MAPBOX_GEOCODING_TOKEN

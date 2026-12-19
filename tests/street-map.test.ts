@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { testTown } from "@/lib/world/dev/synthetic";
 import { geocodeAddress, geocodeMany, queryParams, readFeature, type AddressQuery } from "@/lib/world/geo/geocode";
-import { streetMapConfig } from "@/lib/world/geo/street-map";
+import { OPEN_STYLES, streetMapConfig } from "@/lib/world/geo/street-map";
 import { packPoints, portfolioMap } from "@/lib/world/geo/us-map";
 
 const ADDRESS: AddressQuery = { line1: "4120 Mission Blvd", city: "San Diego", state: "CA", zip: "92109" };
@@ -19,18 +19,29 @@ function feature(over: { type?: string; confidence?: string; accuracy?: string; 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("street map settings", () => {
-  it("is off without a public token", () => {
-    expect(streetMapConfig({})).toBeNull();
-    expect(streetMapConfig({ MAPBOX_PUBLIC_TOKEN: "  " })).toBeNull();
+  it("is on without any key, with the open street styles", () => {
+    expect(streetMapConfig({})).toEqual({ kind: "open", styles: OPEN_STYLES });
+    expect(streetMapConfig({ MAPBOX_PUBLIC_TOKEN: "  " })?.kind).toBe("open");
+  });
+
+  it("can be turned off", () => {
+    expect(streetMapConfig({ STREET_MAP: "off" })).toBeNull();
+    expect(streetMapConfig({ STREET_MAP: " OFF ", MAPBOX_PUBLIC_TOKEN: "pk.abc" })).toBeNull();
+  });
+
+  it("takes another open style only from an https address", () => {
+    const c = streetMapConfig({ STREET_MAP_STYLE_LIGHT: "https://maps.example.com/styles/pesta.json", STREET_MAP_STYLE_DARK: "javascript:alert(1)" });
+    expect(c).toEqual({ kind: "open", styles: { light: "https://maps.example.com/styles/pesta.json", dark: OPEN_STYLES.dark } });
+    expect(streetMapConfig({ STREET_MAP_STYLE_LIGHT: "http://maps.example.com/s" })?.styles.light).toBe(OPEN_STYLES.light);
   });
 
   it("never sends a secret token to the browser", () => {
-    expect(streetMapConfig({ MAPBOX_PUBLIC_TOKEN: "sk.secret" })).toBeNull();
+    expect(streetMapConfig({ MAPBOX_PUBLIC_TOKEN: "sk.secret" })).toEqual({ kind: "open", styles: OPEN_STYLES });
   });
 
-  it("uses the stock light and dark styles unless a valid style is given", () => {
+  it("uses Mapbox with a public token, with the stock styles unless a valid style is given", () => {
     const c = streetMapConfig({ MAPBOX_PUBLIC_TOKEN: "pk.abc", MAPBOX_STYLE_DARK: "mapbox://styles/pesta/night1", MAPBOX_STYLE_LIGHT: "javascript:alert(1)" });
-    expect(c).toEqual({ token: "pk.abc", styles: { light: "mapbox://styles/mapbox/light-v11", dark: "mapbox://styles/pesta/night1" } });
+    expect(c).toEqual({ kind: "mapbox", token: "pk.abc", styles: { light: "mapbox://styles/mapbox/light-v11", dark: "mapbox://styles/pesta/night1" } });
   });
 });
 

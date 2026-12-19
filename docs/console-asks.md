@@ -14,8 +14,10 @@ Pesta World never changes the console. These are the things it needs from it.
    its key lives only in the server environment, never in code or in the browser.
    The same service can power the address autocomplete in "Add a building". Pesta World only reads the two numbers.
    Until then the map says plainly which dots are placed by ZIP code.
-5. **Street map: Mapbox (decided 2026-12-17).** Pesta World's Streets tab and its geocoder are built on Mapbox and
-   switch on when these are set on the server (never in code, never in git):
+5. **Street map: Mapbox (decided 2026-12-17; free map added 2026-12-19).** Since 2026-12-19 the Streets tab works
+   with no key: OpenStreetMap streets from OpenFreeMap, drawn with MapLibre. Mapbox stays the upgrade: the Streets tab
+   uses it, and the geocoder places buildings at their exact address, when these are set on the server (never in code,
+   never in git):
    - `MAPBOX_PUBLIC_TOKEN`: a public token (`pk.`), restricted in the Mapbox account to Pesta's web addresses, scopes
      for styles and tiles only. It is sent to the browser to draw the map. A secret token here is refused.
    - `MAPBOX_GEOCODING_TOKEN`: a secret token (`sk.`) for Geocoding, server only.

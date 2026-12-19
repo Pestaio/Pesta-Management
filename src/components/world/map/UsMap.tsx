@@ -6,7 +6,7 @@ import type { MapState, PackedPoints } from "@/lib/world/geo/us-map";
 import { fmt } from "../board/words";
 import type { StreetSettings } from "./StreetMap";
 
-// The street map (Mapbox) is a separate download, fetched only when someone opens it.
+// The street map is a separate download, fetched only when someone opens it.
 const StreetMap = dynamic(() => import("./StreetMap"), { ssr: false, loading: () => <p className="wg-street-msg" role="status">Loading the street map</p> });
 
 // The Map view's moving parts. The state shapes arrive as server rendered children; this only pans, zooms,

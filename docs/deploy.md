@@ -42,7 +42,11 @@ starts it from `main`, and builds again on every push to `main`.
 
 ## Street map keys (optional)
 
-In the service's **Environment** tab:
+The Streets tab works with nothing set: it draws OpenStreetMap streets from OpenFreeMap (tiles.openfreemap.org),
+which needs no key or account. `STREET_MAP=off` turns it off; `STREET_MAP_STYLE_LIGHT` and `STREET_MAP_STYLE_DARK`
+take other MapLibre styles (https addresses).
+
+To draw it with Mapbox instead, and to place buildings at their exact address, in the service's **Environment** tab:
 - `MAPBOX_PUBLIC_TOKEN`: a public token (starts with `pk.`). In Mapbox, restrict it to the Render address (and later
   Pesta's own domain). It is sent to the browser to draw the map.
 - `MAPBOX_GEOCODING_TOKEN`: a secret token (starts with `sk.`), server only.

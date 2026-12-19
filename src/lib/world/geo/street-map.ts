@@ -1,32 +1,50 @@
 import "server-only";
 
-// Settings for the street map (Mapbox). Read on the server only, from the environment, never from the code.
+// Settings for the street map. Read on the server only, from the environment, never from the code.
 //
+// With nothing set, the street map is on: it draws OpenStreetMap streets from OpenFreeMap, which needs no key and no
+// account. Streets, parks, water and place names, not satellite photos.
+//
+//   STREET_MAP_STYLE_LIGHT  Optional. Another map style for the light theme (an https address of a MapLibre style).
+//   STREET_MAP_STYLE_DARK   Optional. The same for the dark theme.
+//   STREET_MAP              Optional. "off" turns the street map off.
+//
+// Mapbox, when Pesta has an account for it:
 //   MAPBOX_PUBLIC_TOKEN   A public token (starts with "pk."), restricted in the Mapbox account to Pesta's own web
 //                         addresses. The browser needs it to draw map tiles, so it is sent to the page. It can only
-//                         read map styles and tiles.
+//                         read map styles and tiles. With it set, the street map uses Mapbox instead.
 //   MAPBOX_STYLE_LIGHT    Optional. A Mapbox style for the light theme, for example a Pesta style made in Mapbox Studio.
 //   MAPBOX_STYLE_DARK     Optional. The same for the dark theme.
 //
-// A secret token (starts with "sk.") is never sent to the browser: given one here, the street map stays off.
+// A secret token (starts with "sk.") is never sent to the browser: given one here, it is ignored.
 // Geocoding uses its own server only token, see geocode.ts.
 
-export interface StreetMapConfig {
-  token: string;
-  styles: { light: string; dark: string };
-}
+export type StreetMapConfig =
+  | { kind: "open"; styles: { light: string; dark: string } }
+  | { kind: "mapbox"; token: string; styles: { light: string; dark: string } };
 
-const STYLE_URL = /^mapbox:\/\/styles\/[\w.-]+\/[\w-]+$/;
+const MAPBOX_STYLE = /^mapbox:\/\/styles\/[\w.-]+\/[\w-]+$/;
+const OPEN_STYLE = /^https:\/\/[\w.-]+(:\d+)?\/[\w./%-]*(\?[\w.=&%-]*)?$/;
+
+export const OPEN_STYLES = {
+  light: "https://tiles.openfreemap.org/styles/liberty",
+  dark: "https://tiles.openfreemap.org/styles/dark",
+} as const;
 
 export function streetMapConfig(env: Record<string, string | undefined> = process.env): StreetMapConfig | null {
+  if (env.STREET_MAP?.trim().toLowerCase() === "off") return null;
   const token = env.MAPBOX_PUBLIC_TOKEN?.trim();
-  if (!token || !token.startsWith("pk.")) return null;
-  const style = (v: string | undefined, fallback: string) => (v && STYLE_URL.test(v.trim()) ? v.trim() : fallback);
-  return {
-    token,
-    styles: {
-      light: style(env.MAPBOX_STYLE_LIGHT, "mapbox://styles/mapbox/light-v11"),
-      dark: style(env.MAPBOX_STYLE_DARK, "mapbox://styles/mapbox/dark-v11"),
-    },
-  };
+  if (token && token.startsWith("pk.")) {
+    const style = (v: string | undefined, fallback: string) => (v && MAPBOX_STYLE.test(v.trim()) ? v.trim() : fallback);
+    return {
+      kind: "mapbox",
+      token,
+      styles: {
+        light: style(env.MAPBOX_STYLE_LIGHT, "mapbox://styles/mapbox/light-v11"),
+        dark: style(env.MAPBOX_STYLE_DARK, "mapbox://styles/mapbox/dark-v11"),
+      },
+    };
+  }
+  const style = (v: string | undefined, fallback: string) => (v && OPEN_STYLE.test(v.trim()) ? v.trim() : fallback);
+  return { kind: "open", styles: { light: style(env.STREET_MAP_STYLE_LIGHT, OPEN_STYLES.light), dark: style(env.STREET_MAP_STYLE_DARK, OPEN_STYLES.dark) } };
 }
