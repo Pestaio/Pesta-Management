@@ -284,3 +284,27 @@ Pesta World never changes the console. These are the things it needs from it.
    - In `list_agents`, `website_chat: true` for an agent whose page takes typed messages, so World shows "Chat here"
      only when someone answers.
    - Inside the page, a way to switch between talking and typing in the same conversation would be best of all.
+
+22. **What the first two live clients still need in the console** (found on 2026-12-19, reading both clients' Worlds
+   live; World's side is fixed). The clients are named in chat, never here. Each is a setting or a habit in the
+   console, not a World change:
+   - **Calls a summary, not the first lines of the call.** For one client every call's `summary` is the start of the
+     transcript ("Thanks for calling ... This is Joy, a virtual assistant on a recorded line. How can I help?"). World
+     now leaves that greeting out, but a short summary of what the caller wanted (like the other client's calls have)
+     is what the office should read. Please write `summary` that way for every line.
+   - **`property` on more calls.** Most of that client's calls have `property: null` even when the caller named the
+     building. World now places a call by an address or building name in its summary, but only `property` is sure.
+     `property` with no ZIP ("The Elm, 8 Elm Court, Springfield") is fine: World matches it.
+   - **Agents marked `draft` that answer their line.** Every agent of both clients is `draft` while its number rings
+     it and it takes calls daily. World now counts an agent on an active line as answering, but the console should
+     mark them live (ask 20 asked for this flag too).
+   - **One client's lines look not forwarded.** One call in seven days and none since early November, and no
+     forwarding system chosen (`get_forwarding_steps`). Its office line probably does not ring the agents yet.
+   - **Office hours and website.** One client has neither set (`get_client`: `office_hours` and `website` empty), so
+     World shows its times in the console's own zone and cannot link its site.
+   - **A renting fact sheet.** One client's renting answers sit only in its house rules, which World does not show.
+     A "Knowledge: Renting" or "Knowledge: Applying and leasing" sheet lets the office see what Sarah tells
+     prospects (World's Leasing page shows it).
+   - **Owners in the property system copy.** The copy of one client's Buildium has 313 rentals and no owners, so the
+     whole town is one group "Landlords not in the console yet". Ask 17 covers reading owners; the copy must also
+     hold them (`rental_owner`).
