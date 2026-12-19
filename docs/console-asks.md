@@ -271,6 +271,17 @@ Pesta World never changes the console. These are the things it needs from it.
      World's own host (today `pesta-world.onrender.com`) for every client, the way the console's own preview is.
    - Agents are `draft` in some clients (Pesta's own demo account too). Say in `list_agents` whether a draft agent
      answers its number, so World can tell a resident "call" only when someone picks up.
+   - **This is the one thing between residents and talking in the browser** (the user asked again on 2026-12-19:
+     "we need to be able to call the agents ON THE SAME BROWSER without using external tools"). Today Call opens the
+     phone app (JustCall on a computer). The change is one line in `listAgents` (`src/lib/api-core.ts`), with
+     `import { signId } from "./sign"`:
+     ```ts
+     channels: b.channels.map((c) => c.kind.toLowerCase()),
+     website_key: b.channels.some((c) => c.kind === "WEB_WIDGET") ? signId("embed", b.id) : null,
+     ```
+     The moment it is live, every client's portal shows "Talk now" in the page, with nothing set in World.
+   - In Pesta's own demo account only Joy has the Website channel on. Sarah and Mike need it turned on (each agent's
+     Website page in the console) to be talked to in the browser.
 
 21. **Live typing chat with the agents** (asked for on 2026-12-18; World is ready for it). Residents must be able to
    reach the agents in real time from the portal three ways: a voice call in the page, typing, or the phone. The
