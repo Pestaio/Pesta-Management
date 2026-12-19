@@ -610,6 +610,9 @@ export interface LeasingView {
  */
 export interface ClientLeasingView {
   client: string;
+  /** The agent who answers people looking for a home, as the console names them: the one who took most of these
+   *  calls. null when there are none yet; the screen then says "the leasing agent". */
+  agent: string | null;
   /** The days the prospects come from, in words: "Nov 20 to Dec 18". null when there are no calls. */
   span: string | null;
   /** Prospects, newest first. */
@@ -624,7 +627,7 @@ export interface ClientLeasingView {
   toSchedule: { key: string; name: string; when: string; what: string; where: string | null; phone: string | null; callBack: string | null }[];
   /** Homes listed for rent, from the client's property system. null: the console has no copy of it. */
   homes: { buildingId: string; address: string; home: string; beds: number | null; baths: number | null; sizeSqFt: number | null; rent: number | null }[] | null;
-  /** The fact sheets about renting here, as Sarah answers from them. */
+  /** The fact sheets about renting here, as the leasing agent answers from them. */
   facts: { title: string; paragraphs: string[] }[];
   calendar: { connected: boolean; since: string | null };
   /** The client's leasing or property system, in words ("Knock"). null when the console does not say. */

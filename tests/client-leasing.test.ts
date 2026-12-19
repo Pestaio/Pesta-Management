@@ -55,6 +55,10 @@ describe("Leasing in a client's World", () => {
     expect(v.prospects[1].asked).toBe("Wants to see a studio.");
     expect(v.toSchedule.map((x) => [x.name, x.what, x.where])).toEqual([["Omar K", "Wants to visit a studio this week.", "The Alder"]]);
     expect(v.span).toBe("Dec 17 to Dec 18");
+    // The leasing agent is named as the console names them, from who took the calls; never a name typed into World.
+    expect(v.agent).toBe("Sarah");
+    expect(leasingFrom(world, CALLS.map((c) => ({ ...c, agent: "Ava" })), WAITING, null, now).agent).toBe("Ava");
+    expect(leasingFrom(world, [], WAITING, null, now).agent).toBeNull();
   });
 
   it("keeps a caller who rings again as one prospect, with a call back link", () => {

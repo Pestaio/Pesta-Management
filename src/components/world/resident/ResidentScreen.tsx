@@ -8,7 +8,7 @@ import { HomeArt } from "../portal-art";
 import { AskBox } from "./AskBox";
 import { QuickActions } from "./QuickActions";
 import { TalkNow, type TalkAgent } from "./TalkNow";
-import { namesOf } from "./names";
+import { agentNames, namesOf } from "./names";
 import { LeavePortal } from "../join/LeavePortal";
 
 // The resident portal. Made for a resident on their phone: talk to an agent right now, pay the rent, then send a
@@ -30,6 +30,7 @@ function leaseDone(start: string, end: string, daysLeft: number): number | null 
 }
 
 export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: ResidentPortal; theme: ThemeChoice; demo: { notice?: string; asResident: string } | null; agents: TalkAgent[] }) {
+  const names = agentNames(agents);
   const h = o.home;
   const where = `${h.address}${h.unit ? `, Unit ${h.unit}` : ""}`;
   const owe = !!o.rent && o.rent.balance > 0;
@@ -90,7 +91,7 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
           <HomeArt />
         </section>
 
-        <QuickActions payUrl={o.payUrl} owe={owe} company={o.company} />
+        <QuickActions payUrl={o.payUrl} owe={owe} company={o.company} names={names} />
 
         <TalkNow agents={agents} company={o.company} />
 
@@ -134,7 +135,7 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
           )}
         </section>
 
-        <AskBox asResident={demo?.asResident ?? ""} afterHours={o.afterHours} />
+        <AskBox asResident={demo?.asResident ?? ""} afterHours={o.afterHours} names={names} />
 
         <Requests open={o.open} done={o.done} />
 
@@ -188,17 +189,17 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
               <small>Opens the signed document</small>
             </a>
           ) : (
-            <p className="wr-nopay">Your signed lease agreement is not in this data yet. Talk to Sarah and she sends you a copy.</p>
+            <p className="wr-nopay">Your signed lease agreement is not in this data yet. Ask {names.leasing ?? "the office"} for a copy.</p>
           )}
           {o.lease && !o.movingIn && (
-            <p className="wo-hint wr-move">Staying or moving out? Ask for something and Sarah sends you the next steps.</p>
+            <p className="wo-hint wr-move">Staying or moving out? Ask for something and {names.leasing ?? "the office"} sends you the next steps.</p>
           )}
-          {o.movingIn && <p className="wo-hint wr-move">Questions about moving in, keys or parking? Ask for something and Sarah answers.</p>}
+          {o.movingIn && <p className="wo-hint wr-move">Questions about moving in, keys or parking? Ask for something and {names.leasing ?? "the office"} answers.</p>}
           <h3 className="wr-sub">Who helps you</h3>
           <ul className="wx-people">
             {o.contacts.map((c) => (
               <li key={c.name}>
-                <span className={`wx-ava${/^Mike\b/.test(c.name) ? " is-sos" : /, agent$/.test(c.name) ? " is-agent" : ""}`} aria-hidden>
+                <span className={`wx-ava${names.urgent && c.name.startsWith(names.urgent) ? " is-sos" : /, agent$/.test(c.name) ? " is-agent" : ""}`} aria-hidden>
                   {c.name[0]}
                 </span>
                 <span>

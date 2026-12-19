@@ -85,7 +85,7 @@ describe("leasing moves", () => {
 
   it("show on each prospect, and say when saving is not switched on", () => {
     const p: ClientProspect = { key: "p-1", aliases: ["p-1"], name: "Rae", when: "Dec 18", calls: 1, phone: null, callBack: null, asked: "Asked about a studio.", agent: "Sarah", stage: "Contacted", wantsVisit: false, tour: null, buildingId: null, address: null, office: NO_OFFICE };
-    const view: ClientLeasingView = { client: "Maple Homes", zone: "UTC", toScheduleRead: true, detailsRead: true, span: null, prospects: [p], toSchedule: [], homes: null, facts: [], calendar: { connected: false, since: null }, system: null, consoleUrl: null, saving: { on: false, problem: null } };
+    const view: ClientLeasingView = { client: "Maple Homes", agent: null, zone: "UTC", toScheduleRead: true, detailsRead: true, span: null, prospects: [p], toSchedule: [], homes: null, facts: [], calendar: { connected: false, since: null }, system: null, consoleUrl: null, saving: { on: false, problem: null } };
     expect(withOffice(view, null).saving).toEqual({ on: false, problem: null });
     // A move kept under any of a caller's calls shows on that caller.
     const again: ClientLeasingView = { ...view, prospects: [{ ...p, key: "p-1", aliases: ["p-2", "p-1"] }] };

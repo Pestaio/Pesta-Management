@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { askAsResident } from "@/lib/world/actions";
 import type { ResidentAskKind } from "@/lib/world/model";
+import type { AgentNames } from "./names";
 
 // The resident's one big button: ask for something. And the red one, for an emergency. What they write goes to the
 // agents through the console; World itself answers nobody, calls nobody and texts nobody.
@@ -14,7 +15,7 @@ const ABOUT: { kind: Exclude<ResidentAskKind, "emergency">; label: string; hint:
   { kind: "other", label: "Something else", hint: "How can we help?" },
 ];
 
-export function AskBox({ asResident, afterHours }: { asResident: string; afterHours: string | null }) {
+export function AskBox({ asResident, afterHours, names }: { asResident: string; afterHours: string | null; names: AgentNames }) {
   const router = useRouter();
   const [open, setOpen] = useState<"ask" | "emergency" | null>(null);
   const [about, setAbout] = useState<Exclude<ResidentAskKind, "emergency">>("fix");
@@ -80,7 +81,7 @@ export function AskBox({ asResident, afterHours }: { asResident: string; afterHo
       {open !== "ask" && (
         <button type="button" className="wr-big" onClick={() => start("ask")} aria-expanded={false}>
           Ask for something
-          <small>A repair, your rent, or anything else. Joy answers day or night.</small>
+          <small>A repair, your rent, or anything else. {names.desk ?? "The front desk"} answers day or night.</small>
         </button>
       )}
       {open === "ask" && (
@@ -107,7 +108,7 @@ export function AskBox({ asResident, afterHours }: { asResident: string; afterHo
           <p className="wr-note">Never write a card or bank number, a password or a door code here.</p>
           {problem && <p className="wa-problem">{problem}</p>}
           <button type="submit" className="wn-give wr-send" disabled={busy || text.trim().length === 0}>
-            {busy ? "Sending..." : "Send to Joy"}
+            {busy ? "Sending..." : names.desk ? `Send to ${names.desk}` : "Send"}
           </button>
           <button type="button" className="wn-other" onClick={() => setOpen(null)} disabled={busy}>
             Not now
@@ -133,10 +134,10 @@ export function AskBox({ asResident, afterHours }: { asResident: string; afterHo
           </p>
           {afterHours ? (
             <p className="wr-line">
-              Then call the after-hours line: <a href={`tel:${afterHours.replace(/[^\d+]/g, "")}`} className="w-num">{afterHours}</a>. Mike, agent, answers day or night.
+              Then call the after-hours line: <a href={`tel:${afterHours.replace(/[^\d+]/g, "")}`} className="w-num">{afterHours}</a>. {names.urgent ? `${names.urgent}, agent,` : "An agent"} answers day or night.
             </p>
           ) : (
-            <p className="wr-line">The after-hours number is not in this data yet. Tell Mike here and he will call you back.</p>
+            <p className="wr-line">The after-hours number is not in this data yet. Tell {names.urgent ?? "us"} here to get a call back.</p>
           )}
           <label className="wr-text">
             <span>What is happening?</span>
@@ -144,7 +145,7 @@ export function AskBox({ asResident, afterHours }: { asResident: string; afterHo
           </label>
           {problem && <p className="wa-problem">{problem}</p>}
           <button type="submit" className="wr-sos" disabled={busy || text.trim().length === 0}>
-            {busy ? "Sending..." : "Send to Mike now"}
+            {busy ? "Sending..." : names.urgent ? `Send to ${names.urgent} now` : "Send now"}
           </button>
           <button type="button" className="wn-other" onClick={() => setOpen(null)} disabled={busy}>
             Not an emergency

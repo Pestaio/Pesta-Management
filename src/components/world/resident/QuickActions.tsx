@@ -1,6 +1,7 @@
 "use client";
 
 import type { ResidentAskKind } from "@/lib/world/model";
+import type { AgentNames } from "./names";
 
 // The four big buttons at the top of the resident portal: the things residents come for, one tap each.
 
@@ -12,7 +13,7 @@ const Icon = ({ d }: { d: string }) => (
   </svg>
 );
 
-export function QuickActions({ payUrl, owe, company }: { payUrl: string | null; owe: boolean; company: string }) {
+export function QuickActions({ payUrl, owe, company, names }: { payUrl: string | null; owe: boolean; company: string; names: AgentNames }) {
   return (
     <nav className="wx-quick" aria-label="What do you need?">
       {payUrl ? (
@@ -31,7 +32,7 @@ export function QuickActions({ payUrl, owe, company }: { payUrl: string | null; 
       <button type="button" className="wx-q is-fix" onClick={() => ask("fix")}>
         <Icon d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />
         <b>Fix something</b>
-        <small>Joy sends help</small>
+        <small>{names.desk ? `${names.desk} sends help` : "We send help"}</small>
       </button>
       <button type="button" className="wx-q is-talk" onClick={() => window.dispatchEvent(new Event("w-talk"))}>
         <Icon d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12zM8 11h.01M12 11h.01M16 11h.01" />
@@ -41,7 +42,7 @@ export function QuickActions({ payUrl, owe, company }: { payUrl: string | null; 
       <button type="button" className="wx-q is-sos" onClick={() => ask("emergency")}>
         <Icon d="M12 3l9 16H3zM12 10v4M12 17h.01" />
         <b>Emergency</b>
-        <small>Mike, right now</small>
+        <small>{names.urgent ? `${names.urgent}, right now` : "Right now"}</small>
       </button>
     </nav>
   );

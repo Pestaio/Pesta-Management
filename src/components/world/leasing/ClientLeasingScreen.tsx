@@ -11,7 +11,7 @@ import { openBuilding } from "../card/url";
 
 // Leasing in a client's World, read live from the voice console. What only a person can do comes first (visits to
 // schedule, connecting the showing calendar), then every prospect the agents talked to, then the homes for rent and what
-// Sarah tells callers. Nothing here books, calls or texts anyone: Sarah does that in the console. The company's own
+// the leasing agent tells callers. Nothing here books, calls or texts anyone: the agent does that in the console. The company's own
 // office (canChange) writes down what happened with each prospect: one Update button, then big plain choices.
 
 const PAGE = 8;
@@ -42,7 +42,7 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
         <p className="wo-kicker">{d.client}</p>
         <h1 className="w-play">Leasing</h1>
         <p className="wh-lede">
-          Every person looking for a home who talked to the agents, the tours Sarah booked, and the visits a person still has to schedule. Read live from the voice
+          Every person looking for a home who talked to the agents, the tours {agentName(d.agent)} booked, and the visits a person still has to schedule. Read live from the voice
           console{d.span ? `, ${d.span}` : ""}.
         </p>
         <ul className="wls-stats" aria-label="Leasing at a glance">
@@ -55,17 +55,22 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
 
       <div className="wls-cols">
         <div className="wls-col">
-          <ScheduleBox list={d.toSchedule} read={d.toScheduleRead} />
+          <ScheduleBox list={d.toSchedule} read={d.toScheduleRead} agent={d.agent} />
           <ProspectsBox list={d.prospects} zone={d.zone} saving={d.saving} canChange={canChange} onSaved={(key, v) => setSaved((x) => ({ ...x, [key]: v }))} />
         </div>
         <div className="wls-col">
           <CalendarBox d={d} />
-          <HomesBox homes={d.homes} />
-          <FactsBox facts={d.facts} />
+          <HomesBox homes={d.homes} agent={d.agent} />
+          <FactsBox facts={d.facts} agent={d.agent} />
         </div>
       </div>
     </div>
   );
+}
+
+/** The leasing agent by the name the console gives them, or in words when no call says yet. */
+function agentName(agent: string | null, start = false): string {
+  return agent ?? (start ? "The leasing agent" : "the leasing agent");
 }
 
 function Stat({ n, label }: { n: number; label: string }) {
@@ -95,7 +100,7 @@ function CallBack({ tel, phone, name }: { tel: string | null; phone: string | nu
   );
 }
 
-function ScheduleBox({ list, read }: { list: ClientLeasingView["toSchedule"]; read: boolean }) {
+function ScheduleBox({ list, read, agent }: { list: ClientLeasingView["toSchedule"]; read: boolean; agent: string | null }) {
   return (
     <section className="wls-box" aria-labelledby="wls-sched">
       <h2 id="wls-sched" className="w-head">
@@ -106,7 +111,7 @@ function ScheduleBox({ list, read }: { list: ClientLeasingView["toSchedule"]; re
       ) : list.length === 0 ? (
         <p className="wls-empty">Nobody is waiting for a visit to be scheduled.</p>
       ) : (
-        <p className="wls-hint">Sarah took these and told them the office will set the time. Tap Call back to ring them from your phone.</p>
+        <p className="wls-hint">{agentName(agent, true)} took these and told them the office will set the time. Tap Call back to ring them from your phone.</p>
       )}
       <ul className="wls-list">
         {list.map((v) => (
@@ -322,19 +327,19 @@ function CalendarBox({ d }: { d: ClientLeasingView }) {
       ) : d.calendar.connected ? (
         <p className="wls-hint">
           <span className="wls-chip is-done">Connected</span> A calendar is connected in the voice console{d.calendar.since ? ` since ${d.calendar.since}` : ""}, so
-          Sarah can offer real open times.
+          {agentName(d.agent)} can offer real open times.
         </p>
       ) : (
         <p className="wls-hint">
-          <span className="wls-chip is-late">Not connected</span> No showing calendar yet, so Sarah takes the day the caller wants and the office sets the time.
+          <span className="wls-chip is-late">Not connected</span> No showing calendar yet, so {agentName(d.agent)} takes the day the caller wants and the office sets the time.
         </p>
       )}
       <ul className="wls-cal-ways">
         <li>
-          <b>Google Calendar.</b> Sarah sees the free times and books the tour while the caller is on the phone.
+          <b>Google Calendar.</b> {agentName(d.agent, true)} sees the free times and books the tour while the caller is on the phone.
         </li>
         <li>
-          <b>Calendly.</b> Sarah sends the caller a link, and they pick the time themselves.
+          <b>Calendly.</b> {agentName(d.agent, true)} sends the caller a link, and they pick the time themselves.
         </li>
         <li>
           <b>Outlook and others.</b> Asked of the voice console; not there yet.
@@ -352,7 +357,7 @@ function CalendarBox({ d }: { d: ClientLeasingView }) {
   );
 }
 
-function HomesBox({ homes }: { homes: ClientLeasingView["homes"] }) {
+function HomesBox({ homes, agent }: { homes: ClientLeasingView["homes"]; agent: string | null }) {
   const [shown, setShown] = useState(PAGE);
   return (
     <section className="wls-box" aria-labelledby="wls-homes">
@@ -360,7 +365,7 @@ function HomesBox({ homes }: { homes: ClientLeasingView["homes"] }) {
         Homes listed for rent {homes && <span className="wls-count w-num">{fmt(homes.length)}</span>}
       </h2>
       {homes === null ? (
-        <p className="wls-empty">Their property system is not copied into the voice console, so World cannot list the homes. What Sarah tells callers is below.</p>
+        <p className="wls-empty">Their property system is not copied into the voice console, so World cannot list the homes. What {agentName(agent)} tells callers is below.</p>
       ) : homes.length === 0 ? (
         <p className="wls-empty">No home is listed for rent in their property system.</p>
       ) : (
@@ -397,10 +402,10 @@ function HomesBox({ homes }: { homes: ClientLeasingView["homes"] }) {
   );
 }
 
-function FactsBox({ facts }: { facts: ClientLeasingView["facts"] }) {
+function FactsBox({ facts, agent }: { facts: ClientLeasingView["facts"]; agent: string | null }) {
   return (
     <section className="wls-box" aria-labelledby="wls-facts">
-      <h2 id="wls-facts" className="w-head">What Sarah tells callers</h2>
+      <h2 id="wls-facts" className="w-head">What {agentName(agent)} tells callers</h2>
       {facts.length === 0 ? (
         <p className="wls-empty">The voice console has no fact sheet about renting here yet.</p>
       ) : (

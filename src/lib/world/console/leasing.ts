@@ -161,8 +161,14 @@ export function leasingFrom(
   const cal = linked.find((x) => word(x.kind) === "calendar" && word(x.status) === "connected");
   const since = cal && typeof cal.since === "string" && Number.isFinite(Date.parse(cal.since)) ? day(Date.parse(cal.since)) : null;
 
+  // The agent who answers people looking for a home, by name as the console has it: the one who took most of these calls.
+  const count = new Map<string, number>();
+  for (const p of prospects) if (p.agent) count.set(p.agent, (count.get(p.agent) ?? 0) + 1);
+  const agent = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+
   return {
     client: w.name,
+    agent,
     zone,
     toScheduleRead: read.waiting,
     detailsRead: read.details,

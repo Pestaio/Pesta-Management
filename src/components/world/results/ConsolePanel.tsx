@@ -20,7 +20,7 @@ export function ConsolePanel({ status, managerId }: { status: ConsoleStatus | nu
           <ol className="wcl-steps">
             <li>In the voice console, open Settings and make a key in API keys. Tick no extra boxes, so it can only read.</li>
             <li>Pesta puts that key and the console&apos;s address in World&apos;s settings. Never paste a key in a chat or an email.</li>
-            <li>Come back here and tap Bring in new calls. Every call Joy, Sarah and Mike took shows up on its building.</li>
+            <li>Come back here and tap Bring in new calls. Every call the agents took shows up on its building.</li>
           </ol>
         </>
       ) : (
