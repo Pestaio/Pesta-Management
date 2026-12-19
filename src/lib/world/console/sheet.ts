@@ -1,6 +1,9 @@
 import "server-only";
 import type { RentalHome } from "../model";
 import { scrub } from "./knowledge";
+import { parseCsv } from "../csv";
+
+export { parseCsv };
 
 // A client's availability sheet: the Google Sheet the client keeps of its homes for rent, the same one the voice
 // console's leasing agent reads on every call. World reads it the console's way (the console's src/lib/sheets.ts,
@@ -34,39 +37,6 @@ export function sheetCsvUrl(link: string): string | null {
   if (!m) return null;
   const gid = link.match(/[#&?]gid=(\d+)/)?.[1];
   return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv${gid ? `&gid=${gid}` : ""}`;
-}
-
-/** Quoted fields, doubled quotes, commas and line breaks inside quotes. Pure. */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  const src = text.replace(/^\uFEFF/, "");
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (quoted) {
-      if (c === '"') {
-        if (src[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else quoted = false;
-      } else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") {
-      row.push(field);
-      field = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && src[i + 1] === "\n") i++;
-      row.push(field);
-      field = "";
-      if (row.some((f) => f.trim() !== "")) rows.push(row);
-      row = [];
-    } else field += c;
-  }
-  row.push(field);
-  if (row.some((f) => f.trim() !== "")) rows.push(row);
-  return rows;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/</g, " under ").replace(/>/g, " over ").replace(/[^a-z0-9]+/g, " ").trim();

@@ -8,6 +8,9 @@
 // This file is pure: parse an event, keep events, and turn them into the card's RequestView. No I/O.
 // The contract is written out for the console team in docs/console-asks.md.
 import { amount, dateFormat } from "../dates";
+import { redact } from "../redact";
+
+export { redact };
 import { NET_DAYS, type Bill } from "../bills";
 import { CALENDAR_WORD, type NeedItem, type RequestChannel, type RequestKind, type RequestLogEntry, type RequestStatus, type RequestView, type ShowingState } from "../model";
 
@@ -86,23 +89,6 @@ export type Parsed = { ok: true; event: ConsoleEvent } | { ok: false; problem: s
 export const MAX_BODY = 16_384;
 const MAX_TEXT = 300;
 const ID = /^[A-Za-z0-9_.:-]{1,120}$/;
-
-/**
- * Never keep Social Security numbers, card or bank numbers, passwords, or door and gate codes, even when a caller says
- * them. They are taken out of every free text before it is kept.
- */
-export function redact(s: string): string {
-  return s
-    .replace(/\b\d{3}[- ]?\d{2}[- ]?\d{4}\b/g, "(removed)")
-    .replace(/\b(?:\d[ -]?){12,19}\b/g, "(removed)")
-    .replace(/\b(gate|door|lock|lockbox|garage|alarm|entry|access|building)\s*(code|pin|combo|combination)\b[^.,;\n]*/gi, "$1 $2 (removed)")
-    .replace(/\b(password|passcode|pin)\b[^.,;\n]*/gi, "$1 (removed)")
-    // "The code is 4521 for the side gate", "Keypad 1234", "Lockbox 5512", "the code to the gate is #4521".
-    .replace(/\b(codes?|keypad|lock ?box(?:es)?|combo|combination)\b([^.;\n]{0,30}?)#?\d{3,}/gi, "$1$2(removed)")
-    // "4521 is the gate code".
-    .replace(/#?\b\d{3,}(\s+(?:is\s+)?(?:the\s+)?(?:gate|door|front|side|back|garage|alarm|entry|building|lockbox|keypad)\s+code)/gi, "(removed)$1")
-    .replace(/\b(routing|account|acct)\s*(number|no\.?|#)?\s*[:#]?\s*\d[\d -]{3,}/gi, "$1 number (removed)");
-}
 
 function text(v: unknown, field: string, need = false): string | undefined {
   if (v === undefined || v === null || v === "") {
