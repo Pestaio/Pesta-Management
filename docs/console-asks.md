@@ -343,3 +343,21 @@ Pesta World never changes the console. These are the things it needs from it.
      `month`, `asked_by` and `asked_at`. World asks for the same person at most once every 3 days.
    - **Post back what happened**, as for other requests (item 2): reminded, promised to pay (and the date), asked for
      a plan, or could not reach them. World shows it on the person's row.
+
+25. **Vendors hear from us by text and email, and get asked for an update** (asked for on 2026-12-19; World is ready
+   for it). World now spots a job nobody has heard about in a while: assigned or in progress with no news for 2 days,
+   waiting on parts for 5, or a booked visit that passed a day ago with no news. The office sees "No news from the
+   vendor" in Needs you now, a "No news in days" chip on Repairs, and an "Ask for an update" button on the building
+   card. The vendor portal now has "How we reach you" (text, email or both). World sends nothing itself: each tap
+   waits in the outbox (item 7). Asked for:
+   - **Read `"kind":"vendor_nudge"`.** Fields: `request_id` (null for a job World started), `job_key`, `vendor`
+     (`id`, `name`), `property` (address, city, state, ZIP, unit), `problem`, `quiet_days`, `asked_by`, `asked_at`.
+     An agent asks the vendor where the job stands, with the link to their vendor portal, where one tap answers
+     (on my way, started, waiting on parts, done). World asks a vendor about the same job at most once a day.
+   - **Read `"kind":"vendor_alerts"`.** Fields: `vendor` (`id`, `name`), `alerts` (`text`, `email` or `both`) and
+     `changed_at`. Keep the newest per vendor.
+   - **Send every vendor message the way they chose.** New jobs (`assign` to a vendor), asks for an update
+     (`vendor_nudge`), a landlord's yes to a cost (`owner_answer`) and paid bills (`bill_paid`) go by text, email or
+     both, as the vendor picked; both when they never picked. Each message carries their portal link.
+   - **Post back what happened** (item 2): asked, the vendor answered, or could not reach them. A vendor's tap in
+     their portal already moves the job in World.
