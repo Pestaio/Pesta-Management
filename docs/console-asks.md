@@ -449,3 +449,13 @@ Pesta World never changes the console. These are the things it needs from it.
      looks at the photos (ask 26) and sends the area vendor for `trade`, or pages the on call vendor for an emergency.
    - Each step comes back to World on the same `request_key` as an ops event: opened, sent to the vendor, the vendor
      took it, booked, on the way, done. The resident sees each one under My requests.
+33. **Every step of a job, so World can count work hours saved** (asked for on 2026-12-19; World is ready for it).
+   Performance now leads with the work hours the agents saved: each task they really did, times the minutes it takes
+   a person (`src/lib/world/report.ts`, shown on the page as "How we count"). From `list_calls` World counts answered
+   calls, work orders filed, tours booked, rent and emergency calls. It cannot count yet what happens after the call.
+   Asked for:
+   - **Each step after the call, on the same request**: the agent sent the job to a vendor (and to whom), paged an on
+     call vendor, asked a vendor for an update, told the resident or the office where it stands, the vendor took it,
+     booked the visit, finished. The ops events of item 2 carry these already; the console should post one for each.
+   - **The call's own type and outcome on every call**: `call_type` and `outcome` are what the report shows under "What
+     it was about" and "What came of it" for each agent.

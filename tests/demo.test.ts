@@ -67,7 +67,7 @@ describe("demo data", () => {
     const text = words.join("\n");
     expect(text).not.toMatch(/\bbots?\b/i);
     expect(text).not.toMatch(/ [-–—] /);
-    expect(text).toMatch(/Joy, agent/);
+    expect(text).toMatch(/(Joy|Sarah|Mike), agent/);
   });
 
   it("tells every work order and emergency as a request with its whole log, from the first word to the close", () => {

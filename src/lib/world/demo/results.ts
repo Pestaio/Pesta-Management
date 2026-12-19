@@ -4,6 +4,7 @@ import { clockIn, dateFormat, startOfDayIn } from "../dates";
 import type { AgentResults, OfficeHours, RequestChannel } from "../model";
 import { demoResultsSide, type DemoFact } from "./detail";
 import { demoProperty, demoTown } from "./portfolio";
+import { reportFromFacts } from "../report";
 
 const DAY = 86_400_000;
 export const SPAN_DAYS = 7;
@@ -87,5 +88,6 @@ export function demoAgentResults(managerId: string, now = Date.now(), hours: Off
     })),
     channels: [...channels].map(([channel, count]) => ({ channel, count })).sort((a, b) => b.count - a.count),
     byDay,
+    report: reportFromFacts(facts.map((f) => ({ at: f.at, kind: f.kind, status: f.status, after: closed(f.at), steps: f.steps, doneAt: f.doneAt })), ["Joy", "Sarah", "Mike"], tours),
   };
 }

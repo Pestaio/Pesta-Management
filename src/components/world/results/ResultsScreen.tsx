@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CHANNEL_LABEL, type AgentResults } from "@/lib/world/model";
 import { fmt } from "../board/words";
+import { AgentCards, HoursSaved } from "./AgentReport";
 
 // Performance (Agent results): the proof page. What the agents did for this town in the last seven days, counted from
 // each request's own times. It leads with the one thing an office cannot do alone: answer when it is closed. data.live:
@@ -90,6 +91,8 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
         </p>
       </section>
 
+      {data.report && <HoursSaved report={data.report} span={data.span} />}
+
       <ul className="wre-tiles" aria-label="Results at a glance">
         {hoursKnown ? (
           <li className="wre-tile is-gold">
@@ -139,7 +142,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
         </li>
       </ul>
 
-      {funnel ?? <section className="wo-sec wre-sec" aria-labelledby="wre-sarah">
+      {funnel ?? (!data.report && <section className="wo-sec wre-sec" aria-labelledby="wre-sarah">
         <h2 id="wre-sarah" className="w-head">{live ? "Leasing" : <>Sarah&apos;s leasing</>}</h2>
         <p className="wre-s">From the first question to an application{live ? ". Came and applied count what your office marks in Leasing." : ", every step logged here."}</p>
         <ol className="wre-funnel">
@@ -160,7 +163,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
           Tours booked counts the ones asked for this week; came and applied count tours held this week.{" "}
           <Link href={leasingHref} className="wre-link">Open Leasing</Link>
         </p>
-      </section>}
+      </section>)}
 
       <section className="wo-sec wre-sec" aria-labelledby="wre-days">
         <div className="wre-sec-top">
@@ -202,8 +205,10 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
         </details>
       </section>
 
-      <div className="wre-cols">
-        <section className="wo-sec wre-sec" aria-labelledby="wre-agents">
+      {data.report && <AgentCards report={data.report} hoursKnown={hoursKnown} />}
+
+      <div className={`wre-cols${data.report ? " is-one" : ""}`}>
+        {!data.report && <section className="wo-sec wre-sec" aria-labelledby="wre-agents">
           <h2 id="wre-agents" className="w-head">Who did it</h2>
           <ul className="wre-agents">
             {data.agents.map((a) => (
@@ -230,7 +235,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
             )}{" "}
             Every agent tells people they are a virtual assistant.
           </p>
-        </section>
+        </section>}
 
         <section className="wo-sec wre-sec" aria-labelledby="wre-ch">
           <h2 id="wre-ch" className="w-head">How people reached them</h2>

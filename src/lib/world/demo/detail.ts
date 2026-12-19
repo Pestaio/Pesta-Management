@@ -61,6 +61,16 @@ const EMERGENCIES: [string, string, string][] = [
   ["Fire in the kitchen", "electrical", "get everyone out, close the doors behind you, and call 911 from outside"],
   ["Flooding in the hallway", "plumbing", "keep away from outlets, move to higher ground, and shut the main water valve if it is safe"],
 ];
+/** Everyday questions for the front desk, and Joy's answer from the building's facts. */
+const DESK_QUESTIONS: [string, string][] = [
+  ["Question about a package", "packages wait in the mail room, open every day 8 AM to 8 PM."],
+  ["Question about guest parking", "guests park in the marked spots out front for up to 24 hours."],
+  ["Question about trash pickup", "trash and recycling go out Tuesday and Friday mornings."],
+  ["Question about the pool hours", "the pool is open 9 AM to 9 PM, residents and up to two guests."],
+  ["Question about pets", "two pets per home, with the pet form signed at the office."],
+  ["Question about a moving truck", "book the loading zone with the office two days ahead."],
+  ["Question about a noise complaint", "wrote it down for the office and shared the quiet hours, 10 PM to 7 AM."],
+];
 // The Operations template's work order statuses (Settings tab), word for word.
 const WO_STATUS = ["New", "Assigned", "Scheduled", "In progress", "Waiting on parts", "Waiting on owner approval"] as const;
 const DOWN_REASONS = ["make ready after move out", "water damage repair", "renovation"];
@@ -328,13 +338,19 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
     q.log.sort((a, b) => a[0] - b[0]);
     const log: RequestLogEntry[] = q.log.map(([t, who, what]) => ({ when: when(t), who, what }));
     const byAgent = q.log.filter(([t, who]) => t >= q.at && who.endsWith(", agent"));
+    // Every step anyone took after it came in, for the agents' A to Z report: who, what and when.
+    const after = q.log.filter(([t, who]) => t >= q.at && who !== "Pesta World" && !who.endsWith(", resident") && !who.endsWith(", new lead") && !who.endsWith(", new resident"));
+    const doneAt = q.log.find(([, , what]) => what === "Finished the job." || what === "Closed the request.")?.[0] ?? null;
     facts.push({
       at: q.at,
       kind: q.kind,
       channel: q.channel,
       replyAt: byAgent[0]?.[0] ?? null,
       agents: [...new Set(byAgent.map(([, who]) => who.slice(0, -", agent".length)))],
-      workOrder: byAgent.some(([, , what]) => what.startsWith("Opened a work order")),
+      workOrder: byAgent.some(([, , what]) => /opened (an emergency |a )work order/i.test(what)),
+      status: q.status,
+      steps: after.map(([t, who, what]) => ({ at: t, who: who.endsWith(", agent") ? who.slice(0, -", agent".length) : who, agent: who.endsWith(", agent"), what })),
+      doneAt: q.status === "done" ? doneAt : null,
     });
     requests.push({ ...q, id: `q${requests.length}`, opened: when(q.at), media: q.files?.length ? [cap(mediaWords(q.files.map((f) => f.kind)))] : q.channel && MEDIA[q.channel] ? [MEDIA[q.channel]!] : [], log });
   };
@@ -379,11 +395,11 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
     const log: [number, string, string][] = [[at, from, `${cap(ASKED[channel])} about ${homeName(u.label)}: ${midSentence(problem)}.`]];
     // The last time whoever has the job moved it: to tell a job going well from one nobody has heard about in days.
     let lastMove = at;
-    log.push([at + (channel === "call" ? 4000 : Math.floor(1 + r() * 3) * MIN), "Joy, agent", channel === "call" ? "Answered the call." : "Replied and asked a few questions."]);
-    if (channel === "portalPhoto") log.push([at + 5 * MIN, "Joy, agent", "Looked at the photos and added what they show to the work order."]);
-    if (channel === "portalVoiceNote") log.push([at + 5 * MIN, "Joy, agent", "Listened to the voice note and wrote it down."]);
-    if (u.resident) log.push([at + 6 * MIN, "Joy, agent", `Matched ${u.resident} to ${homeName(u.label)} and an active lease.`]);
-    log.push([at + 7 * MIN, "Joy, agent", `Opened a work order: ${problem}. Trade: ${TRADE_WORD[trade].toLowerCase()}.`]);
+    log.push([at + (channel === "call" ? 4000 : Math.floor(1 + r() * 3) * MIN), "Mike, agent", channel === "call" ? "Answered the call." : "Replied and asked a few questions."]);
+    if (channel === "portalPhoto") log.push([at + 5 * MIN, "Mike, agent", "Looked at the photos and added what they show to the work order."]);
+    if (channel === "portalVoiceNote") log.push([at + 5 * MIN, "Mike, agent", "Listened to the voice note and wrote it down."]);
+    if (u.resident) log.push([at + 6 * MIN, "Mike, agent", `Matched ${u.resident} to ${homeName(u.label)} and an active lease.`]);
+    log.push([at + 7 * MIN, "Mike, agent", `Opened a work order: ${problem}. Trade: ${TRADE_WORD[trade].toLowerCase()}.`]);
     if (status === "New") log.push([at + 8 * MIN, "Pesta World", "Waiting for the office to assign it."]);
     else if (picked) {
       log.push([at + 8 * MIN, "Pesta World", "Waiting for the office to assign it."]);
@@ -391,7 +407,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       log.push([picked.at + 1000, "Pesta World", `Waiting for the agents to send it to ${picked.name}.`]);
       lastMove = picked.at;
     } else {
-      log.push([step(1), "Joy, agent", vendor ? `Sent it to ${vendor}, the ${TRADE_WORD[trade].toLowerCase()} vendor for ${city || "this area"}, by text.` : `Sent it to ${crew.tech}, the building's maintenance tech.`]);
+      log.push([step(1), "Mike, agent", vendor ? `Sent it to ${vendor}, the ${TRADE_WORD[trade].toLowerCase()} vendor for ${city || "this area"}, by text.` : `Sent it to ${crew.tech}, the building's maintenance tech.`]);
       log.push(offered ? [step(2), "Pesta World", `Waiting for ${doer} to take the job.`] : [step(2), doer!, "Accepted the job."]);
       lastMove = offered ? step(1) : step(2);
       if (asking) {
@@ -402,7 +418,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       if (status !== "Assigned" && status !== "Waiting on owner approval") {
         log.push([step(3), doer!, `Booked the visit for ${slot(visit)}.`]);
         lastMove = step(3);
-        log.push([step(4), "Joy, agent", `Told ${u.resident ?? "the office"} by text: the visit is ${slot(visit)}.`]);
+        log.push([step(4), "Mike, agent", `Told ${u.resident ?? "the office"} by text: the visit is ${slot(visit)}.`]);
       }
       if (started) {
         log.push([visit, doer!, "Arrived and started the job."]);
@@ -412,10 +428,10 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
         log.push([Math.min(now - 5 * MIN, visit + 40 * MIN), doer!, `Needs a part. It should arrive by ${recent(visit + 3 * DAY)}.`]);
         lastMove = Math.min(now - 5 * MIN, visit + 40 * MIN);
       }
-      if (status === "Waiting on parts") log.push([Math.min(now - 4 * MIN, visit + 50 * MIN), "Joy, agent", `Told ${u.resident ?? "the office"} the part is on order.`]);
+      if (status === "Waiting on parts") log.push([Math.min(now - 4 * MIN, visit + 50 * MIN), "Mike, agent", `Told ${u.resident ?? "the office"} the part is on order.`]);
       if (status === "Completed") {
         log.push([visit + 90 * MIN, doer!, "Finished the job."]);
-        log.push([visit + 2 * HOUR, "Joy, agent", `Told ${u.resident ?? "the office"} it is done and asked if all is well.`]);
+        log.push([visit + 2 * HOUR, "Mike, agent", `Told ${u.resident ?? "the office"} it is done and asked if all is well.`]);
         if (u.resident) log.push([visit + 4 * HOUR, from, "Said all is well."]);
         log.push([visit + 4 * HOUR + MIN, "Pesta World", "Closed the request."]);
         // The vendor bills for the job. Its own seed, so the rest of the building stays as it was.
@@ -676,9 +692,31 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       at, channel, kind: "rent", status: "done", title: "Question about the balance", from, home: l.u.label,
       log: [
         [at, from, `${cap(ASKED[channel])} to ask what is still due.`],
-        [at + (channel === "call" ? 3000 : 3 * MIN), "Joy, agent", `Read the Rent Ledger: ${money(l.balance)} still due for ${month}.`],
-        [at + 4 * MIN, "Joy, agent", "Sent the resident portal payment page by text."],
+        // Joy has the front desk: she answers and passes rent to Sarah.
+        [at + (channel === "call" ? 3000 : 2 * MIN), "Joy, agent", channel === "call" ? "Answered the call and passed it to Sarah for rent." : "Replied and passed it to Sarah for rent."],
+        [at + 3 * MIN, "Sarah, agent", `Read the Rent Ledger: ${money(l.balance)} still due for ${month}.`],
+        [at + 4 * MIN, "Sarah, agent", "Sent the resident portal payment page by text."],
         [at + 5 * MIN, "Pesta World", "Closed the request."],
+      ],
+    });
+  }
+
+  // The front desk: everyday questions Joy answers herself, day or night. Its own seed, so the rest of the building's
+  // story stays the same.
+  const dr = seeded(`desk:${p.building.id}`);
+  const deskCount = lived.length ? Math.floor(lived.length * (0.02 + dr() * 0.03) + (dr() < 0.6 ? 1 : 0)) : 0;
+  for (let k = 0; k < deskCount; k++) {
+    const u = pick(dr, lived);
+    const [title, answer] = pick(dr, DESK_QUESTIONS);
+    const at = now - Math.floor(1 + dr() * 160) * HOUR;
+    const channel = channelFor(dr, "question");
+    const from = `${u.resident}, resident`;
+    add({
+      at, channel: channel === "portalPhoto" || channel === "portalVoiceNote" ? "portalChat" : channel, kind: "question", status: "done", title, from, home: u.label,
+      log: [
+        [at, from, `${cap(ASKED[channel === "portalPhoto" || channel === "portalVoiceNote" ? "portalChat" : channel])}: ${midSentence(title)}.`],
+        [at + (channel === "call" ? 3000 : 2 * MIN), "Joy, agent", `Answered: ${answer}`],
+        [at + 3 * MIN, "Pesta World", "Closed the request."],
       ],
     });
   }
@@ -900,8 +938,8 @@ function demoBill(key: string, vendor: string, trade: string, problem: string, h
     log.push([received + 1000, "Pesta World", over ? `Added it to Vendor Bills. It is over ${whose(landlord)} ${money(limit)} limit, so it waits for their OK.` : "Added it to Vendor Bills."]);
   } else {
     log.push([received, vendor, `Sent the bill: ${money(amount)}, invoice ${number}.`]);
-    log.push([received + 3 * MIN, "Joy, agent", "Matched the bill to the work order and added it to Vendor Bills."]);
-    if (over) log.push([received + 4 * MIN, "Joy, agent", `Asked ${landlord} to OK the bill: it is over their ${money(limit)} limit.`]);
+    log.push([received + 3 * MIN, "Mike, agent", "Matched the bill to the work order and added it to Vendor Bills."]);
+    if (over) log.push([received + 4 * MIN, "Mike, agent", `Asked ${landlord} to OK the bill: it is over their ${money(limit)} limit.`]);
   }
   const okAt = Math.min(now - 20 * MIN, received + Math.floor(3 + r() * 40) * HOUR);
   if (status !== "Received") {
@@ -914,7 +952,7 @@ function demoBill(key: string, vendor: string, trade: string, problem: string, h
   if (status === "Paid") {
     paid = Math.min(now - 10 * MIN, okAt + Math.floor(1 + r() * 6) * DAY);
     log.push([paid, manager, "Marked the bill paid."]);
-    log.push([Math.min(now - 5 * MIN, paid + 20 * MIN), "Joy, agent", `Told ${vendor} by email: the bill is paid.`]);
+    log.push([Math.min(now - 5 * MIN, paid + 20 * MIN), "Mike, agent", `Told ${vendor} by email: the bill is paid.`]);
   }
   for (const m of demoShared.billMarks.get(key) ?? []) {
     if (m.action === "landlordApproved") {
@@ -986,8 +1024,13 @@ export interface DemoFact {
   replyAt: number | null;
   /** "Joy", "Sarah", "Mike": every agent who worked on it. */
   agents: string[];
-  /** Joy opened a work order for it. */
+  /** An agent opened a work order for it. */
   workOrder: boolean;
+  status: RequestStatus;
+  /** Every step after it came in: an agent's ("Mike"), a vendor's, the office's. */
+  steps: { at: number; who: string; agent: boolean; what: string }[];
+  /** When the job was finished or the request closed. null while open. */
+  doneAt: number | null;
 }
 
 /** What the agents' results need from one building, read once: every request, emergency and showing with raw times. */

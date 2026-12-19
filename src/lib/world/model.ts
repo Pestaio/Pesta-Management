@@ -985,6 +985,47 @@ export interface AgentResults {
   talkMinutes?: number | null;
   /** True in a client's World: the numbers come straight from the voice console's calls. */
   live?: boolean;
+  /** Everything handled, the work hours it saved, and each agent from A to Z. */
+  report?: AgentReport;
+}
+
+/** One kind of office task the agents did, as the hours saved count it: how many, times the minutes each takes a person. */
+export type SavedTask = "answer" | "workOrder" | "vendor" | "update" | "tour" | "lead" | "rent" | "emergency";
+export interface SavedLine {
+  task: SavedTask;
+  /** "Answer a call or message and write it down". */
+  what: string;
+  count: number;
+  /** Minutes one takes a person in the office (report.ts, SAVED_MINUTES). */
+  each: number;
+  minutes: number;
+}
+
+/** One agent from A to Z: what they handled, what it was about, what came of it, and their own pipeline. */
+export interface AgentCard {
+  name: string;
+  role: string;
+  handled: number;
+  afterHours: number;
+  /** What the calls and messages were about, biggest first. */
+  types: { word: string; count: number }[];
+  /** What came of them, biggest first. */
+  outcomes: { word: string; count: number }[];
+  /** Their own steps, A to Z, each counting the ones that got that far. null: not known yet. */
+  pipeline: { label: string; n: number | null }[];
+  /** A few plain facts: "Vendor contacts", "34". */
+  facts: { label: string; value: string }[];
+  /** Minutes of office work this agent did, counted the same way as the total. */
+  savedMinutes: number;
+}
+
+export interface AgentReport {
+  /** Minutes of office work the agents did for you: the sum of lines. */
+  savedMinutes: number;
+  lines: SavedLine[];
+  agents: AgentCard[];
+  /** What is not counted yet and why, in plain words. */
+  notCounted: string[];
 }
 
 /** The link to the Pesta voice console's MCP server, as the office sees it. */

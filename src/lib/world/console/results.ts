@@ -10,6 +10,7 @@ import { kindOf, type ConsoleCall } from "./calls";
 import { isProspectCall, readCalls, tourOf } from "./leasing";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
+import { reportFromCalls } from "../report";
 
 // Performance in a client's World: what the client's agents did in the last seven days, counted from the voice
 // console's own calls (list_calls), read live and never written. The same page as the demo's Agent results. What the
@@ -130,6 +131,11 @@ export function resultsFrom(x: ResultsInput): AgentResults {
     byDay,
     talkMinutes: x.talkMinutes,
     live: true,
+    report: reportFromCalls(
+      calls.map((k) => ({ agent: k.agent, answered: k.answered, after: k.after, kind: kindOf(k.c as ConsoleCall), outcome: text(k.c.outcome) ?? text(k.c.filed_as), workOrder: filed(k.c, "work_order"), tour: tourOf(k.c.booking) !== null || filed(k.c, "tour_booked") })),
+      agents.map((a) => ({ name: a.name, role: a.role })),
+      { came, applied },
+    ),
   };
 }
 

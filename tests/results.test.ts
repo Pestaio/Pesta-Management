@@ -19,7 +19,7 @@ describe("agent results", () => {
     expect(v.channels.reduce((s, c) => s + c.count, 0)).toBeLessThanOrEqual(v.requests);
     for (const a of v.agents) expect(a.afterHours).toBeLessThanOrEqual(a.requests);
     expect(v.tours.came).toBeLessThanOrEqual(v.tours.booked + v.tours.couldNotBook + v.requests);
-    expect(JSON.stringify(v)).not.toMatch(/\bbots?\b|undefined|NaN/i);
+    expect(JSON.stringify(v)).not.toMatch(/\bbots?\b|undefined|\bNaN\b/i);
   });
 
   it("an office open every hour has nothing after hours", () => {

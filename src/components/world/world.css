@@ -2034,7 +2034,40 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wre-table th, .wre-table td { padding: 6px 10px; border-bottom: 1px solid var(--w-hair); text-align: right; }
 .wre-table th[scope="row"], .wre-table thead th:first-child { text-align: left; }
 .wre-cols { display: grid; gap: 16px; align-items: start; }
-@media (min-width: 960px) { .wre-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
+/* Work hours saved: Pesta's value, first on the page. */
+.wre-saved { display: grid; gap: 10px; padding: 18px 20px; border-radius: 20px; background: color-mix(in oklab, var(--w-gold) 16%, var(--w-panel)); border: 2px solid var(--w-gold); box-shadow: var(--w-shadow); }
+.wre-saved-top { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end; }
+.wre-saved-n { margin: 2px 0 4px; font-family: "Baloo 2", system-ui, sans-serif; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1; color: var(--w-navy); }
+.wre-saved-s { margin: 0; max-width: 46ch; color: var(--w-ink); }
+.wre-saved-who { list-style: none; margin: 0; padding: 0; display: flex; gap: 14px; flex-wrap: wrap; }
+.wre-saved-who li { display: flex; align-items: center; gap: 8px; }
+.wre-saved-who .wre-face { width: 34px; height: 34px; font-size: 0.95rem; }
+.wre-how table .is-sum th, .wre-how table .is-sum td { font-weight: 700; border-top: 2px solid var(--w-hair); }
+/* Each agent, A to Z. */
+.wre-az { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.wre-card { display: grid; gap: 12px; align-content: start; padding: 16px; border-radius: 18px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); min-width: 0; }
+.wre-card-h { display: flex; align-items: center; gap: 10px; }
+.wre-card-h > div { flex: 1; min-width: 0; }
+.wre-card-h .wre-s { margin: 0; }
+.wre-card-saved { margin: 0; padding: 4px 10px; border-radius: 999px; background: color-mix(in oklab, var(--w-gold) 24%, var(--w-panel)); color: var(--w-gold-ink); font-weight: 700; font-size: 0.85rem; white-space: nowrap; }
+.wre-card-line { margin: 0; font-weight: 600; }
+.wre-pipe { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wre-pipe li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 0.88rem; }
+.wre-pipe-bar { height: 10px; border-radius: 999px; background: var(--w-panel-2); overflow: hidden; }
+.wre-pipe-bar span { display: block; height: 100%; border-radius: 999px; background: var(--w-navy); }
+.wre-pipe-n { min-width: 3ch; text-align: right; font-weight: 700; }
+.wre-pipe-n.is-word { font-weight: 400; font-size: 0.78rem; color: var(--w-ink-soft); }
+.wre-facts { margin: 0; display: grid; gap: 6px; }
+.wre-facts div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--w-panel-2); font-size: 0.88rem; }
+.wre-facts dt { color: var(--w-ink-soft); }
+.wre-facts dd { margin: 0; font-weight: 700; text-align: right; }
+.wre-tags { display: grid; gap: 6px; }
+.wre-tags .wre-k { margin: 0; font-size: 0.76rem; color: var(--w-ink-soft); }
+.wre-tags ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.wre-tags li { padding: 3px 10px; border-radius: 999px; background: var(--w-panel-2); font-size: 0.82rem; }
+.wre-tags li .w-num { font-weight: 700; color: var(--w-navy); }
+.wre-tags li.is-none { color: var(--w-ink-soft); }
+@media (min-width: 960px) { .wre-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } .wre-cols.is-one { grid-template-columns: 1fr; } }
 .wre-agents { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 .wre-agent { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--w-panel-2); }
 .wre-face { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-family: "Archivo", system-ui, sans-serif; font-size: 1.1rem; }
