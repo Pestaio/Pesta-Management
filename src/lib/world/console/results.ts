@@ -4,7 +4,7 @@ import type { AgentResults, OfficeHours, RequestChannel } from "../model";
 import { dateFormat, startOfDayIn } from "../dates";
 import type { LeasingMove } from "../leasing-moves";
 import { movesStore, type MovesStore } from "../moves-store";
-import { CONSOLE_ZONE, openAt, parseConsoleHours } from "./hours";
+import { CONSOLE_ZONE, hoursOrUsual, openAt } from "./hours";
 import { hoursWords } from "./clients";
 import { kindOf, type ConsoleCall } from "./calls";
 import { isProspectCall, readCalls, tourOf } from "./leasing";
@@ -46,10 +46,11 @@ export interface ResultsInput {
 
 /** The client's last seven days, from the console's calls. Pure. */
 export function resultsFrom(x: ResultsInput): AgentResults {
-  const h = parseConsoleHours(x.hours);
-  const zone = h?.zone ?? x.zone ?? CONSOLE_ZONE;
+  // No office hours in the console: its usual weekdays 9 to 6, as the console's own report counts them.
+  const { hours: h, usual } = hoursOrUsual(x.hours, x.zone);
+  const zone = h.zone;
   const first = startOfDayIn(zone)(x.now) - (SPAN_DAYS - 1) * DAY;
-  const closed = (t: number) => (h ? !openAt(h, t) : false);
+  const closed = (t: number) => !openAt(h, t);
 
   const seen = new Set<string>();
   const calls: { c: Rec; t: number; after: boolean; answered: boolean; agent: string | null }[] = [];
@@ -108,9 +109,7 @@ export function resultsFrom(x: ResultsInput): AgentResults {
     return { label: dayLabel(noon), date: dayDate(noon), office: here.length - a, after: a };
   });
 
-  const hours: OfficeHours = h
-    ? { days: h.days, open: h.open / 60, close: h.close / 60, words: hoursWords(x.hours) ?? "as set in the voice console" }
-    : { days: [], open: 0, close: 0, words: "not in the voice console yet" };
+  const hours: OfficeHours = { days: h.days, open: h.open / 60, close: h.close / 60, words: usual ? "weekdays 9 AM to 6 PM, as the voice console counts them until it has yours" : (hoursWords(x.hours) ?? "as set in the voice console") };
 
   return {
     span: `${dayDate(first + DAY / 2)} to ${dayDate(x.now)}`,

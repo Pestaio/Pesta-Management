@@ -63,3 +63,12 @@ export function openAt(h: ConsoleHours, t: number): boolean {
   const minutes = Number(get("hour")) * 60 + Number(get("minute"));
   return h.days.includes(d) && minutes >= h.open && minutes < h.close;
 }
+
+/** The voice console's reports count a client with no office hours as open weekdays, 9 AM to 6 PM (its reporting.ts). */
+export const USUAL_HOURS = { days: [1, 2, 3, 4, 5], open: 9 * 60, close: 18 * 60 } as const;
+
+/** The client's office hours, or the console's usual ones when it has none, so World counts after hours as the console does. */
+export function hoursOrUsual(raw: unknown, zone: string | null): { hours: ConsoleHours; usual: boolean } {
+  const h = parseConsoleHours(raw);
+  return h ? { hours: h, usual: false } : { hours: { days: [...USUAL_HOURS.days], open: USUAL_HOURS.open, close: USUAL_HOURS.close, zone: zone ?? CONSOLE_ZONE }, usual: true };
+}

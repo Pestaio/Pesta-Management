@@ -66,10 +66,10 @@ describe("Performance in a client's World", () => {
     expect(r.tours).toEqual({ booked: 1, came: 1, applied: 1, couldNotBook: 0 });
   });
 
-  it("without office hours nothing counts as after hours", () => {
+  it("without office hours counts the console's usual weekdays 9 to 6, as its own report does", () => {
     const r = resultsFrom({ calls: CALLS, hours: null, zone: null, agents: [], toSchedule: 0, moves: [], talkMinutes: null, now: NOW });
-    expect(r.afterHours).toBe(0);
-    expect(r.hours.words).toBe("not in the voice console yet");
+    expect(r.afterHours).toBe(2);
+    expect(r.hours.words).toMatch(/^weekdays 9 AM to 6 PM/);
     expect(r.agents.map((a) => a.name)).toEqual(["Joy", "Mike", "Sarah"]);
   });
 });
