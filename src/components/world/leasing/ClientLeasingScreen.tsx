@@ -326,7 +326,7 @@ function CalendarBox({ d }: { d: ClientLeasingView }) {
         <p className="wls-hint">Whether a calendar is connected could not be read from the voice console just now. Reload the page in a minute.</p>
       ) : d.calendar.connected ? (
         <p className="wls-hint">
-          <span className="wls-chip is-done">Connected</span> A calendar is connected in the voice console{d.calendar.since ? ` since ${d.calendar.since}` : ""}, so
+          <span className="wls-chip is-done">Connected</span> A calendar is connected in the voice console{d.calendar.since ? ` since ${d.calendar.since}` : ""}, so{" "}
           {agentName(d.agent)} can offer real open times.
         </p>
       ) : (
