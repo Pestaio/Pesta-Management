@@ -282,32 +282,32 @@
 .wm-btn:focus-visible, .wm-link:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 
 /* Loading: a little building rises floor by floor, windows light up gold, friendly words take turns. */
-.wl { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 62vh; padding: 24px; text-align: center; }
-.wl-art { width: 132px; height: 132px; overflow: visible; }
-.wl-sun { fill: var(--w-gold); opacity: 0.85; }
-.wl-ground { fill: var(--w-hair); }
-.wl-wall, .wl-roof { fill: var(--w-navy); }
-.wl-win, .wl-flag { fill: var(--w-gold); }
-.wl-pole { fill: var(--w-ink-soft); }
-.wl-floor { transform-box: fill-box; transform-origin: 50% 100%; }
-.wl-say { display: grid; margin: 0; min-height: 1.5em; font: 600 1.05rem var(--w-font-head), sans-serif; color: var(--w-navy); }
-.wl-say span { grid-area: 1 / 1; }
-.wl-say span + span { display: none; }
-.wl-logo { height: 24px; width: auto; opacity: 0.8; }
+.wload { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 62vh; padding: 24px; text-align: center; }
+.wload-art { width: 132px; height: 132px; overflow: visible; }
+.wload-sun { fill: var(--w-gold); opacity: 0.85; }
+.wload-ground { fill: var(--w-hair); }
+.wload-wall, .wload-roof { fill: var(--w-navy); }
+.wload-win, .wload-flag { fill: var(--w-gold); }
+.wload-pole { fill: var(--w-ink-soft); }
+.wload-floor { transform-box: fill-box; transform-origin: 50% 100%; }
+.wload-say { display: grid; margin: 0; min-height: 1.5em; font: 600 1.05rem var(--w-font-head), sans-serif; color: var(--w-navy); }
+.wload-say span { grid-area: 1 / 1; }
+.wload-say span + span { display: none; }
+.wload-logo { height: 24px; width: auto; opacity: 0.8; }
 @media (prefers-reduced-motion: no-preference) {
-  .wl-floor { animation: wl-rise 4.2s cubic-bezier(0.2, 0.8, 0.3, 1.2) infinite both; }
-  .wl-win { animation: wl-light 4.2s ease-out infinite both; }
-  .wl-sun { animation: wl-sun 4.2s ease-in-out infinite; }
-  .wl-flag { transform-box: fill-box; transform-origin: 0 50%; animation: wl-wave 0.9s ease-in-out infinite alternate; }
-  .wl-say span { opacity: 0; animation: wl-say 12.6s ease-in-out infinite both; }
-  .wl-say span + span { display: block; animation-delay: 4.2s; }
-  .wl-say span + span + span { animation-delay: 8.4s; }
+  .wload-floor { animation: wload-rise 4.2s cubic-bezier(0.2, 0.8, 0.3, 1.2) infinite both; }
+  .wload-win { animation: wload-light 4.2s ease-out infinite both; }
+  .wload-sun { animation: wload-sun 4.2s ease-in-out infinite; }
+  .wload-flag { transform-box: fill-box; transform-origin: 0 50%; animation: wload-wave 0.9s ease-in-out infinite alternate; }
+  .wload-say span { opacity: 0; animation: wload-say 12.6s ease-in-out infinite both; }
+  .wload-say span + span { display: block; animation-delay: 4.2s; }
+  .wload-say span + span + span { animation-delay: 8.4s; }
 }
-@keyframes wl-rise { 0% { opacity: 0; transform: translateY(-14px) scaleY(0.4); } 12%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
-@keyframes wl-light { 0%, 8% { fill: color-mix(in oklab, var(--w-navy) 70%, #fff); } 16%, 84% { fill: var(--w-gold); } 100% { fill: color-mix(in oklab, var(--w-navy) 70%, #fff); } }
-@keyframes wl-sun { 50% { transform: translateY(-3px); } }
-@keyframes wl-wave { to { transform: scaleX(0.6); } }
-@keyframes wl-say { 0% { opacity: 0; transform: translateY(6px); } 4%, 30% { opacity: 1; transform: none; } 34%, 100% { opacity: 0; } }
+@keyframes wload-rise { 0% { opacity: 0; transform: translateY(-14px) scaleY(0.4); } 12%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes wload-light { 0%, 8% { fill: color-mix(in oklab, var(--w-navy) 70%, #fff); } 16%, 84% { fill: var(--w-gold); } 100% { fill: color-mix(in oklab, var(--w-navy) 70%, #fff); } }
+@keyframes wload-sun { 50% { transform: translateY(-3px); } }
+@keyframes wload-wave { to { transform: scaleX(0.6); } }
+@keyframes wload-say { 0% { opacity: 0; transform: translateY(6px); } 4%, 30% { opacity: 1; transform: none; } 34%, 100% { opacity: 0; } }
 .wb-roof { fill: color-mix(in oklab, var(--dr) 72%, var(--wb-roof-flat)); }
 .wb-roof-shade { fill: color-mix(in oklch, var(--dr) 78%, #000); }
 .wb-slab-top { fill: color-mix(in oklch, var(--de) 62%, var(--df)); }
@@ -1913,3 +1913,4 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .wj-leave { display: flex; justify-content: center; margin: 28px auto 12px; }
 .wj-leave button { min-height: 44px; }
 .wsi-card form .wsi-go, .wsi-card > .wsi-go { width: 100%; justify-content: center; text-align: center; }
+
