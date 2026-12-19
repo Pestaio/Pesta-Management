@@ -81,6 +81,9 @@ export function HqScreen({ companies, theme, demo, clients, signOut }: { compani
           </p>
         </section>
 
+        {/* The real clients come first: they are what the Pesta team opens HQ for. */}
+        {clients}
+
         <section className={`wo-sec wh-first${alarms.length ? " is-alarm" : ""}`} aria-labelledby="wh-first">
           <h2 id="wh-first" className="w-head">First things first</h2>
           {alarms.length === 0 ? (
@@ -104,8 +107,6 @@ export function HqScreen({ companies, theme, demo, clients, signOut }: { compani
             </ul>
           )}
         </section>
-
-        {clients}
 
         {all.map(({ c, t }) => (
           <Company key={c.orgId} c={c} t={t} size={Math.sqrt(t.homes / biggest)} />
