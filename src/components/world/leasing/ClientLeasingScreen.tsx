@@ -64,7 +64,8 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
           {d.bookings.length > 0 ? `${leasingAgent} answers everyone looking for a home, day and night. ` : ""}
           {after > 0 ? (
             <>
-              <span className="w-num">{fmt(after)}</span> of the tours were booked while your office was closed.
+              <span className="w-num">{fmt(after)}</span> of the tours were booked{" "}
+              {d.hoursUsual ? "outside weekdays 9 AM to 6 PM. Your office hours are not set yet, so World counts those." : "while your office was closed."}
             </>
           ) : null}
         </p>
@@ -190,7 +191,7 @@ function BookingsBox({ d }: { d: ClientLeasingView }) {
       ) : (
         <ul className="wls-list wlb">
           {list.slice(0, shown).map((b) => (
-            <Booking key={b.key} b={b} />
+            <Booking key={b.key} b={b} usual={d.hoursUsual === true} />
           ))}
         </ul>
       )}
@@ -204,14 +205,14 @@ function BookingsBox({ d }: { d: ClientLeasingView }) {
   );
 }
 
-function Booking({ b }: { b: ClientBooking }) {
+function Booking({ b, usual }: { b: ClientBooking; usual: boolean }) {
   return (
     <li className="wls-item wlb-item">
       <div className="wlb-grid">
         <div className="wlb-cell">
           <span className="wlb-k">Call came in</span>
           <span className="w-num">{b.came}</span>
-          {b.afterHours && <span className="wls-chip is-gold">After hours</span>}
+          {b.afterHours && <span className="wls-chip is-gold">{usual ? "Outside 9 to 6" : "After hours"}</span>}
         </div>
         <div className="wlb-cell">
           <span className="wlb-k">Who</span>

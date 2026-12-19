@@ -662,6 +662,9 @@ export interface ClientLeasingView {
   saving: { on: boolean; problem: string | null };
   /** Every tour or visit the agents booked, newest first, from the client's first call on. */
   bookings: ClientBooking[];
+  /** The client's office hours are not in the console, so after hours means outside weekdays 9 AM to 6 PM, as the
+   *  console's own reports count it. The screen says so. */
+  hoursUsual?: boolean;
   /** False when the console's calls could not be read for the bookings just now. */
   bookingsRead: boolean;
   /** False while World is still reading back through a long history: more bookings come on the next visit. */

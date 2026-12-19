@@ -235,7 +235,7 @@ export function leasingFrom(
   // Every booking, newest first, one per conversation as the console's report counts them (its bookingConversations):
   // a transferred call's legs are one booking, shown when the caller first rang, with the caller's own number.
   const came = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
-  const { hours } = hoursOrUsual(more.hours ?? null, w.zone);
+  const { hours, usual } = hoursOrUsual(more.hours ?? null, w.zone);
   const bookings: ClientLeasingView["bookings"] = [];
   // Oldest first, so each conversation keeps its first booked leg, as the console does.
   const talks = new Map<string, Rec>();
@@ -298,6 +298,7 @@ export function leasingFrom(
     bookingsSince: more.bookings?.first ? day(Date.parse(more.bookings.first)) : null,
     forRent,
     forRentProblem: more.sheet && !more.sheet.ok ? more.sheet.problem : null,
+    hoursUsual: usual,
     team: w.allAgents ?? (w.agents ?? []).map((a) => ({ ...a, live: true })),
     showing: NO_TEAM,
   };
