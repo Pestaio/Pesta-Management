@@ -258,7 +258,8 @@ Pesta World never changes the console. These are the things it needs from it.
    - With console ask 18, the name of the person signed in, so each update says who made it.
 
 
-20. **Each agent's website key in `list_agents`** (asked for on 2026-12-18; World is ready for it). Residents talk
+20. **Each agent's website key in `list_agents`** (asked for on 2026-12-18). Done (console main, 4a9412d, 2026-12-18):
+   the live resident portal shows Talk here for Joy, Sarah and Mike and opens each one's talk page in the portal. Residents talk
    live with a client's agents from the resident portal. World already reads every client's agents and the numbers
    that ring them from `list_agents`, for every client by itself, so their Call buttons work with nothing typed in.
    Live chat needs the agent's website key, which only the console can make (`signId("embed", bot.id)`, signed with
