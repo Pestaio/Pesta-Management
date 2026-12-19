@@ -382,6 +382,24 @@ export interface VendorPortal {
 /** What a resident asks for in their portal. fix and emergency go to Mike, rent to Sarah, other to Joy. */
 export type ResidentAskKind = "fix" | "rent" | "other" | "emergency";
 
+/**
+ * What a resident taps to say what needs fixing, so a photo opens a work order with a real name at once. Each is the
+ * work order's problem, in the resident's words, and the trade that fixes it.
+ */
+export const FIX_PROBLEMS = [
+  { key: "leak", words: "Water leak", trade: "plumbing" },
+  { key: "clog", words: "Clogged drain or toilet", trade: "plumbing" },
+  { key: "heat", words: "No heat or AC", trade: "hvac" },
+  { key: "hotWater", words: "No hot water", trade: "plumbing" },
+  { key: "power", words: "No power or lights", trade: "electrical" },
+  { key: "appliance", words: "Broken appliance", trade: "appliance" },
+  { key: "lock", words: "Door, lock or window", trade: "locks" },
+  { key: "pests", words: "Bugs or pests", trade: "pest" },
+  { key: "other", words: "Something else", trade: "handyman" },
+] as const;
+export type FixProblem = (typeof FIX_PROBLEMS)[number]["key"];
+export const fixProblem = (key: string | null | undefined) => FIX_PROBLEMS.find((f) => f.key === key) ?? null;
+
 /** One of the resident's own requests, with the steps they may see: never a cost, a bill or the landlord's answer. */
 export interface ResidentRequest {
   key: string;

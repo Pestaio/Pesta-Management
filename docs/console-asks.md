@@ -441,3 +441,11 @@ Pesta World never changes the console. These are the things it needs from it.
    - The endpoint never accepts Social Security numbers, bank or card numbers, passwords, or door and gate codes, even
      if a column for them is sent.
    Until it exists, World's importer reads, checks and previews, and saves nothing.
+32. **A resident's repair or emergency is a work order from the first moment** (asked for on 2026-12-19; World is ready
+   for it). When a resident sends a repair or an emergency from the portal, most often with a photo, nobody should wait
+   for a call back. World sends `resident_request` with `open_work_order: true`, and, when the resident tapped what it
+   is, `problem` (for example "Water leak") and `trade` (for example "plumbing"). Asked for:
+   - Mike opens the work order at once, named by `problem` (or by what Mike reads in the photo when there is none),
+     looks at the photos (ask 26) and sends the area vendor for `trade`, or pages the on call vendor for an emergency.
+   - Each step comes back to World on the same `request_key` as an ops event: opened, sent to the vendor, the vendor
+     took it, booked, on the way, done. The resident sees each one under My requests.

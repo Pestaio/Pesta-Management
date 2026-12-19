@@ -103,6 +103,12 @@ export interface ResidentAsk {
   text: string;
   /** Photos and videos for Mike. The console fetches each at consoleMediaPath with its key (console ask 26). */
   media?: { id: string; kind: MediaKind; type: string; size: number }[];
+  /**
+   * What needs fixing, when the resident tapped it, and the trade for it. A repair or an emergency is a work order from
+   * the start: Mike opens it with this name and sends help (console ask 32), no call back first.
+   */
+  problem?: string;
+  trade?: string;
   at: number;
 }
 
@@ -300,6 +306,9 @@ export function toWire(a: OutboxItem) {
       channel: "portal_chat",
       text: a.text,
       media: (a.media ?? []).map((m) => ({ kind: m.kind, content_type: m.type, size: m.size, url: consoleMediaPath(m.id) })),
+      open_work_order: a.about === "fix" || a.about === "emergency",
+      problem: a.problem ?? null,
+      trade: a.trade ?? null,
       asked_at: new Date(a.at).toISOString(),
     };
   }

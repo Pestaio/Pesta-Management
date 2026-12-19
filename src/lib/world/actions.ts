@@ -12,7 +12,7 @@ import { isConsoleOrg } from "./console/world";
 import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, teamSession, vendorViewer } from "./viewer";
 import { checkManagers, managersOf, MANAGERS_KEY, type CompanyManager } from "./company-managers";
 import { consoleClientSlugs } from "./console/clients";
-import { PORTAL_KINDS, whose, type CallWords, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorAlerts, type VendorStep, VENDOR_ALERTS } from "./model";
+import { PORTAL_KINDS, fixProblem, whose, type CallWords, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorAlerts, type VendorStep, VENDOR_ALERTS } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import type { SheetFile } from "./import/sheet-link";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
@@ -197,7 +197,7 @@ export async function setAlertsAsVendor(asVendor: string, alerts: VendorAlerts):
 const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
 
 /** A resident asks for something in their portal. Whose home it is is decided here, on the server. */
-export async function askAsResident(asResident: string, about: ResidentAskKind, text: string, media: string[] = []): Promise<Saved<{ done: string }>> {
+export async function askAsResident(asResident: string, about: ResidentAskKind, text: string, media: string[] = [], problem: string | null = null): Promise<Saved<{ done: string }>> {
   if (await clientViewer()) return { ok: false, problem: NOT_FOR_CLIENTS };
   const v = await residentViewer(asResident);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
@@ -206,8 +206,11 @@ export async function askAsResident(asResident: string, about: ResidentAskKind, 
   if (!ASK_KINDS.includes(about)) return { ok: false, problem: "Pick what it is about." };
   if (typeof text !== "string") return { ok: false, problem: "Tell us what is going on, in a few words." };
   if (!Array.isArray(media) || media.length > 8 || !media.every((m) => typeof m === "string" && MEDIA_ID.test(m))) return { ok: false, problem: "A photo or video did not come through. Take it again." };
+  // What it is, from the list only: a repair or an emergency. Anything else is left out, never guessed.
+  const what = problem === null ? null : fixProblem(problem);
+  if (problem !== null && (!what || (about !== "fix" && about !== "emergency"))) return { ok: false, problem: "Pick what needs fixing from the list." };
   const source = await getSource();
-  return source.residentAsk(v.orgId, { residentId: v.residentId, about, text: text.slice(0, 2000), media });
+  return source.residentAsk(v.orgId, { residentId: v.residentId, about, text: text.slice(0, 2000), media, ...(what ? { problem: what.key } : {}) });
 }
 
 // Pesta HQ. Only Pesta's own team (a platform admin) gets past hqViewer; on demo data anyone may look, labelled demo.

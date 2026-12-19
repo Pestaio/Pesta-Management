@@ -95,7 +95,7 @@ describe("resident portal", () => {
     const r = (await residentsOf("pm-3"))[0];
     const before = await portalOf(r.id);
     const sent = await src.residentAsk("demo-org", { residentId: r.id, about: "fix", text: "The kitchen sink is leaking under the cabinet. It started this morning." });
-    expect(sent).toEqual({ ok: true, value: { done: "Sent to Mike. Every step shows here, under My requests." } });
+    expect(sent).toEqual({ ok: true, value: { done: "Sent to Mike. He opens a work order and sends someone to fix it. Every step shows here, under My requests." } });
     const after = await portalOf(r.id);
     expect(after.open.length).toBe(before.open.length + 1);
     const mine = after.open.find((q) => q.title === "The kitchen sink is leaking under the cabinet")!;
@@ -103,7 +103,7 @@ describe("resident portal", () => {
     expect(mine.channel).toBe("Resident portal chat");
     expect(mine.steps[0]).toMatchObject({ who: "You" });
     expect(mine.steps[0].what).toContain("The kitchen sink is leaking");
-    expect(mine.next).toBe("Waiting for Mike to answer and open a work order.");
+    expect(mine.next).toBe("Waiting for Mike to open the work order.");
 
     // The office sees it on the building's card, as the resident's own request.
     const h = residentHere(r.id)!;
@@ -133,7 +133,8 @@ describe("resident portal", () => {
     expect(sos.what).toContain("Water is pouring from the ceiling in the bathroom");
     expect(needs.value[0].kind).toBe("emergency");
     const o = await portalOf(r.id);
-    expect(o.open.find((q) => q.kind === "emergency")!.next).toBe("Waiting for Mike to call back.");
+    expect(o.open.find((q) => q.kind === "emergency")!.next).toBe("Waiting for Mike to open the work order.");
+    expect(sos.what).toContain("Mike is opening the work order.");
   });
 
   it("never keeps a card, bank or Social Security number, a password or a door code", async () => {

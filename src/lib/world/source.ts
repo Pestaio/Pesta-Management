@@ -1,6 +1,6 @@
 import type { MediaKind, MediaOwner } from "./media";
 import "server-only";
-import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, FixProblem, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { SheetFile } from "./import/sheet-link";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
@@ -115,7 +115,7 @@ export interface OpsSource {
    * The resident asks for something: a repair, rent, a question, or an emergency. Logged as a new request on their home
    * and put in the outbox, where the agents pick it up. World answers nobody itself.
    */
-  residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[] }): Promise<Saved<{ done: string }>>;
+  residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[]; problem?: FixProblem }): Promise<Saved<{ done: string }>>;
   /**
    * A photo or short video a resident took for Mike, kept until they send their message (residentAsk's media). Its kind
    * comes from its bytes (media.ts). Only for a repair or an emergency: the message checks that.

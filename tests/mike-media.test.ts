@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/(world)/world/api/console/outbox/route";
 import { DemoSource } from "@/lib/world/demo-source";
 import { mediaResponse, sniffMedia } from "@/lib/world/media";
@@ -47,7 +47,7 @@ describe("photos and videos for Mike", () => {
     // A photo can say it all: no words needed.
     const sent = await src.residentAsk("demo-org", { residentId: r.id, about: "fix", text: "", media: [photo.value.id, video.value.id] });
     if (!sent.ok) throw new Error(sent.problem);
-    expect(sent.value.done).toBe("Sent to Mike with a photo and a video. He looks at them to see what is wrong. Every step shows here, under My requests.");
+    expect(sent.value.done).toBe("Sent to Mike with your photo and a video. He opens a work order and sends someone to fix it. Every step shows here, under My requests.");
     // Sent once only.
     expect((await src.residentAsk("demo-org", { residentId: r.id, about: "fix", text: "Again", media: [photo.value.id] })).ok).toBe(false);
 
@@ -57,7 +57,8 @@ describe("photos and videos for Mike", () => {
     expect(mine.title).toBeTruthy();
     expect(mine.files!.map((f) => f.kind)).toEqual(["photo", "video"]);
     expect(mine.files![0].url).toBe(`/world/resident/media/${photo.value.id}`);
-    expect(mine.next).toBe("Waiting for Mike to look at the files and open a work order.");
+    expect(mine.title).toBe("Repair, see the photo");
+    expect(mine.next).toBe("Waiting for Mike to open the work order.");
 
     const file = await src.media("demo-org", photo.value.id);
     expect(file.ok && file.value.owner).toEqual({ kind: "resident", id: r.id });
@@ -68,6 +69,45 @@ describe("photos and videos for Mike", () => {
     process.env.PESTA_WORLD_INTAKE_ORG = "demo-org";
     const res = await GET(new Request("http://x/world/api/console/outbox?since=2000-01-01T00:00:00Z", { headers: { authorization: `Bearer ${"k".repeat(40)}` } }));
     const ask = ((await res.json()).assignments as Record<string, unknown>[]).find((a) => a.kind === "resident_request" && (a.media as unknown[] | undefined)?.length);
-    expect(ask).toMatchObject({ about: "fix", text: "Sent a photo and a video.", media: [{ kind: "photo", content_type: "image/jpeg", url: `/world/api/media/${photo.value.id}` }, { kind: "video", content_type: "video/mp4" }] });
+    expect(ask).toMatchObject({ about: "fix", text: "Sent a photo and a video.", open_work_order: true, problem: null, media: [{ kind: "photo", content_type: "image/jpeg", url: `/world/api/media/${photo.value.id}` }, { kind: "video", content_type: "video/mp4" }] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("opens a work order from the photo at once, named by what the resident tapped, and Mike starts on it", async () => {
+    const r = await residentOf("pm-3");
+    const photo = await src.saveResidentMedia("demo-org", { residentId: r.id, bytes: JPEG });
+    if (!photo.ok) throw new Error("not saved");
+    // Only a tap from the list, and only for a repair or an emergency.
+    expect((await src.residentAsk("demo-org", { residentId: r.id, about: "fix", text: "", media: [photo.value.id], problem: "nope" as "leak" })).ok).toBe(false);
+    expect((await src.residentAsk("demo-org", { residentId: r.id, about: "rent", text: "About rent", problem: "leak" })).ok).toBe(false);
+
+    const sent = await src.residentAsk("demo-org", { residentId: r.id, about: "emergency", text: "", media: [photo.value.id], problem: "leak" });
+    if (!sent.ok) throw new Error(sent.problem);
+    expect(sent.value.done).toContain("He opens an emergency work order for water leak and sends help now.");
+    const first = await src.residentPortal("demo-org", r.id);
+    if (!first.ok) throw new Error(first.missing);
+    const q = first.value.open.find((x) => x.files?.length)!;
+    expect(q.title).toBe("Emergency: Water leak");
+    expect(q.next).toBe("Waiting for Mike to open the work order.");
+    expect(JSON.stringify(first.value)).not.toContain("call back");
+
+    // Ten minutes on: Mike opened it, paged the plumber, and help is on the way.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    const later = await src.residentPortal("demo-org", r.id);
+    if (!later.ok) throw new Error(later.missing);
+    const on = later.value.open.find((x) => x.files?.length)!;
+    expect(on.status).toBe("inProgress");
+    expect(on.steps.map((e) => e.what).join(" ")).toContain("opened an emergency work order: water leak");
+    expect(on.steps.some((e) => e.what.startsWith("Paged the on call plumbing tech at "))).toBe(true);
+    expect(on.next).toMatch(/^Waiting for .+ to arrive\.$/);
+
+    process.env.PESTA_WORLD_INTAKE_SECRET = "k".repeat(40);
+    process.env.PESTA_WORLD_PASSWORD = "a test password only";
+    process.env.PESTA_WORLD_INTAKE_ORG = "demo-org";
+    const res = await GET(new Request("http://x/world/api/console/outbox?since=2000-01-01T00:00:00Z", { headers: { authorization: `Bearer ${"k".repeat(40)}` } }));
+    const ask = ((await res.json()).assignments as Record<string, unknown>[]).find((a) => a.kind === "resident_request" && a.problem === "Water leak");
+    expect(ask).toMatchObject({ about: "emergency", text: "Sent a photo.", open_work_order: true, trade: "plumbing" });
   });
 });

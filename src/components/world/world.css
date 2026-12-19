@@ -1244,6 +1244,13 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wr-sosnote { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in oklab, var(--w-crit) 40%, var(--w-hair)); }
 
 /* Show Mike: photos and a short video, for repairs only. */
+.wr-what { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wr-what legend { font-weight: 700; color: var(--w-ink); margin-bottom: 8px; padding: 0; }
+.wr-what-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.wr-what-chip { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink); font-weight: 600; cursor: pointer; }
+.wr-what-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.wr-what-chip.is-on { border-color: var(--w-navy); background: color-mix(in oklab, var(--w-navy) 10%, var(--w-panel)); color: var(--w-navy); }
+.wr-what-chip:has(input:focus-visible) { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wr-show { display: grid; gap: 8px; padding: 12px; border-radius: 14px; border: 1px dashed color-mix(in oklab, var(--w-navy) 35%, var(--w-hair)); background: color-mix(in oklab, var(--w-navy) 4%, var(--w-panel)); }
 .wr-show-h { margin: 0; }
 .wr-show-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

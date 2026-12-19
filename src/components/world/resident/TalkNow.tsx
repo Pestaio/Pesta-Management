@@ -5,7 +5,7 @@ import type React from "react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { askAsResident } from "@/lib/world/actions";
-import type { ResidentAskKind } from "@/lib/world/model";
+import { FIX_PROBLEMS, type FixProblem, type ResidentAskKind } from "@/lib/world/model";
 import { whoAnswers, type AgentNames } from "./names";
 import { ShowMike, type MikeFile } from "./ShowMike";
 
@@ -76,6 +76,8 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<{ n: number; text: string } | null>(null);
   const [files, setFiles] = useState<MikeFile[]>([]);
+  // What needs fixing, one tap: the work order's name from the first moment, even with only a photo.
+  const [fixWhat, setFixWhat] = useState<FixProblem | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const callRef = useRef<HTMLButtonElement>(null);
@@ -105,6 +107,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
       setSos(k === "emergency" && p.urgent);
       setCalling(false);
       setProblem(null);
+      setFixWhat(null);
       setSaid(null);
       show();
       requestAnimationFrame(() => boxRef.current?.focus());
@@ -137,6 +140,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     setCalling(false);
     if (!p.urgent) setSos(false);
     setProblem(null);
+    setFixWhat(null);
   };
   const endCall = () => {
     setCalling(false);
@@ -145,7 +149,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const send = async () => {
     setBusy(true);
     setProblem(null);
-    const r = await askAsResident(asResident, kind, text, ready.map((f) => f.id!)).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    const r = await askAsResident(asResident, kind, text, ready.map((f) => f.id!), mike ? fixWhat : null).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
     setBusy(false);
     if (!r.ok) {
       setProblem(r.problem);
@@ -156,6 +160,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     setSos(false);
     for (const f of files) URL.revokeObjectURL(f.preview);
     setFiles([]);
+    setFixWhat(null);
     setSaid((c) => ({ n: (c?.n ?? 0) + 1, text: r.value.done }));
     router.refresh();
   };
@@ -234,12 +239,25 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
                   Then call the after-hours line: <a href={`tel:${afterHours.replace(/[^\d+]/g, "")}`} className="w-num">{afterHours}</a>. {names.urgent ? `${names.urgent}, agent,` : "An agent"} answers day or night.
                 </p>
               ) : (
-                <p className="wr-line">The after-hours number is not in this data yet. Write here and {names.urgent ?? "we"} will call you back.</p>
+                <p className="wr-line">Tap what is happening, add a photo, and send. {names.urgent ?? "We"} opens an emergency work order and sends help right away.</p>
               )}
             </div>
           )}
+          {mike && (
+            <fieldset className="wr-what">
+              <legend>{sos && cur.urgent ? "What is happening? Tap one." : "What needs fixing? Tap one."}</legend>
+              <div className="wr-what-list">
+                {FIX_PROBLEMS.map((f) => (
+                  <label key={f.key} className={`wr-what-chip${fixWhat === f.key ? " is-on" : ""}`}>
+                    <input type="radio" name="wr-what" value={f.key} checked={fixWhat === f.key} onChange={() => setFixWhat(f.key)} />
+                    {f.words}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <label className="wr-text">
-            <span>{sos && cur.urgent ? "What is happening?" : HINT[cur.kind]}</span>
+            <span>{mike ? "Anything to add? Where in your home?" : HINT[cur.kind]}</span>
             <textarea
               ref={boxRef}
               rows={3}
@@ -254,7 +272,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
           {mike && <ShowMike asResident={asResident} files={files} setFiles={setFiles} disabled={busy} />}
           {problem && <p className="wa-problem">{problem}</p>}
           <div className="wr-btns">
-            <button type="submit" className={sos && cur.urgent ? "wr-sos" : "wn-give wr-send"} disabled={busy || getting || (text.trim().length === 0 && ready.length === 0)}>
+            <button type="submit" className={sos && cur.urgent ? "wr-sos" : "wn-give wr-send"} disabled={busy || getting || (text.trim().length === 0 && ready.length === 0 && !(mike && fixWhat))}>
               {busy ? "Sending..." : getting ? "Getting the photo ready..." : to ? `Send to ${to}${sos && cur.urgent ? " now" : ""}` : "Send"}
             </button>
             {cur.talkUrl ? (

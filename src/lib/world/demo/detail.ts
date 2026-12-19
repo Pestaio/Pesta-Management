@@ -7,6 +7,7 @@
 // logged: the work order, the vendor for the area, the visit, the resident being told, the close. The work order,
 // emergency and activity tables are views of the same requests, so they always agree.
 import { mediaWords, officeMediaPath } from "../media";
+import { fixProblem } from "../model";
 import type { Assignee, OwnerJob, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
 import { demoShared, demoTown, demoVersion, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty, type DemoResidentAsk } from "./portfolio";
 import { CALENDAR_WORD, RULE_WORDS, type LeasingRules, type ResidentAskKind, type ShowingState, type VendorStage, type WindowState } from "../model";
@@ -682,29 +683,65 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
     });
   }
 
-  // What residents asked for in their portal. It waits for the agents, who answer from the console.
-  const portalEms: { key: string; home: string; what: string; at: number }[] = [];
+  // What residents asked for in their portal. Rent goes to Sarah and questions to Joy, who answer from the console. A
+  // repair or an emergency is a work order from the first moment: Mike opens it, named by what the resident tapped (or
+  // their words), reads the photos and sends help. Nobody waits for a call back. On demo data Mike's steps come in on a
+  // clock from the moment it was sent; each shows once its time has come.
+  const portalEms: { key: string; home: string; what: string; at: number; state: string }[] = [];
   units.forEach((u, i) => {
     if (!u.resident) return;
     const asks: DemoResidentAsk[] = demoShared.residentAsks.get(`${p.building.id}-h${i}`) ?? [];
     for (const a of asks) {
       const from = `${u.resident}, resident`;
       const sos = a.about === "emergency";
-      const title = askTitle(a.text);
+      const fix = sos || a.about === "fix";
+      const picked = fixProblem(a.problem);
       const files = a.media ?? [];
       const sent = files.length ? mediaWords(files.map((f) => f.kind)) : "";
+      // The name of the job: what they tapped, else their own first words, else what came.
+      const named = picked && picked.key !== "other" ? picked.words : null;
+      const said = a.text === `Sent ${sent}.` || (picked && a.text === `${picked.words}.`) ? null : askTitle(a.text);
+      const title = named ?? said ?? (sent ? "Repair, see the photo" : "Repair");
       const log: [number, string, string][] = [[a.at, from, sos ? `Pressed Emergency in the resident portal: "${a.text}"` : `Wrote in the resident portal chat: "${a.text}"`]];
+      if (picked && a.text !== `${picked.words}.`) log.push([a.at, from, `Tapped what it is: ${midSentence(picked.words)}.`]);
       // A message with only a photo already says "Sent a photo.": no second line for it.
       if (sent && a.text !== `Sent ${sent}.`) log.push([a.at, from, `Sent ${sent} for Mike to see.`]);
-      // Mike has every repair (and reads the photos); Sarah rent; Joy the rest.
-      const waits = sos ? "Waiting for Mike to call back." : a.about === "fix" ? (sent ? `Waiting for Mike to look at the ${files.length === 1 ? files[0]!.kind : "files"} and open a work order.` : "Waiting for Mike to answer and open a work order.") : a.about === "rent" ? "Waiting for Sarah to answer." : "Waiting for Joy to answer.";
-      log.push([a.at, "Pesta World", waits]);
+      if (!fix) {
+        log.push([a.at, "Pesta World", a.about === "rent" ? "Waiting for Sarah to answer." : "Waiting for Joy to answer."]);
+        add({ at: a.at, channel: "portalChat", kind: ASK_KIND[a.about], status: "open", title, from, home: u.label, log, files: files.map((f) => ({ id: f.id, kind: f.kind, url: officeMediaPath(f.id) })) });
+        continue;
+      }
+      const trade = picked?.trade ?? "handyman";
+      const vendor = areaVendor(city, trade);
+      const doer = vendor ?? crew.tech;
+      const tradeWord = TRADE_WORD[trade]!.toLowerCase();
+      const looked = sent ? `Looked at the ${files.length === 1 ? files[0]!.kind : "photos"}` : "Read the message";
+      const steps: [number, string, string][] = sos
+        ? [
+            [a.at + 20_000, "Mike, agent", `${looked} and opened an emergency work order: ${midSentence(title)}.`],
+            [a.at + 60_000, "Mike, agent", vendor ? `Paged the on call ${tradeWord} tech at ${vendor}.` : `Paged ${crew.tech}, the building's maintenance tech.`],
+            [a.at + 60_000, "Pesta World", `Waiting for ${doer} to answer the page.`],
+            [a.at + 5 * MIN, doer, "Answered the page and is on the way."],
+            [a.at + 6 * MIN, "Mike, agent", `Told ${u.resident} help is on the way, and told ${manager}.`],
+            [a.at + 6 * MIN, "Pesta World", `Waiting for ${doer} to arrive.`],
+          ]
+        : [
+            [a.at + 40_000, "Mike, agent", `${looked} and opened a work order: ${midSentence(title)}. Trade: ${tradeWord}.`],
+            [a.at + 2 * MIN, "Mike, agent", vendor ? `Sent it to ${vendor}, the ${tradeWord} vendor for ${city || "this area"}, by text.` : `Sent it to ${crew.tech}, the building's maintenance tech.`],
+            [a.at + 2 * MIN, "Pesta World", `Waiting for ${doer} to book the visit.`],
+          ];
+      const shown = steps.filter(([t]) => t <= now);
+      log.push([a.at, "Pesta World", "Waiting for Mike to open the work order."], ...shown);
+      const opened = shown.length > 0;
+      const toVendor = shown.some(([, who, what]) => who === "Mike, agent" && /^(Sent|Paged)/.test(what));
       add({
-        at: a.at, channel: "portalChat", kind: ASK_KIND[a.about], status: "open", title: sos ? `Emergency: ${title}` : title, from, home: u.label,
+        at: a.at, channel: "portalChat", kind: ASK_KIND[a.about], status: opened ? "inProgress" : "open", title: sos ? `Emergency: ${title}` : title, from, home: u.label,
         log,
         files: files.map((f) => ({ id: f.id, kind: f.kind, url: officeMediaPath(f.id) })),
       });
-      if (sos) portalEms.push({ key: a.key, home: u.label, what: title, at: a.at });
+      wos.push({ key: a.key, home: u.label, problem: title, trade, status: opened ? (sos ? "In progress" : "Assigned") : "Assigned", opened: a.at, days: 0, assigned: toVendor ? doer : "Mike, agent", estimate: 0, calledFor: false, declined: [], quiet: null });
+      const onWay = shown.some(([, who]) => who === doer);
+      if (sos) portalEms.push({ key: a.key, home: u.label, what: title, at: a.at, state: onWay ? `${doer} is on the way.` : toVendor ? `Mike paged ${doer}.` : "Mike is opening the work order." });
     }
   });
 
@@ -802,7 +839,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
   const waiting = (days: number) => (days === 0 ? "New today" : `Waiting ${days} ${days === 1 ? "day" : "days"}`);
   const where = (home: string) => (p.units.length === 1 ? "" : ` in Unit ${home}`);
   const needs: NeedItem[] = [
-    ...portalEms.map((e): NeedItem => ({ id: e.key, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Sent from the resident portal. Waiting for Mike to call back.`, since: when(e.at), weight: now - e.at })),
+    ...portalEms.map((e): NeedItem => ({ id: e.key, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Sent from the resident portal. ${e.state}`, since: when(e.at), weight: now - e.at })),
     ...ems.map((e, i): NeedItem => ({ id: `${id}-e${i}`, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Mike is on it and help is on the way.`, since: when(e.at), weight: now - e.at })),
     ...wos.filter((w) => w.status === "New").map((w): NeedItem => ({ id: w.key, kind: "nobodyOnIt", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}.${w.declined.length ? ` ${w.declined.join(" and ")} can't do it.` : ""}`, since: waiting(w.days), weight: w.days, choices: jobChoices(p, w.trade, now, w.declined), job: { problem: w.problem, home: p.units.length === 1 ? null : w.home, trade: w.trade } })),
     ...wos.filter((w) => w.quiet && (w.quiet.asked === null || now - w.quiet.asked >= DAY)).map((w): NeedItem => ({ id: w.key, kind: "noNews", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. No news from ${w.quiet!.vendor} in ${w.quiet!.days} ${w.quiet!.days === 1 ? "day" : "days"}.${w.quiet!.asked !== null ? " Asked once already." : ""}`, since: `Last news ${recent(w.quiet!.since)}`, weight: w.quiet!.days, act: { action: "nudge", label: `Ask ${w.quiet!.vendor} for an update`, note: "The agents send it by text and email" }, job: { problem: w.problem, home: p.units.length === 1 ? null : w.home, trade: w.trade } })),

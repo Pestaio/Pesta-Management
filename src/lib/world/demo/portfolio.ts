@@ -2,7 +2,7 @@
 // Every name, address, amount and event here is invented. The screens say so wherever this data shows.
 // Seeded, so the same building always has the same homes, residents and history.
 import type { MediaKind } from "../media";
-import { WINDOW_CODE, type LeasingRules, type ShowingAction, type AccessChange, type BillAction, type PortalKind, type ResidentAskKind, type VendorStep, type VendorAlerts, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
+import { WINDOW_CODE, type LeasingRules, type ShowingAction, type AccessChange, type BillAction, type PortalKind, type ResidentAskKind, type FixProblem, type VendorStep, type VendorAlerts, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
 import { METRO, REGION, REGION_ZONE, rng } from "../places";
 
 export const DEMO_ORG = "demo-org";
@@ -133,6 +133,8 @@ export interface DemoResidentAsk {
   at: number;
   /** Photos and videos sent with it, for Mike. */
   media?: { id: string; kind: MediaKind }[];
+  /** What it is, when the resident tapped one (FIX_PROBLEMS). */
+  problem?: FixProblem;
 }
 /** Pesta HQ turned a portal on or off for a company. */
 export interface DemoPortalSwitch {

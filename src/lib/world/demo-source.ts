@@ -16,7 +16,7 @@ import { buildingStaff, demoCalendar, townShowingAgents } from "./demo/team";
 import { startOfDayIn } from "./dates";
 import type { LeasingRules, LeasingView, RequestView, ShowingAction, ShowingView, WorldBuilding } from "./model";
 import type { OutboxItem } from "./requests/outbox";
-import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorAlerts, type VendorPortal, type VendorStep } from "./model";
+import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type FixProblem, fixProblem, type ResidentPortal, type VendorAlerts, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
 import { checkAskText } from "./validate";
 import { MEDIA_ID, MEDIA_LIMITS, mediaWords, sniffMedia, type MediaKind, type MediaOwner } from "./media";
@@ -556,7 +556,7 @@ export class DemoSource implements OpsSource {
     return m ? { ok: true, value: { type: m.type, bytes: m.bytes, owner: m.owner } } : { ok: false, missing: "This file is not here. Files sent on demo data are kept until the app restarts." };
   }
 
-  async residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[] }): Promise<Saved<{ done: string }>> {
+  async residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[]; problem?: FixProblem }): Promise<Saved<{ done: string }>> {
     if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
     const here = residentHere(input.residentId);
     const now = Date.now();
@@ -571,8 +571,11 @@ export class DemoSource implements OpsSource {
     const kinds = files.map((f) => f.m!.kind);
     if (kinds.filter((k) => k === "photo").length > MEDIA_LIMITS.photos || kinds.filter((k) => k === "video").length > MEDIA_LIMITS.videos)
       return { ok: false, problem: `Send up to ${MEDIA_LIMITS.photos} photos and one video at a time.` };
-    // A photo can say it all: with no words, the message says what came.
-    const words = typeof input.text === "string" && input.text.trim() === "" && kinds.length ? `Sent ${mediaWords(kinds)}.` : input.text;
+    const what = input.problem === undefined ? null : fixProblem(input.problem);
+    if (input.problem !== undefined && (!what || (input.about !== "fix" && input.about !== "emergency"))) return { ok: false, problem: "Pick what needs fixing from the list." };
+    // A photo, or a tap on what it is, can say it all: with no words, the message says what came.
+    const blank = typeof input.text === "string" && input.text.trim() === "";
+    const words = blank && kinds.length ? `Sent ${mediaWords(kinds)}.` : blank && what ? `${what.words}.` : input.text;
     const t = checkAskText(words);
     if (!t.ok) return t;
     const asks = demoShared.residentAsks.get(here.id) ?? [];
@@ -582,7 +585,7 @@ export class DemoSource implements OpsSource {
     const key = `${here.id}-a${asks.length + 1}`;
     for (const f of files) f.m!.sent = true;
     const sentFiles = files.map((f) => ({ id: f.id, kind: f.m!.kind, type: f.m!.type, size: f.m!.bytes.length }));
-    demoShared.residentAsks.set(here.id, [...asks, { key, about: input.about, text: t.value, at: now, media: sentFiles.map((f) => ({ id: f.id, kind: f.kind })) }]);
+    demoShared.residentAsks.set(here.id, [...asks, { key, about: input.about, text: t.value, at: now, media: sentFiles.map((f) => ({ id: f.id, kind: f.kind })), ...(what ? { problem: what.key } : {}) }]);
 
     const b = here.p.building;
     outbox.push({
@@ -594,11 +597,21 @@ export class DemoSource implements OpsSource {
       about: input.about,
       text: t.value,
       media: sentFiles,
+      ...(what ? { problem: what.words, trade: what.trade } : {}),
       at: now,
     });
-    if (kinds.length) {
-      const with_ = mediaWords(kinds);
-      return { ok: true, value: { done: input.about === "emergency" ? `Sent to Mike with your ${with_.replace(/^an? /, "")}. He answers emergencies day or night. If anyone is in danger, call 911 now.` : `Sent to Mike with ${with_}. He looks at ${kinds.length === 1 ? "it" : "them"} to see what is wrong. Every step shows here, under My requests.` } };
+    // A repair or an emergency is a work order from the first moment: Mike opens it and sends help, nobody waits for a call.
+    if (input.about === "fix" || input.about === "emergency") {
+      const with_ = kinds.length ? ` with your ${mediaWords(kinds).replace(/^an? /, "")}` : "";
+      const named = what && what.key !== "other" ? ` for ${what.words.toLowerCase()}` : "";
+      return {
+        ok: true,
+        value: {
+          done: input.about === "emergency"
+            ? `Sent to Mike${with_}. He opens an emergency work order${named} and sends help now. If anyone is in danger, call 911 now.`
+            : `Sent to Mike${with_}. He opens a work order${named} and sends someone to fix it. Every step shows here, under My requests.`,
+        },
+      };
     }
     const done: Record<ResidentAskKind, string> = {
       fix: "Sent to Mike. Every step shows here, under My requests.",
