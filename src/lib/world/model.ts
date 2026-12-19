@@ -876,7 +876,7 @@ export interface ConsoleClientProfile {
   emergencyContact: string | null;
   properties: string[];
   lines: { number: string; rings: string | null }[];
-  agents: { name: string; job: string | null; state: "live" | "paused" | "notLive"; channels: string[]; numbers: string[]; greeting: string | null }[];
+  agents: { name: string; job: string | null; state: "live" | "answering" | "paused" | "notLive"; channels: string[]; numbers: string[]; greeting: string | null }[];
   week: { calls: number | null; minutes: number | null; waiting: number | null; outcomes: { word: string; count: number }[] } | null;
   calls: { at: string; agent: string | null; channel: string | null; who: string | null; what: string | null; filed: string | null; where: string | null; urgent: boolean }[];
   /** The client's page in the console, for the Pesta team. */

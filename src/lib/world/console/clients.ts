@@ -125,8 +125,25 @@ const strs = (v: unknown, max = 60): string[] => (Array.isArray(v) ? v.map((x) =
 
 const STATUS: Record<string, string> = { live: "Live", onboarding: "Getting set up", paused: "Paused", churned: "Left", trial: "On trial" };
 const statusWord = (s: unknown) => STATUS[str(s)?.toLowerCase() ?? ""] ?? (str(s) ?? "Not known");
-const agentState = (s: unknown): "live" | "paused" | "notLive" => (str(s) === "live" ? "live" : str(s) === "paused" ? "paused" : "notLive");
-const CHANNEL: Record<string, string> = { voice: "Calls", sms: "Texts", email: "Email", web: "Website chat", widget: "Website chat" };
+export type AgentState = "live" | "answering" | "paused" | "notLive";
+
+/** The numbers that ring an agent today: the client's active lines, as get_client lists them. */
+export function activeLines(phoneNumbers: unknown): Set<string> {
+  return new Set((Array.isArray(phoneNumbers) ? phoneNumbers : []).map((n: Record<string, unknown>) => str(n?.number, 20)).filter((n): n is string => !!n));
+}
+
+/**
+ * Where an agent stands. "answering": its profile in the console is not marked live (a draft, say), yet one of the
+ * client's active lines rings it, so callers do reach it. Paused stays paused, whatever rings it.
+ */
+export function agentState(agent: Record<string, unknown>, lines: Set<string>): AgentState {
+  const s = str(agent.status);
+  if (s === "live") return "live";
+  if (s === "paused") return "paused";
+  return strs(agent.phone_numbers, 10).some((n) => lines.has(n)) ? "answering" : "notLive";
+}
+const takingCalls = (s: AgentState) => s === "live" || s === "answering";
+const CHANNEL: Record<string, string> = { voice: "Calls", sms: "Texts", email: "Email", web: "Website chat", widget: "Website chat", web_widget: "Website chat", chat: "Website chat" };
 
 /** The time zone at the end of the console's office hours ("Mon-Fri 09:00-17:00 America/Los_Angeles"), when it is one. */
 export function zoneOf(hours: string | null): string | null {
@@ -182,7 +199,7 @@ async function readCard(slug: string, env: Env): Promise<ConsoleClientCard> {
     name: str(c.value.name, 120) ?? "A client in the voice console",
     status: statusWord(c.value.status),
     agents: a.ok ? agents.length : null,
-    agentsLive: a.ok ? agents.filter((x) => agentState(x.status) === "live").length : null,
+    agentsLive: a.ok ? agents.filter((x) => takingCalls(agentState(x, activeLines(c.value.phone_numbers)))).length : null,
     messagesWaiting: num(c.value.messages_waiting),
     callsWeek: s.ok ? num(s.value.calls) : null,
     problem: null,
@@ -238,7 +255,7 @@ export async function consoleClientProfile(slug: string, env: Env = process.env)
       agents: listOf(a, "agents").slice(0, 40).map((x) => ({
         name: str(x.name, 60) ?? "Agent",
         job: str(x.job, 80),
-        state: agentState(x.status),
+        state: agentState(x, activeLines(v.phone_numbers)),
         channels: [...new Set(strs(x.channels).map((ch) => CHANNEL[ch] ?? ch))],
         numbers: strs(x.phone_numbers, 10),
         greeting: (g => g && redact(g))(str(x.greeting, 400)),

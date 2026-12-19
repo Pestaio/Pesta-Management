@@ -65,7 +65,7 @@ export function ConsoleClients({ list, on }: { list: ConsoleClientPage | null; o
                     <span className="whc-chip">{c.status}</span>
                     {c.agents !== null && c.agentsLive !== null && (
                       <span>
-                        <span className="w-num">{fmt(c.agentsLive)}</span> of <span className="w-num">{fmt(c.agents)}</span> agents live
+                        <span className="w-num">{fmt(c.agentsLive)}</span> of <span className="w-num">{fmt(c.agents)}</span> agents answering calls
                       </span>
                     )}
                     {c.callsWeek !== null && (

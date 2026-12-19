@@ -134,10 +134,14 @@ describe("clients in the voice console", () => {
       "fetch",
       fakeConsole({
         "client-a": {
-          get_client: { name: "Example Homes", status: "live", industry: "property-management", office_hours: "Mon-Fri 09:00-17:00 America/Los_Angeles", emergency_contact: { name: "Sam", phone: "+15555550100" }, properties: [], phone_numbers: [{ number: "+15555550111", rings: "Joy" }], messages_waiting: 2, console_url: "https://console.example.com/org/client-a" },
+          get_client: { name: "Example Homes", status: "live", industry: "property-management", office_hours: "Mon-Fri 09:00-17:00 America/Los_Angeles", emergency_contact: { name: "Sam", phone: "+15555550100" }, properties: [], phone_numbers: [{ number: "+15555550111", rings: "Joy" }, { number: "+15555550122", rings: "Sarah" }, { number: "+15555550133", rings: "Mike" }], messages_waiting: 2, console_url: "https://console.example.com/org/client-a" },
           list_agents: [
             { name: "Joy", job: "Reception", status: "live", channels: ["voice", "sms"], phone_numbers: ["+15555550111"], greeting: "Hi, this is Joy, a virtual assistant." },
-            { name: "Mike", job: "Maintenance", status: "draft", channels: ["voice"], phone_numbers: [] },
+            // A draft whose line rings it: callers reach it, so it is answering calls.
+            { name: "Sarah", job: "Leasing", status: "draft", channels: ["voice", "web_widget"], phone_numbers: ["+15555550122"] },
+            // Paused stays paused, even with a line.
+            { name: "Mike", job: "Maintenance", status: "paused", channels: ["voice"], phone_numbers: ["+15555550133"] },
+            { name: "Ava", job: "Rent", status: "draft", channels: ["voice"], phone_numbers: [] },
           ],
           call_stats: { calls: 12, minutes: 40, messages_waiting: 2, by_outcome: { resolved: 9, work_order: 3 } },
           list_calls: [{ at: "2026-12-18T17:30:00Z", agent: "Joy", channel: "voice", caller_name: "Ana", caller_number: "+15555550199", summary: "Locked out, gate code is 4417", filed_as: "resolved", property: "120 Main St", unit: "4B", urgent: false }],
@@ -148,7 +152,12 @@ describe("clients in the voice console", () => {
     if (!r.ok) throw new Error(r.missing);
     const c = r.value;
     expect(c).toMatchObject({ name: "Example Homes", status: "Live", officeHours: "Mon-Fri 09:00-17:00, Los Angeles time", emergencyContact: "Sam", consoleHref: "https://console.example.com/org/client-a" });
-    expect(c.agents.map((a) => [a.name, a.state, a.channels])).toEqual([["Joy", "live", ["Calls", "Texts"]], ["Mike", "notLive", ["Calls"]]]);
+    expect(c.agents.map((a) => [a.name, a.state, a.channels])).toEqual([
+      ["Joy", "live", ["Calls", "Texts"]],
+      ["Sarah", "answering", ["Calls", "Website chat"]],
+      ["Mike", "paused", ["Calls"]],
+      ["Ava", "notLive", ["Calls"]],
+    ]);
     expect(c.week?.outcomes).toEqual([{ word: "Answered", count: 9 }, { word: "Work order", count: 3 }]);
     expect(c.calls[0]).toMatchObject({ at: "Fri, Dec 18, 9:30 AM", who: "Ana", where: "120 Main St, home 4B", filed: "Answered" });
     const all = JSON.stringify(c);
@@ -157,7 +166,7 @@ describe("clients in the voice console", () => {
     expect(all).not.toContain("5555550100");
 
     const cards = await consoleClientCards(CONSOLE);
-    expect(cards[0]).toMatchObject({ name: "Example Homes", agents: 2, agentsLive: 1, callsWeek: 12, messagesWaiting: 2, problem: null });
+    expect(cards[0]).toMatchObject({ name: "Example Homes", agents: 4, agentsLive: 2, callsWeek: 12, messagesWaiting: 2, problem: null });
     expect(cards[1]).toMatchObject({ slug: "client-b", problem: "No such client." });
   });
 

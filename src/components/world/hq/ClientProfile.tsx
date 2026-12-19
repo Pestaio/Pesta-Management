@@ -13,12 +13,13 @@ export function phoneWords(n: string): string {
 
 const STATE: Record<ConsoleClientProfile["agents"][number]["state"], { word: string; cls: string }> = {
   live: { word: "Live", cls: "is-live" },
+  answering: { word: "Answering calls", cls: "is-live" },
   paused: { word: "Paused", cls: "is-paused" },
   notLive: { word: "Not live yet", cls: "is-off" },
 };
 
 export function ClientProfile({ c }: { c: ConsoleClientProfile }) {
-  const live = c.agents.filter((a) => a.state === "live").length;
+  const live = c.agents.filter((a) => a.state === "live" || a.state === "answering").length;
   return (
     <>
       <section className="wo-hero">
@@ -27,7 +28,7 @@ export function ClientProfile({ c }: { c: ConsoleClientProfile }) {
         <p className="wh-lede">
           {c.status}
           {c.industry ? `, ${c.industry}` : ""}. <span className="w-num">{fmt(live)}</span> of <span className="w-num">{fmt(c.agents.length)}</span>{" "}
-          {c.agents.length === 1 ? "agent" : "agents"} live.
+          {c.agents.length === 1 ? "agent" : "agents"} answering calls.
         </p>
         <p className="wcp-go">
           <Link className="wof-go" href={`/world/hq/look?org=${encodeURIComponent(`console-${c.slug}`)}`}>
@@ -77,6 +78,7 @@ export function ClientProfile({ c }: { c: ConsoleClientProfile }) {
                   <p className="wre-s">
                     {[a.job, a.channels.join(", ") || null].filter(Boolean).join(" · ") || "Job not set"}
                   </p>
+                  {a.state === "answering" && <p className="wre-s">Its line rings it, though its profile in the voice console is not marked live.</p>}
                   {a.numbers.length > 0 && <p className="wre-s w-num">{a.numbers.map(phoneWords).join(", ")}</p>}
                   {a.greeting && <p className="wcp-greet">&ldquo;{a.greeting}&rdquo;</p>}
                 </div>

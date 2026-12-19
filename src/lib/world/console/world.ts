@@ -4,7 +4,7 @@ import { HOMES_NOT_KNOWN, NEED_ORDER, type BuildingDetail, type ConsoleStatus, t
 import { Journal, needOf, toRequestView } from "../requests/intake";
 import { money } from "../dates";
 import { callEvents, type ConsoleCall } from "./calls";
-import { consoleClientSlugs, zoneOf } from "./clients";
+import { activeLines, agentState, consoleClientSlugs, zoneOf } from "./clients";
 import { CONSOLE_ZONE } from "./hours";
 import { consoleStatus } from "./bridge";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
@@ -65,8 +65,6 @@ export interface ConsoleWorld {
   journal: Journal;
   zone: string | null;
   agents: { name: string; role: string }[];
-  /** Agents set up in the console but not live there (draft or paused), with their state in words. */
-  notLive: { name: string; role: string; note: string }[];
   /** Each building's homes, from the console's copy of the client's property system. */
   units: Map<string, PmsUnit[]>;
   /** What the agents know about each building, from the client's fact sheets. */
@@ -184,16 +182,17 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   }
   const agent = (x: Record<string, unknown>) => ({ name: String(x.name ?? "Agent").slice(0, 60), role: typeof x.job === "string" ? x.job.slice(0, 60) : "Agent" });
   const all = listOf<Record<string, unknown>>(a, "agents");
-  const agents = all.filter((x) => x.status === "live").map(agent);
-  const notLive: ConsoleWorld["notLive"] = [];
+  // An agent callers reach: live in the console, or a line that rings it (clients.ts, agentState).
+  const lines = activeLines(c.value.phone_numbers);
+  const agents: ConsoleWorld["agents"] = [];
   for (const x of all) {
+    const state = agentState(x, lines);
     const one = agent(x);
-    if (x.status === "live" || agents.some((g) => g.name === one.name) || notLive.some((g) => g.name === one.name)) continue;
-    notLive.push({ ...one, note: x.status === "paused" ? "Paused in the console" : x.status === "draft" ? "Draft in the console" : "Not live in the console yet" });
+    if ((state === "live" || state === "answering") && !agents.some((g) => g.name === one.name)) agents.push(one);
   }
 
   const callsProblem = l.ok ? null : `The latest calls could not be read from the voice console just now, so this list may be missing some. ${l.problem}`;
-  const world: ConsoleWorld = { name, town, journal, zone, agents, notLive, units, about, sheets, placeOf, at: now, callsProblem, agentsRead: a.ok };
+  const world: ConsoleWorld = { name, town, journal, zone, agents, units, about, sheets, placeOf, at: now, callsProblem, agentsRead: a.ok };
   // A read with a gap is not kept, so the next page load asks the console again.
   if (l.ok && a.ok) fresh.set(slug, world);
   return { ok: true, value: world };
