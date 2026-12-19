@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callEvents, kindOf, placeOf } from "@/lib/world/console/calls";
+import { callEvents, kindOf, nameOf, placeOf, spoken } from "@/lib/world/console/calls";
 import { callConsoleTool, consoleLink, listOf } from "@/lib/world/console/mcp";
 import { consoleStatus, pullConsoleCalls } from "@/lib/world/console/bridge";
 import { DemoSource } from "@/lib/world/demo-source";
@@ -62,6 +62,23 @@ describe("console calls into World's log", () => {
     const ev = callEvents({ id: "c2", at: "2026-12-18T03:10:00Z", summary: "Gate code is 4417, card 4111 1111 1111 1111" }, NOW);
     expect(ev).toHaveLength(1);
     expect(JSON.stringify(ev)).not.toMatch(/4417|4111 1111/);
+  });
+
+  it("leaves the agent's greeting out of a call's title, and a word for no name out of the caller", () => {
+    expect(spoken("- Thanks for calling Elm Homes. This is Joy, a virtual assistant on a recorded line. How can I help? Locked out. Which building?")).toBe("Locked out. Which building?");
+    expect(spoken("This call may be monitored or recorded for quality assurance purposes. Our guest has been locked out.")).toBe("Our guest has been locked out.");
+    expect(spoken("- Thanks for calling Elm Homes. This is Joy, a virtual assistant on a recorded line. How can I help? Just checking you're still there.")).toBeNull();
+    expect(spoken("Leak under the sink in 4B.")).toBe("Leak under the sink in 4B.");
+    expect([nameOf("Not given"), nameOf("unknown"), nameOf(" Ana Ruiz ")]).toEqual([null, null, "Ana Ruiz"]);
+  });
+
+  it("closes a call nobody spoke on, but never an emergency", () => {
+    const at = "2026-03-02T10:00:00Z";
+    const silent = callEvents({ id: "s1", at, agent: "Joy", call_type: "no_contact", outcome: "unresolved", summary: "Thanks for calling. How can I help?" });
+    expect(silent.map((e) => e.step)).toEqual(["received", "answered", "closed"]);
+    expect(silent[0].about).toBe("A call to the office");
+    const urgent = callEvents({ id: "s2", at, agent: "Joy", call_type: "no_contact", urgent: true, summary: "Smoke" });
+    expect(urgent.map((e) => e.step)).toEqual(["received", "answered"]);
   });
 
   it("writes a booked tour as a note, and skips calls it cannot date or name", () => {

@@ -40,6 +40,30 @@ export function kindOf(c: ConsoleCall): "maintenance" | "emergency" | "leasing" 
   return "question";
 }
 
+/**
+ * What the agent says on every call before the caller speaks, and its check when nobody does. Some lines keep the start
+ * of the call as its summary, so these are left out of the title: what is left is what the caller asked.
+ */
+const GREETING = /^(thanks?( you)? for calling\b|this is \w+,? (a|an|your) (virtual|ai)\b|(a |an )?(virtual assistant|ai support representative)\b|how (can|may) i help\b|this call (is|may be) (being )?(monitored|recorded)\b|just checking (that )?you('|\u2019)re still there\b)/i;
+
+/** The summary without the greeting, or null when nothing else was said. Only words the summary has. Pure. */
+export function spoken(summary: string | null): string | null {
+  if (!summary) return null;
+  const said = summary
+    .replace(/^\s*[-*]\s+/, "")
+    .split(/(?<=[.?!])\s+/)
+    .filter((x) => x.trim() && !GREETING.test(x.trim()))
+    .join(" ")
+    .trim();
+  return said || null;
+}
+
+/** The caller's name, or null when the console has only a word for no name ("Not given", "Unknown"). */
+export function nameOf(v: unknown): string | null {
+  const n = str(v);
+  return n && !/^(not given|not provided|unknown|n\/?a|none|caller|anonymous)$/i.test(n) ? n : null;
+}
+
 /** "123 Main St, Springfield, CA 94110": the street part and the ZIP, when the text has both. */
 export function placeOf(text: string | null): { address: string; zip: string } | null {
   if (!text) return null;
@@ -60,13 +84,13 @@ export function callEvents(c: ConsoleCall, now = Date.now()): ConsoleEvent[] {
   const unit = str(c.unit);
   const role = str(c.caller_type) === "prospect" ? "lead" : str(c.caller_type) === "resident" ? "resident" : "other";
   const kind = kindOf(c);
-  const summary = str(c.summary);
+  const summary = spoken(str(c.summary));
   const wire: Record<string, unknown>[] = [
     {
       event_id: `${request}-received`, request_id: request, at, step: "received",
       channel: CHANNEL[(str(c.channel) ?? "voice").toLowerCase()] ?? "call",
       kind,
-      from: { name: str(c.caller_name), role },
+      from: { name: nameOf(c.caller_name), role },
       about: summary ?? (kind === "leasing" ? "Asked about renting a home" : "A call to the office"),
       ...(place ? { property: { ...place, unit } } : {}),
     },
@@ -81,8 +105,10 @@ export function callEvents(c: ConsoleCall, now = Date.now()): ConsoleEvent[] {
     const what = [str(b.what), str(b.when_text)].filter(Boolean).join(", ");
     wire.push({ event_id: `${request}-booked`, request_id: request, at, step: "note", by: { name: agent ?? "Agent", agent: true }, text: what ? `Booked: ${what}.` : "Booked an appointment." });
   }
-  // The agent settled it on the call: nothing is left for a person. An emergency stays open until the office closes it.
-  if (filed.includes("resolved") && kind !== "emergency") wire.push({ event_id: `${request}-closed`, request_id: request, at, step: "closed", by: { name: agent ?? "Agent", agent: true } });
+  // The agent settled it on the call, or nobody spoke: nothing is left for a person. An emergency stays open until the
+  // office closes it.
+  const settled = filed.includes("resolved") || ["no_contact", "spam"].includes(str(c.call_type) ?? "");
+  if (settled && kind !== "emergency") wire.push({ event_id: `${request}-closed`, request_id: request, at, step: "closed", by: { name: agent ?? "Agent", agent: true } });
   const out: ConsoleEvent[] = [];
   for (const w of wire) {
     const p = parseEvent(w, now);

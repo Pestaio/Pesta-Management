@@ -8,6 +8,7 @@ import { NO_OFFICE, officeViews, type LeasingMove } from "../leasing-moves";
 import { movesStore, type MovesStore } from "../moves-store";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
 import { readableNumber } from "./agents";
+import { nameOf, spoken } from "./calls";
 
 // Leasing in a client's World (docs/plan.md, "Leasing in a client's World"), read live from the voice console and
 // never written: the prospects who called, the tours Sarah booked, the visits waiting for a person to schedule, the
@@ -108,7 +109,7 @@ export function leasingFrom(
         same.tour = tour;
         same.stage = "Tour booked";
       }
-      if (same.name === SOMEONE) same.name = text(c.caller_name, 60) ?? same.name;
+      if (same.name === SOMEONE) same.name = text(nameOf(c.caller_name), 60) ?? same.name;
       if (visitCalls.has(id)) same.wantsVisit = !same.tour;
       continue;
     }
@@ -116,11 +117,11 @@ export function leasingFrom(
     const p: ClientProspect = {
       key: `p-${id}`,
       aliases: [`p-${id}`],
-      name: text(c.caller_name, 60) ?? text(c.booking && (c.booking as Rec).who, 60) ?? SOMEONE,
+      name: text(nameOf(c.caller_name), 60) ?? text(c.booking && (c.booking as Rec).who, 60) ?? SOMEONE,
       when: when(t),
       calls: 1,
       ...back,
-      asked: tidy(c.summary) || "The call has no summary.",
+      asked: tidy(spoken(typeof c.summary === "string" ? c.summary : null)) || "The call has no summary.",
       agent: text(c.agent, 60),
       stage: tour ? "Tour booked" : "Contacted",
       wantsVisit: !tour && visitCalls.has(id),

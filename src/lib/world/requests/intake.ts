@@ -422,6 +422,9 @@ export function toRequestView(r: RequestRecord, zone: string | null): RequestVie
   };
 }
 
+/** A sentence with one full stop at its end: none added after a question mark or one already there. */
+const ended = (s: string) => (/[.?!]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+
 /**
  * What a console request still needs from a person. Emergencies until closed; maintenance until someone is sent;
  * a landlord's OK while waiting for it; and any request World could not place on a building.
@@ -432,17 +435,17 @@ export function needOf(r: RequestRecord, building: { id: string; address: string
   const first = r.events[0];
   const base = { id: `live-${r.id}`, buildingId: building?.id ?? null, address: building?.address ?? null, since: v.opened, weight: now - first.at };
   const home = v.home ? ` in Unit ${v.home}` : "";
-  if (!building) return { ...base, kind: "noBuilding", what: `${v.from ?? "Someone"} asked: ${v.title}. Find the building in the console.` };
-  if (v.kind === "emergency") return { ...base, kind: "emergency", what: `${v.title}${home}. The agents are on it.` };
+  if (!building) return { ...base, kind: "noBuilding", what: `${v.from ?? "Someone"} asked: ${ended(v.title)} Find the building in the console.` };
+  if (v.kind === "emergency") return { ...base, kind: "emergency", what: `${ended(v.title + home)} The agents are on it.` };
   const last = [...r.events].reverse().find((e) => e.step !== "note" && e.step !== "told");
-  if (last?.step === "waiting" && last.waitingFor === "owner") return { ...base, kind: "landlordOk", what: `${v.title}${home}. The landlord has to say yes to the cost.` };
+  if (last?.step === "waiting" && last.waitingFor === "owner") return { ...base, kind: "landlordOk", what: `${ended(v.title + home)} The landlord has to say yes to the cost.` };
   const show = showingOf(r);
   if (v.kind === "leasing" && show?.state === "needsAgent" && show.at > now) {
     const t = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone ?? "UTC" })(show.at).replace(":00 ", " ");
     return { ...base, kind: "showing", what: `Showing of ${v.home ? `Unit ${v.home}` : "the home"} for ${v.from?.split(",")[0] ?? "a visitor"}, ${t}. Nobody could be booked to show it.`, weight: 1e13 - show.at };
   }
   const sent = r.events.some((e) => e.step === "picked" || (e.step === "dispatch" && (e.outcome === "sent" || e.outcome === "accepted")));
-  if (v.kind === "maintenance" && !sent) return { ...base, kind: "nobodyOnIt", what: `${v.title}${home}.` };
+  if (v.kind === "maintenance" && !sent) return { ...base, kind: "nobodyOnIt", what: ended(v.title + home) };
   return null;
 }
 
