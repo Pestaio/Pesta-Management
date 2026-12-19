@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const done = await finishLogin({ code: q.get("code"), state: q.get("state"), error: q.get("error") }, request.cookies.get(LOGIN_COOKIE)?.value, request.url);
   const token = done.ok ? await newClientSession(done.slug) : null;
-  const to = new URL(token ? "/world/mine" : "/world/sign-in", request.url);
+  const to = new URL(token ? "/world" : "/world/sign-in", request.url);
   if (!token) to.searchParams.set("problem", done.ok ? "off" : done.problem);
   const res = NextResponse.redirect(to);
   res.cookies.delete({ name: LOGIN_COOKIE, path: "/world/sign-in" });

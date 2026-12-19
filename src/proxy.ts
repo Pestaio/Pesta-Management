@@ -15,7 +15,7 @@ import { signedOutBefore } from "./lib/world/sign-out-all";
 
 // The sign-in (src/lib/world/sign-in.ts). With a password set, every World page needs a signed-in session. The
 // console's own doors (/world/api/...) keep their own key checks, and the health check stays open for Render.
-// A client signed in with their Pesta login only ever gets their own World (/world/mine); any other page sends them there.
+// A client signed in with their Pesta login only ever gets their own World; any other page sends them to its board.
 // A phone signed in to a landlord, vendor or resident portal with its one-time link only ever gets that portal, even if
 // the team is signed in on it too. The link pages (/world/join) are open: the link itself is the key.
 
@@ -41,7 +41,7 @@ export async function proxy(request: NextRequest) {
 
   const session = await sessionOf(request.cookies.get(SESSION_COOKIE)?.value, Date.now(), process.env, await signedOutBefore());
   if (session?.kind === "team") return NextResponse.next();
-  if (session?.kind === "client") return clientMayOpen(path) ? NextResponse.next() : NextResponse.redirect(new URL("/world/mine", request.url));
+  if (session?.kind === "client") return clientMayOpen(path) ? NextResponse.next() : NextResponse.redirect(new URL("/world", request.url));
   // A landlord, vendor or resident whose phone is not signed in gets the page about their link, not the team's password.
   if (PORTAL_PAGE.test(path)) return NextResponse.redirect(new URL("/world/join", request.url));
   const to = new URL("/world/sign-in", request.url);

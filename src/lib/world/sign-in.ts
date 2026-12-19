@@ -94,9 +94,13 @@ export async function sessionOk(token: string | undefined, now = Date.now(), env
   return (await sessionOf(token, now, env)) !== null;
 }
 
+/** The places a client's own World has in its menu (WorldShell, CLIENT_KEYS). Which company they show comes only from the
+ *  client's signed session (current-user.ts). */
+const CLIENT_PAGES = new Set(["/world", "/world/list", "/world/landlords", "/world/leasing", "/world/map"]);
+
 /** The pages a client's session may open: their own World, and signing in or out. Everything else sends them home. */
 export function clientMayOpen(path: string): boolean {
-  return path === "/world/mine" || path.startsWith("/world/mine/") || path === "/world/sign-in" || path.startsWith("/world/sign-in/");
+  return CLIENT_PAGES.has(path) || path === "/world/mine" || path.startsWith("/world/mine/") || path === "/world/sign-in" || path.startsWith("/world/sign-in/");
 }
 
 /** Where to go after signing in: only a page of World itself, never another site. */

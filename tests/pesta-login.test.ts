@@ -36,10 +36,12 @@ describe("client sessions", () => {
   it("open only their own World and the sign-in", () => {
     expect(clientMayOpen("/world/mine")).toBe(true);
     expect(clientMayOpen("/world/mine/leasing")).toBe(true);
+    // Their own World, with the menu of what their data fills.
+    for (const p of ["/world", "/world/list", "/world/landlords", "/world/leasing", "/world/map"]) expect(clientMayOpen(p)).toBe(true);
+    for (const p of ["/world/residents", "/world/rent", "/world/people", "/world/hq", "/world/hq/open", "/world/resident", "/world/landlord"]) expect(clientMayOpen(p)).toBe(false);
     expect(clientMayOpen("/world/sign-in")).toBe(true);
     expect(clientMayOpen("/world/hq")).toBe(false);
     expect(clientMayOpen("/world/hq/look")).toBe(false);
-    expect(clientMayOpen("/world")).toBe(false);
     expect(clientMayOpen("/world/mineral")).toBe(false);
   });
 });
