@@ -1770,6 +1770,21 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 
 .wof-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
 .wof-chip { flex: none; display: grid; gap: 0; min-width: 104px; padding: 10px 14px; border-radius: 14px; background: var(--w-panel); border: 1.5px solid var(--w-hair); color: var(--w-ink); text-decoration: none; box-shadow: var(--w-shadow); }
+/* A tapped list link answers at once: a small turning ring on it, the list fades, a thin bar runs along the top. */
+.wof-chip, .wof-go, .wof-clear, .wof-ll-row { position: relative; }
+.wof-busy { position: absolute; top: 6px; right: 6px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; opacity: 0; pointer-events: none; }
+.wof-busy.is-on { opacity: 0.85; animation: wof-spin 0.7s linear infinite; }
+.wof-chip .wof-busy { color: var(--w-navy); }
+.wof-ll-row { padding-right: 30px !important; }
+.wof-ll-row .wof-busy { top: calc(50% - 6px); right: 8px; color: var(--w-navy); }
+@keyframes wof-spin { to { transform: rotate(360deg); } }
+html.w-busy .wof-list, html.w-busy .wof-ll, html.w-busy .wof-pager { opacity: 0.45; transition: opacity 0.15s 0.08s; }
+html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; left: 0; height: 3px; width: 40%; background: linear-gradient(90deg, var(--w-gold), var(--w-navy)); animation: wof-run 1.1s ease-in-out infinite; }
+@keyframes wof-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) {
+  .wof-busy.is-on { animation: none; border-right-color: currentColor; }
+  html.w-busy body::after { animation: none; width: 100%; }
+}
 .wof-chip-n { font-size: 1.35rem; font-weight: 600; line-height: 1.15; }
 .wof-chip-l { font-size: 0.82rem; color: var(--w-ink-soft); white-space: nowrap; }
 .wof-chip.is-crit .wof-chip-n { color: var(--w-crit); }
@@ -1810,6 +1825,26 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .wof-pg { font-size: 0.9rem; color: var(--w-ink-soft); }
 
 .wof-rent { display: flex; align-items: center; gap: 20px; padding: 20px 22px; border-radius: 20px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); }
+/* Rent: the rent collection agent, the landlord picked, and Remind. */
+.wof-agent { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 14px 18px; border-radius: 16px; background: color-mix(in srgb, var(--w-gold) 10%, var(--w-panel)); border: 1.5px dashed color-mix(in srgb, var(--w-gold) 60%, var(--w-hair)); }
+.wof-agent.is-ready { background: var(--w-panel); border: 1px solid var(--w-hair); }
+.wof-agent-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--w-navy); color: #fff; }
+.wof-agent-t p { margin: 0; }
+.wof-agent-h { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wof-ll-row.is-on { background: color-mix(in srgb, var(--w-navy) 8%, var(--w-panel)); box-shadow: inset 0 0 0 2px var(--w-navy); }
+.wof-ll-row:hover { background: color-mix(in srgb, var(--w-navy) 5%, var(--w-panel)); }
+.wof-focus { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 14px; padding: 14px 18px; border-radius: 16px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); }
+.wof-focus-t { margin: 0; flex: 1 1 220px; font-weight: 600; color: var(--w-crit); }
+.wof-remind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wof-acts .wof-remind { flex: 1; }
+.wof-acts .wof-remind .wof-go { flex: 1; }
+.wof-bell { gap: 6px; }
+.wof-bell:disabled { opacity: 0.7; cursor: progress; }
+.wof-sure { font-weight: 600; }
+.wof-said { margin: 0; font-size: 0.88rem; color: var(--w-good); font-weight: 600; }
+.wof-said.is-bad { color: var(--w-crit); }
+.wof-asked { align-self: center; }
+#owe { scroll-margin-top: 16px; }
 .wof-rent .wx-ring { width: 104px; height: 104px; }
 .wof-rent-t p { margin: 0; color: var(--w-ink-soft); }
 .wof-big { font-size: clamp(2rem, 5vw, 2.6rem); font-weight: 600; line-height: 1.05; color: var(--w-good) !important; }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fmt } from "../board/words";
+import { Busy } from "./Busy";
 
 // The pieces every office list shares: a search box, big chips that filter, a pager, and the address of each list.
 // All plain links and a plain form, so the lists work before any JavaScript loads, on any phone.
@@ -66,6 +67,7 @@ export function SearchBox({ at, label, hint }: { at: ListPlace; label: string; h
       {at.find && (
         <Link className="wof-clear" href={listHref(at, { find: null })}>
           Clear
+          <Busy />
         </Link>
       )}
     </form>
@@ -87,6 +89,7 @@ export function Chips({ at, chips, label }: { at: ListPlace; chips: ChipDef[]; l
         <Link key={c.key} href={listHref(at, { show: c.key })} className={`wof-chip${c.tone ? ` is-${c.tone}` : ""}`} aria-current={at.show === c.key ? "page" : undefined} scroll={false}>
           <span className="w-num wof-chip-n">{fmt(c.count)}</span>
           <span className="wof-chip-l">{c.label}</span>
+          <Busy />
         </Link>
       ))}
     </nav>
@@ -103,11 +106,11 @@ export function Pager({ at, page, pages, matching, noun }: { at: ListPlace; page
       </p>
       {pages > 1 && (
         <div className="wof-pages">
-          {page > 1 ? <Link className="wof-go" href={listHref(at, { page: page - 1 })}>Back</Link> : <span className="wof-go is-off" aria-hidden>Back</span>}
+          {page > 1 ? <Link className="wof-go" href={listHref(at, { page: page - 1 })}>Back<Busy /></Link> : <span className="wof-go is-off" aria-hidden>Back</span>}
           <span className="wof-pg">
             Page <span className="w-num">{fmt(page)}</span> of <span className="w-num">{fmt(pages)}</span>
           </span>
-          {page < pages ? <Link className="wof-go" href={listHref(at, { page: page + 1 })}>Next</Link> : <span className="wof-go is-off" aria-hidden>Next</span>}
+          {page < pages ? <Link className="wof-go" href={listHref(at, { page: page + 1 })}>Next<Busy /></Link> : <span className="wof-go is-off" aria-hidden>Next</span>}
         </div>
       )}
     </nav>
