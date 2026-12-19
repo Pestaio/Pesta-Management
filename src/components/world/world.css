@@ -1113,7 +1113,7 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 /* Landlords page */
 .wll-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
 .wll-h { margin: 0; font-size: 1.4rem; }
-.wll-find input { min-height: 42px; width: min(340px, 80vw); padding: 0 14px; border-radius: 12px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font: 0.9rem var(--w-font-text), sans-serif; }
+.wll-find input { min-height: 44px; width: min(340px, 80vw); padding: 0 14px; border-radius: 12px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font: 0.9rem var(--w-font-text), sans-serif; }
 .wll-find input:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wll-count { margin: 8px 0; font-size: 0.82rem; color: var(--w-ink-soft); }
 .wll-name { color: var(--w-ink); font-weight: 700; text-decoration: underline; text-decoration-color: var(--w-gold); text-underline-offset: 3px; }
@@ -1684,7 +1684,7 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .wof-go { background: var(--w-navy); color: #fff; border: 0; cursor: pointer; font-family: inherit; }
 .wof-go.is-off { background: var(--w-panel-2); color: var(--w-ink-soft); }
 .wof-clear { color: var(--w-navy); text-decoration: underline; padding: 0 8px; }
-.wof-btn { background: var(--w-panel); color: var(--w-navy); border: 1.5px solid color-mix(in srgb, var(--w-navy) 35%, var(--w-hair)); min-height: 40px; }
+.wof-btn { background: var(--w-panel); color: var(--w-navy); border: 1.5px solid color-mix(in srgb, var(--w-navy) 35%, var(--w-hair)); }
 .wof-btn:hover, .wof-go:hover { filter: brightness(1.08); }
 .wof-go:focus-visible, .wof-btn:focus-visible, .wof-chip:focus-visible, .wof-link:focus-visible, .wof-ll-row:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 
@@ -1914,3 +1914,14 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .wj-leave button { min-height: 44px; }
 .wsi-card form .wsi-go, .wsi-card > .wsi-go { width: 100%; justify-content: center; text-align: center; }
 
+/* Fingers, not mice: on a touch screen every button, link and picker is at least 44 by 44. Laptops keep the slimmer sizes. */
+.wn-other { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+@media (pointer: coarse) {
+  .wt-btn, .wll-go .wt-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+  .wsh-add .wt-btn { justify-content: flex-start; }
+  .wsh-list a, .wsh-small a { min-height: 44px; }
+  .wt-select { min-height: 44px; }
+  .wof-btn, .wll-find input { min-height: 44px; }
+  .wh-look, .wll-name { display: inline-flex; align-items: center; min-height: 44px; }
+  .wh-look { padding: 0 16px; }
+}
