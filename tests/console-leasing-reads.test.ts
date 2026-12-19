@@ -101,3 +101,11 @@ describe("A call's words", () => {
     expect(transcriptLines(null)).toEqual([]);
   });
 });
+
+describe("A special on the sheet", () => {
+  it("shows an offer, never a note written for the agent", () => {
+    const csv = ["Property,Unit,Rent,Concession", "Maple Court,1,1900,One month free on a 13 month lease", "Maple Court,2,1950,When quoting the move in say the special price"].join("\n");
+    const homes = availabilityFrom(parseCsv(csv), { y: 2026, m: 11, d: 19 }).buildings[0].homes;
+    expect(homes.map((h) => h.special)).toEqual(["One month free on a 13 month lease", null]);
+  });
+});

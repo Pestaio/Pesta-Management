@@ -185,6 +185,9 @@ function readyWords(v: string, today: { y: number; m: number; d: number }): stri
   return `${MONTHS[day[1]].replace(/^./, (c) => c.toUpperCase())} ${day[2]}`;
 }
 
+/** A note to the agent in the special column: how to quote, what to say. Not an offer, so not shown as one. */
+const FOR_THE_AGENT = /^\s*(when|say|tell|do not|don'?t|never|always|mention|make sure|remember|note|agent|quote|quoting)\b|\b(when quoting|say that|tell (them|the caller|callers))\b/i;
+
 /** A row not plainly available is held back, a row waiting for the office to check it included. */
 const HELD = /leased|occupied|rented|taken|not available|unavailable|off market|confirm|pending|hold/;
 const NOT_FREE = /^\s*(no|n\/a|na|none|leased|occupied|rented|taken|not available|unavailable|pending|off market)\s*$/i;
@@ -221,7 +224,9 @@ export function availabilityFrom(table: string[][], today: { y: number; m: numbe
     const avail = c.available ? (r[c.available] ?? "") : "";
     if (NOT_FREE.test(avail)) continue;
     const typed = unitType(typeCol ? r[typeCol] : undefined);
-    const special = specialCol ? scrub(r[specialCol] ?? "").slice(0, 160) : "";
+    // A special the renter gets ("First month free"), never a line written for the agent ("When quoting, say ...").
+    const rawSpecial = specialCol ? scrub(r[specialCol] ?? "").slice(0, 160) : "";
+    const special = FOR_THE_AGENT.test(rawSpecial) ? "" : rawSpecial;
     b.homes.push({
       unit: c.unit ? (r[c.unit] || "").slice(0, 20) || null : null,
       beds: c.beds ? num(r[c.beds]) : typed.beds,
