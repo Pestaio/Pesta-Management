@@ -24,7 +24,7 @@ export interface BoardTown {
 }
 
 type View = { x: number; y: number; k: number };
-type Item = { t: "b"; i: number; depth: number; box: Box } | { t: "t"; x: number; y: number; depth: number; box: Box };
+type Item = { t: "b"; i: number; depth: number; box: Box } | { t: "t"; x: number; y: number; depth: number; box: Box } | { t: "f"; x: number; y: number; depth: number; box: Box };
 const MIN_K = 0.08;
 const MAX_K = 5;
 const FAR = 0.3;
@@ -133,6 +133,12 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true }: { tow
         list.push({ t: "t", x, y, depth: x + y, box: { x0: sx - 10, y0: sy - 26, x1: sx + 10, y1: sy + 4 } });
       }),
     );
+    for (const d of layout.districts)
+      if (d.fountain) {
+        const [x, y] = d.fountain;
+        const [sx, sy] = iso(x, y);
+        list.push({ t: "f", x, y, depth: x + y, box: { x0: sx - 40, y0: sy - 50, x1: sx + 40, y1: sy + 30 } });
+      }
     list.sort((a, b) => a.depth - b.depth);
     return list;
   }, [layout]);
@@ -548,6 +554,8 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true }: { tow
             {visible.map((it) =>
               it.t === "t" ? (
                 <Tree key={`t${it.x},${it.y}`} x={it.x} y={it.y} />
+              ) : it.t === "f" ? (
+                <Fountain key={`f${it.x},${it.y}`} x={it.x} y={it.y} />
               ) : (
                 <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} alert={live?.alerts.get(layout.buildings[it.i].id)?.first ?? null} health={live ? health[it.i] : null} />
               ),
@@ -1007,6 +1015,44 @@ function LandlordPanel({ d, layout, byId, openId, health }: { d: TownLayout["dis
       </ul>
       <button type="button" className="wb-lp-all" onClick={closeLandlord}>Show every landlord</button>
     </aside>
+  );
+}
+
+/** A small town's fountain on its plaza: stone paving, a round basin, a two tier fountain and falling water. Scenery. */
+function Fountain({ x, y }: { x: number; y: number }) {
+  const Z = 1.5;
+  const ring = (r: number, z: number, n = 28) => poly(...Array.from({ length: n }, (_, k) => iso(x + Math.cos((k / n) * Math.PI * 2) * r, y + Math.sin((k / n) * Math.PI * 2) * r, z)));
+  const P = 1.75;
+  const [cx, cy] = iso(x, y, Z);
+  return (
+    <g aria-hidden className="wb-fountain">
+      <polygon points={poly(iso(x - P, y - P, Z), iso(x + P, y - P, Z), iso(x + P, y + P, Z), iso(x - P, y + P, Z))} className="wb-plaza" />
+      <polygon points={ring(1.55, Z)} className="wb-plaza-ring" />
+      <Flowerpot x={x - P + 0.35} y={y + P - 0.35} />
+      <Flowerpot x={x + P - 0.35} y={y - P + 0.35} />
+      <polygon points={ring(1.15, Z)} className="wb-basin-side" transform="translate(0 0)" />
+      <polygon points={ring(1.15, Z + 5)} className="wb-basin-rim" />
+      <polygon points={ring(0.98, Z + 4.4)} className="wb-basin-water" />
+      <ellipse cx={cx} cy={cy - 4.4} rx={10} ry={5} className="wb-basin-ripple" />
+      <rect x={cx - 1.6} y={cy - 20} width={3.2} height={16} rx={1.2} className="wb-fountain-stem" />
+      <ellipse cx={cx} cy={cy - 19} rx={7} ry={3.2} className="wb-fountain-bowl" />
+      <ellipse cx={cx} cy={cy - 19.6} rx={5.6} ry={2.4} className="wb-basin-water" />
+      <rect x={cx - 0.9} y={cy - 27} width={1.8} height={8} rx={0.8} className="wb-fountain-stem" />
+      <path d={`M${cx} ${cy - 28} q -6 -4 -9 9 M${cx} ${cy - 28} q 6 -4 9 9 M${cx} ${cy - 28} q -2 -6 -4 9 M${cx} ${cy - 28} q 2 -6 4 9`} className="wb-jet" />
+      <path d={`M${cx - 6.5} ${cy - 18} q -3 2 -5 12 M${cx + 6.5} ${cy - 18} q 3 2 5 12`} className="wb-jet is-low" />
+    </g>
+  );
+}
+
+function Flowerpot({ x, y }: { x: number; y: number }) {
+  const [sx, sy] = iso(x, y, 1.5);
+  return (
+    <g transform={`translate(${sx} ${sy})`}>
+      <path d="M-3 0 L-2.2 -4 L2.2 -4 L3 0 Z" className="wb-pot" />
+      <circle cy={-6} r={3.4} className="wb-leaf" />
+      <circle cx={-1.4} cy={-7} r={1} className="wb-fl-a" />
+      <circle cx={1.3} cy={-5.6} r={1} className="wb-fl-c" />
+    </g>
   );
 }
 

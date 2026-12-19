@@ -66,6 +66,8 @@ export interface LaidDistrict {
   buildings: number[];
   /** Tree spots on lots no building uses (small parks), in tiles. */
   trees: [number, number][];
+  /** A small town's fountain: the middle of a square of four free lots right in front of its buildings, in tiles. */
+  fountain: [number, number] | null;
   box: Box;
 }
 
@@ -156,6 +158,8 @@ export const BLOCK_W = LOTS_X * LOT + SIDEWALK * 2;
 export const BLOCK_D = LOTS_Y * LOT + SIDEWALK * 2;
 export const AVENUE = 2.2;
 export const STREET = 1.3;
+/** A town with at most this many buildings gets a fountain in front of them, on lots nobody uses. */
+export const FOUNTAIN_TOWN = 12;
 const PER_BLOCK = LOTS_X * LOTS_Y;
 
 export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): TownLayout {
@@ -246,12 +250,41 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
         box: footBox(lx, ly, s.w, s.d, s.height + s.roof + 12),
       });
     }
+    // A small town gets a fountain on four free lots (two rows of both columns), as close in front of its buildings as
+    // they allow: in front means further down the block, toward the viewer.
+    let fountain: [number, number] | null = null;
+    const plaza = new Set<string>();
+    if (town.buildings.length <= FOUNTAIN_TOWN) {
+      const free = (k: number, r: number) => [0, 1].every((c) => !used[k][at(c, r)] && !used[k][at(c, r + 1)]);
+      const look = () => {
+        const spots: [number, number][] = [];
+        used.forEach((u, k) => {
+          const last = Math.max(-1, ...u.map((taken, lot) => (taken ? Math.floor(lot / LOTS_X) : -1)));
+          for (let r = 0; r + 1 < LOTS_Y; r++) if (free(k, r)) spots.push([k, r < last ? r + 100 : r]);
+        });
+        return spots;
+      };
+      let spots = look();
+      // Every lot taken: the landlord gets one more block, their plaza.
+      if (!spots.length) {
+        newBlock();
+        spots = look();
+      }
+      spots.sort((a, b) => a[1] - b[1]);
+      if (spots.length) {
+        const [k, rank] = spots[0];
+        const r = rank >= 100 ? rank - 100 : rank;
+        const blk = blocks[mine[k]];
+        fountain = [blk.x + SIDEWALK + LOT, blk.y + SIDEWALK + (r + 1) * LOT];
+        for (const c of [0, 1]) for (const rr of [r, r + 1]) plaza.add(`${k}:${at(c, rr)}`);
+      }
+    }
     // Lots nobody uses become small parks.
     const trees: [number, number][] = [];
     used.forEach((u, k) => {
       const blk = blocks[mine[k]];
       u.forEach((taken, lot) => {
-        if (taken) return;
+        if (taken || plaza.has(`${k}:${lot}`)) return;
         const tx = blk.x + SIDEWALK + (lot % LOTS_X) * LOT;
         const ty = blk.y + SIDEWALK + Math.floor(lot / LOTS_X) * LOT;
         trees.push([tx + 0.55, ty + 1.45], [tx + 1.45, ty + 0.55]);
@@ -269,6 +302,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
       counts,
       buildings: own,
       trees,
+      fountain,
       box: {
         x0: Math.min(...boxes.map((b) => b.x0)),
         y0: Math.min(...boxes.map((b) => b.y0)),

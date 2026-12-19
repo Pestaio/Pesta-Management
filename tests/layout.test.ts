@@ -124,3 +124,24 @@ describe("building sizes", () => {
     expect(countWindows("?")).toMatchObject({ total: 0, unknown: 0, unsure: 1 });
   });
 });
+
+describe("A small town's fountain", () => {
+  const small = testTown("test-pm-2", 8, 1);
+  const S = layoutTown(small);
+
+  it("sits on free lots right in front of the buildings, with no tree or building on it", () => {
+    expect(small.buildings.length).toBeLessThanOrEqual(12);
+    const f = S.districts[0].fountain;
+    expect(f).not.toBeNull();
+    const [fx, fy] = f!;
+    for (const b of S.buildings) {
+      const clear = b.x + b.w <= fx - LOT || b.x >= fx + LOT || b.y + b.d <= fy - LOT || b.y >= fy + LOT;
+      expect(clear).toBe(true);
+    }
+    for (const [tx, ty] of S.districts[0].trees) expect(Math.abs(tx - fx) < LOT && Math.abs(ty - fy) < LOT).toBe(false);
+  });
+
+  it("is only for small towns", () => {
+    expect(L.districts.every((d) => d.fountain === null)).toBe(true);
+  });
+});

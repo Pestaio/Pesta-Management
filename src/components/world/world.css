@@ -1526,6 +1526,26 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wb-sk-c { fill: #a8704a; }
 .wb-sk-d { fill: #6e4a30; }
 .wb-dog-a { fill: #9a6b3f; }
+/* A small town's fountain. */
+.wb-plaza { fill: #e9e3d6; }
+.wb-plaza-ring { fill: #ddd4c2; }
+.wb-basin-side { fill: #b9b2a3; }
+.wb-basin-rim { fill: #f4efe4; stroke: #c9c0ae; stroke-width: 0.6; }
+.wb-basin-water { fill: #8fc6ea; }
+.wb-basin-ripple { fill: none; stroke: #ffffff; stroke-width: 0.8; opacity: 0.6; }
+.wb-fountain-stem, .wb-fountain-bowl { fill: #f4efe4; stroke: #c9c0ae; stroke-width: 0.5; }
+.wb-jet { fill: none; stroke: #bfe2f7; stroke-width: 1.3; stroke-linecap: round; stroke-dasharray: 3 3; }
+.wb-pot { fill: #c46b3d; }
+.world[data-theme="dark"] .wb-plaza { fill: #3a3f4c; }
+.world[data-theme="dark"] .wb-plaza-ring { fill: #343846; }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] .wb-plaza { fill: #3a3f4c; } .world[data-theme="auto"] .wb-plaza-ring { fill: #343846; } }
+@media (prefers-reduced-motion: no-preference) {
+  .wb-jet { animation: wb-jet 0.9s linear infinite; }
+  .wb-jet.is-low { animation-duration: 1.2s; }
+  .wb-basin-ripple { animation: wb-ripple 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes wb-jet { to { stroke-dashoffset: -6; } }
+  @keyframes wb-ripple { 0% { transform: scale(0.5); opacity: 0.8; } 100% { transform: scale(1.15); opacity: 0; } }
+}
 .wb-dog-b { fill: #3b3430; }
 .wb-dog-tail { stroke: #9a6b3f; stroke-width: 0.8; stroke-linecap: round; fill: none; }
 .world { --wb-grass: #cfe6c2; --wb-path: #efe3c8; --wb-pond: #9fd0ee; --wb-pond-edge: #7fb8dc; }
