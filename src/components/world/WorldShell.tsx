@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AddButtons } from "./add/AddButtons";
+import { signOut } from "@/lib/world/sign-in-actions";
 import type { MenuLinks } from "./menu-links";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
 
@@ -32,6 +33,9 @@ const ITEMS: Item[] = [
   { key: "people", path: "/world/people", label: "People with access", icon: I("M15 7a4 4 0 11-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0115 7z") },
 ];
 
+/** A real client's World shows only the places its data fills today. The rest come as the voice console sends them. */
+const CLIENT_KEYS: (keyof MenuLinks)[] = ["board", "list", "landlords", "leasing", "map"];
+
 const SLIM_KEY = "w-menu-slim";
 
 function readSlim() {
@@ -53,7 +57,10 @@ const PORTALS = [
   { href: "/world/resident", label: "Resident portal" },
 ];
 
-export function WorldShell({ links, theme, add, children }: { links: MenuLinks; theme: ThemeChoice; add?: { managerId: string; landlords: { id: string; name: string }[] }; children: React.ReactNode }) {
+/** company: a real client's World (office-company.ts). Its name sits at the top of the menu, with the way back to Pesta
+ *  HQ for the Pesta team, or Sign out for the client itself. */
+export function WorldShell({ links, theme, add, company = null, children }: { links: MenuLinks; theme: ThemeChoice; add?: { managerId: string; landlords: { id: string; name: string }[] }; company?: { name: string; own: boolean } | null; children: React.ReactNode }) {
+  const items = company ? ITEMS.filter((it) => CLIENT_KEYS.includes(it.key)) : ITEMS;
   const [open, setOpen] = useState(false);
   const path = usePathname();
   // The header's Menu button (phones) asks for the menu with an event, so the header can stay on the server.
@@ -100,8 +107,14 @@ export function WorldShell({ links, theme, add, children }: { links: MenuLinks; 
           <span className="w-play wt-brand-word">World</span>
         </Link>
         </div>
+        {company && (
+          <p className="wsh-co">
+            <b>{company.name}</b>
+            <span>{company.own ? "Your World, live from your voice console" : "Live from their voice console"}</span>
+          </p>
+        )}
         <ul className="wsh-list">
-          {ITEMS.map((it) => (
+          {items.map((it) => (
             <li key={it.key}>
               <Link href={links[it.key]} aria-current={path === it.path ? "page" : undefined} onClick={close} title={slim ? it.label : undefined}>
                 {it.icon}
@@ -110,12 +123,28 @@ export function WorldShell({ links, theme, add, children }: { links: MenuLinks; 
             </li>
           ))}
         </ul>
-        {add && (
+        {add && !company && (
           <div className="wsh-add">
             <p className="wsh-h">Add</p>
             <AddButtons managerId={add.managerId} landlords={add.landlords} />
           </div>
         )}
+        {company ? (
+          <ul className="wsh-list wsh-small wsh-co-go">
+            <li>
+              {company.own ? (
+                <form action={signOut}>
+                  <button type="submit">Sign out</button>
+                </form>
+              ) : (
+                <Link href="/world/hq" onClick={close}>
+                  <span>Back to Pesta HQ</span>
+                </Link>
+              )}
+            </li>
+          </ul>
+        ) : (
+        <>
         <p className="wsh-h">Portals</p>
         <ul className="wsh-list wsh-small">
           {PORTALS.map((p) => (
@@ -131,6 +160,8 @@ export function WorldShell({ links, theme, add, children }: { links: MenuLinks; 
             </Link>
           </li>
         </ul>
+        </>
+        )}
         <div className="wsh-foot">
           <ThemeToggle initial={theme} />
         </div>

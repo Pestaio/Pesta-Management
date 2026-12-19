@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { NEED_ORDER, type HqCompany, type HqTown, type NeedKind } from "@/lib/world/model";
 import { amount } from "@/lib/world/dates";
 import { fmt } from "../board/words";
@@ -53,7 +52,7 @@ function totals(c: HqCompany): Totals {
 }
 
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "None yet");
-const look = (c: HqCompany, managerId: string, view?: "list") => `/world/hq/look?org=${encodeURIComponent(c.orgId)}&pm=${encodeURIComponent(managerId)}${view ? "&view=list" : ""}`;
+const look = (c: HqCompany, managerId: string, view?: "list") => `/world/hq/open?org=${encodeURIComponent(c.orgId)}&pm=${encodeURIComponent(managerId)}${view ? "&view=list" : ""}`;
 
 export function HqScreen({ companies, theme, demo, clients, signOut }: { companies: HqCompany[]; theme: ThemeChoice; demo: { notice?: string } | null; clients?: React.ReactNode; signOut?: boolean }) {
   const all = companies.map((c) => ({ c, t: totals(c) }));
@@ -68,7 +67,7 @@ export function HqScreen({ companies, theme, demo, clients, signOut }: { compani
       <PortalHead role="Pesta HQ" theme={theme} />
       {demo && (
         <p className="ws-notice">
-          {demo.notice} This is Pesta HQ, for Pesta&apos;s own team. On real data only a platform admin can open it. <Link href="/world">Back to the property manager</Link>
+          {demo.notice} This is Pesta HQ, for Pesta&apos;s own team. On real data only a platform admin can open it. <a href="/world/hq/open?org=demo-org">Back to the property manager</a>
         </p>
       )}
       <main className="wo-main wh-main">
@@ -98,9 +97,9 @@ export function HqScreen({ companies, theme, demo, clients, signOut }: { compani
                       <b>{c.name}</b> has <span className="w-num">{fmt(t.needs.emergency)}</span> {t.needs.emergency === 1 ? "emergency" : "emergencies"} open. Mike is on
                       them; the most are in {town.manager}&apos;s town.
                     </span>
-                    <Link className="wn-give wh-go" href={look(c, town.managerId)}>
-                      Look at {town.manager}&apos;s town
-                    </Link>
+                    <a className="wn-give wh-go" href={look(c, town.managerId)}>
+                      Open {town.manager}&apos;s town
+                    </a>
                   </li>
                 );
               })}
@@ -201,7 +200,7 @@ function Company({ c, t, size }: { c: HqCompany; t: Totals; size: number }) {
               <th scope="col" className="is-num">Bills past due</th>
               <th scope="col" className="is-num">Rent in</th>
               <th scope="col" className="is-num">Requests, 7 days</th>
-              <th scope="col"><span className="w-sr">Look</span></th>
+              <th scope="col"><span className="w-sr">Open</span></th>
             </tr>
           </thead>
           <tbody>
@@ -216,9 +215,9 @@ function Company({ c, t, size }: { c: HqCompany; t: Totals; size: number }) {
                 <td className="w-num is-num">{pct(x.rent.paid, x.rent.due)}</td>
                 <td className="w-num is-num">{fmt(x.week.requests)}</td>
                 <td>
-                  <Link className="wh-look" href={look(c, x.managerId)} aria-label={`Look at ${x.manager}'s town, read only`}>
-                    Look
-                  </Link>
+                  <a className="wh-look" href={look(c, x.managerId)} aria-label={`Open ${x.manager}'s town`}>
+                    Open
+                  </a>
                 </td>
               </tr>
             ))}
@@ -226,7 +225,7 @@ function Company({ c, t, size }: { c: HqCompany; t: Totals; size: number }) {
         </table>
       </div>
       <p className="wo-hint wh-tmax">
-        Biggest town: <span className="w-num">{fmt(maxTown)}</span> homes. Look opens the town the way its property manager sees it, read only.
+        Biggest town: <span className="w-num">{fmt(maxTown)}</span> homes. Open takes you into that town, the same as its property manager sees it.
       </p>
 
       <h3 className="wr-sub">Portals</h3>

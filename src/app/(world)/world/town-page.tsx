@@ -11,6 +11,7 @@ import { ALL_MANAGERS, companyTown, screenLinks, themeChoice } from "@/lib/world
 import { getSource } from "@/lib/world/source";
 import { clientsSetting } from "@/lib/world/console/clients";
 import { hqViewer } from "@/lib/world/viewer";
+import { officeCompany } from "@/lib/world/office-company";
 
 export async function TownPage({ pm, view, want }: { pm: string | undefined; view: Exclude<WorldView, MenuView>; want?: { t?: string; landlord?: string; b?: string } }) {
   const user = await getCurrentUser();
@@ -20,6 +21,9 @@ export async function TownPage({ pm, view, want }: { pm: string | undefined; vie
   if (!managers.ok) return <Missing title="Pesta World" detail={managers.missing} />;
   if (managers.value.length === 0) return <Missing title="No property managers yet" detail="The data has no staff with the property manager role." />;
   const theme = await themeChoice();
+  // A real client's World: no demo notice, nothing added from here, and a menu of only what its data fills.
+  const company = await officeCompany(user.orgId);
+  const notice = company ? undefined : source.notice;
 
   if (view === "map" && pm === ALL_MANAGERS) {
     const towns: WorldTown[] = [];
@@ -30,8 +34,8 @@ export async function TownPage({ pm, view, want }: { pm: string | undefined; vie
     }
     const all = companyTown(towns, user.orgId);
     return (
-      <WorldShell links={menuLinks(managers.value[0].id, ALL_MANAGERS)} theme={theme}>
-        <MapScreen town={all} map={portfolioMap(towns)} links={screenLinks("/world", managers.value, ALL_MANAGERS, "map")} theme={theme} company notice={source.notice} menu />
+      <WorldShell links={menuLinks(managers.value[0].id, ALL_MANAGERS)} theme={theme} company={company}>
+        <MapScreen town={all} map={portfolioMap(towns)} links={screenLinks("/world", managers.value, ALL_MANAGERS, "map")} theme={theme} company notice={notice} menu />
       </WorldShell>
     );
   }
@@ -42,12 +46,12 @@ export async function TownPage({ pm, view, want }: { pm: string | undefined; vie
   const links = screenLinks("/world", managers.value, current.id, view);
   if (view === "map")
     return (
-      <WorldShell links={menuLinks(current.id)} theme={theme}>
-        <MapScreen town={town.value} map={portfolioMap([town.value])} links={links} theme={theme} company={false} notice={source.notice} menu />
+      <WorldShell links={menuLinks(current.id)} theme={theme} company={company}>
+        <MapScreen town={town.value} map={portfolioMap([town.value])} links={links} theme={theme} company={false} notice={notice} menu />
       </WorldShell>
     );
   // The Pesta team on the demo company, with real clients in the console: the way to them is in the notice.
   const set = clientsSetting();
-  const realClients = (set === "all" || set.length > 0) && Boolean(source.notice) && Boolean(await hqViewer());
-  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={source.notice} canAdd={source.canWrite} want={want} realClients={realClients} />;
+  const realClients = !company && (set === "all" || set.length > 0) && Boolean(source.notice) && Boolean(await hqViewer());
+  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={notice} canAdd={source.canWrite && !company} want={want} realClients={realClients} company={company} />;
 }

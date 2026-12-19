@@ -106,7 +106,8 @@ function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
   return state;
 }
 
-export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; label: string; managerId?: string; hqOrg?: string }) {
+/** rentKnown false: this World has no rent data yet, so the board never says "All rent paid". */
+export function Board({ town, label, managerId, hqOrg, rentKnown = true }: { town: BoardTown; label: string; managerId?: string; hqOrg?: string; rentKnown?: boolean }) {
   const layout = useMemo(() => layoutTown(town), [town]);
   const live = useAlerts(managerId, hqOrg);
   const [show, setShow] = useState<Record<AlertKind, boolean>>({ emergency: true, needsYou: false, rent: false });
@@ -578,7 +579,7 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
 
       {totals && (
         <div className={`wb-over${onFire.length > 0 ? " has-sos" : ""}`}>
-          <RightNow totals={totals} health={townHealth} show={show} rentKnown={!hqOrg?.startsWith("console-")} onToggle={(k) => setShow((v) => ({ ...v, [k]: !v[k] }))} />
+          <RightNow totals={totals} health={townHealth} show={show} rentKnown={rentKnown && !hqOrg?.startsWith("console-")} onToggle={(k) => setShow((v) => ({ ...v, [k]: !v[k] }))} />
         </div>
       )}
 

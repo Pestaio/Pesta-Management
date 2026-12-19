@@ -7,6 +7,7 @@ import { getCurrentUser } from "./current-user";
 import { worldOrigin } from "./pesta-login";
 import { LINK_DAYS, linkKey, linkState, linkStore, mayKeepLinks, type PortalLink } from "./portal-access";
 import { portalLinksOn } from "./sign-in";
+import { isConsoleOrg } from "./console/world";
 import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, vendorViewer } from "./viewer";
 import { PORTAL_KINDS, whose, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
@@ -56,6 +57,8 @@ async function ready(managerId: unknown) {
   const user = await getCurrentUser();
   // Every office change comes through here: a phone signed in to a portal never gets past it.
   if (user.portal) return { problem: OFFICE_ONLY } as const;
+  // The Pesta team visiting a real client's World from Pesta HQ reads it; changes there come later, as for the client.
+  if (isConsoleOrg(user.orgId)) return { problem: "Changes are not open yet in this company's World. Make them in the voice console for now." } as const;
   const source = await getSource();
   if (!source.canWrite) return { problem: "Adding is not open yet for this data." } as const;
   const managers = await source.managers(user.orgId);

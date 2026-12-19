@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { isConsoleOrg } from "@/lib/world/console/world";
 import Link from "next/link";
 import { PortalHead } from "@/components/world/landlord/LandlordScreen";
 import { VendorScreen } from "@/components/world/vendor/VendorScreen";
@@ -17,6 +19,9 @@ export default async function VendorPage({ searchParams }: { searchParams: Promi
   const { as } = await searchParams;
   const theme = await themeChoice();
   const source = await getSource();
+  // The portals of a real client's World come when its data does; the office there sees its own board.
+  const office = await getCurrentUser();
+  if (!office.portal && isConsoleOrg(office.orgId)) redirect("/world");
   const viewer = await vendorViewer(as);
 
   if (viewer) {

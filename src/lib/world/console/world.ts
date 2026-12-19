@@ -207,6 +207,12 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   return { ok: true, value: world };
 }
 
+/** The client company's name, as the voice console has it. */
+export async function consoleCompanyName(orgId: string): Promise<string | null> {
+  const w = await consoleWorld(orgId);
+  return w.ok ? w.value.name : null;
+}
+
 export async function consoleManagers(orgId: string): Promise<Loaded<WorldManager[]>> {
   const w = await consoleWorld(orgId);
   return w.ok ? { ok: true, value: [w.value.town.manager] } : w;

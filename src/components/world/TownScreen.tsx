@@ -15,7 +15,7 @@ import { signOut } from "@/lib/world/sign-in-actions";
 /** hq: Pesta HQ is looking at this company's World as its PM sees it, read only. A banner says so, and nothing changes data.
  *  hq.own: the client company itself, signed in with their Pesta login, looking at their own World (/world/mine).
  *  want: what the address asks for on the board (a town number, a landlord or a building), to pick the town to show. */
-export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq, want = {}, realClients = false }: { town: WorldTown; view: "board" | "list" | "landlords"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean; own?: boolean }; want?: { t?: string; landlord?: string; b?: string }; realClients?: boolean }) {
+export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq, want = {}, realClients = false, company = null }: { town: WorldTown; view: "board" | "list" | "landlords"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean; own?: boolean }; want?: { t?: string; landlord?: string; b?: string }; realClients?: boolean; company?: { name: string; own: boolean } | null }) {
   const menu = !hq;
   const leasing = hq?.own ? "/world/mine/leasing" : hq?.orgId.startsWith("console-") ? `/world/hq/leasing?org=${encodeURIComponent(hq.orgId)}` : undefined;
   // A big portfolio is more than one town, so each board stays readable. A landlord is never split.
@@ -24,7 +24,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
   const shown = view === "board" && parts.length > 1 ? townOf(town, part) : town;
   const screen = (
     <div className={`ws ws-${view}`}>
-      <TownHeader town={town} view={view === "landlords" ? "list" : view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} menu={menu} />
+      <TownHeader town={town} view={view === "landlords" ? "list" : view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq || company ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} menu={menu} />
       {hq?.own ? (
         <div className="ws-notice wh-banner wmine-bar" role="note">
           <span>
@@ -79,7 +79,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
                 </ul>
               </nav>
             )}
-            <Board key={part.no} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} managerId={town.manager.id} hqOrg={hq?.orgId} />
+            <Board key={part.no} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} managerId={town.manager.id} hqOrg={hq?.orgId} rentKnown={!company} />
           </>
         ) : view === "landlords" ? (
           <LandlordsTable rows={landlordRows(town, parts)} pm={town.manager.id} />
@@ -97,6 +97,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
     <WorldShell
       links={menuLinks(town.manager.id)}
       theme={theme}
+      company={company}
       add={canAdd ? { managerId: town.manager.id, landlords: [...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name })) } : undefined}
     >
       {screen}

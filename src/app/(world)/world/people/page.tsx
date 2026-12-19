@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { isConsoleOrg } from "@/lib/world/console/world";
 import { Missing } from "@/components/world/Missing";
 import { PeopleScreen, type PeopleTab } from "@/components/world/people/PeopleScreen";
 import { getCurrentUser } from "@/lib/world/current-user";
@@ -18,6 +20,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const { pm, who, find } = await searchParams;
   const user = await getCurrentUser();
   if (user.portal) return <Missing title="People with access" detail="This is for the office only." />;
+  // A real client's World has no such list yet (its menu does not show it): its board instead.
+  if (isConsoleOrg(user.orgId)) redirect("/world");
   const source = await getSource();
   const managers = await source.managers(user.orgId);
   if (!managers.ok) return <Missing title="People with access" detail={managers.missing} />;

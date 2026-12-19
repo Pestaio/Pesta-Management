@@ -56,7 +56,8 @@ export function ConsoleClients({ list, on }: { list: ConsoleClientPage | null; o
         <ul className="whc-list">
           {clients.map((c) => (
             <li key={c.slug}>
-              <Link className="whc-card" href={`/world/hq/client/${encodeURIComponent(c.slug)}`}>
+              {/* A plain link: opening a World picks the company (hq/open), so it must never be prefetched. */}
+              <a className="whc-card" href={`/world/hq/open?org=${encodeURIComponent(`console-${c.slug}`)}`}>
                 <span className="whc-name">{c.name}</span>
                 {c.problem ? (
                   <span className="whc-bad">{c.problem}</span>
@@ -80,6 +81,9 @@ export function ConsoleClients({ list, on }: { list: ConsoleClientPage | null; o
                     )}
                   </span>
                 )}
+              </a>
+              <Link className="whc-more" href={`/world/hq/client/${encodeURIComponent(c.slug)}`}>
+                Agents and details
               </Link>
             </li>
           ))}

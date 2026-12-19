@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { isConsoleOrg } from "@/lib/world/console/world";
 import { Suspense } from "react";
 import { BuildingCardHost } from "@/components/world/card/BuildingCardHost";
 import { menuLinks } from "@/components/world/menu-links";
@@ -20,6 +22,8 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
   const { pm } = await searchParams;
   const user = await getCurrentUser();
   if (user.portal) return <Missing title="Agent results" detail="This is for the office only." />;
+  // A real client's World has no such list yet (its menu does not show it): its board instead.
+  if (isConsoleOrg(user.orgId)) redirect("/world");
   const source = await getSource();
   const managers = await source.managers(user.orgId);
   if (!managers.ok) return <Missing title="Agent results" detail={managers.missing} />;
