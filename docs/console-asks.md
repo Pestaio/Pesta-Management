@@ -361,3 +361,21 @@ Pesta World never changes the console. These are the things it needs from it.
      both, as the vendor picked; both when they never picked. Each message carries their portal link.
    - **Post back what happened** (item 2): asked, the vendor answered, or could not reach them. A vendor's tap in
      their portal already moves the job in World.
+
+26. **Mike reads the resident's photos and videos** (asked for on 2026-12-19; World is ready for it). In the resident
+   portal, when the resident picks Mike, they can take a photo, take a video (up to 20 seconds) or pick one from their
+   phone: up to 3 photos and one video per message. Only Mike gets them. World shrinks each photo on the phone first
+   (which also drops where it was taken), checks every file by its bytes, keeps it, and shows it on the request to the
+   office and the resident. World never looks inside a file. Asked for:
+   - **Read the files.** A `resident_request` in the outbox (item 7) now has `media`: a list of `kind` (`photo` or
+     `video`), `content_type`, `size` and `url` (a path on World, `/world/api/media/<id>`). Fetch each with the same key
+     as the outbox (`Authorization: Bearer`). Videos answer byte ranges.
+   - **Mike looks at them.** Mike reads each photo, and a video's frames and sound, to see what is wrong: the trade,
+     how urgent it is, the part or brand when it shows, and whether anyone is in danger. He writes that on the work
+     order and, if it is unclear, asks the resident for one more photo of a named thing ("the label on the water heater").
+   - **Post back what Mike saw** (item 2) as a `note` step by Mike, in one or two plain sentences ("Looked at the photo:
+     water under the kitchen sink, from the drain pipe."). World shows it in the request's story.
+   - **Mike may ask for a photo** during a call or chat: post a `note` step "Asked for a photo of ...". The resident
+     opens their portal, picks Mike and sends it.
+   - Never ask for or keep a photo of an ID, a card, papers or a person's face. The files are kept by World only while
+     World needs them; the console keeps its own copy with the work order.
