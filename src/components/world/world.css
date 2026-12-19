@@ -1260,11 +1260,20 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wb-now-dot.is-needsYou { background: var(--w-gold); }
 .wb-now-dot.is-rent { background: #134294; }
 .world[data-theme="dark"] .wb-now-chip.is-emergency:not(:disabled) { color: #ff8a80; }
+/* Right now folds to one small button, and opens again from it. Both reach 44 px for a finger. */
+.wb-now-fold { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 99px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); cursor: pointer; }
+.wb-now-fold::after { content: ""; position: absolute; inset: -6px; }
+.wb-now.is-small { padding: 0; border-radius: 99px; }
+.wb-now-open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 99px; background: transparent; color: var(--w-ink); font: 700 0.8rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wb-now-mini { display: inline-flex; align-items: center; gap: 5px; }
+.wb-now-mini.is-emergency { color: var(--w-crit); }
+.world[data-theme="dark"] .wb-now-mini.is-emergency { color: #ff8a80; }
+.wb-now-fold:focus-visible, .wb-now-open:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .wb-now-live { animation: wb-live 2s ease-in-out infinite; }
 }
 @keyframes wb-live { 50% { box-shadow: 0 0 0 6px color-mix(in oklab, #1f8a4c 0%, transparent); } }
-@media (max-width: 640px) { .wb-now-h { display: none; } .wb-now-chip { font-size: 0.74rem; padding: 3px 9px; } }
+@media (max-width: 640px) { .wb-now:not(.is-small) .wb-now-h { display: none; } .wb-now-chip { font-size: 0.74rem; padding: 3px 9px; } }
 .wb-legend .wb-legend-pins { margin-top: 6px; }
 .wb-sw-lot { background: linear-gradient(90deg, oklch(0.5 0.15 255) 0 33%, oklch(0.62 0.15 70) 33% 66%, oklch(0.55 0.15 155) 66%); }
 

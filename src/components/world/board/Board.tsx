@@ -915,6 +915,29 @@ function RightNow({ totals, health, show, rentKnown, onToggle }: { totals: Retur
     { k: "rent", n: totals.rent, text: <><span className="w-num">{money(totals.rent)}</span> rent owed</>, none: "All rent paid" },
   ];
   const items = all.filter((it) => rentKnown || it.k !== "rent");
+  const small = useSyncExternalStore(onNowChange, nowSmall, () => false);
+  if (small)
+    return (
+      <div className="wb-now is-small">
+        <button type="button" className="wb-now-open" onClick={() => setNowSmall(false)} aria-label={`Right now: ${fmt(totals.emergency)} ${totals.emergency === 1 ? "emergency" : "emergencies"}, ${fmt(totals.needsYou)} waiting on you. Show more`} title="Show more">
+          <span className="wb-now-live" aria-hidden />
+          <span className="wb-now-h">Right now</span>
+          {totals.emergency > 0 && (
+            <span className="wb-now-mini is-emergency">
+              <i aria-hidden className="wb-now-dot is-emergency" />
+              <span className="w-num">{fmt(totals.emergency)}</span>
+            </span>
+          )}
+          {totals.needsYou > 0 && (
+            <span className="wb-now-mini">
+              <i aria-hidden className="wb-now-dot is-needsYou" />
+              <span className="w-num">{fmt(totals.needsYou)}</span>
+            </span>
+          )}
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 6v12M6 12h12" /></svg>
+        </button>
+      </div>
+    );
   return (
     <div className="wb-now" role="group" aria-label="Right now. Each button shows or hides its pins on the board.">
       <span className="wb-now-live" aria-hidden />
@@ -926,8 +949,36 @@ function RightNow({ totals, health, show, rentKnown, onToggle }: { totals: Retur
           {it.n === 0 ? it.none : it.text}
         </button>
       ))}
+      <button type="button" className="wb-now-fold" onClick={() => setNowSmall(true)} aria-label="Make this smaller" title="Make this smaller">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 12h12" /></svg>
+      </button>
     </div>
   );
+}
+
+// Right now made smaller stays smaller on every board and every visit, until it is opened again.
+function onNowChange(cb: () => void) {
+  window.addEventListener("w-now", cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener("w-now", cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+function nowSmall() {
+  try {
+    return window.localStorage.getItem("w-now") === "small";
+  } catch {
+    return false;
+  }
+}
+function setNowSmall(small: boolean) {
+  try {
+    window.localStorage.setItem("w-now", small ? "small" : "open");
+  } catch {
+    // Storage is off: the choice holds until the page changes.
+  }
+  window.dispatchEvent(new Event("w-now"));
 }
 
 /** A small map of the whole town in the corner while zoomed in. The frame shows what is on screen; tap or drag
