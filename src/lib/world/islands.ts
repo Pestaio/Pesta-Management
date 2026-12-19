@@ -77,106 +77,128 @@ export interface IslandGrid {
   spare: Pt[];
 }
 
+interface Land {
+  rings: Ring[];
+  /** Every grid cell on land. */
+  all: Pt[];
+  /** The biggest set of land cells in one piece. */
+  best: Pt[];
+}
+
+/** The grid cells (cellW by cellD tiles, padW and padD of road on the far sides) that are on land at scale k. */
+function landAt(shape: Ring[], k: number, cellW: number, cellD: number, padW: number, padD: number): Land {
+  const mid = middleOf(shape);
+  const rings = shape.map((r) => r.map(([x, y]) => toTiles([x - mid[0], y - mid[1]], k)));
+  const xs = rings.flat().map((p) => p[0]);
+  const ys = rings.flat().map((p) => p[1]);
+  const [i0, i1] = [Math.floor(Math.min(...xs) / cellW) - 1, Math.ceil(Math.max(...xs) / cellW)];
+  const [j0, j1] = [Math.floor(Math.min(...ys) / cellD) - 1, Math.ceil(Math.max(...ys) / cellD)];
+  const ok = new Set<string>();
+  const all: Pt[] = [];
+  // A cell is on land when its corners, edge middles and center all are, with a little beach to spare. Each line of
+  // sample points is checked against the shore crossings on that line, found once per line.
+  const beach = 0.8;
+  const edges = rings.flatMap((r) => r.map((p, n) => [p, r[(n + 1) % r.length]] as const));
+  const crossings = (y: number) =>
+    edges
+      .filter(([[, ya], [, yb]]) => ya > y !== yb > y)
+      .map(([[xa, ya], [xb, yb]]) => ((xb - xa) * (y - ya)) / (yb - ya) + xa)
+      .sort((p, q) => p - q);
+  const onLand = (line: number[], x: number) => {
+    let n = 0;
+    while (n < line.length && line[n] < x) n++;
+    return n % 2 === 1;
+  };
+  for (let j = j0; j <= j1; j++) {
+    const y0 = j * cellD - beach;
+    const y1 = (j + 1) * cellD + padD + beach;
+    const lines = [crossings(y0), crossings((y0 + y1) / 2), crossings(y1)];
+    if (lines.every((l) => !l.length)) continue;
+    for (let i = i0; i <= i1; i++) {
+      const x0 = i * cellW - beach;
+      const x1 = (i + 1) * cellW + padW + beach;
+      const xm = (x0 + x1) / 2;
+      if (lines.every((l) => onLand(l, x0) && onLand(l, xm) && onLand(l, x1))) {
+        ok.add(`${i},${j}`);
+        all.push([i, j]);
+      }
+    }
+  }
+  // The biggest piece of land in one piece, so every block is reachable by road.
+  const seen = new Set<string>();
+  let best: Pt[] = [];
+  for (const start of all) {
+    const key = `${start[0]},${start[1]}`;
+    if (seen.has(key)) continue;
+    const piece: Pt[] = [];
+    const stack = [start];
+    seen.add(key);
+    while (stack.length) {
+      const [i, j] = stack.pop()!;
+      piece.push([i, j]);
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = `${i + di},${j + dj}`;
+        if (ok.has(n) && !seen.has(n)) {
+          seen.add(n);
+          stack.push([i + di, j + dj]);
+        }
+      }
+    }
+    if (piece.length > best.length) best = piece;
+  }
+  return { rings, all, best };
+}
+
+/** The town's cells: grown from the cell nearest the middle of its piece of land, always the nearest free cell next to it. */
+function pickCells(land: Land, need: number, k: number, cellW: number, cellD: number): IslandGrid {
+  const { best, all, rings } = land;
+  const cx = best.reduce((s, p) => s + p[0], 0) / Math.max(1, best.length);
+  const cy = best.reduce((s, p) => s + p[1], 0) / Math.max(1, best.length);
+  const dist = ([i, j]: Pt) => ((i - cx) * cellW) ** 2 + ((j - cy) * cellD) ** 2;
+  const inBest = new Set(best.map(([i, j]) => `${i},${j}`));
+  const seed = [...best].sort((a, b) => dist(a) - dist(b) || a[0] - b[0] || a[1] - b[1])[0];
+  const taken = new Set<string>();
+  const front: Pt[] = seed ? [seed] : [];
+  const picked: Pt[] = [];
+  while (picked.length < need && front.length) {
+    front.sort((a, b) => dist(a) - dist(b) || a[0] - b[0] || a[1] - b[1]);
+    const c = front.shift()!;
+    const key = `${c[0]},${c[1]}`;
+    if (taken.has(key)) continue;
+    taken.add(key);
+    picked.push(c);
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n: Pt = [c[0] + di, c[1] + dj];
+      const nk = `${n[0]},${n[1]}`;
+      if (inBest.has(nk) && !taken.has(nk)) front.push(n);
+    }
+  }
+  // Blocks are handed out column by column, down one and up the next, so a landlord's blocks stay side by side.
+  picked.sort((a, b) => a[0] - b[0] || (a[0] % 2 === 0 ? a[1] - b[1] : b[1] - a[1]));
+  return { scale: k, rings, cells: picked, spare: all.filter(([i, j]) => !taken.has(`${i},${j}`)) };
+}
+
+const wantFor = (need: number, least: number, roomy: number) => Math.max(need + 2, Math.ceil(need * roomy), least);
+
 /**
- * Scales the shape up until it holds `need` grid cells (cellW by cellD tiles, with padW and padD of road on the far
- * sides) all in one piece, plus some land around them, and at least `least` cells of land. The town takes the cells closest to the shape's heart.
+ * Scales the shape up until it holds `need` grid cells all in one piece, plus some land around them (`roomy` times
+ * the cells needed, at least `least` cells), so the town has countryside around it. The shore is the state's outline.
  */
 export function gridIn(shape: Ring[], need: number, cellW: number, cellD: number, padW: number, padD: number, least = 6, roomy = 1.25): IslandGrid {
-  const mid = middleOf(shape);
-  const local = (k: number) => shape.map((r) => r.map(([x, y]) => toTiles([x - mid[0], y - mid[1]], k)));
-  // A little more land than the town needs, so it has countryside around it; the shore is the state's own outline.
-  const want = Math.max(need + 2, Math.ceil(need * roomy), least);
+  const want = wantFor(need, least, roomy);
   const area = ringArea(shape[0]) / 2;
   let k = Math.sqrt((want * cellW * cellD) / Math.max(area, 1)) * 0.95;
   for (let tries = 0; ; tries++) {
-    const rings = local(k);
-    const xs = rings.flat().map((p) => p[0]);
-    const ys = rings.flat().map((p) => p[1]);
-    const [i0, i1] = [Math.floor(Math.min(...xs) / cellW) - 1, Math.ceil(Math.max(...xs) / cellW)];
-    const [j0, j1] = [Math.floor(Math.min(...ys) / cellD) - 1, Math.ceil(Math.max(...ys) / cellD)];
-    const ok = new Set<string>();
-    const all: Pt[] = [];
-    // A cell is on land when its corners, edge middles and center all are, with a little beach to spare. Each line of
-    // sample points is checked against the shore crossings on that line, found once per line.
-    const beach = 0.8;
-    const edges = rings.flatMap((r) => r.map((p, n) => [p, r[(n + 1) % r.length]] as const));
-    const crossings = (y: number) =>
-      edges
-        .filter(([[, ya], [, yb]]) => ya > y !== yb > y)
-        .map(([[xa, ya], [xb, yb]]) => ((xb - xa) * (y - ya)) / (yb - ya) + xa)
-        .sort((p, q) => p - q);
-    const onLand = (xs: number[], x: number) => {
-      let n = 0;
-      while (n < xs.length && xs[n] < x) n++;
-      return n % 2 === 1;
-    };
-    for (let j = j0; j <= j1; j++) {
-      const y0 = j * cellD - beach;
-      const y1 = (j + 1) * cellD + padD + beach;
-      const lines = [crossings(y0), crossings((y0 + y1) / 2), crossings(y1)];
-      if (lines.every((l) => !l.length)) continue;
-      for (let i = i0; i <= i1; i++) {
-        const x0 = i * cellW - beach;
-        const x1 = (i + 1) * cellW + padW + beach;
-        const xm = (x0 + x1) / 2;
-        if (lines.every((l) => onLand(l, x0) && onLand(l, xm) && onLand(l, x1))) {
-          ok.add(`${i},${j}`);
-          all.push([i, j]);
-        }
-      }
-    }
-    // The biggest piece of land in one piece, so every block is reachable by road.
-    const seen = new Set<string>();
-    let best: Pt[] = [];
-    for (const start of all) {
-      const key = `${start[0]},${start[1]}`;
-      if (seen.has(key)) continue;
-      const piece: Pt[] = [];
-      const stack = [start];
-      seen.add(key);
-      while (stack.length) {
-        const [i, j] = stack.pop()!;
-        piece.push([i, j]);
-        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const n = `${i + di},${j + dj}`;
-          if (ok.has(n) && !seen.has(n)) {
-            seen.add(n);
-            stack.push([i + di, j + dj]);
-          }
-        }
-      }
-      if (piece.length > best.length) best = piece;
-    }
-    if ((all.length >= want && best.length >= need) || tries > 80) {
-      // Grow the town from the cell nearest the middle of its piece of land, always taking the nearest free cell
-      // next to it, so it stays in one piece and round.
-      const cx = best.reduce((s, p) => s + p[0], 0) / Math.max(1, best.length);
-      const cy = best.reduce((s, p) => s + p[1], 0) / Math.max(1, best.length);
-      const dist = ([i, j]: Pt) => ((i - cx) * cellW) ** 2 + ((j - cy) * cellD) ** 2;
-      const inBest = new Set(best.map(([i, j]) => `${i},${j}`));
-      const seed = [...best].sort((a, b) => dist(a) - dist(b) || a[0] - b[0] || a[1] - b[1])[0];
-      const taken = new Set<string>();
-      const front: Pt[] = seed ? [seed] : [];
-      const picked: Pt[] = [];
-      while (picked.length < need && front.length) {
-        front.sort((a, b) => dist(a) - dist(b) || a[0] - b[0] || a[1] - b[1]);
-        const c = front.shift()!;
-        const key = `${c[0]},${c[1]}`;
-        if (taken.has(key)) continue;
-        taken.add(key);
-        picked.push(c);
-        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const n: Pt = [c[0] + di, c[1] + dj];
-          const nk = `${n[0]},${n[1]}`;
-          if (inBest.has(nk) && !taken.has(nk)) front.push(n);
-        }
-      }
-      // Blocks are handed out column by column, down one and up the next, so a landlord's blocks stay side by side.
-      picked.sort((a, b) => a[0] - b[0] || (a[0] % 2 === 0 ? a[1] - b[1] : b[1] - a[1]));
-      return { scale: k, rings, cells: picked, spare: all.filter(([i, j]) => !taken.has(`${i},${j}`)) };
-    }
+    const land = landAt(shape, k, cellW, cellD, padW, padD);
+    if ((land.all.length >= want && land.best.length >= need) || tries > 80) return pickCells(land, need, k, cellW, cellD);
     k *= 1.07;
   }
+}
+
+/** The same at a given scale, for states drawn at the map's one scale. Null when the town does not fit there. */
+export function gridAt(shape: Ring[], k: number, need: number, cellW: number, cellD: number, padW: number, padD: number): IslandGrid | null {
+  const land = landAt(shape, k, cellW, cellD, padW, padD);
+  return land.best.length >= need ? pickCells(land, need, k, cellW, cellD) : null;
 }
 
 /** Order along a Hilbert curve over the map, so places next to each other in the order are next to each other on the map. */
