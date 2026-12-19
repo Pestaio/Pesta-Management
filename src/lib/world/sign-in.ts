@@ -69,13 +69,18 @@ export async function newClientSession(slug: string, now = Date.now(), env: Node
 /** Who a session is: the Pesta team, or one client company. Null when the cookie is not ours or is over. */
 export type Session = { kind: "team" } | { kind: "client"; slug: string };
 
-export async function sessionOf(token: string | undefined, now = Date.now(), env: NodeJS.ProcessEnv = process.env): Promise<Session | null> {
+/**
+ * signedOutBefore: from "Sign out everyone" (sign-out-all.ts). A session made before it is over too; a session is made
+ * SESSION_HOURS before the time it carries.
+ */
+export async function sessionOf(token: string | undefined, now = Date.now(), env: NodeJS.ProcessEnv = process.env, signedOutBefore: number | null = null): Promise<Session | null> {
   const secret = secretOf(env);
   if (!secret || !token || token.length > 200) return null;
   const parts = token.split(".");
   const until = parts[0] ?? "";
   if (!/^\d{10,16}$/.test(until)) return null;
   if (Number(until) <= now || Number(until) > now + SESSION_HOURS * 3_600_000) return null;
+  if (signedOutBefore !== null && Number(until) - SESSION_HOURS * 3_600_000 < signedOutBefore) return null;
   if (parts.length === 2 && parts[1]) return same(parts[1], await hmac(secret, `session:${until}`)) ? { kind: "team" } : null;
   if (parts.length === 3 && parts[2] && CLIENT_SLUG.test(parts[1] ?? "")) {
     const slug = parts[1]!;

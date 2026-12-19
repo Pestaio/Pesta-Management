@@ -79,8 +79,11 @@ for it first; the console's own doors (`/world/api/...`) keep their own keys and
 
 1. In Render, open pesta-world, then Environment, and set `PESTA_WORLD_PASSWORD` to a password of 12 or more
    characters. Share it with the team in person or in a password manager, never in chat or email.
-2. `PESTA_WORLD_SESSION_SECRET` is already there (Render made it). Changing it signs everyone out.
+2. `PESTA_WORLD_SESSION_SECRET` is already there (Render made it). Changing it signs everyone out, portal phones too.
 3. Save. Render redeploys. A sign-in lasts 12 hours. "Sign out" is at the bottom of Pesta HQ.
+4. If the password gets out or someone leaves: change `PESTA_WORLD_PASSWORD`, then tap "Sign out everyone" at the bottom
+   of Pesta HQ (two taps). Every team and client session ends on every phone and computer at once; the person who taps
+   stays in, and portal phones keep working. With the database set, a restart does not undo it.
 
 ## Show real clients in Pesta HQ
 
@@ -130,7 +133,8 @@ not switched on yet.
    Set up on 2026-12-18: Pesta's Neon is managed through Vercel, so Neon does not allow a new project from outside it.
    World has its own database, `pesta_world`, inside the existing Neon project (AWS US East 1), next to and apart
    from that project's `neondb`. World only ever makes and uses its own tables there: `world_leasing_moves` (a
-   client's leasing updates) and `world_portal_links` (portal sign-in links; only a hash of each link is kept).
+   client's leasing updates), `world_portal_links` (portal sign-in links; only a hash of each link is kept) and
+   `world_settings` (when "Sign out everyone" was last tapped).
 2. The database's connection string (it starts with `postgresql://` and ends with `sslmode=require`) is set in
    pesta-world, Environment, as `DATABASE_URL`. Never in chat, email or git.
    Later, a paid Render Postgres in Oregon works the same way with its Internal Database URL.

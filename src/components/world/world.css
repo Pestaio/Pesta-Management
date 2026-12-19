@@ -1877,6 +1877,15 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .whc-chip { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--w-navy) 12%, var(--w-panel)); color: var(--w-navy); }
 .whc-bad { font-size: 0.88rem; color: var(--wcl-bad); }
 .whc-out { display: flex; justify-content: flex-end; }
+.whc-all p { margin: 0 0 12px; font-size: 0.92rem; line-height: 1.45; }
+.whc-all-go { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.whc-all-yes { background: var(--wcl-bad); }
+.world[data-theme="dark"] .whc-all-yes { color: #0b1630; }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] .whc-all-yes { color: #0b1630; } }
+.whc-all .wof-btn:focus-visible, .whc-all .wof-go:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.whc-all p.whc-all-done { margin: 10px 0 0; font-weight: 600; color: var(--w-navy); }
+.world[data-theme="dark"] .whc-all p.whc-all-done { color: var(--w-gold); }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] .whc-all p.whc-all-done { color: var(--w-gold); } }
 .whc-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .whc-find label { width: 100%; font-weight: 600; font-size: 0.9rem; }
 .whc-find .wls-in { flex: 1 1 180px; min-height: 44px; }

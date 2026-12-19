@@ -3,7 +3,8 @@
 import { cookies, headers } from "next/headers";
 import { addressOf, rightTry, waitMinutes, wrongTry } from "./guesses";
 import { redirect } from "next/navigation";
-import { nextPath, newSession, passwordOk, PORTAL_COOKIE, SESSION_COOKIE, SESSION_HOURS, signInOn } from "./sign-in";
+import { nextPath, newSession, passwordOk, PORTAL_COOKIE, SESSION_COOKIE, SESSION_HOURS, sessionOf, signInOn } from "./sign-in";
+import { signedOutBefore, signOutEveryone } from "./sign-out-all";
 
 // Signing in and out of Pesta World. The password is checked on the server only and never sent back or logged.
 
@@ -32,4 +33,25 @@ export async function signIn(_: { problem: string } | null, form: FormData): Pro
 export async function signOut(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);
   redirect("/world/sign-in");
+}
+
+/**
+ * Pesta HQ: signs out every team and client session on every phone and computer, at once (sign-out-all.ts). The person
+ * who taps it gets a fresh session, so they stay in. Portal phones stay signed in.
+ */
+export async function signOutEveryoneNow(): Promise<{ done: string } | { problem: string }> {
+  if (!signInOn()) return { problem: "The sign-in is not on, so nobody is signed in." };
+  const jar = await cookies();
+  // The Pesta team only: a team session, on a phone that is not signed in to a portal.
+  const me = await sessionOf(jar.get(SESSION_COOKIE)?.value, Date.now(), process.env, await signedOutBefore());
+  if (me?.kind !== "team" || jar.get(PORTAL_COOKIE)) return { problem: "Only the Pesta team can do this." };
+  const now = Date.now();
+  try {
+    await signOutEveryone(process.env, now);
+  } catch {
+    return { problem: "World could not save this just now, so nobody was signed out. Try again in a minute." };
+  }
+  const token = await newSession(now);
+  if (token) jar.set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_HOURS * 3600 });
+  return { done: "Everyone else is signed out now, on every phone and computer. They sign in again with the team password or their Pesta login." };
 }

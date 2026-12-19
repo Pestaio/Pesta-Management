@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { consoleClientSlugs } from "./console/clients";
 import { getCurrentUser } from "./current-user";
 import { SESSION_COOKIE, sessionOf, signInOn } from "./sign-in";
+import { signedOutBefore } from "./sign-out-all";
 import type { PortalKind } from "./model";
 import { getSource } from "./source";
 
@@ -83,7 +84,7 @@ export async function clientViewer(): Promise<ClientViewer | null> {
   // With the sign-in off there are no sessions at all, so no client.
   if (!signInOn()) return null;
   if ((await getCurrentUser()).portal) return null;
-  const session = await sessionOf((await cookies()).get(SESSION_COOKIE)?.value);
+  const session = await sessionOf((await cookies()).get(SESSION_COOKIE)?.value, Date.now(), process.env, await signedOutBefore());
   if (session?.kind !== "client" || !(await consoleClientSlugs()).includes(session.slug)) return null;
   return { orgId: `console-${session.slug}`, slug: session.slug };
 }

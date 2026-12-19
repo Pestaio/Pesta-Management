@@ -5,6 +5,7 @@ import { fmt } from "../board/words";
 import type { ThemeChoice } from "../ThemeToggle";
 import { PortalHead } from "../landlord/LandlordScreen";
 import { PortalSwitches } from "./PortalSwitches";
+import { SignOutEveryone } from "./SignOutEveryone";
 import { signOut as signOutAction } from "@/lib/world/sign-in-actions";
 
 // Pesta HQ: Pesta's own team, looking after every property management company on the platform. Each company is an
@@ -109,6 +110,7 @@ export function HqScreen({ companies, theme, demo, clients, signOut }: { compani
         {all.map(({ c, t }) => (
           <Company key={c.orgId} c={c} t={t} size={Math.sqrt(t.homes / biggest)} />
         ))}
+        {signOut && <SignOutEveryone />}
         {signOut && (
           <form action={signOutAction} className="whc-out">
             <button type="submit" className="wof-btn">Sign out</button>

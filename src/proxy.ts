@@ -11,6 +11,7 @@ import {
   sessionOf,
   signInOn,
 } from "./lib/world/sign-in";
+import { signedOutBefore } from "./lib/world/sign-out-all";
 
 // The sign-in (src/lib/world/sign-in.ts). With a password set, every World page needs a signed-in session. The
 // console's own doors (/world/api/...) keep their own key checks, and the health check stays open for Render.
@@ -38,7 +39,7 @@ export async function proxy(request: NextRequest) {
   }
   if (JOIN(path)) return NextResponse.next();
 
-  const session = await sessionOf(request.cookies.get(SESSION_COOKIE)?.value);
+  const session = await sessionOf(request.cookies.get(SESSION_COOKIE)?.value, Date.now(), process.env, await signedOutBefore());
   if (session?.kind === "team") return NextResponse.next();
   if (session?.kind === "client") return clientMayOpen(path) ? NextResponse.next() : NextResponse.redirect(new URL("/world/mine", request.url));
   // A landlord, vendor or resident whose phone is not signed in gets the page about their link, not the team's password.
