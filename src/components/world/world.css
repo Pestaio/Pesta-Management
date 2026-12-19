@@ -2385,3 +2385,19 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wls-period button[aria-pressed="true"] { background: #fdac0f; color: #10204a; }
 .wls-period button:focus-visible { outline: 3px solid #fdac0f; outline-offset: 2px; }
 @media (forced-colors: active) { .wls-period button[aria-pressed="true"] { outline: 2px solid ButtonText; } }
+
+/* Leasing A to Z on a client's Performance page: six steps up to a signed lease, with a time filter. */
+.wre-funnel.is-az { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.wre-step.is-end { background: #fff4d9; box-shadow: inset 0 0 0 2px #fdac0f; }
+.wre-step-sub { display: block; font-weight: 700; color: var(--w-ink); }
+.wre-step-pct { font-size: 0.78rem; color: var(--w-ink-soft); }
+.wre-funnel-sum { margin: 10px 0 0; font-size: 1.05rem; font-weight: 600; color: var(--w-ink); }
+.wre-period { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 99px; background: var(--w-panel-2); }
+.wre-period button { min-height: 44px; min-width: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--w-ink); font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+.wre-period button:hover { background: rgba(19, 66, 148, 0.08); }
+.wre-period button[aria-pressed="true"] { background: #134294; color: #fff; }
+.wre-period button:focus-visible { outline: 3px solid #fdac0f; outline-offset: 2px; }
+@media (forced-colors: active) { .wre-period button[aria-pressed="true"] { outline: 2px solid ButtonText; } }
+@media (max-width: 900px) { .wre-funnel.is-az { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .wre-funnel.is-az { grid-template-columns: 1fr 1fr; } }
+.wre-sec-top + .wre-s { margin-top: 8px; }

@@ -3,6 +3,7 @@ import { BuildingCardHost } from "@/components/world/card/BuildingCardHost";
 import { menuLinks } from "@/components/world/menu-links";
 import { Missing } from "@/components/world/Missing";
 import { ConsolePanel } from "@/components/world/results/ConsolePanel";
+import { LeasingFunnel } from "@/components/world/results/LeasingFunnel";
 import { ResultsScreen } from "@/components/world/results/ResultsScreen";
 import { TownHeader } from "@/components/world/TownHeader";
 import { WorldShell } from "@/components/world/WorldShell";
@@ -28,7 +29,13 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
   const current = managers.value.find((m) => m.id === pm) ?? managers.value.find((m) => m.id === user.staffId) ?? managers.value[0];
   if (!current) return <Missing title="Agent results" detail="The data has no staff with the property manager role." />;
   const company = await officeCompany(user.orgId);
-  const [town, results, live] = await Promise.all([source.town(user.orgId, current.id), source.agentResults(user.orgId, current.id), company ? null : source.consoleStatus(user.orgId, current.id)]);
+  // A client's World also reads its Leasing, for the funnel from the first question to a signed lease.
+  const [town, results, live, leasing] = await Promise.all([
+    source.town(user.orgId, current.id),
+    source.agentResults(user.orgId, current.id),
+    company ? null : source.consoleStatus(user.orgId, current.id),
+    company ? source.clientLeasing(user.orgId, current.id) : null,
+  ]);
   if (!town.ok) return <Missing title="Agent results" detail={town.missing} />;
   const theme = await themeChoice();
   const links = screenLinks("/world", managers.value, current.id, "results");
@@ -44,7 +51,22 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
         <TownHeader town={town.value} view="results" links={links} theme={theme} menu />
         {source.notice && !company && <p className="ws-notice">{source.notice} The office hours here are made up too.</p>}
         <main className="ws-main">
-          {results.ok ? <ResultsScreen data={results.value} leasingHref={menu.leasing} repairsHref={menu.repairs} /> : <Missing title="Agent results" detail={results.missing} />}
+          {results.ok ? <ResultsScreen
+              data={results.value}
+              leasingHref={menu.leasing}
+              repairsHref={menu.repairs}
+              funnel={
+                leasing?.ok ? (
+                  <LeasingFunnel
+                    people={leasing.value.prospects.map((x) => ({ firstAt: x.firstAt, tour: x.tour, office: { stage: x.office.stage, reached: x.office.reached } }))}
+                    marked={leasing.value.saving.on && !leasing.value.saving.problem}
+                    now={leasing.value.now}
+                    span={leasing.value.span}
+                    leasingHref={menu.leasing}
+                  />
+                ) : undefined
+              }
+            /> : <Missing title="Agent results" detail={results.missing} />}
           {live && <ConsolePanel status={live.ok ? live.value : null} managerId={current.id} />}
           <Suspense fallback={null}>
             <BuildingCardHost town={{ districts: town.value.districts, buildings: town.value.buildings, manager: town.value.manager }} />

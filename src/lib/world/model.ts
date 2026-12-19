@@ -756,6 +756,8 @@ export interface ClientProspect {
   when: string;
   /** Their last call in milliseconds, for the time filter. */
   at: number;
+  /** Their first call in the calls World read, in milliseconds: when they first asked, for the leasing funnel. */
+  firstAt: number;
   /** How many times they called in the calls World read. */
   calls: number;
   /** Their number to call them back from the office's own phone ("+1 415 555 0134"), and as a tel: link. */

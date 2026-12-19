@@ -34,11 +34,14 @@ export interface LeasingMove {
 export interface OfficeView {
   stage: OfficeStage | null;
   stageAt: string | null;
+  /** How far the person got before any "Lost": the last stage set that is not Lost. A slip put right counts as put
+   *  right, and a person lost after applying still counts as applied. */
+  reached: Exclude<OfficeStage, "Lost"> | null;
   shownBy: string | null;
   notes: { text: string; at: string }[];
 }
 
-export const NO_OFFICE: OfficeView = { stage: null, stageAt: null, shownBy: null, notes: [] };
+export const NO_OFFICE: OfficeView = { stage: null, stageAt: null, reached: null, shownBy: null, notes: [] };
 
 /** Every prospect's office view, from the moves in the order they were made. */
 export function officeViews(moves: LeasingMove[]): Map<string, OfficeView> {
@@ -50,6 +53,7 @@ export function officeViews(moves: LeasingMove[]): Map<string, OfficeView> {
     if (word) {
       v.stage = word;
       v.stageAt = m.at;
+      if (word !== "Lost") v.reached = word;
     } else if (m.kind === "stage" && m.value === "noShow") v.notes.push({ text: NO_SHOW_NOTE, at: m.at });
     else if (m.kind === "note" && m.value) v.notes.push({ text: m.value, at: m.at });
     else if (m.kind === "shownBy") v.shownBy = m.value || null;

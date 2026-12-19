@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CHANNEL_LABEL, type AgentResults } from "@/lib/world/model";
 import { fmt } from "../board/words";
 
@@ -63,7 +64,7 @@ function DayChart({ days, narrow = false, hours = true }: { days: AgentResults["
 
 const FACE: Record<string, string> = { Joy: "is-joy", Sarah: "is-sarah", Mike: "is-mike" };
 
-export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentResults; leasingHref: string; repairsHref: string }) {
+export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data: AgentResults; leasingHref: string; repairsHref: string; funnel?: ReactNode }) {
   const afterShare = share(data.afterHoursAnswered, data.afterHours);
   const chMax = Math.max(1, ...data.channels.map((c) => c.count));
   const live = !!data.live;
@@ -138,7 +139,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentR
         </li>
       </ul>
 
-      <section className="wo-sec wre-sec" aria-labelledby="wre-sarah">
+      {funnel ?? <section className="wo-sec wre-sec" aria-labelledby="wre-sarah">
         <h2 id="wre-sarah" className="w-head">{live ? "Leasing" : <>Sarah&apos;s leasing</>}</h2>
         <p className="wre-s">From the first question to an application{live ? ". Came and applied count what your office marks in Leasing." : ", every step logged here."}</p>
         <ol className="wre-funnel">
@@ -159,7 +160,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentR
           Tours booked counts the ones asked for this week; came and applied count tours held this week.{" "}
           <Link href={leasingHref} className="wre-link">Open Leasing</Link>
         </p>
-      </section>
+      </section>}
 
       <section className="wo-sec wre-sec" aria-labelledby="wre-days">
         <div className="wre-sec-top">

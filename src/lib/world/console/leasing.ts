@@ -163,6 +163,7 @@ export function leasingFrom(
       same.aliases.push(same.key);
       // A transferred call's other leg is the same call, not a second one.
       if (!sameTalk) same.calls += 1;
+      same.firstAt = Math.min(same.firstAt, t);
       byRoot.set(root, same);
       if (!same.phone && back.phone) Object.assign(same, back);
       if (!same.tour && tour) {
@@ -181,6 +182,7 @@ export function leasingFrom(
       name: nameIn(c) ?? text(c.booking && (c.booking as Rec).who, 60) ?? SOMEONE,
       when: when(t),
       at: t,
+      firstAt: t,
       calls: 1,
       ...back,
       asked: tidy(spoken(typeof c.summary === "string" ? c.summary : null)) || "The call has no summary.",
