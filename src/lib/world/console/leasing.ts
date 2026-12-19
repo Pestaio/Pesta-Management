@@ -14,7 +14,6 @@ import { nameOf, spoken } from "./calls";
 // never written: the prospects who called, the tours Sarah booked, the visits waiting for a person to schedule, the
 // homes listed for rent, what Sarah tells callers, and whether a showing calendar is connected.
 
-const OFFICE = "office";
 const SOMEONE = "Someone looking for a home";
 /** list_calls gives at most 100 a page; World reads back three pages, so a busy month of prospects stays in the list. */
 const PAGE = 100;
@@ -216,9 +215,10 @@ export async function consoleLeasing(orgId: string, managerId: string, env: Node
   const slug = await consoleSlugOf(orgId, env);
   const base = consoleLink(env);
   if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
-  if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
   const w = await consoleWorld(orgId, env, now);
   if (!w.ok) return w;
+  // Callers asking to rent are the whole company's, whichever property manager's town is open.
+  if (!w.value.managers.some((m) => m.id === managerId)) return { ok: false, missing: "This property manager is not in this client's World." };
   const link = { ...base, org: slug };
   const [l, m, d] = await Promise.all([readCalls(link), callConsoleTool<unknown>(link, "list_messages"), callConsoleTool<Rec>(link, "get_client_details")]);
   if (!l.ok) return { ok: false, missing: l.problem };

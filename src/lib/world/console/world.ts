@@ -22,6 +22,8 @@ import { readFactSheets, sheetBuildings, type FactSheet } from "./knowledge";
 
 const PREFIX = "console-";
 const OFFICE = "office";
+/** A property manager's id in a client's World: this prefix and the manager's id in the client's property system. */
+const MANAGER = "pm-";
 const NO_LANDLORD = "no-landlord";
 const FRESH_MS = 60_000;
 const CALLS = 100;
@@ -61,7 +63,12 @@ function buildingId(address: string): string {
 
 export interface ConsoleWorld {
   name: string;
+  /** The whole company: every building. Its manager is the company itself (id "office"). */
   town: WorldTown;
+  /** The Town of picker: the whole company first, then each property manager the client's property system names. */
+  managers: WorldManager[];
+  /** The property manager of each building, when the client's property system names one. */
+  managerOf: Map<string, string>;
   journal: Journal;
   zone: string | null;
   agents: { name: string; role: string }[];
@@ -124,11 +131,18 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   const about = new Map<string, string[]>();
   const names = new Map<string, string>();
   const seen = new Set<string>();
+  const managerOf = new Map<string, string>();
+  const pmNames = new Map<string, string>();
   for (const p of pms ?? []) {
     const id = buildingId(p.building.address);
     if (seen.has(id)) continue;
     seen.add(id);
     buildings.push({ id, districtId: NO_LANDLORD, ...p.building });
+    if (p.manager) {
+      const mid = `${MANAGER}${p.manager.id}`;
+      managerOf.set(id, mid);
+      pmNames.set(mid, p.manager.name);
+    }
     if (p.units.length) units.set(id, p.units);
   }
   for (const line of Array.isArray(c.value.properties) ? c.value.properties.slice(0, 500) : []) {
@@ -154,6 +168,8 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     if (b.name) names.set(sameAddress(b.name), id);
   }
   const manager: WorldManager = { id: OFFICE, name };
+  const people = [...pmNames].map(([id, n]) => ({ id, name: n })).sort((x, y) => x.name.localeCompare(y.name));
+  const managers: WorldManager[] = [manager, ...people];
   const town: WorldTown = {
     orgId,
     manager,
@@ -201,7 +217,7 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   }
 
   const callsProblem = l.ok ? null : `The latest calls could not be read from the voice console just now, so this list may be missing some. ${l.problem}`;
-  const world: ConsoleWorld = { name, town, journal, zone, agents, units, about, sheets, placeOf, at: now, callsProblem, agentsRead: a.ok };
+  const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, units, about, sheets, placeOf, at: now, callsProblem, agentsRead: a.ok };
   // A read with a gap is not kept, so the next page load asks the console again.
   if (l.ok && a.ok) fresh.set(slug, world);
   return { ok: true, value: world };
@@ -215,14 +231,30 @@ export async function consoleCompanyName(orgId: string): Promise<string | null> 
 
 export async function consoleManagers(orgId: string): Promise<Loaded<WorldManager[]>> {
   const w = await consoleWorld(orgId);
-  return w.ok ? { ok: true, value: [w.value.town.manager] } : w;
+  return w.ok ? { ok: true, value: w.value.managers } : w;
+}
+
+const NOT_HERE = "This property manager is not in this client's World.";
+
+/**
+ * One town of a client's World: the whole company for "office", or the buildings the client's property system gives
+ * one property manager. null when no such manager is in this World. Pure.
+ */
+export function townOf(w: Pick<ConsoleWorld, "town" | "managers" | "managerOf">, managerId: string): WorldTown | null {
+  if (managerId === OFFICE) return w.town;
+  const manager = w.managers.find((m) => m.id === managerId);
+  if (!manager) return null;
+  const buildings = w.town.buildings.filter((b) => w.managerOf.get(b.id) === managerId);
+  const ids = new Set(buildings.map((b) => b.id));
+  const districts = w.town.districts.map((d) => ({ ...d, buildingIds: d.buildingIds.filter((id) => ids.has(id)) })).filter((d) => d.buildingIds.length);
+  return { ...w.town, manager, districts, buildings };
 }
 
 export async function consoleTown(orgId: string, managerId: string): Promise<Loaded<WorldTown>> {
   const w = await consoleWorld(orgId);
   if (!w.ok) return w;
-  if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
-  return { ok: true, value: w.value.town };
+  const town = townOf(w.value, managerId);
+  return town ? { ok: true, value: town } : { ok: false, missing: NOT_HERE };
 }
 
 /**
@@ -235,11 +267,14 @@ export const EMERGENCY_HOURS = 24;
 export async function consoleNeeds(orgId: string, managerId: string, now = Date.now()): Promise<Loaded<NeedItem[]>> {
   const w = await consoleWorld(orgId);
   if (!w.ok) return w;
-  if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
+  const town = townOf(w.value, managerId);
+  if (!town) return { ok: false, missing: NOT_HERE };
   if (w.value.callsProblem) return { ok: false, missing: w.value.callsProblem };
-  const byId = new Map(w.value.town.buildings.map((b) => [b.id, b]));
+  const byId = new Map(town.buildings.map((b) => [b.id, b]));
   const items: NeedItem[] = [];
-  for (const r of [...w.value.journal.unmatched(), ...w.value.town.buildings.flatMap((b) => w.value.journal.forProperty(b.id))]) {
+  // A call that names no building belongs to the whole company, not to one property manager.
+  const loose = managerId === OFFICE ? w.value.journal.unmatched() : [];
+  for (const r of [...loose, ...town.buildings.flatMap((b) => w.value.journal.forProperty(b.id))]) {
     const b = r.propertyId ? byId.get(r.propertyId) : null;
     const n = needOf(r, b ? { id: b.id, address: b.address } : null, w.value.zone, now);
     if (n && !(n.kind === "emergency" && n.weight > EMERGENCY_HOURS * 3_600_000)) items.push(n);
@@ -302,7 +337,7 @@ export async function consoleProperty(orgId: string, propertyId: string, now = D
 export async function consoleWorldStatus(orgId: string, managerId: string): Promise<Loaded<ConsoleStatus>> {
   const w = await consoleWorld(orgId);
   if (!w.ok) return w;
-  if (managerId !== OFFICE) return { ok: false, missing: "This client's World has one office." };
+  if (!townOf(w.value, managerId)) return { ok: false, missing: NOT_HERE };
   const base = consoleLink();
   const slug = await consoleSlugOf(orgId);
   if (!base || !slug) return { ok: false, missing: "This client's World is not open in Pesta World." };

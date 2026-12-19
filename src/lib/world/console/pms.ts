@@ -27,7 +27,18 @@ export interface PmsBuilding {
   building: Omit<WorldBuilding, "id" | "districtId">;
   /** The property's own name in the system, when it has one. */
   name: string | null;
+  /** The property manager the system names for this property, when it names one. Only an id and a name: never a phone or email. */
+  manager: { id: string; name: string } | null;
   units: PmsUnit[];
+}
+
+/** Buildium's rental manager on a property: a person (first and last name) or a company. */
+export function managerFromPms(v: unknown): { id: string; name: string } | null {
+  const m = obj(v);
+  if (!m || (typeof m.Id !== "number" && typeof m.Id !== "string")) return null;
+  const person = [text(m.FirstName, 40), text(m.LastName, 40)].filter(Boolean).join(" ");
+  const name = m.IsCompany === true ? text(m.CompanyName, 80) ?? person : person || text(m.CompanyName, 80);
+  return name ? { id: String(m.Id).slice(0, 40), name } : null;
 }
 
 type Rec = Record<string, unknown>;
@@ -97,6 +108,7 @@ export function buildingsFromPms(rentals: unknown[], units: unknown[]): PmsBuild
     const year = num(d.YearBuilt);
     out.push({
       name: text(d.Name),
+      manager: managerFromPms(d.RentalManager),
       units: list,
       building: {
         kind: kindFromPms(d.RentalSubType, homes),
