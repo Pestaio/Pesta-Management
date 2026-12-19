@@ -32,6 +32,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("console calls into World's log", () => {
   it("sorts calls by what they were about", () => {
     expect(kindOf({ urgent: true })).toBe("emergency");
+    expect(kindOf({ filed_as: "work_order", summary: "Resident is locked out of her apartment." })).toBe("emergency");
     expect(kindOf({ filed_as: "work_order" })).toBe("maintenance");
     expect(kindOf({ filed_as: "lead" })).toBe("leasing");
     expect(kindOf({ caller_type: "prospect" })).toBe("leasing");

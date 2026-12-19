@@ -12,7 +12,7 @@ import { boxFaces, poly, shell, windowPaths } from "./geometry";
 import { useSearchParams } from "next/navigation";
 import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../card/url";
 import { Traffic } from "./Traffic";
-import { ParkGround, parkTrees, Walkers } from "./Parks";
+import { ParkGround, parkTrees, Person, Walkers } from "./Parks";
 import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
 import { alertsByBuilding, alertTotals, freshEmergencies, hazards, HAZARD_WORD, type AlertKind, type BuildingAlert, type Hazard, type HazardReport } from "./alerts";
 import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
@@ -562,10 +562,15 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true }: { tow
                   const b = layout.buildings[i];
                   const a = live.alerts.get(b.id);
                   if (!a) return null;
-                  // A fire, a flood or a gas smell always shows, whatever is switched off.
+                  // A fire, a flood, a gas smell or a lockout always shows, whatever is switched off.
                   const kinds = pinKinds.filter((k) => (show[k] || (k === "emergency" && a.hazard)) && a[k] > 0);
                   if (kinds.length === 0) return null;
-                  return <Pins key={b.id} i={i} b={b} a={a} kinds={kinds} s={s} fresh={live.fresh.has(b.id)} dim={focusIdx >= 0 && b.district !== focusIdx} />;
+                  return (
+                    <g key={b.id}>
+                      {a.hazard === "lockout" && lod !== "far" && <Waiting b={b} s={s} dim={focusIdx >= 0 && b.district !== focusIdx} />}
+                      <Pins i={i} b={b} a={a} kinds={kinds} s={s} fresh={live.fresh.has(b.id)} dim={focusIdx >= 0 && b.district !== focusIdx} />
+                    </g>
+                  );
                 })}
               </g>
             )}
@@ -740,7 +745,7 @@ function Pins({ i, b, a, kinds, s, fresh, dim }: { i: number; b: LaidBuilding; a
               <circle r={17} className="wb-pin-pulse" />
               <path d="M0 18 L-6 10 L6 10 Z" className="wb-pin-tail" />
               <circle r={15} className="wb-pin-bg" />
-              <path d={HAZARD_ICON[a.hazard]} className="wb-hz-icon" />
+              <path d={HAZARD_ICON[a.hazard]} className="wb-hz-icon" fillRule="evenodd" />
             </g>
           ) : (
           <g className={`wb-pin wb-pin-${k}${fresh && k === "emergency" ? " is-new" : ""}`}>
@@ -760,7 +765,23 @@ const HAZARD_ICON: Record<Hazard, string> = {
   fire: "M0 -10 C5 -4 7 0 6 4 C5 8 2 10 0 10 C-3 10 -6 8 -6 4 C-6 1 -4 -1 -3 -3 C-2 0 -1 1 0 1 C1 -2 0 -6 0 -10Z",
   flood: "M0 -10 C4 -4 7 0 7 3.5 A7 7 0 0 1 -7 3.5 C-7 0 -4 -4 0 -10Z",
   gas: "M-7 4 A4 4 0 0 1 -5 -3 A5 5 0 0 1 4 -5 A4.5 4.5 0 0 1 8 2 A3 3 0 0 1 6 7 L-5 7 A3 3 0 0 1 -7 4Z",
+  // A key, for a resident locked out.
+  lockout: "M-4 -5 A5 5 0 1 0 -4 5 A5 5 0 1 0 -4 -5Z M-4 -2 A2 2 0 1 0 -4 2 A2 2 0 1 0 -4 -2Z M1 -1.5 H9 V1.5 H8 V5 H5.5 V1.5 H4.5 V4 H2.5 V1.5 H1Z",
 };
+
+/** Someone waiting outside the door of a building where a resident is locked out, with a key in a bubble. */
+function Waiting({ b, s, dim }: { b: LaidBuilding; s: number; dim: boolean }) {
+  const [x, y] = iso(b.x + b.w + 0.3, b.y + b.d * 0.55, 0);
+  return (
+    <g transform={`translate(${x} ${y})`} className={`wb-wait${dim ? " wb-dim" : ""}`} aria-hidden>
+      <Person shirt={1} skin={2} />
+      <g transform={`translate(5 -20) scale(${Math.max(0.6, Math.min(1, s * 1.4))})`} className="wb-wait-bubble">
+        <circle r={7} className="wb-wait-bg" />
+        <path d={HAZARD_ICON.lockout} transform="scale(0.5)" className="wb-wait-key" fillRule="evenodd" />
+      </g>
+    </g>
+  );
+}
 
 /** Flames and smoke over a building where a fire was reported. Still flames when motion is reduced. */
 function Flames() {
@@ -786,7 +807,7 @@ function Flood({ b }: { b: LaidBuilding }) {
   );
 }
 
-/** Fire, flooding or gas on this board: a small card in the top right corner, never in the way, until the report is
+/** Fire, flooding, gas or a lockout on this board: a small card in the top right corner, never in the way, until the report is
  *  closed. It can fold to one small button; a new report opens it again. */
 function HazardBanner({ list }: { list: HazardReport[] }) {
   const [folded, setFolded] = useState(false);
@@ -803,7 +824,7 @@ function HazardBanner({ list }: { list: HazardReport[] }) {
     return (
       <div className="wb-sos is-folded" role="status">
         <button type="button" className="wb-sos-open" onClick={() => setFolded(false)} aria-label={`${head}. Show them`}>
-          <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${list[0].hazard}`} aria-hidden><path d={HAZARD_ICON[list[0].hazard]} /></svg>
+          <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${list[0].hazard}`} aria-hidden><path d={HAZARD_ICON[list[0].hazard]} fillRule="evenodd" /></svg>
           <span className="w-num">{fmt(n)}</span>
         </button>
       </div>
@@ -819,7 +840,7 @@ function HazardBanner({ list }: { list: HazardReport[] }) {
       <ul>
         {list.slice(0, 3).map((h) => (
           <li key={`${h.buildingId}${h.what}`} className={`wb-sos-row is-${h.hazard}`}>
-            <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${h.hazard}`} aria-hidden><path d={HAZARD_ICON[h.hazard]} /></svg>
+            <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${h.hazard}`} aria-hidden><path d={HAZARD_ICON[h.hazard]} fillRule="evenodd" /></svg>
             <p title={h.what}>
               <b>{HAZARD_WORD[h.hazard]}</b>
               <span>{h.address ?? "Address missing"}</span>

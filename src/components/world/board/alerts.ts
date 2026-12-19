@@ -1,4 +1,5 @@
 import type { NeedItem } from "@/lib/world/model";
+import { LOCKOUT } from "@/lib/world/lockout";
 
 // What pops up over a building on the board, from the same list as Needs now: nothing here is made up.
 //   emergency: an emergency is open (the agent is on it, or it waits for a call back)
@@ -8,16 +9,19 @@ export type AlertKind = "emergency" | "needsYou" | "rent";
 export const ALERT_KINDS: AlertKind[] = ["emergency", "needsYou", "rent"];
 
 /** Emergencies the board must draw so nobody can miss them, read from the words of the report itself. */
-export type Hazard = "fire" | "flood" | "gas";
-export const HAZARD_WORD: Record<Hazard, string> = { fire: "Fire", flood: "Flooding", gas: "Gas smell" };
+export type Hazard = "fire" | "flood" | "gas" | "lockout";
+export const HAZARD_WORD: Record<Hazard, string> = { fire: "Fire", flood: "Flooding", gas: "Gas smell", lockout: "Locked out" };
+
 
 const HAZARD_TEST: [Hazard, RegExp][] = [
   ["fire", /\b(fire|flames?|burning|on fire)\b|\bsmoke\b(?!\s+(detector|alarm))/i],
   ["gas", /\bgas\s+(smell|leak)|\bsmell(s|ing)? (of )?gas\b/i],
   ["flood", /\bflood(ing|ed)?\b|\bburst pipe|\bwater (leak|is )?(coming|pouring|everywhere|through)|\bleak through|\bsewage\b/i],
+  ["lockout", LOCKOUT],
 ];
 
-/** Which hazard an emergency's words describe, if any. Fire first: it is the one that cannot wait at all. */
+/** Which hazard an emergency's words describe, if any. Fire first: it is the one that cannot wait at all. A lockout
+ *  last: a person outside their own door, day or night, is still an emergency Mike takes at once. */
 export function hazardOf(what: string): Hazard | null {
   for (const [h, re] of HAZARD_TEST) if (re.test(what)) return h;
   return null;
@@ -33,7 +37,7 @@ export interface HazardReport {
 
 export interface BuildingAlert {
   emergency: number;
-  /** Fire, flooding or gas, when an open emergency says so. The worst one. */
+  /** Fire, flooding, gas or a lockout, when an open emergency says so. The worst one. */
   hazard: Hazard | null;
   needsYou: number;
   /** Dollars still owed this month. */
@@ -81,9 +85,9 @@ export function alertsByBuilding(needs: NeedItem[]): Map<string, BuildingAlert> 
   return out;
 }
 
-const HAZARD_RANK: Record<Hazard, number> = { fire: 0, gas: 1, flood: 2 };
+const HAZARD_RANK: Record<Hazard, number> = { fire: 0, gas: 1, flood: 2, lockout: 3 };
 
-/** Every fire, flood and gas report open now, worst first. These are never hidden. */
+/** Every fire, flood, gas and lockout report open now, worst first. These are never hidden. */
 export function hazards(needs: NeedItem[], only?: Set<string>): HazardReport[] {
   const out: HazardReport[] = [];
   for (const n of needs) {

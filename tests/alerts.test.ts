@@ -30,6 +30,15 @@ describe("board alerts", () => {
     expect(hazardOf("Flooding in the hallway")).toBe("flood");
     expect(hazardOf("Gas smell in Unit 307")).toBe("gas");
     expect(hazardOf("No power to the home")).toBeNull();
+  });
+
+  it("knows a resident locked out, and that a fire still comes first", () => {
+    expect(hazardOf("Locked out of the home in Unit 4. Mike is on it")).toBe("lockout");
+    expect(hazardOf("Caller is locked out and lost her keys")).toBe("lockout");
+    expect(hazardOf("Lockout at the side door")).toBe("lockout");
+    expect(hazardOf("I can't get into my apartment")).toBe("lockout");
+    expect(hazardOf("Front door will not lock")).toBeNull();
+    expect(hazardOf("Smoke in the hall and I am locked out")).toBe("fire");
     const needs = [need("emergency", "b1", "Burst pipe in Unit 2"), need("emergency", "b1", "Fire in the kitchen"), need("emergency", "b2", "No heat")];
     expect(alertsByBuilding(needs).get("b1")).toMatchObject({ hazard: "fire", first: "Fire in the kitchen", emergency: 2 });
     expect(hazards(needs).map((h) => h.hazard)).toEqual(["fire", "flood"]);

@@ -1305,6 +1305,7 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wb-sos-ic { width: 26px; height: 26px; flex: none; padding: 5px; border-radius: 99px; fill: #ffffff; background: var(--w-crit); }
 .wb-sos-ic.is-flood { background: #0b5cad; }
 .wb-sos-ic.is-gas { background: #8a5a00; }
+.wb-sos-ic.is-lockout { background: #0e6b6b; }
 @media (min-width: 641px) { .wb-over.has-sos { right: 324px; } }
 .wb-sos-phone { display: none; }
 @media (max-width: 640px) {
@@ -1316,6 +1317,13 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wb-hz .wb-pin-bg, .wb-hz .wb-pin-tail { fill: var(--w-crit); }
 .wb-hz-flood .wb-pin-bg, .wb-hz-flood .wb-pin-tail, .wb-hz-flood .wb-pin-pulse { fill: #0b5cad; }
 .wb-hz-gas .wb-pin-bg, .wb-hz-gas .wb-pin-tail, .wb-hz-gas .wb-pin-pulse { fill: #8a5a00; }
+.wb-hz-lockout .wb-pin-bg, .wb-hz-lockout .wb-pin-tail, .wb-hz-lockout .wb-pin-pulse { fill: #0e6b6b; }
+.wb-wait-bg { fill: #ffffff; stroke: #0e6b6b; stroke-width: 1.4; }
+.wb-wait-key { fill: #0e6b6b; }
+@media (prefers-reduced-motion: no-preference) {
+  .wb-wait-bubble { animation: wb-wait-bob 1.6s ease-in-out infinite; }
+  @keyframes wb-wait-bob { 50% { translate: 0 -2px; } }
+}
 .wb-hz-icon { fill: #ffffff; }
 .wb-flame.f1 { fill: #ff6a1a; }
 .wb-flame.f2 { fill: #ffd23f; }

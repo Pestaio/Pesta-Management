@@ -101,7 +101,7 @@ function Bench({ x, y }: { x: number; y: number }) {
 const SHIRTS = ["wb-sh-a", "wb-sh-b", "wb-sh-c", "wb-sh-d", "wb-sh-e"];
 const SKIN = ["wb-sk-a", "wb-sk-b", "wb-sk-c", "wb-sk-d"];
 
-function Person({ shirt, skin }: { shirt: number; skin: number }) {
+export function Person({ shirt, skin }: { shirt: number; skin: number }) {
   return (
     <g>
       <ellipse cx={0.6} cy={0.3} rx={2.6} ry={1.1} className="wb-shadow" />

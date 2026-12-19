@@ -5,6 +5,7 @@
 // A call becomes one request, "call-<id>": received (who called, about what, where), answered (by the agent), and,
 // when the agent filed it so, a work order, or a note of the tour the caller booked. The caller's phone number is not
 // kept: World does not need it, and the console still has it.
+import { LOCKOUT } from "../lockout";
 import { parseEvent, type ConsoleEvent } from "../requests/intake";
 
 /** One call as list_calls returns it. Every field may be missing or null; nothing is guessed. */
@@ -32,7 +33,8 @@ const CHANNEL: Record<string, string> = { voice: "call", phone: "call", call: "c
 /** What the call was about, from how the agent or the office filed it. */
 export function kindOf(c: ConsoleCall): "maintenance" | "emergency" | "leasing" | "rent" | "question" | "other" {
   const words = [c.call_type, c.filed_as, c.outcome].map(str).filter(Boolean).join(" ").toLowerCase();
-  if (c.urgent === true || /emergenc/.test(words)) return "emergency";
+  // A lockout is an emergency for Mike whatever it was filed as: someone is outside their own door.
+  if (c.urgent === true || /emergenc/.test(words) || LOCKOUT.test(str(c.summary) ?? "")) return "emergency";
   if (/work_order|maintenance|repair/.test(words)) return "maintenance";
   if (/tour|lead|leasing|showing|prospect|booked/.test(words) || str(c.caller_type) === "prospect") return "leasing";
   if (/rent|payment|balance/.test(words)) return "rent";
