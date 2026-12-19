@@ -1,5 +1,6 @@
 import "server-only";
-import { Pool } from "pg";
+import type { Pool } from "pg";
+import { worldPool } from "./db";
 import type { LeasingMove, MoveKind } from "./leasing-moves";
 import type { Loaded, Saved } from "./source";
 
@@ -76,17 +77,12 @@ export class PgMovesStore implements MovesStore {
   }
 }
 
-const shared = globalThis as typeof globalThis & { __pestaWorldMoves?: { url: string; store: PgMovesStore } };
+const shared = globalThis as typeof globalThis & { __pestaWorldMoves?: { pool: Pool; store: PgMovesStore } };
 
-/** The store, when a database is set; null when saving is not switched on. One pool for the whole server. */
+/** The store, when a database is set; null when saving is not switched on. */
 export function movesStore(env: NodeJS.ProcessEnv = process.env): MovesStore | null {
-  const url = env.DATABASE_URL?.trim();
-  if (!url || !/^postgres(ql)?:\/\//.test(url)) return null;
-  if (shared.__pestaWorldMoves?.url !== url) {
-    const pool = new Pool({ connectionString: url, max: 4, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000 });
-    // A dropped connection is retried on the next query; it must never stop the server.
-    pool.on("error", () => undefined);
-    shared.__pestaWorldMoves = { url, store: new PgMovesStore(pool) };
-  }
+  const pool = worldPool(env);
+  if (!pool) return null;
+  if (shared.__pestaWorldMoves?.pool !== pool) shared.__pestaWorldMoves = { pool, store: new PgMovesStore(pool) };
   return shared.__pestaWorldMoves.store;
 }
