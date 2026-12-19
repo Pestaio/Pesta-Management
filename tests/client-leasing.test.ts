@@ -98,8 +98,39 @@ describe("Leasing in a client's World", () => {
 describe("A call's words in Leasing", () => {
   it("keeps numbers and emails in the console, and cuts at a whole sentence", async () => {
     const { tidy } = await import("@/lib/world/console/leasing");
-    expect(tidy("- Could you spell that? 845-55-86875. Mail me at a.b@example.com.")).toBe("Could you spell that? (number in the console). Mail me at (email in the console).");
+    expect(tidy("- Looking for a studio. Could you spell that? 845-55-86875. Mail me at a.b@example.com. Your email is ab16mail. com. Wants to move in January.")).toBe("Looking for a studio. Wants to move in January.");
     expect(tidy("One. Two two two. Three three three three.", 12)).toBe("One.");
     expect(tidy("The lockbox opens with 4417. Ask for Sam.")).toBe("Ask for Sam.");
+  });
+});
+
+describe("A call Joy hands to Sarah", () => {
+  // Made-up lines: the front line rings Joy, the leasing line rings Sarah. Sarah's leg comes from Joy's line.
+  const FRONT = "+15550000001", LEASING = "+15550000002", PERSON = "+15550001234", OTHER = "+15550005678";
+  const lines: [string, string][] = [[FRONT, "Joy"], [LEASING, "Sarah"]];
+  const joy = { id: "j1", at: "2026-12-18T17:00:00Z", agent: "Joy", caller_number: PERSON, line_called: FRONT, duration_sec: 70, caller_type: "prospect", summary: "Wants a tour." };
+  const sarah = { id: "s1", at: "2026-12-18T17:01:05Z", agent: "Sarah", caller_number: FRONT, line_called: LEASING, duration_sec: 200, caller_type: "prospect", caller_name: "Lena P", summary: "Booked a tour.", booking: { what: "Tour of The Alder", when_text: "Saturday, 11am" } };
+  // Someone else's call, handed on a few minutes later from the same front line.
+  const joy2 = { ...joy, id: "j2", at: "2026-12-18T17:10:00Z", caller_number: OTHER };
+  const sarah2 = { ...sarah, id: "s2", at: "2026-12-18T17:11:02Z", caller_name: "Omar K" };
+
+  it("is one conversation: the caller's own number, counted once, never the client's line", () => {
+    const v = leasingFrom({ ...world, lines }, [sarah2, joy2, sarah, joy], [], null, now, undefined, { bookings: { calls: [sarah2, sarah], near: [joy2, joy], complete: true, first: joy.at } });
+    expect(v.bookings.map((b) => [b.who, b.phone, b.callId])).toEqual([["Omar K", "+1 555 000 5678", "s2"], ["Lena P", "+1 555 000 1234", "s1"]]);
+    expect(v.prospects.map((p) => [p.name, p.calls, p.phone])).toEqual([["Omar K", 1, "+1 555 000 5678"], ["Lena P", 1, "+1 555 000 1234"]]);
+  });
+
+  it("never offers a client's own line to call back when the first leg is not known", () => {
+    const v = leasingFrom({ ...world, lines }, [sarah], [], null, now, undefined, { bookings: { calls: [sarah], complete: false, first: null } });
+    expect(v.bookings[0]).toMatchObject({ who: "Lena P", phone: null, callBack: null });
+  });
+});
+
+describe("A visit to schedule", () => {
+  it("takes the number as the console's message writes it, and the call it came from", () => {
+    const visit = { id: "m1", kind: "Visit to schedule", from: "Lena P", phone: "5550001234", at: "2026-12-18T17:05:00Z", call_id: "rt_call_abc", summary: "Wants a tour." };
+    const v = leasingFrom(world, [], [visit], null, now);
+    expect(v.toSchedule[0]).toMatchObject({ name: "Lena P", phone: "+1 555 000 1234", callBack: "tel:+15550001234", callId: "rt_call_abc" });
+    expect(leasingFrom(world, [], [{ ...visit, phone: "12" }], null, now).toSchedule[0].callBack).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import { consoleStatus } from "./bridge";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
 import { readPmsBuildings, type PmsBuilding, type PmsUnit } from "./pms";
 import { readFactSheets, sheetBuildings, type FactSheet } from "./knowledge";
+import { lineOwners } from "./legs";
 
 // A real client's World, built live from the voice console (docs/plan.md, "A client's World from the console"):
 // their properties are the buildings, their latest calls are the requests on them and in Needs you now, and their
@@ -72,6 +73,8 @@ export interface ConsoleWorld {
   journal: Journal;
   zone: string | null;
   agents: { name: string; role: string }[];
+  /** Every agent the console lists for the client, and whether callers reach it now (live, or a line rings it). */
+  allAgents: { name: string; role: string; live: boolean }[];
   /** Each building's homes, from the console's copy of the client's property system. */
   units: Map<string, PmsUnit[]>;
   /** What the agents know about each building, from the client's fact sheets. */
@@ -84,6 +87,8 @@ export interface ConsoleWorld {
   callsProblem: string | null;
   /** False when the console did not give the agents, so "no agent live" is not known. */
   agentsRead: boolean;
+  /** Which agent each of the client's own phone lines rings: [line, agent]. A call from one of them is a transfer. */
+  lines: [string, string][];
   /** The client's office hours as the console keeps them ("Mon-Fri 09:00-17:00 America/Los_Angeles"). null: none. */
   hours: string | null;
   /** When the console was read. */
@@ -212,15 +217,20 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   // An agent callers reach: live in the console, or a line that rings it (clients.ts, agentState).
   const lines = activeLines(c.value.phone_numbers);
   const agents: ConsoleWorld["agents"] = [];
+  const allAgents: ConsoleWorld["allAgents"] = [];
   for (const x of all) {
     const state = agentState(x, lines);
     const one = agent(x);
-    if ((state === "live" || state === "answering") && !agents.some((g) => g.name === one.name)) agents.push(one);
+    const live = state === "live" || state === "answering";
+    if (live && !agents.some((g) => g.name === one.name)) agents.push(one);
+    const seenOne = allAgents.find((g) => g.name === one.name);
+    if (!seenOne) allAgents.push({ ...one, live });
+    else if (live) seenOne.live = true;
   }
 
   const callsProblem = l.ok ? null : `The latest calls could not be read from the voice console just now, so this list may be missing some. ${l.problem}`;
   const hours = typeof c.value.office_hours === "string" && c.value.office_hours.trim() ? c.value.office_hours.trim().slice(0, 120) : null;
-  const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, units, about, sheets, placeOf, hours, at: now, callsProblem, agentsRead: a.ok };
+  const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, allAgents, units, about, sheets, placeOf, hours, lines: [...lineOwners(c.value.phone_numbers)], at: now, callsProblem, agentsRead: a.ok };
   // A read with a gap is not kept, so the next page load asks the console again.
   if (l.ok && a.ok) fresh.set(slug, world);
   return { ok: true, value: world };

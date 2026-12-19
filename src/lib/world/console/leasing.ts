@@ -9,6 +9,10 @@ import { movesStore, type MovesStore } from "../moves-store";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
 import { readableNumber } from "./agents";
 import { nameOf, spoken } from "./calls";
+import { readBookings } from "./bookings";
+import { hoursOrUsual, openAt } from "./hours";
+import { readAvailability, sheetLinkOf, type SheetAvailability } from "./sheet";
+import { conversationRoots, legOf, type Leg } from "./legs";
 
 // Leasing in a client's World (docs/plan.md, "Leasing in a client's World"), read live from the voice console and
 // never written: the prospects who called, the tours Sarah booked, the visits waiting for a person to schedule, the
@@ -28,6 +32,10 @@ const word = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "
 
 const PHONE = /(\+?\d[\d\s().-]{7,}\d)/g;
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+const HAS_PHONE = new RegExp(PHONE.source);
+const HAS_EMAIL = new RegExp(EMAIL.source);
+/** Sentences about a caller's number or email, or spelling something out. */
+const CONTACT = /\b(e-?mail|phone number|your number|their number|number is|spell)\b|\bmail\.\s?com\b/i;
 
 /**
  * A call's words fit for the Leasing room: no list dashes, no phone number or email (they stay in the console), nothing
@@ -37,12 +45,13 @@ export function tidy(raw: unknown, max = 320): string {
   if (typeof raw !== "string") return "";
   const flat = raw
     .replace(/^\s*[-*\u2022]\s*/gm, "")
-    .replace(PHONE, "(number in the console)")
-    .replace(EMAIL, "(email in the console)")
     .replace(/\s+/g, " ")
     .trim();
   let out = "";
+  // A sentence with a phone number, an email, or a caller spelling them out says nothing the office needs here: the
+  // number is on the Call back button and the rest is in the call itself.
   for (const s of scrub(flat).split(/(?<=[.!?])\s+/)) {
+    if (HAS_PHONE.test(s) || HAS_EMAIL.test(s) || CONTACT.test(s) || /^(com|net|org|edu)\.?$/i.test(s.trim())) continue;
     if (out && out.length + s.length + 1 > max) break;
     out = out ? `${out} ${s}` : s.slice(0, max);
   }
@@ -63,23 +72,69 @@ export function tourOf(booking: unknown): string | null {
   return parts.length ? parts.join(", ") : "A tour, time not given";
 }
 
+/** A number as the console writes it ("+18455550100", or "8455550100" in a message) in full international form. */
+function asE164(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  if (/^\+[1-9]\d{6,14}$/.test(t)) return t;
+  // Only a plain US number is filled in: ten digits, or eleven starting with 1. Anything else is not guessed.
+  const d = t.replace(/[\s().-]/g, "");
+  if (/^[2-9]\d{9}$/.test(d)) return `+1${d}`;
+  if (/^1[2-9]\d{9}$/.test(d)) return `+${d}`;
+  return null;
+}
+
 /** A caller's number from the console, readable and as a tel: link the office taps on its own phone. */
 function callBackOf(v: unknown): { phone: string | null; callBack: string | null } {
-  return typeof v === "string" && /^\+[1-9]\d{6,14}$/.test(v) ? { phone: readableNumber(v), callBack: `tel:${v}` } : { phone: null, callBack: null };
+  const n = asE164(v);
+  return n ? { phone: readableNumber(n), callBack: `tel:${n}` } : { phone: null, callBack: null };
 }
 
 /** The client's leasing, from the console's answers. Pure. */
+export interface LeasingMore {
+  /** Every booked call (bookings.ts). null: they could not be read just now. */
+  bookings?: { calls: Rec[]; near?: Rec[]; complete: boolean; first: string | null } | null;
+  /** The availability sheet, or why it could not be read. undefined: World has no sheet for this client. */
+  sheet?: { ok: true; value: SheetAvailability } | { ok: false; problem: string };
+  /** The console's office hours line, for which bookings came after hours. */
+  hours?: string | null;
+}
+
 export function leasingFrom(
-  w: Pick<ConsoleWorld, "name" | "zone" | "town" | "units" | "sheets" | "placeOf">,
+  w: Pick<ConsoleWorld, "name" | "zone" | "town" | "units" | "sheets" | "placeOf"> & Partial<Pick<ConsoleWorld, "agents" | "allAgents" | "lines">>,
   calls: Rec[],
   waiting: Rec[],
   details: Rec | null,
   now: number,
   read: { waiting: boolean; details: boolean } = { waiting: true, details: true },
+  more: LeasingMore = {},
 ): ClientLeasingView {
   const zone = w.zone ?? "UTC";
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
   const day = dateFormat({ month: "short", day: "numeric", timeZone: zone });
+
+  // Transfers: Joy's call and Sarah's leg of it are one conversation (legs.ts). The caller is the first leg's caller;
+  // the client's own lines are never a caller to call back.
+  const owners = new Map(w.lines ?? []);
+  const byId = new Map<string, Rec>();
+  const legs: Leg[] = [];
+  for (const c of [...calls, ...(more.bookings?.near ?? []), ...(more.bookings?.calls ?? [])]) {
+    const leg = legOf(c);
+    if (!leg || byId.has(leg.id)) continue;
+    byId.set(leg.id, c);
+    legs.push(leg);
+  }
+  const roots = conversationRoots(legs, owners);
+  const rootOf = (c: Rec) => (typeof c.id === "string" ? (roots.get(c.id) ?? c.id) : null);
+  /** The person's own number: this call's, else its conversation's first call's; never one of the client's lines. */
+  const callerOf = (c: Rec): string | null => {
+    for (const x of [c, byId.get(rootOf(c) ?? "")]) {
+      const n = typeof x?.caller_number === "string" ? x.caller_number : null;
+      if (n && !owners.has(n)) return n;
+    }
+    return null;
+  };
+  const nameIn = (c: Rec) => text(nameOf(c.caller_name), 60) ?? text(nameOf(byId.get(rootOf(c) ?? "")?.caller_name), 60);
   const address = new Map(w.town.buildings.map((b) => [b.id, b.address]));
 
   const visits = waiting.filter((m) => /visit|tour|showing/i.test(String(m.kind ?? "")));
@@ -88,6 +143,7 @@ export function leasingFrom(
   // One prospect per caller: a caller who rings again is the same person, so their calls are kept together. Calls
   // come newest first, so the first call met is their last one and the last call met is their first.
   const byCaller = new Map<string, ClientProspect>();
+  const byRoot = new Map<string, ClientProspect>();
   const prospects: ClientProspect[] = [];
   let oldest = Infinity;
   for (const c of calls) {
@@ -97,26 +153,32 @@ export function leasingFrom(
     seen.add(id);
     oldest = Math.min(oldest, t);
     const tour = tourOf(c.booking);
-    const back = callBackOf(c.caller_number);
+    const back = callBackOf(callerOf(c));
     const number = back.callBack ? back.callBack.slice(4) : null;
-    const same = number ? byCaller.get(number) : undefined;
+    const root = rootOf(c) ?? id;
+    const sameTalk = byRoot.get(root);
+    const same = sameTalk ?? (number ? byCaller.get(number) : undefined);
     if (same) {
       same.key = `p-${id}`;
       same.aliases.push(same.key);
-      same.calls += 1;
+      // A transferred call's other leg is the same call, not a second one.
+      if (!sameTalk) same.calls += 1;
+      byRoot.set(root, same);
+      if (!same.phone && back.phone) Object.assign(same, back);
       if (!same.tour && tour) {
         same.tour = tour;
         same.stage = "Tour booked";
       }
-      if (same.name === SOMEONE) same.name = text(nameOf(c.caller_name), 60) ?? same.name;
+      if (same.name === SOMEONE) same.name = nameIn(c) ?? same.name;
       if (visitCalls.has(id)) same.wantsVisit = !same.tour;
       continue;
     }
     const buildingId = w.placeOf(c.property);
     const p: ClientProspect = {
       key: `p-${id}`,
+      callId: id,
       aliases: [`p-${id}`],
-      name: text(nameOf(c.caller_name), 60) ?? text(c.booking && (c.booking as Rec).who, 60) ?? SOMEONE,
+      name: nameIn(c) ?? text(c.booking && (c.booking as Rec).who, 60) ?? SOMEONE,
       when: when(t),
       calls: 1,
       ...back,
@@ -130,6 +192,7 @@ export function leasingFrom(
       office: NO_OFFICE,
     };
     if (number) byCaller.set(number, p);
+    byRoot.set(root, p);
     prospects.push(p);
   }
 
@@ -143,7 +206,9 @@ export function leasingFrom(
       when: when(t),
       what: tidy(m.summary ?? m.message) || "Wants to visit a home.",
       where: text(m.where, 120),
-      ...callBackOf(m.phone),
+      // The number the message gives, unless it is one of the client's own lines; else the caller's, from the call.
+      ...callBackOf((asE164(m.phone) && !owners.has(asE164(m.phone)!) ? m.phone : null) ?? (byId.has(String(m.call_id)) ? callerOf(byId.get(String(m.call_id))!) : null)),
+      callId: text(m.call_id, 100),
     }));
 
   let homes: ClientLeasingView["homes"] = null;
@@ -161,10 +226,56 @@ export function leasingFrom(
   const cal = linked.find((x) => word(x.kind) === "calendar" && word(x.status) === "connected");
   const since = cal && typeof cal.since === "string" && Number.isFinite(Date.parse(cal.since)) ? day(Date.parse(cal.since)) : null;
 
-  // The agent who answers people looking for a home, by name as the console has it: the one who took most of these calls.
+  // The agent who answers people looking for a home, by name as the console names them: the one whose job is leasing,
+  // else the one who took most of these calls.
   const count = new Map<string, number>();
   for (const p of prospects) if (p.agent) count.set(p.agent, (count.get(p.agent) ?? 0) + 1);
-  const agent = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+  const agent = w.agents?.find((a) => /leas|sales|prospect|rent/i.test(a.role))?.name ?? [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+
+  // Every booking, newest first, one per conversation as the console's report counts them (its bookingConversations):
+  // a transferred call's legs are one booking, shown when the caller first rang, with the caller's own number.
+  const came = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
+  const { hours } = hoursOrUsual(more.hours ?? null, w.zone);
+  const bookings: ClientLeasingView["bookings"] = [];
+  // Oldest first, so each conversation keeps its first booked leg, as the console does.
+  const talks = new Map<string, Rec>();
+  for (const c of [...(more.bookings?.calls ?? [])].reverse()) {
+    const r = rootOf(c);
+    if (r && !talks.has(r)) talks.set(r, c);
+  }
+  for (const [r, c] of [...talks].reverse()) {
+    const id = text(c.id, 100);
+    const first = byId.get(r) ?? c;
+    const t = typeof first.at === "string" ? Date.parse(first.at) : NaN;
+    if (!id || !Number.isFinite(t) || t > now + 60_000) continue;
+    const back = callBackOf(callerOf(c));
+    const b = c.booking && typeof c.booking === "object" ? (c.booking as Rec) : {};
+    const buildingId = w.placeOf(c.property);
+    bookings.push({
+      key: `b-${id}`,
+      callId: id,
+      came: came(t),
+      afterHours: !openAt(hours, t),
+      who: nameIn(c) ?? text(b.who, 60) ?? SOMEONE,
+      what: text(b.what, 140) ?? (tidy(spoken(typeof c.summary === "string" ? c.summary : null), 140) || "A visit"),
+      when: text(b.when_text, 80),
+      agent: text(c.agent, 60),
+      buildingId,
+      address: buildingId ? (address.get(buildingId) ?? null) : null,
+      ...back,
+    });
+  }
+
+  let forRent: ClientLeasingView["forRent"] = null;
+  if (more.sheet?.ok) {
+    forRent = {
+      twoPrices: more.sheet.value.twoPrices,
+      buildings: more.sheet.value.buildings.map((b) => {
+        const id = b.name ? w.placeOf(b.name) : w.town.buildings.length === 1 ? w.town.buildings[0]!.id : null;
+        return { name: b.name, buildingId: id, address: id ? (address.get(id) ?? null) : null, homes: b.homes, onSheet: b.onSheet };
+      }),
+    };
+  }
 
   return {
     client: w.name,
@@ -181,6 +292,13 @@ export function leasingFrom(
     system: SYSTEM[word(details?.pms)] ?? null,
     consoleUrl: typeof details?.console_url === "string" && /^https:\/\//.test(details.console_url) ? details.console_url : null,
     saving: { on: false, problem: null },
+    bookings,
+    bookingsRead: more.bookings !== null,
+    bookingsComplete: more.bookings?.complete ?? true,
+    bookingsSince: more.bookings?.first ? day(Date.parse(more.bookings.first)) : null,
+    forRent,
+    forRentProblem: more.sheet && !more.sheet.ok ? more.sheet.problem : null,
+    team: w.allAgents ?? (w.agents ?? []).map((a) => ({ ...a, live: true })),
   };
 }
 
@@ -224,8 +342,23 @@ export async function consoleLeasing(orgId: string, managerId: string, env: Node
   // Callers asking to rent are the whole company's, whichever property manager's town is open.
   if (!w.value.managers.some((m) => m.id === managerId)) return { ok: false, missing: "This property manager is not in this client's World." };
   const link = { ...base, org: slug };
-  const [l, m, d] = await Promise.all([readCalls(link), callConsoleTool<unknown>(link, "list_messages"), callConsoleTool<Rec>(link, "get_client_details")]);
+  // The homes for rent sheet: from World's settings now, from the console once it gives the link (console ask 27).
+  const sheetLink = sheetLinkOf(slug, env);
+  const zone = w.value.zone ?? "America/Los_Angeles";
+  const [l, m, d, b, s] = await Promise.all([
+    readCalls(link),
+    callConsoleTool<unknown>(link, "list_messages"),
+    callConsoleTool<Rec>(link, "get_client_details"),
+    readBookings(link, slug, now),
+    sheetLink ? readAvailability(sheetLink, zone, now) : null,
+  ]);
   if (!l.ok) return { ok: false, missing: l.problem };
-  const view = leasingFrom(w.value, l.calls, m.ok ? listOf<Rec>(m, "waiting") : [], d.ok ? d.value : null, now, { waiting: m.ok, details: d.ok });
+  const fromConsole = d.ok && d.value?.sheets && typeof (d.value.sheets as Rec).availability === "string" ? ((d.value.sheets as Rec).availability as string) : null;
+  const sheet = s ?? (fromConsole ? await readAvailability(fromConsole, zone, now) : undefined);
+  const view = leasingFrom(w.value, l.calls, m.ok ? listOf<Rec>(m, "waiting") : [], d.ok ? d.value : null, now, { waiting: m.ok, details: d.ok }, {
+    bookings: b.ok ? b : null,
+    sheet,
+    hours: w.value.hours,
+  });
   return { ok: true, value: withOffice(view, store ? await store.list(orgId) : null) };
 }

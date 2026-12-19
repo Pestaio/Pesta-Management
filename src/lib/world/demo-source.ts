@@ -25,11 +25,12 @@ import { linkState, linkStore } from "./portal-access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 import { demoOwing, demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
 import { demoAgentResults } from "./demo/results";
-import type { AgentResults, ClientLeasingView, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList } from "./model";
+import type { AgentResults, CallWords, ClientLeasingView, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 import { rentAgentOf } from "./console/agents";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleResults } from "./console/results";
+import { consoleCallWords } from "./console/call";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientPage, ConsoleClientProfile } from "./model";
 
@@ -821,6 +822,11 @@ export class DemoSource implements OpsSource {
 
   async consoleClient(slug: string): Promise<Loaded<ConsoleClientProfile>> {
     return consoleClientProfile(slug);
+  }
+
+  async clientCall(orgId: string, callId: string): Promise<Loaded<CallWords>> {
+    if (isConsoleOrg(orgId)) return consoleCallWords(orgId, callId);
+    return { ok: false, missing: WRONG_ORG };
   }
 
   async clientLeasing(orgId: string, managerId: string): Promise<Loaded<ClientLeasingView>> {

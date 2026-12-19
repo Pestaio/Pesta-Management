@@ -646,7 +646,7 @@ export interface ClientLeasingView {
   /** False when the client's details (calendar, property system) could not be read just now. */
   detailsRead: boolean;
   /** Visits a person has to schedule, from the console's list of what waits for a person. Oldest first. */
-  toSchedule: { key: string; name: string; when: string; what: string; where: string | null; phone: string | null; callBack: string | null }[];
+  toSchedule: { key: string; name: string; when: string; what: string; where: string | null; phone: string | null; callBack: string | null; callId: string | null }[];
   /** Homes listed for rent, from the client's property system. null: the console has no copy of it. */
   homes: { buildingId: string; address: string; home: string; beds: number | null; baths: number | null; sizeSqFt: number | null; rent: number | null }[] | null;
   /** The fact sheets about renting here, as the leasing agent answers from them. */
@@ -658,11 +658,86 @@ export interface ClientLeasingView {
   consoleUrl: string | null;
   /** Whether the office's updates can be kept (a database is set), and why not when they cannot be read now. */
   saving: { on: boolean; problem: string | null };
+  /** Every tour or visit the agents booked, newest first, from the client's first call on. */
+  bookings: ClientBooking[];
+  /** False when the console's calls could not be read for the bookings just now. */
+  bookingsRead: boolean;
+  /** False while World is still reading back through a long history: more bookings come on the next visit. */
+  bookingsComplete: boolean;
+  /** The day of the client's first call ("Jun 3, 2026"), once the history is read whole. */
+  bookingsSince: string | null;
+  /** Homes free to rent, from the client's availability sheet, by building. null: World has no sheet for this client. */
+  forRent: { buildings: RentalBuilding[]; twoPrices: boolean } | null;
+  /** Why the sheet could not be read just now. null when it was, or when there is none. */
+  forRentProblem: string | null;
+  /** The client's agents in the voice console, and whether callers reach each one now. */
+  team: { name: string; role: string; live: boolean }[];
+}
+
+/** One call in full, read from the voice console when the office taps it. */
+export interface CallWords {
+  /** What was said, line by line. who null: the console's transcript does not say who. */
+  lines: { who: "agent" | "caller" | null; text: string }[];
+  agent: string | null;
+  /** The recording, a link the console signs for a day. null: none. */
+  recording: string | null;
+  /** The call's page in the voice console. */
+  consoleUrl: string | null;
+  /** "3 min 12 sec". */
+  length: string | null;
+}
+
+/** One tour or visit an agent booked, as the console keeps it on the call. */
+export interface ClientBooking {
+  key: string;
+  /** The console's call, to read and hear it. */
+  callId: string;
+  /** When the call came in: "Wed, Dec 16, 2:51 PM". */
+  came: string;
+  /** The call came in outside office hours. */
+  afterHours: boolean;
+  who: string;
+  /** "Tour of a two bedroom at the building", as the console wrote it. */
+  what: string;
+  /** The day and time the caller chose, as they said it. null when not given. */
+  when: string | null;
+  agent: string | null;
+  buildingId: string | null;
+  address: string | null;
+  phone: string | null;
+  callBack: string | null;
+}
+
+/** One home free to rent on the client's availability sheet. */
+export interface RentalHome {
+  unit: string | null;
+  beds: number | null;
+  baths: number | null;
+  sqft: number | null;
+  /** "Now", "Jan 15", or the sheet's own words. null: the sheet gives no date. */
+  ready: string | null;
+  /** The price the agent quotes (a move-in soon, when the sheet prices two ways). Never market rent. */
+  rent: number | null;
+  /** The quote for a later move-in, when the sheet has one. */
+  rentLater: number | null;
+  special: string | null;
+}
+
+export interface RentalBuilding {
+  /** As the sheet writes it. null: the sheet has no building column. */
+  name: string | null;
+  buildingId: string | null;
+  address: string | null;
+  homes: RentalHome[];
+  /** Rows of this building on the sheet, rented and held ones included. */
+  onSheet: number;
 }
 
 export interface ClientProspect {
   /** The key of the caller's first call in the list. Office moves are kept under it. */
   key: string;
+  /** Their last call in the console, to read and hear it. */
+  callId: string;
   /** Every call key of this caller, the first one included: older moves may be kept under any of them. */
   aliases: string[];
   name: string;

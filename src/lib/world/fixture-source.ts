@@ -8,7 +8,8 @@ import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
-import type { ClientLeasingView, ConsoleClientPage, ConsoleClientProfile } from "./model";
+import type { CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile } from "./model";
+import { consoleCallWords } from "./console/call";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { AgentResults, ConsolePull, ConsoleStatus, RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
 
@@ -169,6 +170,10 @@ export class FixtureSource implements OpsSource {
     void orgId;
     void portal;
     void id;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async clientCall(orgId: string, callId: string): Promise<Loaded<CallWords>> {
+    if (isConsoleOrg(orgId)) return consoleCallWords(orgId, callId);
     return { ok: false, missing: NOT_LOADED };
   }
   async clientLeasing(orgId: string, managerId: string): Promise<Loaded<ClientLeasingView>> {

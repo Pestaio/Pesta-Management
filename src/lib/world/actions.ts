@@ -10,7 +10,7 @@ import { LINK_DAYS, linkKey, linkState, linkStore, mayKeepLinks, type PortalLink
 import { portalLinksOn } from "./sign-in";
 import { isConsoleOrg } from "./console/world";
 import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, vendorViewer } from "./viewer";
-import { PORTAL_KINDS, whose, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorAlerts, type VendorStep, VENDOR_ALERTS } from "./model";
+import { PORTAL_KINDS, whose, type CallWords, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorAlerts, type VendorStep, VENDOR_ALERTS } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -353,6 +353,14 @@ export async function pullConsoleCalls(managerId: string): Promise<Saved<Console
 /** Add one update to a prospect, and get back everything the office has said about them now. */
 /** `seenStageAt` is when the stage on the office's screen was set. If someone else has moved the prospect since, the
  *  stage is not changed, so an old screen never undoes newer work. */
+/** One call of the client in full: what was said and the recording. The office of a client's World only. */
+export async function callWords(callId: string): Promise<Loaded<CallWords>> {
+  const user = await getCurrentUser();
+  if (user.portal || !isConsoleOrg(user.orgId)) return { ok: false, missing: "This is for the office only." };
+  if (typeof callId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(callId)) return { ok: false, missing: "That call is not in the list any more. Reload the page." };
+  return (await getSource()).clientCall(user.orgId, callId);
+}
+
 export async function saveLeasingMove(prospect: string, kind: MoveKind, value: string, seenStageAt: string | null = null): Promise<Saved<OfficeView>> {
   const me = await clientViewer();
   if (!me) return { ok: false, problem: "Only the company's own office can change this." };

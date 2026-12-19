@@ -1,6 +1,6 @@
 import type { MediaKind } from "./media";
 import "server-only";
-import type { AgentResults, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -152,6 +152,8 @@ export interface OpsSource {
   leasing(orgId: string, managerId: string): Promise<Loaded<LeasingView>>;
   /** Leasing in a client's World, read live from the voice console. Only for a client's World (orgId console-...). */
   clientLeasing(orgId: string, managerId: string): Promise<Loaded<ClientLeasingView>>;
+  /** One call of a client in full (what was said and the recording), read from the voice console. */
+  clientCall(orgId: string, callId: string): Promise<Loaded<CallWords>>;
   /**
    * The office acts on a showing: picks who shows a home Sarah could not book (one of its choices), or writes down
    * whether the visitor came. Logged on the request and put in the outbox; the console books and Sarah tells the visitor.
