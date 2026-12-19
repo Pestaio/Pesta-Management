@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
+import { goTo } from "@/lib/world/go-to";
 import { finishLogin, LOGIN_COOKIE } from "@/lib/world/pesta-login";
 import { newClientSession, PORTAL_COOKIE, SESSION_COOKIE, SESSION_HOURS, signInOn } from "@/lib/world/sign-in";
 
@@ -7,13 +8,11 @@ import { newClientSession, PORTAL_COOKIE, SESSION_COOKIE, SESSION_HOURS, signInO
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  if (!signInOn()) return NextResponse.redirect(new URL("/world", request.url));
+  if (!signInOn()) return goTo("/world");
   const q = request.nextUrl.searchParams;
   const done = await finishLogin({ code: q.get("code"), state: q.get("state"), error: q.get("error") }, request.cookies.get(LOGIN_COOKIE)?.value, request.url);
   const token = done.ok ? await newClientSession(done.slug) : null;
-  const to = new URL(token ? "/world" : "/world/sign-in", request.url);
-  if (!token) to.searchParams.set("problem", done.ok ? "off" : done.problem);
-  const res = NextResponse.redirect(to);
+  const res = token ? goTo("/world") : goTo("/world/sign-in", { problem: done.ok ? "off" : done.problem });
   res.cookies.delete({ name: LOGIN_COOKIE, path: "/world/sign-in" });
   if (token) {
     res.cookies.set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_HOURS * 3600 });
