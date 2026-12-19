@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { saveLeasingMove } from "@/lib/world/actions";
+import { saveLeasingMove, saveShowingTeam } from "@/lib/world/actions";
 import { money } from "@/lib/world/dates";
 import type { LeadStatus } from "@/contracts/ops";
-import { nextSteps, NO_SHOW_NOTE, OFFICE_STAGES, type MoveKind, type OfficeView } from "@/lib/world/leasing-moves";
+import { nextSteps, NO_SHOW_NOTE, OFFICE_STAGES, type MoveKind, type OfficeView, type ShowingTeam } from "@/lib/world/leasing-moves";
 import type { ClientBooking, ClientLeasingView, ClientProspect, RentalHome } from "@/lib/world/model";
 import { fmt } from "../board/words";
 import { openBuilding } from "../card/url";
@@ -43,6 +43,11 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
   const leasingAgent = d.agent ?? "Your leasing agent";
   return (
     <div className="wls wls2">
+      <datalist id="wls-showers">
+        {d.showing.people.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
       <section className="wls-band">
         <p className="wls-kick">{d.client} · Leasing</p>
         <h1 className="w-play wls-h1">
@@ -329,7 +334,7 @@ function ProspectsBox({ list, span, zone, saving, canChange, onSaved }: { list: 
 }
 
 const bedWords = (beds: number | null, baths: number | null, sqft: number | null) =>
-  [beds === null ? null : beds === 0 ? "Studio" : `${beds} bed`, baths === null ? null : `${baths} bath`, sqft ? `${fmt(sqft)} sq ft` : null].filter(Boolean).join(" · ");
+  [beds === null ? null : beds === 0 ? "Studio" : `${beds} bed`, baths === null || baths <= 0 ? null : `${baths} bath`, sqft ? `${fmt(sqft)} sq ft` : null].filter(Boolean).join(" · ");
 
 /** The homes free to rent, by building, from the client's own sheet (or its property system). */
 function ForRentBox({ d }: { d: ClientLeasingView }) {
@@ -437,11 +442,63 @@ function RentHome({ h, twoPrices }: { h: RentalHome; twoPrices: boolean }) {
 
 /** Who works on leasing: the agents in the console (live or not), the people who show homes, and the calendar. */
 function TeamBox({ d }: { d: ClientLeasingView }) {
+  const [team, setTeam] = useState(d.showing);
   const showers = new Map<string, number>();
   for (const p of d.prospects) if (p.office.shownBy) showers.set(p.office.shownBy, (showers.get(p.office.shownBy) ?? 0) + 1);
+  const names = [...team.people, ...[...showers.keys()].filter((n) => !team.people.some((x) => x.toLowerCase() === n.toLowerCase()))];
+  const connected = d.detailsRead && d.calendar.connected;
+  const agent = d.agent ?? "The leasing agent";
   return (
     <section className="wls-box" id="wls-team" aria-labelledby="wls-team-h">
       <h2 id="wls-team-h" className="w-head">Your leasing team</h2>
+
+      <h3 className="wlt-h">Who shows the homes</h3>
+      {connected && !team.calendarOwner && d.saving.on && (
+        <WhoseCalendar since={d.calendar.since} team={team} onSaved={setTeam} />
+      )}
+      {names.length === 0 ? (
+        <p className="wls-hint">Nobody added yet. Add the people who show your homes below.</p>
+      ) : (
+        <ul className="wlt-list wlt-people">
+          {names.map((name) => {
+            const owner = team.calendarOwner === name;
+            const n = showers.get(name) ?? 0;
+            return (
+              <li key={name} className={owner ? "is-owner" : undefined}>
+                <span className="wlt-face" aria-hidden>{name.slice(0, 1).toUpperCase()}</span>
+                <span className="wlt-who">
+                  <b>{name}</b>
+                  <span className="wlt-role">
+                    {owner
+                      ? connected
+                        ? `${agent} books tours straight into this calendar.`
+                        : "Their calendar is not connected in the voice console."
+                      : "Shows homes"}
+                    {n > 0 && (
+                      <>
+                        {" "}· Shows <span className="w-num">{fmt(n)}</span> {n === 1 ? "person" : "people"}
+                      </>
+                    )}
+                  </span>
+                </span>
+                {owner ? (
+                  <span className={`wls-chip ${connected ? "is-done" : "is-late"}`}>
+                    {connected ? `Calendar connected${d.calendar.since ? ` ${d.calendar.since}` : ""}` : "Calendar not connected"}
+                  </span>
+                ) : (
+                  <span className="wls-chip">No calendar</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {d.saving.on ? (
+        <TeamEditor team={team} connected={connected} onSaved={setTeam} />
+      ) : (
+        <p className="wls-hint">Saving your team is not switched on yet. Ask the Pesta team.</p>
+      )}
+
       <h3 className="wlt-h">Agents in the voice console</h3>
       {d.team.length === 0 ? (
         <p className="wls-empty">The voice console did not list the agents just now.</p>
@@ -457,39 +514,25 @@ function TeamBox({ d }: { d: ClientLeasingView }) {
           ))}
         </ul>
       )}
-      <h3 className="wlt-h">People who show homes</h3>
-      {showers.size === 0 ? (
-        <p className="wls-hint">Nobody picked yet. Under each person looking for a home, Update, then Who shows the home.</p>
-      ) : (
-        <ul className="wlt-list">
-          {[...showers].sort((a, b) => b[1] - a[1]).map(([name, n]) => (
-            <li key={name}>
-              <span className="wlt-dot is-person" aria-hidden />
-              <b>{name}</b>
-              <span className="wlt-role">
-                Shows <span className="w-num">{fmt(n)}</span> {n === 1 ? "person" : "people"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+
       <h3 className="wlt-h">Showing calendar</h3>
       {!d.detailsRead ? (
         <p className="wls-hint">Could not be read from the voice console just now. Reload the page in a minute.</p>
-      ) : d.calendar.connected ? (
+      ) : connected ? (
         <p className="wls-hint">
-          <span className="wls-chip is-done">Connected</span> {d.agent ?? "The leasing agent"} sees the free times and books tours right on the call
-          {d.calendar.since ? `, since ${d.calendar.since}` : ""}.
+          <span className="wls-chip is-done">Connected</span> {agent} sees the free times, books the tour while the person is on the phone, and
+          moves or cancels it when they call back{d.calendar.since ? `. Connected ${d.calendar.since}` : ""}.
         </p>
       ) : (
         <p className="wls-hint">
-          <span className="wls-chip is-late">Not connected</span> {d.agent ?? "The leasing agent"} takes the day the person wants, and your team confirms the time.
+          <span className="wls-chip is-late">Not connected</span> {agent} takes the day the person wants, and your team confirms the time.
         </p>
       )}
       <details className="wls-fact">
         <summary>How a calendar works</summary>
         <p>
-          <b>Google Calendar.</b> The agent sees the free times and books the tour while the person is on the phone.
+          <b>Google Calendar.</b> The agent sees the free times and books the tour while the person is on the phone. Connect the calendar of the
+          person who shows the homes, or a shared Showings calendar.
         </p>
         <p>
           <b>Calendly.</b> The agent sends a link, and the person picks the time.
@@ -501,10 +544,106 @@ function TeamBox({ d }: { d: ClientLeasingView }) {
       </details>
       {d.consoleUrl && (
         <a className="wls-cta" href={d.consoleUrl} target="_blank" rel="noreferrer">
-          {d.calendar.connected ? "Change it in the voice console" : "Connect it in the voice console"}
+          {connected ? "Change it in the voice console" : "Connect it in the voice console"}
         </a>
       )}
     </section>
+  );
+}
+
+/** The voice console says a showing calendar is connected, not whose: one question, one answer. */
+function WhoseCalendar({ since, team, onSaved }: { since: string | null; team: ShowingTeam; onSaved: (t: ShowingTeam) => void }) {
+  const [name, setName] = useState(team.people.length === 1 ? team.people[0]! : "");
+  const [said, setSaid] = useState("");
+  const [busy, start] = useTransition();
+  return (
+    <form
+      className="wlt-ask"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const who = name.trim();
+        if (!who) return setSaid("Write the name first.");
+        start(async () => {
+          setSaid("Saving…");
+          const people = team.people.some((n) => n === who) ? team.people : [...team.people, who];
+          const r = await saveShowingTeam(people, who).catch(() => null);
+          if (!r) return setSaid("That did not save. Check your internet and try again.");
+          if (!r.ok) return setSaid(r.problem);
+          onSaved(r.value);
+        });
+      }}
+    >
+      <p>
+        <b>Your showing calendar is connected</b>
+        {since ? <> since <span className="w-num">{since}</span></> : null}. Whose calendar is it?
+      </p>
+      <div className="wlt-ask-row">
+        <label className="w-sr" htmlFor="wlt-owner">Name of the person who shows the homes</label>
+        <input id="wlt-owner" className="wls-in" value={name} maxLength={80} autoComplete="off" placeholder="Their name" onChange={(e) => setName(e.target.value)} />
+        <button type="submit" className="wls-save" disabled={busy}>Save</button>
+      </div>
+      <p className="wls-up-said" role="status">{said}</p>
+    </form>
+  );
+}
+
+/** Add or take away the people who show homes, and pick whose calendar the agent books into. */
+function TeamEditor({ team, connected, onSaved }: { team: ShowingTeam; connected: boolean; onSaved: (t: ShowingTeam) => void }) {
+  const { people, calendarOwner: owner } = team;
+  const [add, setAdd] = useState("");
+  const [said, setSaid] = useState("");
+  const [busy, start] = useTransition();
+  const save = (nextPeople: string[], nextOwner: string | null, done: string) =>
+    start(async () => {
+      setSaid("Saving…");
+      const r = await saveShowingTeam(nextPeople, nextOwner).catch(() => null);
+      if (!r) return setSaid("That did not save. Check your internet and try again.");
+      if (!r.ok) return setSaid(r.problem);
+      onSaved(r.value);
+      setSaid(done);
+    });
+  return (
+    <details className="wls-else wlt-edit">
+      <summary>{people.length ? "Change who shows homes" : "Add who shows homes"}</summary>
+      {people.length > 0 && (
+        <ul className="wlt-edit-list">
+          {people.map((n) => (
+            <li key={n}>
+              <b>{n}</b>
+              {connected && (
+                <label className="wlt-pick">
+                  <input type="radio" name="wlt-owner-pick" checked={owner === n} disabled={busy} onChange={() => save(people, n, `Saved: the calendar is ${n}'s.`)} />
+                  Their calendar is the connected one
+                </label>
+              )}
+              <button
+                type="button"
+                className="wls-step is-quiet"
+                disabled={busy}
+                onClick={() => save(people.filter((x) => x !== n), owner === n ? null : owner, `Saved: ${n} taken off.`)}
+              >
+                Take off
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="wls-up-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const who = add.trim();
+          if (!who) return setSaid("Write the name first.");
+          save([...people, who], owner, `Saved: ${who} shows homes.`);
+          setAdd("");
+        }}
+      >
+        <label htmlFor="wlt-add">Add a person who shows homes</label>
+        <input id="wlt-add" className="wls-in" value={add} maxLength={80} autoComplete="off" placeholder="Their name" onChange={(e) => setAdd(e.target.value)} />
+        <button type="submit" className="wls-save" disabled={busy}>Add</button>
+      </form>
+      <p className="wls-up-said" role="status">{said}</p>
+    </details>
   );
 }
 
@@ -595,7 +734,7 @@ function Updater({ p, stage, onSaved }: { p: ClientProspect; stage: LeadStatus; 
         }}
       >
         <label htmlFor={`${id}-who`}>Who shows the home</label>
-        <input id={`${id}-who`} className="wls-in" value={who} maxLength={80} autoComplete="off" placeholder="A name" onChange={(e) => setWho(e.target.value)} />
+        <input id={`${id}-who`} className="wls-in" list="wls-showers" value={who} maxLength={80} autoComplete="off" placeholder="A name" onChange={(e) => setWho(e.target.value)} />
         <button type="submit" className="wls-save" disabled={busy}>Save</button>
       </form>
 

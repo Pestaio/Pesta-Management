@@ -1,7 +1,7 @@
 "use server";
 
 import { MEDIA_ID } from "./media";
-import { checkMove, officeViews, prospectKeyOk, type MoveKind, type OfficeView } from "./leasing-moves";
+import { checkMove, checkTeam, officeViews, prospectKeyOk, showingTeam, TEAM_CALENDAR, TEAM_PEOPLE, type MoveKind, type OfficeView, type ShowingTeam } from "./leasing-moves";
 import { movesStore } from "./moves-store";
 import { headers } from "next/headers";
 import { getCurrentUser } from "./current-user";
@@ -359,6 +359,33 @@ export async function callWords(callId: string): Promise<Loaded<CallWords>> {
   if (user.portal || !isConsoleOrg(user.orgId)) return { ok: false, missing: "This is for the office only." };
   if (typeof callId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(callId)) return { ok: false, missing: "That call is not in the list any more. Reload the page." };
   return (await getSource()).clientCall(user.orgId, callId);
+}
+
+/** The company's showing team: who shows homes, and whose calendar the leasing agent books into. Two moves, kept forever. */
+export async function saveShowingTeam(people: string[], calendarOwner: string | null): Promise<Saved<ShowingTeam>> {
+  // The company's own office, or the Pesta team setting up the client World it has open.
+  const client = await clientViewer();
+  const user = client ? null : await getCurrentUser();
+  // Only a Pesta team session opens a client's World from HQ (current-user.ts): a client's own session is read above.
+  const hq = !!user && !user.portal && isConsoleOrg(user.orgId);
+  const me = client ?? (hq ? { orgId: user!.orgId } : null);
+  if (!me) return { ok: false, problem: "Only the company's own office can change this." };
+  const store = movesStore();
+  if (!store) return { ok: false, problem: "Saving updates is not switched on yet. Ask the Pesta team." };
+  const team = checkTeam(people, calendarOwner);
+  if (!team.ok) return team;
+  const before = await store.list(me.orgId);
+  if (!before.ok) return { ok: false, problem: "World could not read your team just now. Try again in a minute." };
+  const now = showingTeam(before.value);
+  if (now.people.join(",") !== team.value.people.join(",")) {
+    const r = await store.add(me.orgId, { prospect: TEAM_PEOPLE, kind: "shownBy", value: team.value.people.join(", ") });
+    if (!r.ok) return r;
+  }
+  if (now.calendarOwner !== team.value.calendarOwner) {
+    const r = await store.add(me.orgId, { prospect: TEAM_CALENDAR, kind: "shownBy", value: team.value.calendarOwner ?? "" });
+    if (!r.ok) return r;
+  }
+  return { ok: true, value: team.value };
 }
 
 export async function saveLeasingMove(prospect: string, kind: MoveKind, value: string, seenStageAt: string | null = null): Promise<Saved<OfficeView>> {

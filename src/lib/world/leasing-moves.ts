@@ -126,6 +126,52 @@ export function checkMove(kind: unknown, raw: unknown): CheckedMove {
   return { ok: false, problem: "Pick what to change." };
 }
 
+/**
+ * The company's showing team, kept as office moves under two keys no call id can be: who shows homes, and whose
+ * calendar the voice console's showing calendar is. The console says a calendar is connected but not whose (console
+ * ask 28), so the office says it once.
+ */
+export const TEAM_PEOPLE = "team-showers";
+export const TEAM_CALENDAR = "team-calendar";
+const TEAM_MAX = 8;
+
+export interface ShowingTeam {
+  people: string[];
+  /** The person whose calendar the leasing agent books into. null: not said. */
+  calendarOwner: string | null;
+}
+
+export const NO_TEAM: ShowingTeam = { people: [], calendarOwner: null };
+
+const splitNames = (v: string) => v.split(",").map((n) => n.trim()).filter(Boolean);
+
+/** The showing team, from the newest team moves. */
+export function showingTeam(moves: LeasingMove[]): ShowingTeam {
+  let people: string[] = [];
+  let calendarOwner: string | null = null;
+  for (const m of [...moves].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (m.kind !== "shownBy") continue;
+    if (m.prospect === TEAM_PEOPLE) people = splitNames(m.value);
+    else if (m.prospect === TEAM_CALENDAR) calendarOwner = m.value.trim() || null;
+  }
+  return { people, calendarOwner: calendarOwner && people.includes(calendarOwner) ? calendarOwner : null };
+}
+
+/** The team the office sends, checked like any name: no phone numbers or emails, a short list. */
+export function checkTeam(people: unknown, calendarOwner: unknown): { ok: true; value: ShowingTeam } | { ok: false; problem: string } {
+  const names: string[] = [];
+  for (const raw of Array.isArray(people) ? people : []) {
+    const one = checkMove("shownBy", raw);
+    if (!one.ok) return one;
+    if (one.value.includes(",")) return { ok: false, problem: "One name at a time, with no commas." };
+    if (one.value && !names.some((n) => n.toLowerCase() === one.value.toLowerCase())) names.push(one.value);
+  }
+  if (names.length > TEAM_MAX) return { ok: false, problem: `Up to ${TEAM_MAX} people for now.` };
+  const owner = typeof calendarOwner === "string" ? calendarOwner.trim() : "";
+  if (owner && !names.includes(owner)) return { ok: false, problem: "Pick the calendar's owner from the people who show homes." };
+  return { ok: true, value: { people: names, calendarOwner: owner || null } };
+}
+
 /** A prospect's key as the console gives it (its call id): plain letters, digits, dashes and underscores. */
 export function prospectKeyOk(key: unknown): key is string {
   return typeof key === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(key);

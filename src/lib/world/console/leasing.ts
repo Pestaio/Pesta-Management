@@ -4,7 +4,7 @@ import type { ClientLeasingView, ClientProspect } from "../model";
 import { dateFormat } from "../dates";
 import { consoleLink, callConsoleTool, listOf, type ConsoleLink } from "./mcp";
 import { scrub } from "./knowledge";
-import { NO_OFFICE, officeViews, type LeasingMove } from "../leasing-moves";
+import { NO_OFFICE, NO_TEAM, officeViews, showingTeam, type LeasingMove } from "../leasing-moves";
 import { movesStore, type MovesStore } from "../moves-store";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
 import { readableNumber } from "./agents";
@@ -299,6 +299,7 @@ export function leasingFrom(
     forRent,
     forRentProblem: more.sheet && !more.sheet.ok ? more.sheet.problem : null,
     team: w.allAgents ?? (w.agents ?? []).map((a) => ({ ...a, live: true })),
+    showing: NO_TEAM,
   };
 }
 
@@ -310,7 +311,7 @@ export function withOffice(view: ClientLeasingView, moves: Loaded<LeasingMove[]>
   const keyOf = new Map<string, string>();
   for (const p of view.prospects) for (const a of p.aliases) keyOf.set(a, p.key);
   const office = officeViews(moves.value.map((m) => (keyOf.has(m.prospect) ? { ...m, prospect: keyOf.get(m.prospect)! } : m)));
-  return { ...view, prospects: view.prospects.map((p) => ({ ...p, office: office.get(p.key) ?? NO_OFFICE })), saving: { on: true, problem: null } };
+  return { ...view, prospects: view.prospects.map((p) => ({ ...p, office: office.get(p.key) ?? NO_OFFICE })), showing: showingTeam(moves.value), saving: { on: true, problem: null } };
 }
 
 /**

@@ -672,6 +672,8 @@ export interface ClientLeasingView {
   forRentProblem: string | null;
   /** The client's agents in the voice console, and whether callers reach each one now. */
   team: { name: string; role: string; live: boolean }[];
+  /** Who shows homes, as the office says, and whose calendar the agent books into. */
+  showing: { people: string[]; calendarOwner: string | null };
 }
 
 /** One call in full, read from the voice console when the office taps it. */

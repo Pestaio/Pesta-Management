@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
-import { checkMove, nextSteps, NO_OFFICE, NO_SHOW_NOTE, OFFICE_STAGES, officeViews, prospectKeyOk, type LeasingMove } from "@/lib/world/leasing-moves";
+import { checkMove, checkTeam, nextSteps, NO_OFFICE, NO_SHOW_NOTE, OFFICE_STAGES, officeViews, prospectKeyOk, showingTeam, TEAM_CALENDAR, TEAM_PEOPLE, type LeasingMove } from "@/lib/world/leasing-moves";
 import { movesStore, PgMovesStore } from "@/lib/world/moves-store";
 import { withOffice } from "@/lib/world/console/leasing";
 import type { ClientLeasingView, ClientProspect } from "@/lib/world/model";
@@ -85,7 +85,7 @@ describe("leasing moves", () => {
 
   it("show on each prospect, and say when saving is not switched on", () => {
     const p: ClientProspect = { key: "p-1", callId: "1", aliases: ["p-1"], name: "Rae", when: "Dec 18", calls: 1, phone: null, callBack: null, asked: "Asked about a studio.", agent: "Sarah", stage: "Contacted", wantsVisit: false, tour: null, buildingId: null, address: null, office: NO_OFFICE };
-    const view: ClientLeasingView = { client: "Maple Homes", agent: null, zone: "UTC", toScheduleRead: true, detailsRead: true, span: null, prospects: [p], toSchedule: [], homes: null, facts: [], calendar: { connected: false, since: null }, system: null, consoleUrl: null, saving: { on: false, problem: null }, bookings: [], bookingsRead: true, bookingsComplete: true, bookingsSince: null, forRent: null, forRentProblem: null, team: [] };
+    const view: ClientLeasingView = { client: "Maple Homes", agent: null, zone: "UTC", toScheduleRead: true, detailsRead: true, span: null, prospects: [p], toSchedule: [], homes: null, facts: [], calendar: { connected: false, since: null }, system: null, consoleUrl: null, saving: { on: false, problem: null }, bookings: [], bookingsRead: true, bookingsComplete: true, bookingsSince: null, forRent: null, forRentProblem: null, team: [], showing: { people: [], calendarOwner: null } };
     expect(withOffice(view, null).saving).toEqual({ on: false, problem: null });
     // A move kept under any of a caller's calls shows on that caller.
     const again: ClientLeasingView = { ...view, prospects: [{ ...p, key: "p-1", aliases: ["p-2", "p-1"] }] };
@@ -132,5 +132,27 @@ describe.skipIf(!url)("the Postgres store", () => {
     const gone = new PgMovesStore(new Pool({ connectionString: "postgres://nobody:wrong@127.0.0.1:1/none", connectionTimeoutMillis: 2000 }));
     expect(await gone.add(org, { prospect: "p-1", kind: "note", value: "Hello there" })).toEqual({ ok: false, problem: "Your update was not saved. Try again in a minute." });
     expect((await gone.list(org)).ok).toBe(false);
+  });
+});
+
+describe("The showing team", () => {
+  const move = (prospect: string, value: string, at: string) => ({ id: at, prospect, kind: "shownBy" as const, value, at });
+  it("reads the newest team and whose calendar it is", () => {
+    const moves = [
+      move(TEAM_PEOPLE, "Rae", "2026-12-18T10:00:00Z"),
+      move(TEAM_PEOPLE, "Rae, Tom", "2026-12-18T11:00:00Z"),
+      move(TEAM_CALENDAR, "Tom", "2026-12-18T12:00:00Z"),
+      move("call-1", "Rae", "2026-12-18T13:00:00Z"),
+    ];
+    expect(showingTeam(moves)).toEqual({ people: ["Rae", "Tom"], calendarOwner: "Tom" });
+    // Taken off the team: no longer the calendar's owner either.
+    expect(showingTeam([...moves, move(TEAM_PEOPLE, "Rae", "2026-12-18T14:00:00Z")])).toEqual({ people: ["Rae"], calendarOwner: null });
+  });
+  it("keeps names only, once each", () => {
+    expect(checkTeam(["Rae", " rae ", "Tom"], "Tom")).toEqual({ ok: true, value: { people: ["Rae", "Tom"], calendarOwner: "Tom" } });
+    expect(checkTeam(["Rae 415 555 0134"], null).ok).toBe(false);
+    expect(checkTeam(["rae@example.com"], null).ok).toBe(false);
+    expect(checkTeam(["Rae, Tom"], null).ok).toBe(false);
+    expect(checkTeam(["Rae"], "Tom").ok).toBe(false);
   });
 });
