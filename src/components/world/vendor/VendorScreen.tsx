@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { VendorAlertsPicker } from "./VendorAlerts";
 import type { VendorPortal } from "@/lib/world/model";
 import { amount } from "@/lib/world/dates";
 import { fmt } from "../board/words";
@@ -75,6 +76,8 @@ export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal;
               </>
             )}
           </section>
+
+          <VendorAlertsPicker now={o.alerts} asVendor={demo?.asVendor ?? ""} />
 
           <section className="wo-sec" aria-labelledby="wv-papers">
             <h2 id="wv-papers" className="w-head">My papers</h2>
