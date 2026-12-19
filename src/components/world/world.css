@@ -2377,3 +2377,11 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 @media (prefers-color-scheme: dark) {
   .world[data-theme="auto"] .wv-photo-add { border-color: var(--w-gold); color: var(--w-gold); }
 }
+
+/* The time filter on a client's Leasing page: 7 days, 1 month, All time. */
+.wls-period { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.28); }
+.wls-period button { min-height: 44px; min-width: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: transparent; color: #fff; font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+.wls-period button:hover { background: rgba(255, 255, 255, 0.16); }
+.wls-period button[aria-pressed="true"] { background: #fdac0f; color: #10204a; }
+.wls-period button:focus-visible { outline: 3px solid #fdac0f; outline-offset: 2px; }
+@media (forced-colors: active) { .wls-period button[aria-pressed="true"] { outline: 2px solid ButtonText; } }

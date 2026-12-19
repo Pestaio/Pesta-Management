@@ -667,6 +667,8 @@ export interface ClientLeasingView {
   hoursUsual?: boolean;
   /** False when the console's calls could not be read for the bookings just now. */
   bookingsRead: boolean;
+  /** When the page was read (milliseconds), so the time filter counts back from the same moment on every screen. */
+  now: number;
   /** False while World is still reading back through a long history: more bookings come on the next visit. */
   bookingsComplete: boolean;
   /** The day of the client's first call ("Jun 3, 2026"), once the history is read whole. */
@@ -701,6 +703,8 @@ export interface ClientBooking {
   callId: string;
   /** When the call came in: "Wed, Dec 16, 2:51 PM". */
   came: string;
+  /** The same moment in milliseconds, for the time filter. */
+  at: number;
   /** The call came in outside office hours. */
   afterHours: boolean;
   who: string;
@@ -750,6 +754,8 @@ export interface ClientProspect {
   name: string;
   /** Their last call. */
   when: string;
+  /** Their last call in milliseconds, for the time filter. */
+  at: number;
   /** How many times they called in the calls World read. */
   calls: number;
   /** Their number to call them back from the office's own phone ("+1 415 555 0134"), and as a tel: link. */

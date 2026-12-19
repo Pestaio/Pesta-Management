@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { saveLeasingMove, saveShowingTeam } from "@/lib/world/actions";
 import { money } from "@/lib/world/dates";
+import { inPeriod, PERIODS, type Period } from "@/lib/world/periods";
 import type { LeadStatus } from "@/contracts/ops";
 import { nextSteps, NO_SHOW_NOTE, OFFICE_STAGES, type MoveKind, type OfficeView, type ShowingTeam } from "@/lib/world/leasing-moves";
 import type { ClientBooking, ClientLeasingView, ClientProspect, RentalHome } from "@/lib/world/model";
@@ -35,10 +36,14 @@ const stageOf = (p: ClientProspect): LeadStatus => p.office.stage ?? p.stage;
 export function ClientLeasingScreen({ data, canChange = false }: { data: ClientLeasingView; canChange?: boolean }) {
   // What the office saved on this page, on top of what the page loaded with.
   const [saved, setSaved] = useState<Record<string, OfficeView>>({});
-  const d = { ...data, prospects: data.prospects.map((p) => (saved[p.key] ? { ...p, office: saved[p.key]! } : p)) };
+  const [period, setPeriod] = useState<Period>("all");
+  const all = { ...data, prospects: data.prospects.map((p) => (saved[p.key] ? { ...p, office: saved[p.key]! } : p)) };
+  // The time filter counts tours and people looking. Who to call back and the homes for rent are about now, so they stay.
+  const d = { ...all, bookings: inPeriod(all.bookings, period, data.now), prospects: inPeriod(all.prospects, period, data.now) };
+  const words = PERIODS.find((x) => x.key === period)!.words;
   const after = d.bookings.filter((b) => b.afterHours).length;
   const free = d.forRent ? d.forRent.buildings.reduce((n, b) => n + b.homes.length, 0) : d.homes ? d.homes.length : null;
-  const waiting = d.prospects.filter((p) => p.wantsVisit && !p.office.stage);
+  const waiting = all.prospects.filter((p) => p.wantsVisit && !p.office.stage);
   const toDo = d.toSchedule.length + waiting.filter((p) => !d.toSchedule.some((v) => v.name === p.name)).length;
   const leasingAgent = d.agent ?? "Your leasing agent";
   return (
@@ -54,14 +59,16 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
           {d.bookings.length > 0 ? (
             <>
               Your agents booked <span className="w-num wls-gold">{fmt(d.bookings.length)}</span> {d.bookings.length === 1 ? "tour" : "tours"}
-              {d.bookingsSince ? ` since ${d.bookingsSince}` : " so far"}.
+              {words ? ` ${words}` : d.bookingsSince ? ` since ${d.bookingsSince}` : " so far"}.
             </>
+          ) : all.bookings.length > 0 ? (
+            <>No tours booked {words}.</>
           ) : (
             <>{leasingAgent} answers everyone looking for a home, day and night.</>
           )}
         </h1>
         <p className="wls-lede">
-          {d.bookings.length > 0 ? `${leasingAgent} answers everyone looking for a home, day and night. ` : ""}
+          {all.bookings.length > 0 ? `${leasingAgent} answers everyone looking for a home, day and night. ` : ""}
           {after > 0 ? (
             <>
               <span className="w-num">{fmt(after)}</span> of the tours were booked{" "}
@@ -69,6 +76,13 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
             </>
           ) : null}
         </p>
+        <div className="wls-period" role="group" aria-label="Show tours and people from">
+          {PERIODS.map((x) => (
+            <button key={x.key} type="button" aria-pressed={period === x.key} onClick={() => setPeriod(x.key)}>
+              {x.label}
+            </button>
+          ))}
+        </div>
         <nav className="wls-jump" aria-label="On this page">
           <a href="#wls-tours">
             Tours booked <span className="w-num">{fmt(d.bookings.length)}</span>
@@ -88,11 +102,11 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
 
       {toDo > 0 && <DoNow visits={d.toSchedule} wants={waiting} read={d.toScheduleRead} />}
 
-      <BookingsBox d={d} />
+      <BookingsBox key={period} d={d} words={words} />
 
       <div className="wls-cols">
         <div className="wls-col">
-          <ProspectsBox list={d.prospects} span={d.span} zone={d.zone} saving={d.saving} canChange={canChange} onSaved={(key, v) => setSaved((x) => ({ ...x, [key]: v }))} />
+          <ProspectsBox key={period} list={d.prospects} span={words ? null : d.span} words={words} zone={d.zone} saving={d.saving} canChange={canChange} onSaved={(key, v) => setSaved((x) => ({ ...x, [key]: v }))} />
         </div>
         <div className="wls-col">
           <ForRentBox d={d} />
@@ -171,7 +185,7 @@ function DoNow({ visits, wants, read }: { visits: ClientLeasingView["toSchedule"
 }
 
 /** Every tour booked, newest first: when the call came in, who, for what, and the day they chose. */
-function BookingsBox({ d }: { d: ClientLeasingView }) {
+function BookingsBox({ d, words }: { d: ClientLeasingView; words: string }) {
   const [shown, setShown] = useState(PAGE);
   const list = d.bookings;
   return (
@@ -181,13 +195,13 @@ function BookingsBox({ d }: { d: ClientLeasingView }) {
           Tours booked <span className="wls-count w-num">{fmt(list.length)}</span>
         </h2>
         <p className="wls-hint">
-          {d.bookingsSince ? `Every one since the first call, ${d.bookingsSince}.` : "Every one so far."} The person chose a day and time; your team confirms it.
+          {words ? `Every one ${words}.` : d.bookingsSince ? `Every one since the first call, ${d.bookingsSince}.` : "Every one so far."} The person chose a day and time; your team confirms it.
         </p>
       </div>
       {!d.bookingsRead ? (
         <p className="wls-empty">The tours could not be read from the voice console just now. Reload the page in a minute.</p>
       ) : list.length === 0 ? (
-        <p className="wls-empty">No tour booked yet. Each one the agents book shows here.</p>
+        <p className="wls-empty">{words ? `No tour booked ${words}.` : "No tour booked yet. Each one the agents book shows here."}</p>
       ) : (
         <ul className="wls-list wlb">
           {list.slice(0, shown).map((b) => (
@@ -252,7 +266,7 @@ function Clamp({ text }: { text: string }) {
   );
 }
 
-function ProspectsBox({ list, span, zone, saving, canChange, onSaved }: { list: ClientProspect[]; span: string | null; zone: string; saving: ClientLeasingView["saving"]; canChange: boolean; onSaved: (key: string, v: OfficeView) => void }) {
+function ProspectsBox({ list, span, words, zone, saving, canChange, onSaved }: { list: ClientProspect[]; span: string | null; words: string; zone: string; saving: ClientLeasingView["saving"]; canChange: boolean; onSaved: (key: string, v: OfficeView) => void }) {
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
   const canSave = canChange && saving.on && !saving.problem;
@@ -262,10 +276,10 @@ function ProspectsBox({ list, span, zone, saving, canChange, onSaved }: { list: 
         People looking for a home <span className="wls-count w-num">{fmt(list.length)}</span>
       </h2>
       {list.length === 0 ? (
-        <p className="wls-empty">No one looking for a home has called yet.</p>
+        <p className="wls-empty">{words ? `No one looking for a home called ${words}.` : "No one looking for a home has called yet."}</p>
       ) : (
         <p className="wls-hint">
-          Newest first{span ? `, ${span}` : ""}.{canSave && " Tap Update to write down what happened."}
+          Newest first{words ? `, ${words}` : span ? `, ${span}` : ""}.{canSave && " Tap Update to write down what happened."}
         </p>
       )}
       {canChange && !saving.on && <p className="wls-hint">Saving your updates is not switched on yet. Ask the Pesta team.</p>}
