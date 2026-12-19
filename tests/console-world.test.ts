@@ -76,6 +76,7 @@ describe("a client's World from the console", () => {
         { name: "Mike", job: "Maintenance", status: "paused", phone_numbers: ["+15555550122"] },
       ],
       list_calls: [
+        { id: "n1", at: at(3), agent: "Joy", call_type: "transferred", summary: "Thanks for calling. Someone is stuck in the elevator at 8 Elm Ct in Springfield.", property: null },
         { id: "e1", at: at(2), agent: "Joy", urgent: true, summary: "Smell of gas in the hallway", property: "8 Elm Ct, Springfield, CA 94112" },
         { id: "e2", at: at(EMERGENCY_HOURS + 1), agent: "Joy", urgent: true, summary: "Smoke in the stairwell", property: "8 Elm Ct, Springfield, CA 94112" },
       ],
@@ -92,7 +93,9 @@ describe("a client's World from the console", () => {
     if (!needs.ok) throw new Error(needs.missing);
     expect(needs.value.filter((n) => n.kind === "emergency").map((n) => n.what)).toEqual([expect.stringContaining("Smell of gas")]);
     // The older one is still in the building's calls.
-    expect(w.value.journal.forProperty(w.value.town.buildings[0].id).map((r) => r.id).sort()).toEqual(["call-e1", "call-e2"]);
+    expect(w.value.journal.forProperty(w.value.town.buildings[0].id).map((r) => r.id).sort()).toEqual(["call-e1", "call-e2", "call-n1"]);
+    // Placed from the address the caller said, so it is not in Needs you now as a call with no building.
+    expect(needs.value.some((n) => n.kind === "noBuilding")).toBe(false);
     // On the building card only the new one sounds the alarm.
     const card = await consoleProperty("console-ash-homes", w.value.town.buildings[0].id);
     if (!card.ok) throw new Error(card.missing);

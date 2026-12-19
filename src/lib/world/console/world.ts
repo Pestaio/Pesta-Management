@@ -174,10 +174,19 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     }
     return null;
   };
+  // A call the console did not place, whose summary names one of the client's buildings ("trapped in the elevator at
+  // 8 Elm Court"): it goes on that building. Only when exactly one building is named.
+  const named = [...byAddress.entries(), ...names.entries()].filter(([k]) => k.length >= 6);
+  const namedIn = (summary: unknown): string | null => {
+    if (typeof summary !== "string") return null;
+    const said = ` ${sameAddress(summary.replace(/[,;:!?()"]/g, " "))} `;
+    const hit = new Set(named.filter(([k]) => said.includes(` ${k} `)).map(([, id]) => id));
+    return hit.size === 1 ? [...hit][0] : null;
+  };
   const journal = new Journal();
   for (const call of listOf<ConsoleCall>(l, "calls")) {
     const events = callEvents(call, now);
-    const where = placeOf(call.property);
+    const where = placeOf(call.property) ?? (typeof call.property === "string" && call.property.trim() ? null : namedIn(call.summary));
     for (const e of events) journal.add(e, where);
   }
   const agent = (x: Record<string, unknown>) => ({ name: String(x.name ?? "Agent").slice(0, 60), role: typeof x.job === "string" ? x.job.slice(0, 60) : "Agent" });
