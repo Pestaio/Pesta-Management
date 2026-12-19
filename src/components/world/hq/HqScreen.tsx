@@ -14,6 +14,7 @@ import { signOut as signOutAction } from "@/lib/world/sign-in-actions";
 const NEED_WORD: Record<NeedKind, string> = {
   emergency: "Emergencies open",
   nobodyOnIt: "Jobs nobody has",
+  noNews: "Jobs with no news",
   showing: "Showings nobody can do",
   landlordOk: "Waiting for a landlord",
   billToOk: "Bills to OK",

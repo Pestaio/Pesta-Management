@@ -187,6 +187,8 @@ export interface RequestView {
   log: RequestLogEntry[];
   /** An emergency too old to sound the alarm on the building card (a console call after EMERGENCY_HOURS). */
   quiet?: boolean;
+  /** A job nobody has moved in longer than its stage allows: the office can ask whoever has it for an update. */
+  nudge?: { jobKey: string; managerId: string; vendor: string; days: number; asked: string | null; canAsk: boolean };
 }
 
 /** Who works this building: the in-house team, and the vendors who cover its area (often for other landlords too). */
@@ -209,8 +211,12 @@ export interface BuildingDetail {
  * Needs you now: the few things in a town a person has to act on, so a whole portfolio fits on one short list.
  * Each item is one plain sentence and one place to go.
  */
-export type NeedKind = "emergency" | "nobodyOnIt" | "showing" | "landlordOk" | "billToOk" | "billToPay" | "rentOwed" | "noBuilding";
-export const NEED_ORDER: NeedKind[] = ["emergency", "nobodyOnIt", "showing", "landlordOk", "billToOk", "billToPay", "rentOwed", "noBuilding"];
+export type NeedKind = "emergency" | "nobodyOnIt" | "noNews" | "showing" | "landlordOk" | "billToOk" | "billToPay" | "rentOwed" | "noBuilding";
+export const NEED_ORDER: NeedKind[] = ["emergency", "nobodyOnIt", "noNews", "showing", "landlordOk", "billToOk", "billToPay", "rentOwed", "noBuilding"];
+
+/** How a vendor wants the office's alerts: new jobs, asks for an update, bills paid. The agents send them. */
+export type VendorAlerts = "text" | "email" | "both";
+export const VENDOR_ALERTS: VendorAlerts[] = ["text", "email", "both"];
 
 /** What one tap does to a bill: the office OKs it, records that the landlord said yes, or records that it was paid. */
 export type BillAction = "approve" | "landlordApproved" | "paid";
@@ -232,7 +238,7 @@ export interface NeedItem {
   /** The dollars at stake, when it is a cost or a bill. */
   amount?: number;
   /** One tap that settles this item, with the words for its button. */
-  act?: { action: BillAction; label: string; note: string; amount?: number };
+  act?: { action: BillAction | "nudge"; label: string; note: string; amount?: number };
   /** For a job: what it is, for the agents who send it. trade is the console's trade key. */
   job?: { problem: string; home: string | null; trade: string | null };
 }
@@ -268,6 +274,9 @@ export interface OwnerJob {
   /** Who is fixing it, or "Nobody yet". */
   who: string;
   log: RequestLogEntry[];
+  /** Whoever has it has not moved it in longer than its stage allows. asked: when the office last asked them for an
+   *  update ("Dec 19"); canAsk: false for a day after asking. */
+  noNews?: { vendor: string; days: number; asked: string | null; canAsk: boolean };
 }
 
 /** Something only the landlord can decide: a repair cost or a vendor bill over their approval limit. */
@@ -339,6 +348,8 @@ export interface VendorJob {
   /** The property manager the job is for. */
   manager: string;
   actions: VendorAction[];
+  /** The office asked for an update: "Dec 19". null when it has not. */
+  asked: string | null;
 }
 
 export interface VendorPortal {
@@ -356,6 +367,8 @@ export interface VendorPortal {
   later: VendorJob[];
   /** Jobs finished in the last two weeks. */
   finished: number;
+  /** How they want the agents to reach them. null: not picked yet (the agents use text and email). */
+  alerts: VendorAlerts | null;
   bills: { toBePaid: number; paid: number; list: { key: string; job: string; address: string; amount: number; status: BillStatus; next: string }[] };
 }
 
@@ -723,8 +736,8 @@ export interface ResidentList extends Paged<ResidentRow> {
   counts: Record<ResidentShow, number>;
 }
 
-export type RepairShow = "all" | "emergency" | "nobody" | "landlord" | "on" | "parts" | "done";
-export const REPAIR_SHOWS: RepairShow[] = ["all", "emergency", "nobody", "landlord", "on", "parts", "done"];
+export type RepairShow = "all" | "emergency" | "nobody" | "nonews" | "landlord" | "on" | "parts" | "done";
+export const REPAIR_SHOWS: RepairShow[] = ["all", "emergency", "nobody", "nonews", "landlord", "on", "parts", "done"];
 
 export interface RepairRow {
   key: string;
@@ -734,7 +747,9 @@ export interface RepairRow {
   landlord: string;
   problem: string;
   /** Which chip it falls under. "all" never. */
-  group: Exclude<RepairShow, "all">;
+  group: Exclude<RepairShow, "all" | "nonews">;
+  /** Nobody has moved it in longer than its stage allows (OwnerJob.noNews). */
+  noNews?: { vendor: string; days: number; asked: string | null; canAsk: boolean };
   /** The status in plain words. */
   status: string;
   who: string;

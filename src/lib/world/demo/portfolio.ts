@@ -1,7 +1,7 @@
 // DEMO DATA. Made up to show how Pesta World works, for the made-up company "Pesta Property Management".
 // Every name, address, amount and event here is invented. The screens say so wherever this data shows.
 // Seeded, so the same building always has the same homes, residents and history.
-import { WINDOW_CODE, type LeasingRules, type ShowingAction, type AccessChange, type BillAction, type PortalKind, type ResidentAskKind, type VendorStep, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
+import { WINDOW_CODE, type LeasingRules, type ShowingAction, type AccessChange, type BillAction, type PortalKind, type ResidentAskKind, type VendorStep, type VendorAlerts, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
 import { METRO, REGION, REGION_ZONE, rng } from "../places";
 
 export const DEMO_ORG = "demo-org";
@@ -182,9 +182,13 @@ const shared = globalThis as typeof globalThis & {
     leasingRules: Map<string, DemoLeasingRules>;
     /** Residents the office asked the rent collection agent to remind, by the home's ID. */
     rentReminders: Map<string, { by: string; at: number }>;
+    /** The office asked whoever has a job for an update, by job key. to: who had it then. */
+    nudges: Map<string, { by: string; at: number; to: string }[]>;
+    /** How each vendor wants to hear from the office, by vendor ID. */
+    vendorAlerts: Map<string, { by: VendorAlerts; at: number }>;
   };
 };
-export const demoShared: NonNullable<typeof shared.__pestaWorldDemo> = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map(), jobSteps: new Map(), residentAsks: new Map(), portalSwitches: new Map(), access: new Map(), showingMarks: new Map(), calendarLinks: new Map(), leasingRules: new Map(), rentReminders: new Map() });
+export const demoShared: NonNullable<typeof shared.__pestaWorldDemo> = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map(), jobSteps: new Map(), residentAsks: new Map(), portalSwitches: new Map(), access: new Map(), showingMarks: new Map(), calendarLinks: new Map(), leasingRules: new Map(), rentReminders: new Map(), nudges: new Map(), vendorAlerts: new Map() });
 // A process that started before these existed (dev reloads) gets the new maps too.
 demoShared.billMarks ??= new Map();
 demoShared.ownerAnswers ??= new Map();
@@ -196,6 +200,28 @@ demoShared.showingMarks ??= new Map();
 demoShared.calendarLinks ??= new Map();
 demoShared.leasingRules ??= new Map();
 demoShared.rentReminders ??= new Map();
+demoShared.nudges ??= new Map();
+demoShared.vendorAlerts ??= new Map();
+// Every saved change bumps one counter, so work built from the saved state can be kept until something changes.
+// The maps are only ever written with set, delete or clear (a list is replaced whole, never pushed to).
+const changes = globalThis as typeof globalThis & { __pestaWorldDemoVersion?: number };
+changes.__pestaWorldDemoVersion ??= 0;
+for (const [name, v] of Object.entries(demoShared)) {
+  if (name === "towns" || !(v instanceof Map) || (v as { watched?: true }).watched) continue;
+  const m = v as Map<unknown, unknown> & { watched?: true };
+  const bump = () => (changes.__pestaWorldDemoVersion = (changes.__pestaWorldDemoVersion ?? 0) + 1);
+  const set = m.set.bind(m), del = m.delete.bind(m), clear = m.clear.bind(m);
+  m.set = (k, x) => (bump(), set(k, x));
+  m.delete = (k) => (bump(), del(k));
+  m.clear = () => (bump(), clear());
+  m.watched = true;
+}
+/** Changes when anything in the demo's saved state changes. */
+export function demoVersion(): string {
+  const c = demoShared.counters;
+  return `${changes.__pestaWorldDemoVersion}.${c.owners}.${c.properties}.${c.units}`;
+}
+
 const cache = demoShared.towns;
 
 export function demoTown(managerId: string): DemoTown | null {

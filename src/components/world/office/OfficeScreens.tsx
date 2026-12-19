@@ -4,7 +4,7 @@ import type { RentView, RepairList, RepairRow, ResidentList, ResidentRow, Vendor
 import { fmt } from "../board/words";
 import { Ring } from "../portal-art";
 import { Busy } from "./Busy";
-import { RemindButton } from "./RemindButton";
+import { NudgeButton, RemindButton } from "./RemindButton";
 import { Avatar, Chips, listHref, OfficeTop, Pager, SearchBox, unitOf, type ListPlace } from "./OfficeParts";
 
 // The office's lists: Residents, Repairs, Rent and Vendors. The same shape on every page, so it is learned once:
@@ -101,6 +101,7 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
           { key: "all", label: "All open", count: c.all, tone: "navy" },
           { key: "emergency", label: "Emergencies", count: c.emergency, tone: "crit" },
           { key: "nobody", label: "Nobody on it", count: c.nobody, tone: "crit" },
+          { key: "nonews", label: "No news in days", count: c.nonews, tone: "gold" },
           { key: "landlord", label: "Waiting for landlord", count: c.landlord, tone: "gold" },
           { key: "on", label: "Being fixed", count: c.on, tone: "navy" },
           { key: "parts", label: "Waiting on parts", count: c.parts, tone: "gold" },
@@ -108,6 +109,7 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
         ]}
       />
       {at.show === "nobody" && <p className="wof-hint">Give each one to someone with one tap in Needs you now, at the top of the page.</p>}
+      {at.show === "nonews" && <p className="wof-hint">Nobody has moved these jobs in days. Ask for an update, and the agents send it by text and email.</p>}
       <ul className="wof-list" aria-label="Repairs">
         {data.rows.map((r) => (
           <li key={r.key} className={`wof-row wof-rep${r.group === "emergency" ? " is-sos" : ""}`}>
@@ -123,6 +125,7 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
             <div className="wof-cell">
               <span className="wof-k">Status</span>
               <span className={`wof-pill is-${REPAIR_TONE[r.group]}`}>{r.status}</span>
+              {r.noNews && <span className="wq-nonews">No news <span className="w-num">{fmt(r.noNews.days)}</span> {r.noNews.days === 1 ? "day" : "days"}</span>}
             </div>
             <div className="wof-cell">
               <span className="wof-k">Who</span>
@@ -134,6 +137,7 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
               {r.group !== "emergency" && r.group !== "done" && r.days > 0 && <span className="wof-faint"><span className="w-num">{fmt(r.days)}</span> {r.days === 1 ? "day" : "days"} ago</span>}
             </div>
             <div className="wof-acts">
+              {r.noNews && (r.noNews.canAsk ? <NudgeButton managerId={at.pm} jobKey={r.key} vendor={r.noNews.vendor} /> : <span className="wof-pill is-navy wof-asked">Asked {r.noNews.asked}</span>)}
               <Link className="wof-btn" href={listHref(at, { b: r.buildingId })} scroll={false}>
                 See the building
               </Link>

@@ -57,6 +57,7 @@ export interface AlertTotals {
 const KIND: Partial<Record<NeedItem["kind"], AlertKind>> = {
   emergency: "emergency",
   nobodyOnIt: "needsYou",
+  noNews: "needsYou",
   landlordOk: "needsYou",
   billToOk: "needsYou",
   billToPay: "needsYou",

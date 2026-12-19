@@ -101,7 +101,7 @@ export function demoResidentList(managerId: string, q: ListQuery, now = Date.now
   return { ...paged(rows, q.page), counts };
 }
 
-const GROUP_OF: Record<string, Exclude<RepairShow, "all" | "emergency">> = {
+const GROUP_OF: Record<string, Exclude<RepairShow, "all" | "emergency" | "nonews">> = {
   New: "nobody",
   "Waiting on owner approval": "landlord",
   Assigned: "on",
@@ -127,17 +127,17 @@ export function demoRepairList(managerId: string, q: ListQuery, now = Date.now()
     for (const j of s.data.summary.jobs) {
       const group = GROUP_OF[j.status];
       if (!group) continue;
-      found.push({ key: j.key, buildingId: s.buildingId, address: s.address, home: j.home, landlord: s.landlord, problem: j.problem, group, status: STATUS_WORD[j.status] ?? j.status, who: j.who, opened: j.opened, days: j.days });
+      found.push({ key: j.key, buildingId: s.buildingId, address: s.address, home: j.home, landlord: s.landlord, problem: j.problem, group, status: STATUS_WORD[j.status] ?? j.status, who: j.who, opened: j.opened, days: j.days, ...(j.noNews ? { noNews: j.noNews } : {}) });
     }
   }
   const mine = found.filter((r) => hit(`${r.problem} ${r.address} ${r.home ?? ""} unit ${r.home ?? ""} ${r.landlord} ${r.who}`));
-  const counts = Object.fromEntries(REPAIR_SHOWS.map((k) => [k, k === "all" ? mine.filter((r) => r.group !== "done").length : mine.filter((r) => r.group === k).length])) as Record<RepairShow, number>;
+  const fits = (r: RepairRow, k: RepairShow) => (k === "all" ? r.group !== "done" : k === "nonews" ? !!r.noNews : r.group === k);
+  const counts = Object.fromEntries(REPAIR_SHOWS.map((k) => [k, mine.filter((r) => fits(r, k)).length])) as Record<RepairShow, number>;
   const order = (r: RepairRow) => (r.group === "emergency" ? 0 : r.group === "done" ? 2 : 1);
-  const rows = mine.filter((r) => (show === "all" ? r.group !== "done" : r.group === show)).sort((a, b) => order(a) - order(b) || (a.group === "done" ? a.days - b.days : b.days - a.days));
+  const rows = mine.filter((r) => fits(r, show)).sort((a, b) => order(a) - order(b) || (show === "nonews" ? b.noNews!.days - a.noNews!.days : 0) || (a.group === "done" ? a.days - b.days : b.days - a.days));
   return { ...paged(rows, q.page), counts };
 }
 
-/** This month's rent: the town's total, each landlord's, and every home that still owes, biggest first. */
 /** Everyone in the town who still owes this month, biggest first, with their landlord's ID. */
 export function demoOwing(managerId: string, now = Date.now()): (ResidentRow & { landlordId: string })[] | null {
   const all = sides(managerId, now);

@@ -1,5 +1,5 @@
 import "server-only";
-import type { AgentResults, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -160,6 +160,10 @@ export interface OpsSource {
   rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView>>;
   /** Ask the rent collection agent to remind one resident who owes, or everyone who owes under one landlord. Waits in the
    *  outbox for the console. Someone asked in the last 3 days is not asked again. */
+  /** Ask whoever has a job for an update. Only a job with no news, and not twice in a day. Waits in the outbox. */
+  nudgeVendor(orgId: string, input: { managerId: string; jobKey: string; by: string }): Promise<Saved<{ done: string }>>;
+  /** How a vendor wants the agents to reach them. Waits in the outbox for the console. */
+  vendorAlerts(orgId: string, input: { vendorId: string; alerts: VendorAlerts }): Promise<Saved<{ done: string }>>;
   remindRent(orgId: string, input: { managerId: string; who: RemindWho; by: string }): Promise<Saved<{ done: string; asked: number }>>;
   vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>>;
   /** What the agents did for one manager's town in the last seven days, counted from each request's own times. */

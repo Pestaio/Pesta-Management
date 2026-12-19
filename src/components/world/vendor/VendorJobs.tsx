@@ -25,6 +25,13 @@ const TAG: Record<VendorStage, string> = {
 
 type Tap = (job: VendorJob, a: VendorAction, more?: { amount?: number; invoice?: string }) => Promise<void>;
 
+/** What to tap when the office asked for an update, by where the job is. */
+const ASKED_NEXT: Partial<Record<VendorStage, string>> = {
+  offered: "Take the job or say you can't, below.",
+  toBook: "Pick a visit time below.",
+  toBill: "Send your bill below.",
+};
+
 export function VendorJobs({ portal: o, asVendor }: { portal: VendorPortal; asVendor: string }) {
   const router = useRouter();
   const [said, setSaid] = useState<{ n: number; text: string } | null>(null);
@@ -129,6 +136,11 @@ function JobCard({ job: j, busy, problem, tap }: { job: VendorJob; busy: string 
       </b>
       {j.city && <span className="wv-city">{j.city}</span>}
       <p className="wv-problem">{j.problem}</p>
+      {j.asked && (
+        <p className="wv-asked" role="note">
+          The office asked for an update on <span className="w-num">{j.asked}</span>. {ASKED_NEXT[j.stage] ?? "Tap where the job stands below."}
+        </p>
+      )}
       <p className="wv-meta">
         {j.resident ? `${j.resident} lives there. ` : ""}Ask for {j.askFor}, the building&apos;s tech. Came in {j.opened}.
       </p>

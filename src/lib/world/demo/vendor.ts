@@ -5,7 +5,7 @@ import type { VendorAction, VendorJob, VendorPortal, VendorStage } from "../mode
 import { amount as billAmount, dateFormat, startOfDayIn } from "../dates";
 import { overLimit } from "../bills";
 import { approvalLimit, demoVendorSide, type DemoVendorJob } from "./detail";
-import { DEMO_COMPANY, demoProperty, type DemoProperty } from "./portfolio";
+import { DEMO_COMPANY, demoProperty, demoShared, type DemoProperty } from "./portfolio";
 import { TRADE_WORD, vendorPapers } from "./team";
 
 const DAY = 86_400_000;
@@ -83,6 +83,7 @@ export function vendorJobView(j: DemoVendorJob, now: number, zone: string | null
     askFor: j.askFor,
     manager: j.manager,
     actions: actionsFor(j.stage, now, zone),
+    asked: j.asked === null ? null : dateFormat({ month: "short", day: "numeric", timeZone: zone ?? "UTC" })(j.asked),
   };
 }
 
@@ -137,7 +138,7 @@ export function vendorPortal(h: VendorHere, now: number): VendorPortal {
   const pickOut = (keep: (j: DemoVendorJob) => boolean) =>
     views
       .filter((v) => keep(v.raw))
-      .sort((a, b) => rank[a.raw.stage] - rank[b.raw.stage] || at(a.raw) - at(b.raw) || a.raw.opened - b.raw.opened)
+      .sort((a, b) => (a.raw.asked === null ? 1 : 0) - (b.raw.asked === null ? 1 : 0) || rank[a.raw.stage] - rank[b.raw.stage] || at(a.raw) - at(b.raw) || a.raw.opened - b.raw.opened)
       .map((v) => v.view);
   const papers = vendorPapers(h.city, h.trade, now);
 
@@ -154,6 +155,7 @@ export function vendorPortal(h: VendorHere, now: number): VendorPortal {
     toBill: pickOut((j) => j.stage === "toBill"),
     later: pickOut((j) => !isToday(j) && j.stage !== "offered" && j.stage !== "toBook" && j.stage !== "toBill"),
     finished,
+    alerts: demoShared.vendorAlerts.get(h.id)?.by ?? null,
     bills: { toBePaid, paid, list: bills.sort((a, b) => a.order - b.order).map(({ order, ...b }) => (void order, b)) },
   };
 }

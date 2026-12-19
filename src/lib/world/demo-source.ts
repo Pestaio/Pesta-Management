@@ -2,7 +2,7 @@ import "server-only";
 import { consoleLeasing } from "./console/leasing";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import { NEED_ORDER, type BuildingDetail, type NeedItem, type WorldManager, type WorldTown } from "./model";
-import { approvalLimit, demoBills, demoDetail, demoHqSide, demoNeeds, demoSummary, jobChoices } from "./demo/detail";
+import { approvalLimit, demoBills, demoDetail, demoHqSide, demoNeeds, demoOfficeSide, demoSummary, jobChoices } from "./demo/detail";
 import { ownerPortal, type OwnerHere } from "./demo/owner";
 import { billSentWords, vendorJobsAt, vendorJobView, vendorPortal, visitWords, type VendorHere } from "./demo/vendor";
 import { actDone, billNeed, canAct, type BillPlace } from "./bills";
@@ -16,7 +16,7 @@ import { buildingStaff, demoCalendar, townShowingAgents } from "./demo/team";
 import { startOfDayIn } from "./dates";
 import type { LeasingRules, LeasingView, RequestView, ShowingAction, ShowingView, WorldBuilding } from "./model";
 import type { OutboxItem } from "./requests/outbox";
-import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorPortal, type VendorStep } from "./model";
+import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorAlerts, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
 import { checkAskText } from "./validate";
 import { demoAccess, demoAccessPerson, demoPeople, type StoredAccess } from "./demo/access";
@@ -649,6 +649,50 @@ export class DemoSource implements OpsSource {
       if (asked && now - asked.at < REMIND_SHOWN) reminded[r.id] = said(asked.at);
     }
     return { ok: true, value: { ...v, reminded, agent: await rentAgentOf(orgId) } };
+  }
+
+  async nudgeVendor(orgId: string, input: { managerId: string; jobKey: string; by: string }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const buildingId = input.jobKey.slice(0, input.jobKey.lastIndexOf("-w"));
+    if (!buildingId || managerOf(buildingId) !== input.managerId) return { ok: false, problem: "This job is not in this town." };
+    const p = demoProperty(buildingId);
+    const t = demoTown(input.managerId);
+    if (!p || !t) return { ok: false, problem: "This job is not in this town." };
+    const now = Date.now();
+    const job = demoOfficeSide(p, t.town.timeZone ?? null, now).summary.jobs.find((j) => j.key === input.jobKey);
+    if (!job?.noNews) return { ok: false, problem: "This job is moving again. Nothing to ask." };
+    const v = job.noNews;
+    if (!v.canAsk) return { ok: false, problem: `You already asked ${v.vendor} today. Give them a little time.` };
+    demoShared.nudges.set(input.jobKey, [...(demoShared.nudges.get(input.jobKey) ?? []), { by: input.by, at: now, to: v.vendor }]);
+    const pl = p.building.place;
+    const city = pl.city ?? "";
+    const trade = VENDOR_TRADES.find((x) => areaVendor(city, x) === v.vendor);
+    outbox.push({
+      kind: "vendorNudge",
+      id: crypto.randomUUID(),
+      requestId: null,
+      jobKey: input.jobKey,
+      vendor: { id: trade ? vendorId(city, trade) : null, name: v.vendor },
+      property: { address: p.building.address, city: pl.city, state: pl.state, zip: pl.zip, unit: job.home },
+      problem: job.problem,
+      quietDays: v.days,
+      by: input.by,
+      at: now,
+    });
+    const how = trade ? (demoShared.vendorAlerts.get(vendorId(city, trade))?.by ?? "both") : "both";
+    const by = { text: "by text", email: "by email", both: "by text and email" }[how];
+    return { ok: true, value: { done: `Asked. The agents send ${v.vendor} the ask ${by}, with a link to tap where the job stands.` } };
+  }
+
+  async vendorAlerts(orgId: string, input: { vendorId: string; alerts: VendorAlerts }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const here = vendorHere(input.vendorId);
+    if (!here) return { ok: false, problem: "This vendor is not in the demo data." };
+    const now = Date.now();
+    demoShared.vendorAlerts.set(here.id, { by: input.alerts, at: now });
+    outbox.push({ kind: "vendorAlerts", id: crypto.randomUUID(), vendor: { id: here.id, name: here.name }, alerts: input.alerts, at: now });
+    const words = { text: "by text", email: "by email", both: "by text and email" }[input.alerts];
+    return { ok: true, value: { done: `Saved. New jobs, asks for an update and paid bills come to you ${words}.` } };
   }
 
   async remindRent(orgId: string, input: { managerId: string; who: RemindWho; by: string }): Promise<Saved<{ done: string; asked: number }>> {

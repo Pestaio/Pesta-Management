@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { actOnBill, actOnShowing, approveBills, assignJob, loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
+import { actOnBill, actOnShowing, approveBills, assignJob, loadNeeds, loadNeedsAsHq, nudgeVendor } from "@/lib/world/actions";
 import { amount } from "@/lib/world/dates";
 import { NEED_ORDER, type Assignee, type NeedItem, type NeedKind } from "@/lib/world/model";
 import type { Loaded } from "@/lib/world/source";
@@ -15,6 +15,7 @@ import { openBuilding } from "../card/url";
 export const NEED_GROUP: Record<NeedKind, { label: string; hint: string }> = {
   emergency: { label: "Emergencies", hint: "The agents are handling these. Keep an eye on them." },
   nobodyOnIt: { label: "Jobs nobody has", hint: "Pick who fixes each one." },
+  noNews: { label: "No news from the vendor", hint: "Nobody has moved these jobs in days. Ask for an update, and the agents send it by text and email." },
   showing: { label: "Showings nobody can do", hint: "Sarah could not book these. Pick who shows each home, and Sarah books it in their calendar." },
   landlordOk: { label: "Waiting for a landlord", hint: "A landlord has to say yes to the cost. Tap once they have." },
   billToOk: { label: "Bills to OK", hint: "Vendors finished these jobs and sent a bill. OK the ones that look right." },
@@ -304,7 +305,8 @@ function NeedRow({ need: n, managerId, readOnly, onOpen, onDone }: { need: NeedI
     setBusy(true);
     setProblem("");
     const action = n.act.action;
-    const r = await actOnBill(managerId, n.id, action).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    const failed = () => ({ ok: false as const, problem: "That did not go through. Try again in a moment." });
+    const r = action === "nudge" ? await nudgeVendor(managerId, n.id).catch(failed) : await actOnBill(managerId, n.id, action).catch(failed);
     setBusy(false);
     if (!r.ok) return setProblem(r.problem);
     onDone(r.value.done);

@@ -1845,6 +1845,19 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wof-said.is-bad { color: var(--w-crit); }
 .wof-asked { align-self: center; }
 #owe { scroll-margin-top: 16px; }
+/* Vendor portal: the office's ask for an update, and how the vendor wants to hear from us. */
+.wv-asked { margin: 6px 0 4px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--w-gold) 18%, var(--w-panel)); border-left: 4px solid var(--w-gold); color: var(--w-ink); font-weight: 600; font-size: 0.9rem; }
+.wv-alerts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.wv-alert-btn { min-height: 48px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, var(--w-navy) 35%, var(--w-hair)); background: var(--w-panel); color: var(--w-navy); font: inherit; font-weight: 700; cursor: pointer; }
+.wv-alert-btn[aria-pressed="true"] { background: var(--w-navy); color: #fff; border-color: var(--w-navy); }
+.wv-alert-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wv-alert-btn:disabled { opacity: 0.7; cursor: progress; }
+/* A job with no news, on the building card and in Repairs. */
+.wq-nonews { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--w-gold) 22%, var(--w-panel)); color: var(--w-gold-ink); font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.wq-nudge { display: grid; gap: 8px; margin: 8px 0 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--w-gold) 12%, var(--w-panel)); border-left: 4px solid var(--w-gold); }
+.wq-nudge p { margin: 0; }
+.wq-nudge .wof-go { justify-self: start; }
+.wq-nudge-wait { color: var(--w-ink-soft); font-size: 0.88rem; }
 .wof-rent .wx-ring { width: 104px; height: 104px; }
 .wof-rent-t p { margin: 0; color: var(--w-ink-soft); }
 .wof-big { font-size: clamp(2rem, 5vw, 2.6rem); font-weight: 600; line-height: 1.05; color: var(--w-good) !important; }

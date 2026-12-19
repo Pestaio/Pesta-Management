@@ -7,7 +7,7 @@
 // logged: the work order, the vendor for the area, the visit, the resident being told, the close. The work order,
 // emergency and activity tables are views of the same requests, so they always agree.
 import type { Assignee, OwnerJob, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
-import { demoShared, demoTown, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty, type DemoResidentAsk } from "./portfolio";
+import { demoShared, demoTown, demoVersion, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty, type DemoResidentAsk } from "./portfolio";
 import { CALENDAR_WORD, RULE_WORDS, type LeasingRules, type ResidentAskKind, type ShowingState, type VendorStage, type WindowState } from "../model";
 import { amount as billAmount, dateFormat, money, startOfDayIn } from "../dates";
 import { billNeed, NET_DAYS, whose, type Bill } from "../bills";
@@ -16,6 +16,23 @@ import { areaVendor, buildingStaff, canTakeNewJobs, demoCalendar, demoTeam, town
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const MIN = 60_000;
+
+interface Quiet {
+  days: number;
+}
+
+/**
+ * Whole days since whoever has a job last moved it, when that is longer than its stage allows: 2 days to take or book
+ * it, a day past the booked visit, 2 days of work with no word, 5 days waiting for a part. null while it goes as it
+ * should, or while it waits on someone else (the landlord, the office).
+ */
+export function quietOf(status: string, lastMove: number, visit: number | null, now: number): Quiet | null {
+  const allow = status === "Waiting on parts" ? 5 : status === "Scheduled" ? 1 : status === "Assigned" || status === "In progress" ? 2 : null;
+  if (allow === null) return null;
+  const from = status === "Scheduled" && visit !== null ? Math.max(lastMove, visit) : lastMove;
+  const days = Math.floor((now - from) / DAY);
+  return days >= allow ? { days } : null;
+}
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 // A problem put mid-sentence: "AC not cooling" reads "AC not cooling", "Leaking sink" reads "leaking sink".
 export const midSentence = (s: string) => s.replace(/[A-Za-z]+/g, (w) => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase()));
@@ -117,6 +134,8 @@ export interface DemoVendorJob {
   resident: string | null;
   askFor: string;
   manager: string;
+  /** When the office last asked them for an update on it, or null. */
+  asked: number | null;
 }
 
 /** What the vendor portal needs from one building, read once: vendors' jobs, bills, and every job with its status. */
@@ -248,7 +267,32 @@ export function askTitle(text: string): string {
   return `${cap(cut.slice(0, cut.lastIndexOf(" ") > 30 ? cut.lastIndexOf(" ") : 60))}...`;
 }
 
-function build(p: DemoProperty, zone: string | null, now: number): { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[]; homes: DemoHome[]; week: AgentWeek; leasing: DemoLeasing; facts: DemoFact[]; ems: { at: number; ack: number }[] } {
+type Built = { detail: BuildingDetail; needs: NeedItem[]; bills: Bill[]; summary: DemoSummary; vendorJobs: DemoVendorJob[]; homes: DemoHome[]; week: AgentWeek; leasing: DemoLeasing; facts: DemoFact[]; ems: { at: number; ack: number }[] };
+
+/**
+ * Everything about one building, read at most once per half minute and again as soon as anything is saved in the demo
+ * (a pick, a vendor's tap, an answer): the office's lists read every building of a town, and the server answers fast
+ * even on a small machine. A half minute later, "2 hours ago" and the like are read afresh.
+ */
+const BUILT_FOR = 30_000;
+const BUILT_MAX = 6000;
+const builtShared = globalThis as typeof globalThis & { __pestaWorldBuilt?: Map<string, { key: string; value: Built }> };
+const builtCache: Map<string, { key: string; value: Built }> = (builtShared.__pestaWorldBuilt ??= new Map());
+
+function build(p: DemoProperty, zone: string | null, now: number): Built {
+  const at = Math.floor(now / BUILT_FOR) * BUILT_FOR;
+  const key = `${zone}|${at}|${demoVersion()}|${p.added ? p.added.at : 0}|${p.units.length}`;
+  const hit = builtCache.get(p.building.id);
+  if (hit && hit.key === key) return hit.value;
+  // Read with the real time: whatever was saved just before is in it.
+  const value = buildAt(p, zone, now);
+  builtCache.delete(p.building.id);
+  builtCache.set(p.building.id, { key, value });
+  if (builtCache.size > BUILT_MAX) builtCache.delete(builtCache.keys().next().value!);
+  return value;
+}
+
+function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
   const tz = zone ?? "UTC";
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz });
   const slot = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", timeZone: tz });
@@ -297,7 +341,7 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
   const age = (p.building.yearBuilt ?? 1990) < 1970 ? 1.5 : 1;
   const openCount = Math.floor(units.length * age * (0.04 + r() * 0.06) + (r() < 0.25 ? 1 : 0));
   const doneCount = Math.floor(units.length * 0.05 + (r() < 0.5 ? 1 : 0));
-  const wos: { key: string; home: string; problem: string; trade: string; status: string; opened: number; days: number; assigned: string; estimate: number; calledFor: boolean; declined: string[] }[] = [];
+  const wos: { key: string; home: string; problem: string; trade: string; status: string; opened: number; days: number; assigned: string; estimate: number; calledFor: boolean; declined: string[]; quiet: { vendor: string; days: number; asked: number | null; since: number } | null }[] = [];
   const jobs: OwnerJob[] = [];
   const vendorJobs: DemoVendorJob[] = [];
   for (let i = 0; i < openCount + doneCount; i++) {
@@ -331,6 +375,8 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
       ? Math.min(now - 50 * MIN, startOfDay(at) + DAY + Math.floor(9 + r() * 6) * HOUR)
       : today + Math.floor(r() * 4) * DAY + Math.floor(9 + r() * 7) * HOUR;
     const log: [number, string, string][] = [[at, from, `${cap(ASKED[channel])} about ${homeName(u.label)}: ${midSentence(problem)}.`]];
+    // The last time whoever has the job moved it: to tell a job going well from one nobody has heard about in days.
+    let lastMove = at;
     log.push([at + (channel === "call" ? 4000 : Math.floor(1 + r() * 3) * MIN), "Joy, agent", channel === "call" ? "Answered the call." : "Replied and asked a few questions."]);
     if (channel === "portalPhoto") log.push([at + 5 * MIN, "Joy, agent", "Looked at the photos and added what they show to the work order."]);
     if (channel === "portalVoiceNote") log.push([at + 5 * MIN, "Joy, agent", "Listened to the voice note and wrote it down."]);
@@ -341,9 +387,11 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
       log.push([at + 8 * MIN, "Pesta World", "Waiting for the office to assign it."]);
       log.push([picked.at, `${picked.by}, office`, `Picked ${picked.name} to fix it.`]);
       log.push([picked.at + 1000, "Pesta World", `Waiting for the agents to send it to ${picked.name}.`]);
+      lastMove = picked.at;
     } else {
       log.push([step(1), "Joy, agent", vendor ? `Sent it to ${vendor}, the ${TRADE_WORD[trade].toLowerCase()} vendor for ${city || "this area"}, by text.` : `Sent it to ${crew.tech}, the building's maintenance tech.`]);
       log.push(offered ? [step(2), "Pesta World", `Waiting for ${doer} to take the job.`] : [step(2), doer!, "Accepted the job."]);
+      lastMove = offered ? step(1) : step(2);
       if (asking) {
         log.push([step(3), manager, `Asked ${p.landlord} to approve the cost: ${money(estimate)}. It is over their ${money(limit)} limit.`]);
         for (const a of answers) log.push([a.at, `${a.by}, landlord`, a.answer === "yes" ? "Said yes to the cost." : "Asked for a call before saying yes."]);
@@ -351,10 +399,17 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
       }
       if (status !== "Assigned" && status !== "Waiting on owner approval") {
         log.push([step(3), doer!, `Booked the visit for ${slot(visit)}.`]);
+        lastMove = step(3);
         log.push([step(4), "Joy, agent", `Told ${u.resident ?? "the office"} by text: the visit is ${slot(visit)}.`]);
       }
-      if (started) log.push([visit, doer!, "Arrived and started the job."]);
-      if (status === "Waiting on parts") log.push([Math.min(now - 5 * MIN, visit + 40 * MIN), doer!, `Needs a part. It should arrive by ${recent(visit + 3 * DAY)}.`]);
+      if (started) {
+        log.push([visit, doer!, "Arrived and started the job."]);
+        lastMove = visit;
+      }
+      if (status === "Waiting on parts") {
+        log.push([Math.min(now - 5 * MIN, visit + 40 * MIN), doer!, `Needs a part. It should arrive by ${recent(visit + 3 * DAY)}.`]);
+        lastMove = Math.min(now - 5 * MIN, visit + 40 * MIN);
+      }
       if (status === "Waiting on parts") log.push([Math.min(now - 4 * MIN, visit + 50 * MIN), "Joy, agent", `Told ${u.resident ?? "the office"} the part is on order.`]);
       if (status === "Completed") {
         log.push([visit + 90 * MIN, doer!, "Finished the job."]);
@@ -384,9 +439,11 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
         doer = pickedName = s.name!;
         offered = s.role === "vendor";
         log.push([s.at, `${s.by}, office`, `Picked ${s.name} to fix it.`], [s.at, "Pesta World", `Waiting for the agents to send it to ${s.name}.`]);
+        lastMove = s.at;
         continue;
       }
       if (s.by !== doer) continue;
+      lastMove = s.at;
       if (s.step === "took") {
         offered = false;
         log.push([s.at, s.by, "Took the job in the vendor portal."]);
@@ -421,12 +478,22 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
         sent = { amount: s.amount!, number: s.invoice ?? null, at: s.at };
       }
     }
+    // The office asked whoever has it for an update (Ask for an update): each ask is in the log, and the agents send it.
+    let asked: number | null = null;
+    if (!done && doer) for (const a of demoShared.nudges.get(key) ?? []) {
+      if (a.at < lastMove || a.to !== doer) continue;
+      asked = a.at;
+      log.push([a.at, `${a.by}, office`, `Asked ${doer} for an update.`], [a.at, "Pesta World", `Waiting for the agents to send the ask to ${doer}.`]);
+    }
+    const quiet = !done && doer ? quietOf(status, lastMove, visitAt, now) : null;
     if (finishedAt !== null && sent && doer) bills.push(demoBill(`${key}-b`, doer, trade, problem, p.units.length === 1 ? null : u.label, finishedAt, now, p.landlord, limit, manager, log, sent));
 
     const qs: RequestStatus = status === "Completed" ? "done" : status === "New" ? "open" : "inProgress";
-    add({ at, channel, kind: "maintenance", status: qs, title: problem, from: u.resident ? `${u.resident}, resident` : `${crew.tech}, maintenance tech`, home: u.label, log });
+    const nudge = quiet && doer ? { jobKey: key, managerId, vendor: doer, days: quiet.days, asked: asked === null ? null : recent(asked), canAsk: asked === null || now - asked >= DAY } : undefined;
+    add({ at, channel, kind: "maintenance", status: qs, title: problem, from: u.resident ? `${u.resident}, resident` : `${crew.tech}, maintenance tech`, home: u.label, log, nudge });
     const assigned = status === "New" ? "Nobody yet" : pickedName ?? (vendor ?? `${crew.tech}, in house`);
-    if (status !== "Completed") wos.push({ key, home: u.label, problem, trade, status, opened: at, days, assigned, estimate, calledFor: answers.some((a) => a.answer === "callMe") && !yes, declined });
+    const stuck = quiet && doer ? { vendor: doer, days: quiet.days, asked, since: lastMove } : null;
+    if (status !== "Completed") wos.push({ key, home: u.label, problem, trade, status, opened: at, days, assigned, estimate, calledFor: answers.some((a) => a.answer === "callMe") && !yes, declined, quiet: stuck });
     // The vendor's side of it.
     if (doer && doer !== crew.tech && status !== "New") {
       const stage: VendorStage | null = offered ? "offered"
@@ -438,10 +505,10 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
         : status === "Waiting on parts" ? "parts"
         : status === "Completed" && finishedAt !== null && !sent ? "toBill"
         : null;
-      if (stage) vendorJobs.push({ key, vendor: doer, buildingId: p.building.id, address: p.building.address, city: p.building.place.city, home: p.units.length === 1 ? null : u.label, problem, stage, visit: visitAt, opened: at, resident: u.resident ? u.resident.split(" ")[0] : null, askFor: crew.tech, manager });
+      if (stage) vendorJobs.push({ key, vendor: doer, buildingId: p.building.id, address: p.building.address, city: p.building.place.city, home: p.units.length === 1 ? null : u.label, problem, stage, visit: visitAt, opened: at, resident: u.resident ? u.resident.split(" ")[0] : null, askFor: crew.tech, manager, asked });
     }
     const view = requests[requests.length - 1];
-    jobs.push({ key, buildingId: p.building.id, address: p.building.address, home: p.units.length === 1 ? null : u.label, problem, status, opened: recent(at), days, who: assigned, log: view.log });
+    jobs.push({ key, buildingId: p.building.id, address: p.building.address, home: p.units.length === 1 ? null : u.label, problem, status, opened: recent(at), days, who: assigned, log: view.log, ...(nudge ? { noNews: { vendor: nudge.vendor, days: nudge.days, asked: nudge.asked, canAsk: nudge.canAsk } } : {}) });
   }
 
   // Emergencies are rare: about one building in forty has one open. Mike answers, day or night.
@@ -731,6 +798,7 @@ function build(p: DemoProperty, zone: string | null, now: number): { detail: Bui
     ...portalEms.map((e): NeedItem => ({ id: e.key, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Sent from the resident portal. Waiting for Mike to call back.`, since: when(e.at), weight: now - e.at })),
     ...ems.map((e, i): NeedItem => ({ id: `${id}-e${i}`, kind: "emergency", buildingId: id, address: p.building.address, what: `${e.what}${where(e.home)}. Mike is on it and help is on the way.`, since: when(e.at), weight: now - e.at })),
     ...wos.filter((w) => w.status === "New").map((w): NeedItem => ({ id: w.key, kind: "nobodyOnIt", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}.${w.declined.length ? ` ${w.declined.join(" and ")} can't do it.` : ""}`, since: waiting(w.days), weight: w.days, choices: jobChoices(p, w.trade, now, w.declined), job: { problem: w.problem, home: p.units.length === 1 ? null : w.home, trade: w.trade } })),
+    ...wos.filter((w) => w.quiet && (w.quiet.asked === null || now - w.quiet.asked >= DAY)).map((w): NeedItem => ({ id: w.key, kind: "noNews", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. No news from ${w.quiet!.vendor} in ${w.quiet!.days} ${w.quiet!.days === 1 ? "day" : "days"}.${w.quiet!.asked !== null ? " Asked once already." : ""}`, since: `Last news ${recent(w.quiet!.since)}`, weight: w.quiet!.days, act: { action: "nudge", label: `Ask ${w.quiet!.vendor} for an update`, note: "The agents send it by text and email" }, job: { problem: w.problem, home: p.units.length === 1 ? null : w.home, trade: w.trade } })),
     ...wos.filter((w) => w.status === "Waiting on owner approval").map((w): NeedItem => ({ id: `${w.key}-o`, kind: "landlordOk", buildingId: id, address: p.building.address, what: `${w.problem}${where(w.home)}. ${p.landlord} has to say yes to ${money(w.estimate)}.${w.calledFor ? ` ${p.landlord} asked for a call first.` : ""}`, since: waiting(w.days), weight: w.days, amount: w.estimate })),
   ];
   // A showing Sarah could not book, still ahead: someone has to pick who shows the home.

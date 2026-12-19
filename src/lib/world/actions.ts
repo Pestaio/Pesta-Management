@@ -9,7 +9,7 @@ import { LINK_DAYS, linkKey, linkState, linkStore, mayKeepLinks, type PortalLink
 import { portalLinksOn } from "./sign-in";
 import { isConsoleOrg } from "./console/world";
 import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, vendorViewer } from "./viewer";
-import { PORTAL_KINDS, whose, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorStep } from "./model";
+import { PORTAL_KINDS, whose, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorAlerts, type VendorStep, VENDOR_ALERTS } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -110,6 +110,14 @@ export async function remindRent(managerId: string, who: RemindWho): Promise<Sav
   return r.source.remindRent(r.user.orgId, { managerId: r.managerId, who: { kind: who.kind, id: who.id }, by: r.user.name });
 }
 
+/** Ask whoever has a job for an update, when nobody has heard from them in days. The agents send it. */
+export async function nudgeVendor(managerId: string, jobKey: string): Promise<Saved<{ done: string }>> {
+  const r = await ready(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (typeof jobKey !== "string" || jobKey.length === 0 || jobKey.length > 200) return { ok: false, problem: "That job is not in the data." };
+  return r.source.nudgeVendor(r.user.orgId, { managerId: r.managerId, jobKey, by: r.user.name });
+}
+
 const BILL_ACTIONS: BillAction[] = ["approve", "landlordApproved", "paid"];
 
 /** One tap on a vendor bill: OK it, write down the landlord's yes, or mark it paid (paid in the bank or the PMS). */
@@ -166,6 +174,18 @@ export async function stepAsVendor(asVendor: string, jobKey: string, step: Vendo
   const invoice = typeof more?.invoice === "string" ? more.invoice.slice(0, 200) : undefined;
   const source = await getSource();
   return source.vendorStep(v.orgId, { vendorId: v.vendorId, jobKey, step, visit, amount, invoice });
+}
+
+/** A vendor picks how the agents reach them: text, email or both. */
+export async function setAlertsAsVendor(asVendor: string, alerts: VendorAlerts): Promise<Saved<{ done: string }>> {
+  if (await clientViewer()) return { ok: false, problem: NOT_FOR_CLIENTS };
+  const v = await vendorViewer(asVendor);
+  if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
+  const off = await portalClosed(v.orgId, "vendor", v.vendorId);
+  if (off) return { ok: false, problem: off };
+  if (!VENDOR_ALERTS.includes(alerts)) return { ok: false, problem: "Pick text, email or both." };
+  const source = await getSource();
+  return source.vendorAlerts(v.orgId, { vendorId: v.vendorId, alerts });
 }
 
 const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];

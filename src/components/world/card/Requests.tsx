@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { nudgeVendor } from "@/lib/world/actions";
 import { CHANNEL_LABEL, REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type RequestView, type TeamView } from "@/lib/world/model";
 import { fmt } from "../board/words";
 
@@ -35,6 +37,7 @@ export function Requests({ requests }: { requests: RequestView[] }) {
                     <span className="wq-kind">{REQUEST_KIND_LABEL[q.kind]}</span>
                     <span className="wq-title">{q.title}</span>
                     <span className="wq-status">{REQUEST_STATUS_LABEL[q.status]}</span>
+                    {q.nudge && <span className="wq-nonews">No news <span className="w-num">{fmt(q.nudge.days)}</span> {q.nudge.days === 1 ? "day" : "days"}</span>}
                   </span>
                   <span className="wq-meta">
                     {q.channel ? CHANNEL_LABEL[q.channel] : "Channel not given"} · {q.from ?? "Did not say who"} · {q.home && q.home !== "Home" ? `Unit ${q.home} · ` : ""}
@@ -48,6 +51,7 @@ export function Requests({ requests }: { requests: RequestView[] }) {
                     ))}
                   </p>
                 )}
+                {q.nudge && <AskForUpdate n={q.nudge} />}
                 <ol className="wq-log" aria-label={`Every step of ${q.title}`}>
                   {q.log.map((e, i) => (
                     <li key={i}>
@@ -69,6 +73,37 @@ export function Requests({ requests }: { requests: RequestView[] }) {
         </button>
       )}
     </section>
+  );
+}
+
+/** A job nobody has moved in days: one tap asks whoever has it for an update. The agents send it by text and email. */
+function AskForUpdate({ n }: { n: NonNullable<RequestView["nudge"]> }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const go = () =>
+    start(async () => {
+      const r = await nudgeVendor(n.managerId, n.jobKey).catch(() => ({ ok: false as const, problem: "That did not go through. Try again." }));
+      setSaid(r.ok ? { ok: true, text: r.value.done } : { ok: false, text: r.problem });
+      if (r.ok) router.refresh();
+    });
+  return (
+    <div className="wq-nudge">
+      <p>
+        No news from <b>{n.vendor}</b> in <span className="w-num">{fmt(n.days)}</span> {n.days === 1 ? "day" : "days"}.
+        {n.asked && <> You asked on <span className="w-num">{n.asked}</span>.</>}
+      </p>
+      {said?.ok ? (
+        <p className="wof-said" role="status">{said.text}</p>
+      ) : n.canAsk ? (
+        <button type="button" className="wof-go" onClick={go} disabled={busy} aria-busy={busy}>
+          {busy ? "Sending to the agents" : `Ask ${n.vendor} for an update`}
+        </button>
+      ) : (
+        <p className="wq-nudge-wait">Asked today. The agents follow up if there is still no news tomorrow.</p>
+      )}
+      {said && !said.ok && <p className="wof-said is-bad" role="alert">{said.text}</p>}
+    </div>
   );
 }
 

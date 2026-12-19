@@ -5,7 +5,7 @@
 // When the office marks a vendor bill paid, a notice waits here too, so the agents can tell the vendor.
 // What landlords and vendors tap in their portals waits here as well, for the agents to pass on.
 
-import type { AccessChange, LeasingRules, PortalKind, ResidentAskKind, ShowingAction, VendorStep } from "../model";
+import type { AccessChange, LeasingRules, PortalKind, ResidentAskKind, ShowingAction, VendorAlerts, VendorStep } from "../model";
 
 export interface Assignment {
   kind: "assign";
@@ -178,12 +178,57 @@ export interface RentReminder {
   at: number;
 }
 
-export type OutboxItem = RentReminder | Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange;
+/**
+ * The office asked whoever has a job for an update: nobody heard from them in days. The agents send the ask the way the
+ * vendor picked (text, email or both, see VendorAlertsChange), with the link to their portal, where one tap answers.
+ */
+export interface VendorNudge {
+  kind: "vendorNudge";
+  id: string;
+  requestId: string | null;
+  jobKey: string;
+  /** id: the vendor's portal ID; null for the building's own tech. */
+  vendor: { id: string | null; name: string };
+  property: Assignment["property"];
+  problem: string;
+  /** Whole days since they last moved the job. */
+  quietDays: number;
+  by: string;
+  at: number;
+}
+
+/** A vendor picked, in their portal, how the agents reach them. The console keeps it for every message to them. */
+export interface VendorAlertsChange {
+  kind: "vendorAlerts";
+  id: string;
+  vendor: { id: string; name: string };
+  alerts: VendorAlerts;
+  at: number;
+}
+
+export type OutboxItem = VendorNudge | VendorAlertsChange | RentReminder | Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange;
 
 const VENDOR_STEP_WIRE = { took: "took", cantDo: "cant_do", booked: "booked", onTheWay: "on_the_way", started: "started", needPart: "need_part", backOn: "back_on", finished: "finished", bill: "bill" } as const;
 
 /** The outbox as the console reads it: snake case, ISO times. */
 export function toWire(a: OutboxItem) {
+  if (a.kind === "vendorNudge") {
+    return {
+      id: a.id,
+      kind: "vendor_nudge",
+      request_id: a.requestId,
+      job_key: a.jobKey,
+      vendor: a.vendor,
+      property: a.property,
+      problem: a.problem,
+      quiet_days: a.quietDays,
+      asked_by: a.by,
+      asked_at: new Date(a.at).toISOString(),
+    };
+  }
+  if (a.kind === "vendorAlerts") {
+    return { id: a.id, kind: "vendor_alerts", vendor: a.vendor, alerts: a.alerts, changed_at: new Date(a.at).toISOString() };
+  }
   if (a.kind === "rentReminder") {
     return {
       id: a.id,
