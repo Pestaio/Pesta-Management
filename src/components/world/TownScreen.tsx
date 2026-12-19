@@ -15,7 +15,7 @@ import { signOut } from "@/lib/world/sign-in-actions";
 /** hq: Pesta HQ is looking at this company's World as its PM sees it, read only. A banner says so, and nothing changes data.
  *  hq.own: the client company itself, signed in with their Pesta login, looking at their own World (/world/mine).
  *  want: what the address asks for on the board (a town number, a landlord or a building), to pick the town to show. */
-export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq, want = {} }: { town: WorldTown; view: "board" | "list" | "landlords"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean; own?: boolean }; want?: { t?: string; landlord?: string; b?: string } }) {
+export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq, want = {}, realClients = false }: { town: WorldTown; view: "board" | "list" | "landlords"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean; own?: boolean }; want?: { t?: string; landlord?: string; b?: string }; realClients?: boolean }) {
   const menu = !hq;
   const leasing = hq?.own ? "/world/mine/leasing" : hq?.orgId.startsWith("console-") ? `/world/hq/leasing?org=${encodeURIComponent(hq.orgId)}` : undefined;
   // A big portfolio is more than one town, so each board stays readable. A landlord is never split.
@@ -47,7 +47,16 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
           <Link href="/world/hq">Back to Pesta HQ</Link>
         </p>
       ) : null}
-      {notice && !hq && <p className="ws-notice">{notice}</p>}
+      {notice && !hq && (
+        <p className="ws-notice">
+          {realClients && (
+            <>
+              <Link href="/world/hq">Your real clients are in Pesta HQ</Link>.{" "}
+            </>
+          )}
+          {notice}
+        </p>
+      )}
       <main className="ws-main">
         {view === "board" ? (
           <>

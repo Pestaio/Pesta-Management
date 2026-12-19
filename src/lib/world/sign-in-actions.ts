@@ -27,8 +27,14 @@ export async function signIn(_: { problem: string } | null, form: FormData): Pro
   jar.set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_HOURS * 3600 });
   // One person per phone: the team signing in here ends a portal sign-in on it.
   jar.delete(PORTAL_COOKIE);
-  redirect(nextPath(form.get("next")));
+  redirect(teamHome(nextPath(form.get("next"))));
 }
+
+/**
+ * Where the Pesta team lands. Asked for nothing in particular, that is Pesta HQ, which lists every real client; the
+ * World at /world is the made-up demo company, one tap away from HQ.
+ */
+const teamHome = (path: string) => (path === "/world" ? "/world/hq" : path);
 
 export async function signOut(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);

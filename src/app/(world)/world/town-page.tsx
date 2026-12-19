@@ -9,6 +9,8 @@ import { portfolioMap } from "@/lib/world/geo/us-map";
 import type { WorldTown } from "@/lib/world/model";
 import { ALL_MANAGERS, companyTown, screenLinks, themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
+import { clientsSetting } from "@/lib/world/console/clients";
+import { hqViewer } from "@/lib/world/viewer";
 
 export async function TownPage({ pm, view, want }: { pm: string | undefined; view: Exclude<WorldView, MenuView>; want?: { t?: string; landlord?: string; b?: string } }) {
   const user = await getCurrentUser();
@@ -44,5 +46,8 @@ export async function TownPage({ pm, view, want }: { pm: string | undefined; vie
         <MapScreen town={town.value} map={portfolioMap([town.value])} links={links} theme={theme} company={false} notice={source.notice} menu />
       </WorldShell>
     );
-  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={source.notice} canAdd={source.canWrite} want={want} />;
+  // The Pesta team on the demo company, with real clients in the console: the way to them is in the notice.
+  const set = clientsSetting();
+  const realClients = (set === "all" || set.length > 0) && Boolean(source.notice) && Boolean(await hqViewer());
+  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={source.notice} canAdd={source.canWrite} want={want} realClients={realClients} />;
 }
