@@ -1030,3 +1030,33 @@ export interface ConsoleClientProfile {
   consoleHref: string | null;
 }
 
+
+/** Why Pesta HQ says a client needs someone: plain rules on the client's own card, never a score. */
+export type HqReason = "failed" | "noAgent" | "waiting" | "quiet";
+export type HqHubFilter = "all" | "attention" | "live" | "setup" | "paused" | HqReason;
+export type HqHubSort = "name" | "calls" | "waiting";
+
+/** Pesta HQ's control center: every client counted, and one page of the list. */
+export interface HqHub {
+  /** Every client HQ may show. */
+  total: number;
+  /** Clients by status, as the console's list says it. */
+  byStatus: { word: string; count: number }[];
+  /** Clients whose card has been read so far. The week's numbers count only these. */
+  read: number;
+  /** Minutes since the oldest of those cards was read. null: none read yet. */
+  readAgoMin: number | null;
+  /** Added up over the read clients. null: none read yet. */
+  week: { calls: number; waiting: number; agents: number; agentsLive: number } | null;
+  /** Read clients with at least one reason. */
+  needy: number;
+  attention: { key: HqReason; word: string; count: number }[];
+  query: string;
+  filter: HqHubFilter;
+  sort: HqHubSort;
+  found: number;
+  page: number;
+  pages: number;
+  /** This page's clients. The name and status may be missing until their card is read. */
+  rows: { slug: string; name: string | null; status: string | null }[];
+}

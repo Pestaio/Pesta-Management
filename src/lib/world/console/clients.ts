@@ -97,6 +97,7 @@ export function forgetEveryClient(): void {
   kept.__pestaWorldEveryClient = null;
   kept.__pestaWorldClientList = null;
   cards.__pestaWorldClientCards?.clear();
+  cards.__pestaWorldKnownCards?.clear();
 }
 
 async function linkFor(slug: string, env: Env): Promise<ConsoleLink | null> {
@@ -123,7 +124,7 @@ const str = (v: unknown, max = 300): string | null => (typeof v === "string" && 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 const strs = (v: unknown, max = 60): string[] => (Array.isArray(v) ? v.map((x) => str(x, 120)).filter((x): x is string => !!x).slice(0, max) : []);
 
-const STATUS: Record<string, string> = { live: "Live", onboarding: "Getting set up", paused: "Paused", churned: "Left", trial: "On trial" };
+export const STATUS: Record<string, string> = { live: "Live", onboarding: "Getting set up", paused: "Paused", churned: "Left", trial: "On trial" };
 const statusWord = (s: unknown) => STATUS[str(s)?.toLowerCase() ?? ""] ?? (str(s) ?? "Not known");
 export type AgentState = "live" | "answering" | "paused" | "notLive";
 
@@ -168,7 +169,24 @@ const CARD_MS = 60_000;
 const CARD_RETRY_MS = 15_000;
 /** Cards on one page of HQ: only these are read from the console, so HQ stays quick with thousands of clients. */
 export const CARDS_PER_PAGE = 24;
-const cards = globalThis as unknown as { __pestaWorldClientCards?: Map<string, { at: number; card: Promise<ConsoleClientCard> }> };
+const cards = globalThis as unknown as {
+  __pestaWorldClientCards?: Map<string, { at: number; card: Promise<ConsoleClientCard> }>;
+  __pestaWorldKnownCards?: Map<string, KnownCard>;
+};
+
+/** The last card read for a client, kept (without expiry) so Pesta HQ can count across every client. */
+export interface KnownCard {
+  /** When the card was read. */
+  at: number;
+  card: ConsoleClientCard;
+  /** When the latest read failed, if it did. The card is then the last good one. */
+  failedAt: number | null;
+}
+
+/** Every client's last read card, by slug. Filled by cardOf, from page views and from HQ's background reading. */
+export function knownCards(): Map<string, KnownCard> {
+  return (cards.__pestaWorldKnownCards ??= new Map());
+}
 
 /** One client's card, read from the console at most once a minute (15 seconds after a failure), and once at a time. */
 export function cardOf(slug: string, env: Env, now: number): Promise<ConsoleClientCard> {
@@ -179,6 +197,10 @@ export function cardOf(slug: string, env: Env, now: number): Promise<ConsoleClie
   all.set(slug, { at: now, card });
   void card.then((c) => {
     if (c.problem && all.get(slug)?.card === card) all.set(slug, { at: now - CARD_MS + CARD_RETRY_MS, card });
+    // A failed read does not hide what was known: the last good card stays, marked as failing now.
+    const known = knownCards();
+    const before = known.get(slug);
+    known.set(slug, c.problem && before && !before.card.problem ? { ...before, failedAt: now } : { at: now, card: c, failedAt: c.problem ? now : null });
   });
   if (all.size > 5_000) all.delete(all.keys().next().value!);
   return card;

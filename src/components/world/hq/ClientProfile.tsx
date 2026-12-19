@@ -18,7 +18,7 @@ const STATE: Record<ConsoleClientProfile["agents"][number]["state"], { word: str
   notLive: { word: "Not live yet", cls: "is-off" },
 };
 
-export function ClientProfile({ c }: { c: ConsoleClientProfile }) {
+export function ClientProfile({ c, children }: { c: ConsoleClientProfile; children?: React.ReactNode }) {
   const live = c.agents.filter((a) => a.state === "live" || a.state === "answering").length;
   return (
     <>
@@ -41,6 +41,8 @@ export function ClientProfile({ c }: { c: ConsoleClientProfile }) {
           )}
         </p>
       </section>
+
+      {children}
 
       <section className="wo-sec wre-sec" aria-labelledby="wcp-about">
         <h2 id="wcp-about" className="w-head">About them</h2>

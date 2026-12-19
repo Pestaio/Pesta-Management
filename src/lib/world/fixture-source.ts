@@ -8,8 +8,9 @@ import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
-import type { CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany } from "./model";
+import type { CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
 import { consoleCompany } from "./console/company";
+import { consoleCard, consoleHub } from "./console/hub";
 import { consoleCallWords } from "./console/call";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { AgentResults, ConsolePull, ConsoleStatus, RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
@@ -273,5 +274,13 @@ export class FixtureSource implements OpsSource {
 
   async consoleCompany(slug: string): Promise<HqClientCompany> {
     return consoleCompany(slug);
+  }
+
+  async consoleHub(q: { query?: string; filter?: HqHubFilter; sort?: HqHubSort; page?: number }): Promise<HqHub> {
+    return consoleHub(q);
+  }
+
+  async consoleCard(slug: string): Promise<{ card: ConsoleClientCard; reasons: HqReason[] }> {
+    return consoleCard(slug);
   }
 }

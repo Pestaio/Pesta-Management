@@ -32,8 +32,9 @@ import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleResults } from "./console/results";
 import { consoleCallWords } from "./console/call";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
-import type { ConsoleClientPage, ConsoleClientProfile, HqClientCompany } from "./model";
+import type { ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
 import { consoleCompany } from "./console/company";
+import { consoleCard, consoleHub } from "./console/hub";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
@@ -827,6 +828,14 @@ export class DemoSource implements OpsSource {
 
   async consoleCompany(slug: string): Promise<HqClientCompany> {
     return consoleCompany(slug);
+  }
+
+  async consoleHub(q: { query?: string; filter?: HqHubFilter; sort?: HqHubSort; page?: number }): Promise<HqHub> {
+    return consoleHub(q);
+  }
+
+  async consoleCard(slug: string): Promise<{ card: ConsoleClientCard; reasons: HqReason[] }> {
+    return consoleCard(slug);
   }
 
   async clientCall(orgId: string, callId: string): Promise<Loaded<CallWords>> {
