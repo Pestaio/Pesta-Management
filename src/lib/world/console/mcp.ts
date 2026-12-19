@@ -1,5 +1,6 @@
 import "server-only";
 import { consoleOrigin } from "../live-agents";
+import { BUSY, consoleLimiter, type Limiter } from "./limit";
 
 /**
  * World as a client of the Pesta voice console's MCP server (app-pesta-io src/app/api/mcp/route.ts): JSON-RPC 2.0 over
@@ -44,8 +45,14 @@ export type ToolAnswer<T> = { ok: true; value: T } | { ok: false; problem: strin
 const TIMEOUT_MS = 15_000;
 let nextId = 1;
 
-/** Calls one of the console's tools. Every failure comes back as one plain sentence, never the key or the raw error. */
-export async function callConsoleTool<T>(link: ConsoleLink, name: string, args: Record<string, unknown> = {}, fetcher: typeof fetch = fetch): Promise<ToolAnswer<T>> {
+/** Calls one of the console's tools. Every failure comes back as one plain sentence, never the key or the raw error.
+ *  Each company's reads take turns (limit.ts), so one busy company never slows the console down for the others. */
+export async function callConsoleTool<T>(link: ConsoleLink, name: string, args: Record<string, unknown> = {}, fetcher: typeof fetch = fetch, limiter: Limiter = consoleLimiter()): Promise<ToolAnswer<T>> {
+  const answer = await limiter.run(link.org ?? "", () => askConsole<T>(link, name, args, fetcher));
+  return answer === BUSY ? { ok: false, problem: "World is reading a lot from the voice console for this company right now. Try again in a minute." } : answer;
+}
+
+async function askConsole<T>(link: ConsoleLink, name: string, args: Record<string, unknown>, fetcher: typeof fetch): Promise<ToolAnswer<T>> {
   const body = { jsonrpc: "2.0", id: nextId++, method: "tools/call", params: { name, arguments: link.org ? { ...args, org: link.org } : args } };
   let res: Response;
   try {
