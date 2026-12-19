@@ -379,3 +379,29 @@ Pesta World never changes the console. These are the things it needs from it.
      opens their portal, picks Mike and sends it.
    - Never ask for or keep a photo of an ID, a card, papers or a person's face. The files are kept by World only while
      World needs them; the console keeps its own copy with the work order.
+
+27. **The homes for rent sheet, read only** (asked for on 2026-12-19; World is ready for it). The leasing agent
+   answers from each client's availability sheet; World shows the same free homes on the client's Leasing page.
+   Today Pesta staff put the sheet link in World's settings by hand (`PESTA_WORLD_CLIENT_SHEETS`). Asked for, either one:
+   - **The link:** `get_client_details` gives `sheets.availability` (the Google Sheets link the agent reads). World
+     already reads it when it is there.
+   - **Or the rows:** a read tool, `get_availability`, giving what the agent reads: building, unit, beds, baths, size,
+     quoted rent (never market rent), ready date and special. World would then read nothing from Google at all.
+
+28. **People who show homes, and their calendars** (asked for on 2026-12-19). The console has one calendar per client
+   (a `calendar` connected account), so Sarah offers the day and the office confirms the time. Clients have several
+   people who show homes. Asked for:
+   - **A list of the people who show homes** per client: name, which buildings, and whether their calendar is connected
+     (Google or Outlook), in `get_client_details` (`showing_agents`: `name`, `buildings`, `calendar`: `connected`,
+     `not_connected` or `none`, `since`).
+   - **Sarah books into the right person's calendar** for the building asked about, and the booking says who
+     (`booking.who` already exists: the person showing the home).
+   - Until then World shows the people the office picks under "Who shows the home", and the one calendar.
+
+29. **Keep the whole call, word for word** (asked for on 2026-12-19). `get_call` gives `transcript`, but the console
+   keeps only the engine's short account of the call there (`transcript_summary`), so World shows it as "The call in
+   short" next to the recording. Asked for:
+   - **Keep the turns** the engine sends (who said what, in order) and give them in `get_call` as `transcript` lines
+     starting `Agent:` or `User:`, one per turn. World already shows lines in that form as a conversation, with codes,
+     passwords and account numbers taken out.
+   - Keep the short account as `summary`, as now.
