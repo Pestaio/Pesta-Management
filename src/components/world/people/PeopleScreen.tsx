@@ -18,12 +18,12 @@ const TAB: Record<PeopleTab, { portal: PortalKind; title: string; one: string; w
 
 const STATE: Record<AccessState, { chip: string; word: string; since: string }> = {
   none: { chip: "is-new", word: "No access", since: "" },
-  invited: { chip: "is-wait", word: "Invite on its way", since: "Given" },
+  invited: { chip: "is-wait", word: "Invited, not in yet", since: "Given" },
   active: { chip: "is-done", word: "Has access", since: "Signed in" },
   off: { chip: "is-late", word: "Turned off", since: "Turned off" },
 };
 
-export function PeopleScreen({ people: p, tab, find, base, townHref, theme, notice }: { people: PeopleAccess; tab: PeopleTab; find: string; base: string; townHref: string; theme: ThemeChoice; notice: string | null }) {
+export function PeopleScreen({ people: p, tab, find, base, townHref, theme, notice, links }: { people: PeopleAccess; tab: PeopleTab; find: string; base: string; townHref: string; theme: ThemeChoice; notice: string | null; links: boolean }) {
   const t = TAB[tab];
   const closed = !p.portals[t.portal];
   const lists: Record<PeopleTab, AccessPerson[]> = { landlords: p.landlords, vendors: p.vendors, residents: p.residents };
@@ -36,12 +36,12 @@ export function PeopleScreen({ people: p, tab, find, base, townHref, theme, noti
   return (
     <div className="wo">
       <PortalHead role="Property manager" theme={theme} />
-      {notice && <p className="ws-notice">{notice} No invite is sent from here: the agents send them from the console.</p>}
+      {notice && <p className="ws-notice">{notice} {links ? "World sends nothing itself: you send each sign-in link from your own phone." : "No invite is sent from here: the agents send them from the console."}</p>}
       <main className="wo-main wp-main">
         <section className="wo-hero">
           <p className="wo-kicker">{p.manager}&apos;s town</p>
           <h1 className="w-play">People with access</h1>
-          <p className="wh-lede">Give a landlord, vendor or resident their own portal. The agents send them an invite, and they only ever see what is theirs.</p>
+          <p className="wh-lede">Give a landlord, vendor or resident their own portal. {links ? "You get a sign-in link to send them" : "The agents send them an invite"}, and they only ever see what is theirs.</p>
           <p className="wp-back">
             <Link href={townHref}>Back to the town</Link>
           </p>
@@ -82,7 +82,7 @@ export function PeopleScreen({ people: p, tab, find, base, townHref, theme, noti
           {tab === "residents" && p.found && (
             <>
               <h3 className="wr-sub">{p.found.length === 0 ? `Nobody found for "${find}".` : `Found for "${find}"`}</h3>
-              {p.found.length > 0 && <People list={p.found} managerId={p.managerId} closed={closed} />}
+              {p.found.length > 0 && <People list={p.found} managerId={p.managerId} closed={closed} links={links} />}
               {p.found.length === 12 && <p className="wo-hint">Showing the first 12. Type more of the name or street to find fewer.</p>}
               <h3 className="wr-sub">Residents with a portal</h3>
             </>
@@ -91,7 +91,7 @@ export function PeopleScreen({ people: p, tab, find, base, townHref, theme, noti
           {sorted.length === 0 ? (
             <p className="wo-hint">{tab === "residents" ? "No resident has a portal yet. Find one above to give them access." : `No ${t.one}s in this town yet.`}</p>
           ) : (
-            <People list={sorted} managerId={p.managerId} closed={closed} />
+            <People list={sorted} managerId={p.managerId} closed={closed} links={links} />
           )}
         </section>
 
@@ -115,7 +115,7 @@ export function PeopleScreen({ people: p, tab, find, base, townHref, theme, noti
   );
 }
 
-function People({ list, managerId, closed }: { list: AccessPerson[]; managerId: string; closed: boolean }) {
+function People({ list, managerId, closed, links }: { list: AccessPerson[]; managerId: string; closed: boolean; links: boolean }) {
   return (
     <ul className="wp-people">
       {list.map((x) => {
@@ -131,7 +131,7 @@ function People({ list, managerId, closed }: { list: AccessPerson[]; managerId: 
               {x.since && s.since && <span className="wp-since">{s.since} {x.since}</span>}
             </span>
             <span className="wp-do">
-              <AccessButton managerId={managerId} portal={x.kind} id={x.id} name={x.name} state={x.state} closed={closed} />
+              <AccessButton managerId={managerId} portal={x.kind} id={x.id} name={x.name} state={x.state} closed={closed} links={links} />
             </span>
           </li>
         );

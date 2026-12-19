@@ -131,9 +131,10 @@ export interface OpsSource {
   people(orgId: string, managerId: string, find: string | null): Promise<Loaded<PeopleAccess>>;
   /**
    * The PM gives access, takes back an invite not used yet, or turns access off, for one person in their town. Logged,
-   * and put in the outbox: the console makes the invite and the agents send it. World never sees or shows the invite.
+   * and put in the outbox. With the sign-in on, World then makes or stops the person's one-time sign-in link
+   * (portal-access.ts), which the PM sends from their own phone. Gives back the person's name for that link.
    */
-  setAccess(orgId: string, input: { managerId: string; portal: PortalKind; id: string; change: AccessChange; by: string }): Promise<Saved<{ done: string }>>;
+  setAccess(orgId: string, input: { managerId: string; portal: PortalKind; id: string; change: AccessChange; by: string }): Promise<Saved<{ done: string; name: string }>>;
   /** Where one person stands with their portal. Every portal page and tap checks it: when it is off, nothing goes through. */
   accessOf(orgId: string, portal: PortalKind, id: string): Promise<Loaded<AccessState>>;
   /**

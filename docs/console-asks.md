@@ -141,6 +141,12 @@ Pesta World never changes the console. These are the things it needs from it.
      - Tell World when an invite was sent and when it was used (a sign-in), so "Invite on its way" can become "Has
        access" with the date. Today only demo data has people who already signed in.
      - Keep the access states and their log, so they last past a restart.
+   - **Update (2026-12-19): World now makes the sign-in itself.** Giving access makes a one-time link (7 days, one
+     person, one portal) that the PM sends from their own phone; opening it signs that phone in to that portal for 60
+     days from the last visit (`docs/portals.md`, "Sign-in links"). Links are kept in World's database. So the console
+     no longer has to make the invite. Still asked for: have the agents send that same link by text or email when the
+     office asks (World would hand the link to the console in the `portal_access` outbox item, and never send it
+     itself), and the roles above for when World moves into the console.
 
 10. **Pesta HQ** (built in World on 2026-12-18 on demo data; `/world/hq`). Asked for:
    - `getCurrentUser()` saying when the user is PLATFORM_ADMIN, so `hqViewer()` in `src/lib/world/viewer.ts` opens HQ

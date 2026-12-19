@@ -1940,3 +1940,15 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .wth-rooms { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .wth-rooms a { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--w-panel); border: 1px solid var(--w-hair); color: var(--w-ink); font-weight: 600; font-size: 0.9rem; text-decoration: none; }
 .wth-rooms a:hover { border-color: var(--w-gold); }
+
+/* Portal sign-in links: the office's link box (People with access) and the link pages (/world/join). */
+.wp-two { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.wp-link { grid-column: 1 / -1; display: grid; gap: 10px; padding: 14px; border: 2px solid var(--w-gold); border-radius: 16px; background: color-mix(in oklab, var(--w-gold) 8%, var(--w-panel)); }
+.wp-link p { margin: 0; font-size: 0.95rem; }
+.wp-url { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--w-hair); border-radius: 10px; background: var(--w-panel); color: var(--w-ink); font: 500 0.85rem var(--w-font-num), ui-monospace, monospace; }
+.wp-url:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wj-small { margin: 0; font-size: 0.9rem; color: var(--w-ink-soft); }
+.wj-small a { color: var(--w-navy); font-weight: 600; }
+.wj-leave { display: flex; justify-content: center; margin: 28px auto 12px; }
+.wj-leave button { min-height: 44px; }
+.wsi-card form .wsi-go, .wsi-card > .wsi-go { width: 100%; justify-content: center; text-align: center; }

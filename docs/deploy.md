@@ -129,11 +129,12 @@ not switched on yet.
    and wakes in a moment. Render's own free Postgres is not used: it is deleted after 30 days, and these updates must not be.
    Set up on 2026-12-18: Pesta's Neon is managed through Vercel, so Neon does not allow a new project from outside it.
    World has its own database, `pesta_world`, inside the existing Neon project (AWS US East 1), next to and apart
-   from that project's `neondb`. World only ever makes and uses its one table there.
+   from that project's `neondb`. World only ever makes and uses its own tables there: `world_leasing_moves` (a
+   client's leasing updates) and `world_portal_links` (portal sign-in links; only a hash of each link is kept).
 2. The database's connection string (it starts with `postgresql://` and ends with `sslmode=require`) is set in
    pesta-world, Environment, as `DATABASE_URL`. Never in chat, email or git.
    Later, a paid Render Postgres in Oregon works the same way with its Internal Database URL.
-3. Save. Render redeploys. World makes its one table itself the first time someone saves.
+3. Save. Render redeploys. World makes each table itself the first time it is needed.
 
 ## Connect World to the voice console
 

@@ -5,7 +5,7 @@ import { Missing } from "@/components/world/Missing";
 import { getCurrentUser } from "@/lib/world/current-user";
 import { themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
-import { portalClosed, vendorViewer } from "@/lib/world/viewer";
+import { portalClosed, vendorViewer, portalGone } from "@/lib/world/viewer";
 
 // The vendor portal (docs/portals.md). A signed-in vendor lands on their own. On demo data, which has no sign-ins,
 // this page first lists the demo vendors to look at the portal as one of them.
@@ -26,6 +26,8 @@ export default async function VendorPage({ searchParams }: { searchParams: Promi
     if (!portal.ok) return <Missing title="Vendor portal" detail={portal.missing} />;
     return <VendorScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asVendor: viewer.vendorId } : null} />;
   }
+  const gone = await portalGone();
+  if (gone) return <Missing title="Vendor portal" detail={gone} />;
   if (source.name !== "demo") return <Missing title="Vendor portal" detail="Sign in with the link your property manager sent you." />;
 
   // Demo only: pick a vendor to see the portal as them.

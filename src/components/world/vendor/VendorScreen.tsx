@@ -5,6 +5,7 @@ import { fmt } from "../board/words";
 import type { ThemeChoice } from "../ThemeToggle";
 import { PortalHead } from "../landlord/LandlordScreen";
 import { VendorJobs } from "./VendorJobs";
+import { LeavePortal } from "../join/LeavePortal";
 
 // The vendor portal. Made for a vendor in a truck, one hand on a phone: their jobs in the order the work happens, then
 // their bills and papers. Only their own; the server builds it for them alone (src/lib/world/viewer.ts).
@@ -100,6 +101,7 @@ export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal;
           any text from the agents, day or night.
         </p>
       </main>
+      {!demo && <LeavePortal />}
     </div>
   );
 }

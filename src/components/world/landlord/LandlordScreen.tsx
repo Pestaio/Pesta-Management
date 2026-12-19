@@ -6,6 +6,7 @@ import { ThemeToggle, type ThemeChoice } from "../ThemeToggle";
 import { Ring, SkylineArt } from "../portal-art";
 import { AskList } from "./AskList";
 import { LandlordBody } from "./LandlordBody";
+import { LeavePortal } from "../join/LeavePortal";
 
 // The landlord portal. Made for one landlord on a phone or a laptop: what needs their OK first, then this month's money,
 // then their buildings, repairs and bills. Only their own; the server builds it for them alone (src/lib/world/viewer.ts).
@@ -119,6 +120,7 @@ export function LandlordScreen({ portal: o, theme, demo }: { portal: OwnerPortal
           )}
         </p>
       </main>
+      {!demo && <LeavePortal />}
     </div>
   );
 }

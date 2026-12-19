@@ -19,7 +19,7 @@ export const metadata = { title: "Agent results · Pesta World", robots: { index
 export default async function ResultsPage({ searchParams }: { searchParams: Promise<{ pm?: string }> }) {
   const { pm } = await searchParams;
   const user = await getCurrentUser();
-  if (user.ownerId || user.vendorId || user.residentId) return <Missing title="Agent results" detail="This is for the office only." />;
+  if (user.portal) return <Missing title="Agent results" detail="This is for the office only." />;
   const source = await getSource();
   const managers = await source.managers(user.orgId);
   if (!managers.ok) return <Missing title="Agent results" detail={managers.missing} />;

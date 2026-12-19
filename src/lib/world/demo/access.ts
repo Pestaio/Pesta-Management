@@ -20,8 +20,14 @@ function seed(kind: PortalKind, id: string, managerId: string, now: number): num
   return r() < (kind === "landlord" ? 0.42 : 0.3) ? now - Math.floor(2 + r() * 120) * DAY : null;
 }
 
+/** What the sign-in links say about people (portal-access.ts), by "portal:id". It outlasts a restart, so it wins. */
+export type StoredAccess = Map<string, { state: AccessState; at: number | null }>;
+const NONE: StoredAccess = new Map();
+
 /** Where one person stands now, and since when (in words). */
-export function demoAccess(kind: PortalKind, id: string, managerId: string, now: number): { state: AccessState; since: string | null } {
+export function demoAccess(kind: PortalKind, id: string, managerId: string, now: number, stored: StoredAccess = NONE): { state: AccessState; since: string | null } {
+  const kept = stored.get(key(kind, id));
+  if (kept) return { state: kept.state, since: kept.at === null ? null : ago(now - kept.at) };
   const changes = demoShared.access.get(key(kind, id));
   const last = changes?.[changes.length - 1];
   if (last) return { state: AFTER[last.change], since: ago(now - last.at) };
@@ -30,10 +36,10 @@ export function demoAccess(kind: PortalKind, id: string, managerId: string, now:
 }
 
 /** One person, as People with access shows them, or null when they are not in this manager's town. */
-export function demoAccessPerson(kind: PortalKind, id: string, managerId: string, now: number): (AccessPerson & { property: { address: string; city: string | null; state: string | null; zip: string | null; unit: string | null } | null }) | null {
+export function demoAccessPerson(kind: PortalKind, id: string, managerId: string, now: number, stored: StoredAccess = NONE): (AccessPerson & { property: { address: string; city: string | null; state: string | null; zip: string | null; unit: string | null } | null }) | null {
   const t = demoTown(managerId);
   if (!t || typeof id !== "string") return null;
-  const at = demoAccess(kind, id, managerId, now);
+  const at = demoAccess(kind, id, managerId, now, stored);
   if (kind === "landlord") {
     const d = t.town.districts.find((x) => x.id === id);
     if (!d) return null;
@@ -58,20 +64,20 @@ export function demoAccessPerson(kind: PortalKind, id: string, managerId: string
 }
 
 /** People with access for one manager's town. `find` looks for residents by name or street address. */
-export function demoPeople(managerId: string, find: string | null, portals: Record<PortalKind, boolean>, now: number): PeopleAccess | null {
+export function demoPeople(managerId: string, find: string | null, portals: Record<PortalKind, boolean>, now: number, stored: StoredAccess = NONE): PeopleAccess | null {
   const t = demoTown(managerId);
   if (!t) return null;
   const zone = t.town.timeZone ?? null;
   const strip = (x: AccessPerson & { property: unknown }): AccessPerson => ({ kind: x.kind, id: x.id, name: x.name, about: x.about, state: x.state, since: x.since });
 
-  const landlords = [...t.town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => strip(demoAccessPerson("landlord", d.id, managerId, now)!));
+  const landlords = [...t.town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => strip(demoAccessPerson("landlord", d.id, managerId, now, stored)!));
   const cities = [...new Set(t.town.buildings.map((b) => b.place.city).filter((c): c is string => !!c))].sort();
-  const vendors = cities.flatMap((city) => VENDOR_TRADES.map((trade) => strip(demoAccessPerson("vendor", vendorId(city, trade), managerId, now)!)));
+  const vendors = cities.flatMap((city) => VENDOR_TRADES.map((trade) => strip(demoAccessPerson("vendor", vendorId(city, trade), managerId, now, stored)!)));
 
   // Residents: the made-up ones already signed in, and anyone the PM ever gave access to.
   const ids = new Set(demoResidents(managerId, now).map((r) => r.id));
-  for (const k of demoShared.access.keys()) if (k.startsWith("resident:") && managerOf(k.slice(9).replace(/-h\d+$/, "")) === managerId) ids.add(k.slice(9));
-  const residents = [...ids].map((id) => demoAccessPerson("resident", id, managerId, now)).filter((x) => x !== null).map(strip).sort((a, b) => a.name.localeCompare(b.name));
+  for (const k of [...demoShared.access.keys(), ...stored.keys()]) if (k.startsWith("resident:") && managerOf(k.slice(9).replace(/-h\d+$/, "")) === managerId) ids.add(k.slice(9));
+  const residents = [...ids].map((id) => demoAccessPerson("resident", id, managerId, now, stored)).filter((x) => x !== null).map(strip).sort((a, b) => a.name.localeCompare(b.name));
 
   let lived = 0;
   for (const b of t.town.buildings) {
@@ -91,7 +97,7 @@ export function demoPeople(managerId: string, find: string | null, portals: Reco
       for (const home of demoHomes(p, zone, now)) {
         if (found.length >= FOUND_MAX) break;
         if (!home.resident || !(street || home.resident.toLowerCase().includes(q))) continue;
-        const one = demoAccessPerson("resident", home.id, managerId, now);
+        const one = demoAccessPerson("resident", home.id, managerId, now, stored);
         if (one) found.push(strip(one));
       }
     }
@@ -103,7 +109,7 @@ export function demoPeople(managerId: string, find: string | null, portals: Reco
     const kind = k.slice(0, k.indexOf(":")) as PortalKind;
     for (const c of list) {
       if (c.manager !== managerId) continue;
-      const what = c.change === "invite" ? `Gave ${c.name} access to the ${kind} portal. The agents send the invite.` : c.change === "cancel" ? `Took back the invite for ${c.name}.` : `Turned off ${whose(c.name)} ${kind} portal.`;
+      const what = c.change === "invite" ? `Gave ${c.name} access to the ${kind} portal.` : c.change === "cancel" ? `Took back the invite for ${c.name}.` : `Turned off ${whose(c.name)} ${kind} portal.`;
       changes.push({ at: c.at, who: c.by, what });
     }
   }

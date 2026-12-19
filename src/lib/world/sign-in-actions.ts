@@ -3,7 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { addressOf, rightTry, waitMinutes, wrongTry } from "./guesses";
 import { redirect } from "next/navigation";
-import { nextPath, newSession, passwordOk, SESSION_COOKIE, SESSION_HOURS, signInOn } from "./sign-in";
+import { nextPath, newSession, passwordOk, PORTAL_COOKIE, SESSION_COOKIE, SESSION_HOURS, signInOn } from "./sign-in";
 
 // Signing in and out of Pesta World. The password is checked on the server only and never sent back or logged.
 
@@ -22,7 +22,10 @@ export async function signIn(_: { problem: string } | null, form: FormData): Pro
   rightTry(who);
   const token = await newSession();
   if (!token) return { problem: "The sign-in is not set up yet." };
-  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_HOURS * 3600 });
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_HOURS * 3600 });
+  // One person per phone: the team signing in here ends a portal sign-in on it.
+  jar.delete(PORTAL_COOKIE);
   redirect(nextPath(form.get("next")));
 }
 

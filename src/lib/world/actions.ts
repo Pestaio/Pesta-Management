@@ -2,9 +2,13 @@
 
 import { checkMove, officeViews, prospectKeyOk, type MoveKind, type OfficeView } from "./leasing-moves";
 import { movesStore } from "./moves-store";
+import { headers } from "next/headers";
 import { getCurrentUser } from "./current-user";
+import { worldOrigin } from "./pesta-login";
+import { LINK_DAYS, linkKey, linkState, linkStore, mayKeepLinks, type PortalLink } from "./portal-access";
+import { portalLinksOn } from "./sign-in";
 import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, vendorViewer } from "./viewer";
-import { PORTAL_KINDS, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
+import { PORTAL_KINDS, whose, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -13,10 +17,15 @@ import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate"
 
 /** The organization these reads are for: a client signed in with their Pesta login reads only their own company, never
  *  the team's. */
-async function readerOrg(): Promise<string> {
+async function readerOrg(): Promise<string | null> {
   const client = await clientViewer();
-  return client ? client.orgId : (await getCurrentUser()).orgId;
+  if (client) return client.orgId;
+  const user = await getCurrentUser();
+  // A phone signed in to a landlord, vendor or resident portal never reads the office's World.
+  return user.portal ? null : user.orgId;
 }
+
+const OFFICE_ONLY = "This is for the office only.";
 
 /** A client company, signed in with their Pesta login, never reaches the portals of the team's own data. */
 const NOT_FOR_CLIENTS = "This is not part of your company's World.";
@@ -24,6 +33,7 @@ const NOT_FOR_CLIENTS = "This is not part of your company's World.";
 export async function loadBuilding(propertyId: string): Promise<Loaded<BuildingDetail>> {
   if (typeof propertyId !== "string" || propertyId.length === 0 || propertyId.length > 200) return { ok: false, missing: "That building is not in the data." };
   const orgId = await readerOrg();
+  if (!orgId) return { ok: false, missing: OFFICE_ONLY };
   const source = await getSource();
   return source.property(orgId, propertyId);
 }
@@ -32,6 +42,7 @@ export async function loadBuilding(propertyId: string): Promise<Loaded<BuildingD
 export async function loadNeeds(managerId: string): Promise<Loaded<NeedItem[]>> {
   if (typeof managerId !== "string" || managerId.length === 0 || managerId.length > 200) return { ok: false, missing: "Pick a property manager first." };
   const orgId = await readerOrg();
+  if (!orgId) return { ok: false, missing: OFFICE_ONLY };
   const source = await getSource();
   return source.needs(orgId, managerId);
 }
@@ -43,6 +54,8 @@ async function ready(managerId: unknown) {
   // A client signed in with their Pesta login reads their own World; changes from World come later (docs/plan.md).
   if (await clientViewer()) return { problem: "Changes are not open yet in your World. Make them in the voice console for now." } as const;
   const user = await getCurrentUser();
+  // Every office change comes through here: a phone signed in to a portal never gets past it.
+  if (user.portal) return { problem: OFFICE_ONLY } as const;
   const source = await getSource();
   if (!source.canWrite) return { problem: "Adding is not open yet for this data." } as const;
   const managers = await source.managers(user.orgId);
@@ -195,14 +208,66 @@ export async function switchPortal(orgId: string, portal: PortalKind, on: boolea
 
 const ACCESS_CHANGES: AccessChange[] = ["invite", "cancel", "off"];
 
-/** The office gives, takes back or turns off one person's access, for someone in this manager's town. */
-export async function changeAccess(managerId: string, portal: PortalKind, personId: string, change: AccessChange): Promise<Saved<{ done: string }>> {
-  const user = await getCurrentUser();
-  if (user.ownerId || user.vendorId || user.residentId) return { ok: false, problem: "Only the office can give access." };
+/** A sign-in link to show the office once, to send from their own phone. */
+export interface LinkToSend {
+  url: string;
+  name: string;
+  portal: PortalKind;
+  days: number;
+}
+
+/** The office gives, takes back or turns off one person's access, for someone in this manager's town. With the sign-in
+ *  on, giving access makes their one-time sign-in link, shown here once; taking back or turning off stops their links. */
+export async function changeAccess(managerId: string, portal: PortalKind, personId: string, change: AccessChange): Promise<Saved<{ done: string; link: LinkToSend | null }>> {
+  if ((await getCurrentUser()).portal) return { ok: false, problem: "Only the office can give access." };
   const r = await ready(managerId);
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   if (!PORTAL_KINDS.includes(portal) || !ACCESS_CHANGES.includes(change) || !plainId(personId)) return { ok: false, problem: "Pick a person and what to do." };
-  return r.source.setAccess(r.user.orgId, { managerId: r.managerId, portal, id: personId, change, by: r.user.name });
+  const links = portalLinksOn() && mayKeepLinks(r.user.orgId);
+  const origin = links ? await ourOrigin() : null;
+  if (links && change === "invite" && !origin) return { ok: false, problem: "World does not know its own web address yet, so it cannot make the link. Ask the Pesta team." };
+  const saved = await r.source.setAccess(r.user.orgId, { managerId: r.managerId, portal, id: personId, change, by: r.user.name });
+  if (!saved.ok || !links) return saved.ok ? { ok: true, value: { done: saved.value.done, link: null } } : saved;
+
+  const store = linkStore();
+  const now = Date.now();
+  if (change !== "invite") {
+    const stopped = await store.takeBack(r.user.orgId, portal, personId, change, now);
+    return stopped.ok ? { ok: true, value: { done: saved.value.done, link: null } } : { ok: false, problem: stopped.problem };
+  }
+  const made = await store.create({ orgId: r.user.orgId, portal, personId, personName: saved.value.name, createdBy: r.user.name }, now);
+  if (!made.ok) return made;
+  return { ok: true, value: { done: `Here is ${whose(saved.value.name)} sign-in link. Send it to them from your phone.`, link: linkToSend(origin!, made.value) } };
+}
+
+/** A fresh sign-in link for someone whose invite is still waiting, when the first one got lost. The old one stops. */
+export async function newPortalLink(managerId: string, portal: PortalKind, personId: string): Promise<Saved<{ done: string; link: LinkToSend | null }>> {
+  const r = await ready(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (!PORTAL_KINDS.includes(portal) || !plainId(personId)) return { ok: false, problem: "Pick a person first." };
+  if (!portalLinksOn() || !mayKeepLinks(r.user.orgId)) return { ok: false, problem: "Sign-in links are not switched on here yet." };
+  const origin = await ourOrigin();
+  if (!origin) return { ok: false, problem: "World does not know its own web address yet, so it cannot make the link. Ask the Pesta team." };
+  const now = Date.now();
+  const store = linkStore();
+  const newest = await store.newest(r.user.orgId);
+  if (!newest.ok) return { ok: false, problem: newest.missing };
+  const last = newest.value.get(linkKey(portal, personId));
+  if (!last || linkState(last, now).state !== "invited") return { ok: false, problem: "There is no invite waiting for this person. Give access first." };
+  const made = await store.create({ orgId: r.user.orgId, portal, personId, personName: last.personName, createdBy: r.user.name }, now);
+  if (!made.ok) return made;
+  return { ok: true, value: { done: `Here is a new sign-in link for ${last.personName}. The old one does not work any more.`, link: linkToSend(origin, made.value) } };
+}
+
+function linkToSend(origin: string, made: { link: PortalLink; token: string }): LinkToSend {
+  return { url: `${origin}/world/join/${made.token}`, name: made.link.personName, portal: made.link.portal, days: LINK_DAYS };
+}
+
+/** World's own web address, for the links: set (PESTA_WORLD_URL, or Render's), or on this computer the one asked. */
+async function ourOrigin(): Promise<string | null> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  return worldOrigin(`${h.get("x-forwarded-proto") ?? "http"}://${host}`);
 }
 
 // Leasing: Sarah answers people looking for a home and books showings; the office picks who shows a home Sarah could not
@@ -213,8 +278,6 @@ const SHOWING_ACTIONS: ShowingAction[] = ["give", "came", "noShow"];
 
 /** The office, and only the office, for this manager's town. */
 async function office(managerId: string) {
-  const user = await getCurrentUser();
-  if (user.ownerId || user.vendorId || user.residentId) return { problem: "This is for the office only." } as const;
   return ready(managerId);
 }
 

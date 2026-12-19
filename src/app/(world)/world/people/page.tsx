@@ -3,6 +3,8 @@ import { PeopleScreen, type PeopleTab } from "@/components/world/people/PeopleSc
 import { getCurrentUser } from "@/lib/world/current-user";
 import { themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
+import { mayKeepLinks } from "@/lib/world/portal-access";
+import { portalLinksOn } from "@/lib/world/sign-in";
 
 // People with access (docs/portals.md, "Access"): the property manager gives landlords, vendors and residents their own
 // portal, takes back an invite, or turns access off. Only the office: a landlord, vendor or resident never gets here.
@@ -15,7 +17,7 @@ const TABS: PeopleTab[] = ["landlords", "vendors", "residents"];
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ pm?: string; who?: string; find?: string }> }) {
   const { pm, who, find } = await searchParams;
   const user = await getCurrentUser();
-  if (user.ownerId || user.vendorId || user.residentId) return <Missing title="People with access" detail="This is for the office only." />;
+  if (user.portal) return <Missing title="People with access" detail="This is for the office only." />;
   const source = await getSource();
   const managers = await source.managers(user.orgId);
   if (!managers.ok) return <Missing title="People with access" detail={managers.missing} />;
@@ -36,6 +38,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       townHref={`/world${pmq}`}
       theme={await themeChoice()}
       notice={source.name === "demo" ? (source.notice ?? null) : null}
+      links={portalLinksOn() && mayKeepLinks(user.orgId)}
     />
   );
 }

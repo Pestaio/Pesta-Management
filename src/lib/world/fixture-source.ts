@@ -149,7 +149,7 @@ export class FixtureSource implements OpsSource {
     void find;
     return { ok: false, missing: NOT_LOADED };
   }
-  async setAccess(orgId: string, input: unknown): Promise<Saved<{ done: string }>> {
+  async setAccess(orgId: string, input: unknown): Promise<Saved<{ done: string; name: string }>> {
     void orgId;
     void input;
     return { ok: false, problem: NOT_LOADED };

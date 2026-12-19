@@ -12,6 +12,7 @@ import { getSource } from "@/lib/world/source";
 
 export async function TownPage({ pm, view, want }: { pm: string | undefined; view: Exclude<WorldView, MenuView>; want?: { t?: string; landlord?: string; b?: string } }) {
   const user = await getCurrentUser();
+  if (user.portal) return <Missing title="Pesta World" detail="This is for the office only." />;
   const source = await getSource();
   const managers = await source.managers(user.orgId);
   if (!managers.ok) return <Missing title="Pesta World" detail={managers.missing} />;

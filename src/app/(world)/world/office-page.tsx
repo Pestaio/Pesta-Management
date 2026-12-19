@@ -26,7 +26,7 @@ export interface OfficeParams {
 export async function OfficePage({ view, params }: { view: OfficeView; params: OfficeParams }) {
   const title = TITLES[view];
   const user = await getCurrentUser();
-  if (user.ownerId || user.vendorId || user.residentId) return <Missing title={title} detail="This is for the office only." />;
+  if (user.portal) return <Missing title={title} detail="This is for the office only." />;
   const source = await getSource();
   const managers = await source.managers(user.orgId);
   if (!managers.ok) return <Missing title={title} detail={managers.missing} />;

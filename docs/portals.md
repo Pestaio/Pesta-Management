@@ -149,7 +149,8 @@ My requests, and My home and lease with the signed lease agreement when the data
 
 1. The PM taps "Give access" on a landlord, vendor or resident. World makes a single-use invite, tied to that person's
    record (Owner ID, Vendor ID or Resident ID) and to the company.
-2. The agents send it by text or email from the console. The person opens it, sets up a sign-in, and lands in their portal.
+2. The PM sends it from their own phone (built, see "Sign-in links" below); later the agents can send it by text or
+   email from the console. The person opens it and lands in their portal.
 3. "Turn off" ends their access at once. Every sign-in and every tap is in the Activity Log.
 4. The same person can hold several: a landlord who also lives in one of the homes sees a switch between the two.
 
@@ -169,7 +170,27 @@ the town's header (not from Pesta HQ's read-only look). It shows:
 - Turning access off works at once: that person's portal shows a note and every tap is refused on the server.
 - When Pesta HQ has a portal off for the company, nobody can be given it, and the page says why.
 - On demo data some landlords, vendors and residents are made up as already signed in, so every state shows.
-  An invite stays "on its way" until the console says it was used (`docs/console-asks.md` item 9).
+
+**Sign-in links, built (2026-12-19).** Until the console has portal roles (`docs/console-asks.md` item 9), World signs
+people in to their portal itself, with a one-time link (`src/lib/world/portal-access.ts`). World still sends nothing:
+1. With the team sign-in on, "Give access" shows the person's link once, in a gold box: "Send the link" opens the
+   phone's own share sheet (text, email, chat), and "Copy" copies it. The PM sends it from their own phone.
+2. The link works once, for 7 days, for that one person's portal. "New link" makes a fresh one when it got lost, and
+   the old one stops. "Take back the invite" stops it. Only a hash of the link is kept.
+3. The person taps it and sees "Hi Ana Ruiz. This opens your resident portal, on this phone. No password needed." and
+   one big button, "Open my portal". The link is used on that tap only, so a chat app's link preview never uses it up.
+   A used, old or taken back link says so and asks them to get a new one from their property manager.
+4. That phone then stays signed in to that one portal for 60 days from the last visit (a signed cookie of its own,
+   `pw_portal`). It opens only that portal: any other World page sends it back there, "View as" is ignored, and every
+   office action refuses it on the server. "Sign out on this phone" sits at the foot of each portal.
+5. "Turn off" works at once: every portal page and tap reads the link's record. Their phone then sees "This phone is
+   not signed in to your portal any more. Ask your property manager for a new link."
+6. A landlord, vendor or resident who is not signed in lands on a page about their link, not on the team's password page.
+   The team or a client signing in on a phone ends a portal sign-in on it: one person per phone.
+
+Links are kept in World's database (`DATABASE_URL`, table `world_portal_links`), so they outlast a restart. Without a
+database only the made-up demo company's links are kept, in memory. Real clients' landlords, vendors and residents get
+links once their records are in World (`docs/console-asks.md` items 16 and 17).
 
 ## Build order (proposed)
 

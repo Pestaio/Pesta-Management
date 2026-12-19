@@ -19,7 +19,8 @@ import type { OutboxItem } from "./requests/outbox";
 import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
 import { checkAskText } from "./validate";
-import { demoAccess, demoAccessPerson, demoPeople } from "./demo/access";
+import { demoAccess, demoAccessPerson, demoPeople, type StoredAccess } from "./demo/access";
+import { linkState, linkStore } from "./portal-access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
 import { demoAgentResults } from "./demo/results";
@@ -570,15 +571,20 @@ export class DemoSource implements OpsSource {
   async people(orgId: string, managerId: string, find: string | null): Promise<Loaded<PeopleAccess>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const q = typeof find === "string" ? find.replace(/\s+/g, " ").trim() : "";
-    const people = demoPeople(managerId, q.length >= 2 && q.length <= 60 ? q : null, portalsOf(orgId), Date.now());
+    const now = Date.now();
+    const stored = await storedAccess(orgId, now);
+    if (!stored.ok) return stored;
+    const people = demoPeople(managerId, q.length >= 2 && q.length <= 60 ? q : null, portalsOf(orgId), now, stored.value);
     return people ? { ok: true, value: people } : { ok: false, missing: "Pick a property manager first." };
   }
 
-  async setAccess(orgId: string, input: { managerId: string; portal: PortalKind; id: string; change: AccessChange; by: string }): Promise<Saved<{ done: string }>> {
+  async setAccess(orgId: string, input: { managerId: string; portal: PortalKind; id: string; change: AccessChange; by: string }): Promise<Saved<{ done: string; name: string }>> {
     if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
     if (!PORTAL_KINDS.includes(input.portal) || !ACCESS_CHANGES.includes(input.change)) return { ok: false, problem: "Pick a person and what to do." };
     const now = Date.now();
-    const person = demoAccessPerson(input.portal, input.id, input.managerId, now);
+    const stored = await storedAccess(orgId, now);
+    if (!stored.ok) return { ok: false, problem: stored.missing };
+    const person = demoAccessPerson(input.portal, input.id, input.managerId, now, stored.value);
     if (!person) return { ok: false, problem: "That person is not in this town." };
     const name = person.name;
     if (input.change === "invite" && !portalsOf(orgId)[input.portal]) return { ok: false, problem: `Pesta HQ has turned the ${input.portal} portal off for ${DEMO_COMPANY}, so nobody can be given it now.` };
@@ -600,14 +606,17 @@ export class DemoSource implements OpsSource {
       cancel: `The invite for ${name} is taken back. It will not work.`,
       off: `${whose(name)} access is off. Nothing they tap in the portal goes through now.`,
     };
-    return { ok: true, value: { done: done[input.change] } };
+    return { ok: true, value: { done: done[input.change], name } };
   }
 
   async accessOf(orgId: string, portal: PortalKind, id: string): Promise<Loaded<AccessState>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     if (!PORTAL_KINDS.includes(portal) || typeof id !== "string") return { ok: false, missing: "Pick a portal." };
     const managerId = portal === "resident" ? (residentHere(id)?.managerId ?? "") : "";
-    return { ok: true, value: demoAccess(portal, id, managerId, Date.now()).state };
+    const now = Date.now();
+    const stored = await storedAccess(orgId, now);
+    if (!stored.ok) return stored;
+    return { ok: true, value: demoAccess(portal, id, managerId, now, stored.value).state };
   }
 
   async residentList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<ResidentList>> {
@@ -884,4 +893,11 @@ function ownerHere(ownerId: string): OwnerHere | null {
     if (t && district) return { managerId: m.id, town: t.town, district, zone: t.town.timeZone ?? null, live: (id) => journal.forProperty(id) };
   }
   return null;
+}
+
+/** Where people stand by their sign-in links (portal-access.ts), which outlast a restart of the demo. */
+async function storedAccess(orgId: string, now: number): Promise<Loaded<StoredAccess>> {
+  const newest = await linkStore().newest(orgId);
+  if (!newest.ok) return newest;
+  return { ok: true, value: new Map([...newest.value].map(([k, link]) => [k, linkState(link, now)])) };
 }

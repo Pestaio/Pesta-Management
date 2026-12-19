@@ -9,6 +9,7 @@ import { AskBox } from "./AskBox";
 import { QuickActions } from "./QuickActions";
 import { TalkNow, type TalkAgent } from "./TalkNow";
 import { namesOf } from "./names";
+import { LeavePortal } from "../join/LeavePortal";
 
 // The resident portal. Made for a resident on their phone: talk to an agent right now, pay the rent, then send a
 // message or an emergency, their requests with every step, and their home and lease. Only their own; the server builds it
@@ -211,6 +212,7 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
 
         <p className="wo-foot">{namesOf(agents)} are {o.company}&apos;s agents. Everything you send here reaches them, and every step shows under My requests.</p>
       </main>
+      {!demo && <LeavePortal />}
       <nav className="wx-tabs" aria-label="Go to">
         <a href="#wr-top">Home</a>
         <a href="#wr-rent">Rent</a>
