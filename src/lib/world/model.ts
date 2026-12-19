@@ -359,7 +359,7 @@ export interface VendorPortal {
   bills: { toBePaid: number; paid: number; list: { key: string; job: string; address: string; amount: number; status: BillStatus; next: string }[] };
 }
 
-/** What a resident asks for in their portal. emergency goes to Mike, the rest to Joy. */
+/** What a resident asks for in their portal. fix and emergency go to Mike, rent to Sarah, other to Joy. */
 export type ResidentAskKind = "fix" | "rent" | "other" | "emergency";
 
 /** One of the resident's own requests, with the steps they may see: never a cost, a bill or the landlord's answer. */

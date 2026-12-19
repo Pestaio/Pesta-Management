@@ -121,8 +121,10 @@ For the resident on their phone. The front door to the agents.
 each showing something different (a repair open, rent still due, moving in soon, all paid up, a repair done), labelled
 demo; `?as=` picks one (a home's demo ID). A real resident will land straight on their own home once the console gives
 sign-ins (item 9): `residentViewer` in `src/lib/world/viewer.ts`.
-- Ask for something: one big button, then what it is about (something needs fixing, a question about rent, something
-  else) and a few words. Sent to Joy. A note under the box says never to write a card or bank number, a password or a
+- Ask for something: one big button, then what it is about (a repair or a lockout, rent or my lease, something else)
+  and a few words. A repair or lockout goes to Mike (every repair, not only emergencies), rent and the lease to Sarah
+  (rent, leases, renewals, new prospects), anything else to Joy (general questions: pets, the pool, amenities; she
+  hands rent calls to Sarah). A note under the box says never to write a card or bank number, a password or a
   door code, and text that looks like one (9 or more digits in a row, a Social Security number, a code or password
   followed by digits) is sent back before anything is kept.
 - Emergency: a red button. It says first to leave and call 911 if anyone is in danger, then shows the after-hours

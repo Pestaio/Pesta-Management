@@ -7,9 +7,19 @@ export function namesOf(agents: { name: string }[]): string {
 /** Which agent does which job for this company, by the names the console gives them. null when none is reachable:
  *  the portal then says the job in words ("the front desk"), never a name typed into World. */
 export interface AgentNames {
+  /** General questions: pets, the pool, amenities. */
   desk: string | null;
+  /** Rent, leases, renewals and new homes. */
   leasing: string | null;
+  /** Every repair, lockouts and emergencies. */
   urgent: string | null;
+}
+
+/** Who answers each kind of ask: repairs and emergencies the maintenance agent, rent the leasing agent, the rest the
+ *  front desk. Each falls back to the front desk, then null. */
+export function whoAnswers(kind: "fix" | "rent" | "other" | "emergency", n: AgentNames): string | null {
+  const who = kind === "fix" || kind === "emergency" ? n.urgent : kind === "rent" ? n.leasing : n.desk;
+  return who ?? n.desk;
 }
 
 export function agentNames(agents: { name: string; helps: string; urgent: boolean }[]): AgentNames {

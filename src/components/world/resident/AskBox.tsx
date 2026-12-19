@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { askAsResident } from "@/lib/world/actions";
 import type { ResidentAskKind } from "@/lib/world/model";
-import type { AgentNames } from "./names";
+import { whoAnswers, type AgentNames } from "./names";
 
 // The resident's one big button: ask for something. And the red one, for an emergency. What they write goes to the
 // agents through the console; World itself answers nobody, calls nobody and texts nobody.
 
 const ABOUT: { kind: Exclude<ResidentAskKind, "emergency">; label: string; hint: string }[] = [
-  { kind: "fix", label: "Something needs fixing", hint: "What is broken, and where in your home?" },
-  { kind: "rent", label: "A question about rent", hint: "What would you like to know?" },
+  { kind: "fix", label: "A repair or a lockout", hint: "What is broken, and where in your home? Locked out? Say which door." },
+  { kind: "rent", label: "Rent or my lease", hint: "What would you like to know?" },
   { kind: "other", label: "Something else", hint: "How can we help?" },
 ];
 
@@ -81,7 +81,7 @@ export function AskBox({ asResident, afterHours, names }: { asResident: string; 
       {open !== "ask" && (
         <button type="button" className="wr-big" onClick={() => start("ask")} aria-expanded={false}>
           Ask for something
-          <small>A repair, your rent, or anything else. {names.desk ?? "The front desk"} answers day or night.</small>
+          <small>A repair, your rent, or anything else. Someone answers day or night.</small>
         </button>
       )}
       {open === "ask" && (
@@ -108,7 +108,7 @@ export function AskBox({ asResident, afterHours, names }: { asResident: string; 
           <p className="wr-note">Never write a card or bank number, a password or a door code here.</p>
           {problem && <p className="wa-problem">{problem}</p>}
           <button type="submit" className="wn-give wr-send" disabled={busy || text.trim().length === 0}>
-            {busy ? "Sending..." : names.desk ? `Send to ${names.desk}` : "Send"}
+            {busy ? "Sending..." : whoAnswers(about, names) ? `Send to ${whoAnswers(about, names)}` : "Send"}
           </button>
           <button type="button" className="wn-other" onClick={() => setOpen(null)} disabled={busy}>
             Not now

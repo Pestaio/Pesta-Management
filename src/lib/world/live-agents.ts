@@ -34,9 +34,9 @@ export interface LiveAgent {
 }
 
 const AGENTS: { name: AgentName; env: string; helps: string; urgent: boolean }[] = [
-  { name: "Joy", env: "JOY", helps: "Questions, repairs and rent", urgent: false },
-  { name: "Sarah", env: "SARAH", helps: "Your lease, renewing and moving", urgent: false },
-  { name: "Mike", env: "MIKE", helps: "Emergencies, day and night", urgent: true },
+  { name: "Joy", env: "JOY", helps: "Questions, pets, pool and amenities", urgent: false },
+  { name: "Sarah", env: "SARAH", helps: "Rent, your lease, renewing and new homes", urgent: false },
+  { name: "Mike", env: "MIKE", helps: "Repairs, lockouts and emergencies", urgent: true },
 ];
 
 /** The console's origin, if it is a safe address: https, or http on this machine for testing. */

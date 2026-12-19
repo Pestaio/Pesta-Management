@@ -29,11 +29,13 @@ export interface ConsoleAgentRow {
   website_chat?: unknown;
 }
 
-/** The three jobs a resident needs, in the order they show. */
+/** The three jobs a resident needs, in the order they show. The front desk answers general questions and hands rent
+ *  to leasing; leasing does rent, leases, renewals and new prospects; maintenance does every repair, lockouts and
+ *  emergencies. */
 const JOBS: { test: RegExp; helps: string; urgent: boolean }[] = [
-  { test: /front|reception|desk/i, helps: "Questions, repairs and rent", urgent: false },
-  { test: /leas|sales/i, helps: "Your lease, renewing and moving", urgent: false },
-  { test: /mainten|service|emergenc/i, helps: "Emergencies, day and night", urgent: true },
+  { test: /front|reception|desk/i, helps: "Questions, pets, pool and amenities", urgent: false },
+  { test: /leas|sales/i, helps: "Rent, your lease, renewing and new homes", urgent: false },
+  { test: /mainten|service|emergenc/i, helps: "Repairs, lockouts and emergencies", urgent: true },
 ];
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { consoleTalkAgents, forgetTalkAgents, readableNumber, talkAgentsFrom } from "@/lib/world/console/agents";
+import { agentNames, whoAnswers } from "@/components/world/resident/names";
 
 // Made-up agents shaped as the console's list_agents answers.
 const ROWS = [
@@ -72,5 +73,23 @@ describe("agents from the console", () => {
   it("writes US numbers the way people read them", () => {
     expect(readableNumber("+13478010067")).toBe("+1 347 801 0067");
     expect(readableNumber("+442071234567")).toBe("+442071234567");
+  });
+});
+
+describe("who answers what in the resident portal", () => {
+  it("sends repairs and lockouts to maintenance, rent to leasing, and the rest to the front desk", () => {
+    const agents = talkAgentsFrom(
+      [
+        { name: "Joy", job: "Front Desk", phone_numbers: ["+15550100001"] },
+        { name: "Sarah", job: "Leasing & Sales", phone_numbers: ["+15550100002"] },
+        { name: "Mike", job: "Maintenance", phone_numbers: ["+15550100003"] },
+      ],
+      null,
+    );
+    expect(agents.map((a) => a.helps)).toEqual(["Questions, pets, pool and amenities", "Rent, your lease, renewing and new homes", "Repairs, lockouts and emergencies"]);
+    const n = agentNames(agents);
+    expect((["fix", "rent", "other", "emergency"] as const).map((k) => whoAnswers(k, n))).toEqual(["Mike", "Sarah", "Joy", "Mike"]);
+    // With no leasing agent, rent goes to the front desk.
+    expect(whoAnswers("rent", agentNames(agents.filter((a) => a.name !== "Sarah")))).toBe("Joy");
   });
 });

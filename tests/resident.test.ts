@@ -71,7 +71,7 @@ describe("resident portal", () => {
     const r = (await residentsOf("pm-3"))[0];
     const before = await portalOf(r.id);
     const sent = await src.residentAsk("demo-org", { residentId: r.id, about: "fix", text: "The kitchen sink is leaking under the cabinet. It started this morning." });
-    expect(sent).toEqual({ ok: true, value: { done: "Sent to Joy. Every step shows here, under My requests." } });
+    expect(sent).toEqual({ ok: true, value: { done: "Sent to Mike. Every step shows here, under My requests." } });
     const after = await portalOf(r.id);
     expect(after.open.length).toBe(before.open.length + 1);
     const mine = after.open.find((q) => q.title === "The kitchen sink is leaking under the cabinet")!;

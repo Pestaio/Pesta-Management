@@ -85,7 +85,8 @@ export interface VendorUpdate {
 
 /**
  * A resident asked for something in their portal. The agents answer it from the console like any other message:
- * Joy for a repair, rent or a question, Mike for an emergency. World answers nobody itself.
+ * Mike for a repair, a lockout or an emergency, Sarah for rent and the lease, Joy for any other question. World
+ * answers nobody itself.
  */
 export interface ResidentAsk {
   kind: "residentAsk";

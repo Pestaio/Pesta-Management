@@ -483,7 +483,7 @@ export class DemoSource implements OpsSource {
     const asks = demoShared.residentAsks.get(here.id) ?? [];
     // Two taps on Send, or a flood: the same words within a few minutes are already sent, and an hour holds ten.
     if (asks.some((a) => a.text === t.value && now - a.at < 5 * 60_000)) return { ok: false, problem: "That is already sent. You can see it under My requests." };
-    if (asks.filter((a) => now - a.at < 3_600_000).length >= 10) return { ok: false, problem: "That is a lot of messages in one hour. Joy will answer the ones you sent. For an emergency, call 911." };
+    if (asks.filter((a) => now - a.at < 3_600_000).length >= 10) return { ok: false, problem: "That is a lot of messages in one hour. The agents will answer the ones you sent. For an emergency, call 911." };
     const key = `${here.id}-a${asks.length + 1}`;
     demoShared.residentAsks.set(here.id, [...asks, { key, about: input.about, text: t.value, at: now }]);
 
@@ -499,8 +499,8 @@ export class DemoSource implements OpsSource {
       at: now,
     });
     const done: Record<ResidentAskKind, string> = {
-      fix: "Sent to Joy. Every step shows here, under My requests.",
-      rent: "Sent to Joy. The answer shows here, under My requests.",
+      fix: "Sent to Mike. Every step shows here, under My requests.",
+      rent: "Sent to Sarah. The answer shows here, under My requests.",
       other: "Sent to Joy. The answer shows here, under My requests.",
       emergency: "Sent to Mike, who answers emergencies day or night. If anyone is in danger, call 911 now.",
     };

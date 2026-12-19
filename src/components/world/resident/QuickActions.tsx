@@ -32,7 +32,7 @@ export function QuickActions({ payUrl, owe, company, names }: { payUrl: string |
       <button type="button" className="wx-q is-fix" onClick={() => ask("fix")}>
         <Icon d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />
         <b>Fix something</b>
-        <small>{names.desk ? `${names.desk} sends help` : "We send help"}</small>
+        <small>{names.urgent ? `${names.urgent} sends help` : "We send help"}</small>
       </button>
       <button type="button" className="wx-q is-talk" onClick={() => window.dispatchEvent(new Event("w-talk"))}>
         <Icon d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12zM8 11h.01M12 11h.01M16 11h.01" />
