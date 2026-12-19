@@ -2,14 +2,17 @@
 
 import type React from "react";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { namesOf } from "./names";
+import { askAsResident } from "@/lib/world/actions";
+import type { ResidentAskKind } from "@/lib/world/model";
+import { whoAnswers, type AgentNames } from "./names";
 
-// Talk to an agent right now, three ways, all live: "Talk here" is a voice call in this page (the console's own live
-// conversation page, with what is said written out as it is said), "Chat here" is typing, answered at once (the same
-// page in its typing mode, console ask 21), "Text" texts them from the resident's own phone when the console says
-// they answer texts, and "Call" dials them from the resident's own phone. World never places
-// the call and never hears it. The console answers, and the request it makes shows under My requests.
+// Talk to us now: one card, one place. Pick who you need (Joy, Sarah or Mike), then write to them right there, which is
+// open from the start, or press Call to talk with them live in the same card (the console's own live conversation page,
+// shown inside the card). With no live talk in the page, Call dials them from the resident's own phone. World never
+// places the call and never hears it: the console answers, and what is agreed shows under My requests. What a resident
+// writes goes to the agents through the console; World itself answers nobody, calls nobody and texts nobody.
 
 export interface TalkAgent {
   name: string;
@@ -22,148 +25,251 @@ export interface TalkAgent {
   urgent: boolean;
 }
 
-export function TalkNow({ agents, company, children }: { agents: TalkAgent[]; company: string; children?: React.ReactNode }) {
-  const [live, setLive] = useState<{ agent: TalkAgent; mode: "talk" | "chat" } | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
+type Kind = Exclude<ResidentAskKind, "emergency">;
 
-  useEffect(() => {
-    const d = dialog.current;
-    if (!d) return;
-    if (live && !d.open) d.showModal();
-    if (!live && d.open) d.close();
-  }, [live]);
+/** Who the resident can pick: the company's agents, or, with none, the jobs in plain words. */
+interface Pick {
+  key: string;
+  name: string;
+  helps: string;
+  kind: Kind;
+  urgent: boolean;
+  talkUrl: string | null;
+  tel: string | null;
+  /** False for a job in words: there is no agent's name to say. */
+  agent: boolean;
+}
 
-  // The Talk to us button at the top opens the first agent who can talk, or this card.
+const JOBS: Pick[] = [
+  { key: "other", name: "Questions", helps: "Pets, the pool, anything", kind: "other", urgent: false, talkUrl: null, tel: null, agent: false },
+  { key: "rent", name: "Rent and lease", helps: "Paying, renewing, moving", kind: "rent", urgent: false, talkUrl: null, tel: null, agent: false },
+  { key: "fix", name: "Repairs", helps: "Repairs, lockouts, emergencies", kind: "fix", urgent: true, talkUrl: null, tel: null, agent: false },
+];
+
+const HINT: Record<Kind, string> = {
+  fix: "What is broken, and where in your home? Locked out? Say which door.",
+  rent: "What would you like to know about your rent or lease?",
+  other: "How can we help?",
+};
+
+/** The kind of ask an agent answers, by their job: the maintenance agent repairs, the leasing agent rent, the rest questions. */
+function kindOf(a: TalkAgent, names: AgentNames): Kind {
+  if (a.urgent || a.name === names.urgent) return "fix";
+  if (a.name === names.leasing && a.name !== names.desk) return "rent";
+  return "other";
+}
+
+/** The live page, asked to start the call at once: the press on Call is the resident's go-ahead (console ask 23). */
+const startNow = (url: string) => `${url}${url.includes("?") ? "&" : "?"}start=1`;
+
+export function TalkNow({ agents, company, asResident, afterHours, names }: { agents: TalkAgent[]; company: string; asResident: string; afterHours: string | null; names: AgentNames }) {
+  const router = useRouter();
+  const picks: Pick[] = agents.length
+    ? agents.map((a) => ({ key: a.name, name: a.name, helps: a.helps, kind: kindOf(a, names), urgent: a.urgent, talkUrl: a.talkUrl, tel: a.tel, agent: true }))
+    : JOBS;
+  const [who, setWho] = useState(picks[0]!.key);
+  const [calling, setCalling] = useState(false);
+  const [sos, setSos] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ n: number; text: string } | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const callRef = useRef<HTMLButtonElement>(null);
+  const saidRef = useRef<HTMLParagraphElement>(null);
+  const cur = picks.find((p) => p.key === who) ?? picks[0]!;
+  const kind: ResidentAskKind = cur.urgent && sos ? "emergency" : cur.kind;
+  const to = cur.agent ? cur.name : whoAnswers(kind, names);
+
   useEffect(() => {
-    const f = () => {
-      const a = agents.find((x) => x.talkUrl && !x.urgent);
-      if (a) return setLive({ agent: a, mode: "talk" });
-      const c = agents.find((x) => x.chatUrl && !x.urgent);
-      if (c) return setLive({ agent: c, mode: "chat" });
-      const t = agents.find((x) => x.tel && !x.urgent);
-      if (t?.tel) return void (window.location.href = t.tel);
-      sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      sectionRef.current?.focus();
+    if (said) saidRef.current?.focus();
+  }, [said]);
+
+  const show = () => sectionRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+
+  // The big buttons at the top of the portal: Fix something and Emergency open the card on the right agent, ready to
+  // write; Talk to us starts a call with the first agent who talks in the page, or dials one.
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      const k = (e as CustomEvent<ResidentAskKind>).detail;
+      const want: Kind = k === "emergency" ? "fix" : k;
+      const p = picks.find((x) => x.kind === want) ?? (want === "fix" ? picks.find((x) => x.urgent) : undefined) ?? picks[0]!;
+      setWho(p.key);
+      setSos(k === "emergency" && p.urgent);
+      setCalling(false);
+      setProblem(null);
+      setSaid(null);
+      show();
+      requestAnimationFrame(() => boxRef.current?.focus());
     };
-    window.addEventListener("w-talk", f);
-    return () => window.removeEventListener("w-talk", f);
+    const onTalk = () => {
+      const p = picks.find((x) => x.talkUrl && !x.urgent) ?? picks.find((x) => x.talkUrl);
+      if (p) {
+        setWho(p.key);
+        setCalling(true);
+        show();
+        return;
+      }
+      const t = picks.find((x) => x.tel && !x.urgent) ?? picks.find((x) => x.tel);
+      if (t?.tel) return void (window.location.href = t.tel);
+      show();
+      boxRef.current?.focus();
+    };
+    window.addEventListener("w-ask", onAsk);
+    window.addEventListener("w-talk", onTalk);
+    return () => {
+      window.removeEventListener("w-ask", onAsk);
+      window.removeEventListener("w-talk", onTalk);
+    };
+    // picks is rebuilt each render from the same props; the agents are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents]);
 
-  const close = () => {
-    setLive(null);
-    opener.current?.focus();
+  const pick = (p: Pick) => {
+    setWho(p.key);
+    setCalling(false);
+    if (!p.urgent) setSos(false);
+    setProblem(null);
+  };
+  const endCall = () => {
+    setCalling(false);
+    requestAnimationFrame(() => callRef.current?.focus());
+  };
+  const send = async () => {
+    setBusy(true);
+    setProblem(null);
+    const r = await askAsResident(asResident, kind, text).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    setBusy(false);
+    if (!r.ok) {
+      setProblem(r.problem);
+      boxRef.current?.focus();
+      return;
+    }
+    setText("");
+    setSos(false);
+    setSaid((c) => ({ n: (c?.n ?? 0) + 1, text: r.value.done }));
+    router.refresh();
   };
 
-  const none = agents.every((a) => !a.talkUrl && !a.chatUrl && !a.tel);
-  if (none)
-    return (
-      <section ref={sectionRef} tabIndex={-1} id="wr-talk" className="wo-sec wr-talk is-off" aria-labelledby="wr-talk-h">
-        <div className="wr-talk-row">
-          <span className="wr-faces" aria-hidden>
-            {agents.map((a) => (
-              <span key={a.name} className={`wr-face${a.urgent ? " is-sos" : ""}`}>
-                {a.name[0]}
-              </span>
-            ))}
-          </span>
-          <span className="wr-who">
-            <b id="wr-talk-h">{namesOf(agents)}</b>
-            <span>
-              {company}&apos;s agents answer every message below, day or night. Talking with them live turns on here once {company} connects them.
-            </span>
-          </span>
-        </div>
-        {children}
-      </section>
-    );
+  const callName = cur.agent ? cur.name : null;
+
   return (
     <section ref={sectionRef} tabIndex={-1} id="wr-talk" className="wo-sec wr-talk" aria-labelledby="wr-talk-h">
       <h2 id="wr-talk-h" className="w-head">Talk to us now</h2>
-      <p className="wr-talk-sub">Talk, chat or call. Pick who you need.</p>
-      <ul className="wr-agents">
-        {agents.map((a) => (
-          <li key={a.name} className={`wr-agent${a.urgent ? " is-sos" : ""}`}>
+      <p className="wr-talk-sub">Pick who you need, then write or call. Day or night.</p>
+
+      <fieldset className="wr-pick">
+        <legend className="w-sr">Who do you need?</legend>
+        {picks.map((p) => (
+          <label key={p.key} className={`wr-chip${p.urgent ? " is-sos" : ""}${p.key === cur.key ? " is-on" : ""}`}>
+            <input type="radio" name="wr-who" value={p.key} checked={p.key === cur.key} onChange={() => pick(p)} />
             <span className="wr-face" aria-hidden>
-              {a.name[0]}
+              {p.agent ? p.name[0] : p.urgent ? "!" : p.kind === "rent" ? "$" : "?"}
             </span>
             <span className="wr-who">
-              <b>{a.name}</b>
-              <span>{a.helps}</span>
+              <b>{p.name}</b>
+              <span>{p.helps}</span>
             </span>
-            <span className="wr-acts">
-              {a.talkUrl && (
-                <button
-                  type="button"
-                  className="wr-act is-main"
-                  onClick={(e) => {
-                    opener.current = e.currentTarget;
-                    setLive({ agent: a, mode: "talk" });
-                  }}
-                >
-                  Talk here
-                </button>
-              )}
-              {a.chatUrl && (
-                <button
-                  type="button"
-                  className={`wr-act${a.talkUrl ? "" : " is-main"}`}
-                  onClick={(e) => {
-                    opener.current = e.currentTarget;
-                    setLive({ agent: a, mode: "chat" });
-                  }}
-                >
-                  Chat here
-                </button>
-              )}
-              {a.sms && !a.chatUrl && (
-                <a className="wr-act" href={a.sms}>
-                  Text {a.name}
-                </a>
-              )}
-              {a.tel && (
-                <a className={`wr-act${a.talkUrl || a.chatUrl ? "" : " is-main"}`} href={a.tel}>
-                  Call {a.name}
-                </a>
-              )}
-              {!a.talkUrl && !a.chatUrl && !a.tel && <span className="wr-off">Answers messages below</span>}
-            </span>
-          </li>
+          </label>
         ))}
-      </ul>
-      <dialog ref={dialog} className="wa wr-live" aria-label={live ? `${live.mode === "chat" ? "Chatting" : "Talking"} with ${live.agent.name}` : "Talk"} onClose={() => live && close()} onCancel={close}>
-        {live && (live.mode === "chat" ? live.agent.chatUrl : live.agent.talkUrl) && (
-          <>
-            <div className="wr-live-head">
-              <span className="wr-face" aria-hidden>
-                {live.agent.name[0]}
-              </span>
-              <span className="wr-who">
-                <b>{live.agent.name}</b>
-                <span>
-                  {live.mode === "chat" ? "Type" : "Say"} your name and your address so {live.agent.name} finds your home.
-                </span>
-              </span>
-              <button type="button" className="wr-live-x" onClick={close}>
-                {live.mode === "chat" ? "Close" : "End and close"}
-              </button>
+      </fieldset>
+
+      {said && (
+        <p ref={saidRef} key={said.n} tabIndex={-1} className="wn-done wr-said" role="status">
+          {said.text}
+        </p>
+      )}
+
+      {calling && cur.talkUrl ? (
+        <div className="wr-call" role="region" aria-label={`Call with ${cur.name}`}>
+          <div className="wr-call-head">
+            <span className="wr-call-dot" aria-hidden />
+            <span className="wr-call-who">
+              <b>Talk with {cur.name}</b>
+              <span>Say your name and your address so {cur.name} finds your home.</span>
+            </span>
+            <button type="button" className="wr-call-end" onClick={endCall}>
+              End call
+            </button>
+          </div>
+          <iframe
+            className="wr-call-frame"
+            src={startNow(cur.talkUrl)}
+            title={`Live conversation with ${cur.name}`}
+            allow="microphone; autoplay; clipboard-write"
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+          <p className="wr-call-foot">What you agree with {cur.name} shows under My requests, from {company}.</p>
+        </div>
+      ) : (
+        <form
+          className="wr-write"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+        >
+          {cur.urgent && (
+            <label className={`wr-sos-check${sos ? " is-on" : ""}`}>
+              <input type="checkbox" checked={sos} onChange={(e) => setSos(e.target.checked)} />
+              It is an emergency
+            </label>
+          )}
+          {sos && cur.urgent && (
+            <div className="wr-sosnote">
+              <p className="wr-911">
+                <b>If anyone is in danger, or you see fire or smell gas, leave and call 911 now.</b>
+              </p>
+              {afterHours ? (
+                <p className="wr-line">
+                  Then call the after-hours line: <a href={`tel:${afterHours.replace(/[^\d+]/g, "")}`} className="w-num">{afterHours}</a>. {names.urgent ? `${names.urgent}, agent,` : "An agent"} answers day or night.
+                </p>
+              ) : (
+                <p className="wr-line">The after-hours number is not in this data yet. Write here and {names.urgent ?? "we"} will call you back.</p>
+              )}
             </div>
-            <iframe
-              className="wr-live-frame"
-              src={(live.mode === "chat" ? live.agent.chatUrl : live.agent.talkUrl) ?? undefined}
-              title={`Live ${live.mode === "chat" ? "chat" : "conversation"} with ${live.agent.name}`}
-              allow={live.mode === "chat" ? "clipboard-write" : "microphone; autoplay; clipboard-write"}
-              referrerPolicy="strict-origin-when-cross-origin"
+          )}
+          <label className="wr-text">
+            <span>{sos && cur.urgent ? "What is happening?" : HINT[cur.kind]}</span>
+            <textarea
+              ref={boxRef}
+              rows={3}
+              maxLength={600}
+              value={text}
+              placeholder={to ? `Write to ${to}` : "Write to us"}
+              onChange={(e) => setText(e.target.value)}
+              aria-invalid={problem ? true : undefined}
             />
-            <p className="wr-live-foot">
-              {live.mode === "chat" ? "" : "Uses your microphone. "}
-              {company}&apos;s agents may record the conversation for quality. What you agree shows under My requests.
-            </p>
-          </>
-        )}
-      </dialog>
-      {children}
+          </label>
+          <p className="wr-note">Never write a card or bank number, a password or a door code here.</p>
+          {problem && <p className="wa-problem">{problem}</p>}
+          <div className="wr-btns">
+            <button type="submit" className={sos && cur.urgent ? "wr-sos" : "wn-give wr-send"} disabled={busy || text.trim().length === 0}>
+              {busy ? "Sending..." : to ? `Send to ${to}${sos && cur.urgent ? " now" : ""}` : "Send"}
+            </button>
+            {cur.talkUrl ? (
+              <button ref={callRef} type="button" className="wr-callbtn" onClick={() => setCalling(true)}>
+                <PhoneIcon />
+                {callName ? `Call ${callName}` : "Call"}
+              </button>
+            ) : cur.tel ? (
+              <a className="wr-callbtn" href={cur.tel}>
+                <PhoneIcon />
+                {callName ? `Call ${callName}` : "Call"}
+              </a>
+            ) : null}
+          </div>
+        </form>
+      )}
     </section>
+  );
+}
+
+function PhoneIcon(): React.ReactElement {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z" />
+    </svg>
   );
 }

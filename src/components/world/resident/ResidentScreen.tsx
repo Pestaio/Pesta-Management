@@ -5,7 +5,6 @@ import { fmt } from "../board/words";
 import type { ThemeChoice } from "../ThemeToggle";
 import { PortalHead } from "../landlord/LandlordScreen";
 import { HomeArt } from "../portal-art";
-import { AskBox } from "./AskBox";
 import { QuickActions } from "./QuickActions";
 import { TalkNow, type TalkAgent } from "./TalkNow";
 import { agentNames, namesOf } from "./names";
@@ -93,9 +92,7 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
 
         <QuickActions payUrl={o.payUrl} owe={owe} company={o.company} names={names} />
 
-        <TalkNow agents={agents} company={o.company}>
-          <AskBox asResident={demo?.asResident ?? ""} afterHours={o.afterHours} names={names} />
-        </TalkNow>
+        <TalkNow agents={agents} company={o.company} asResident={demo?.asResident ?? ""} afterHours={o.afterHours} names={names} />
 
         <section className="wo-sec" id="wr-rent" aria-labelledby="wr-rent-h">
           <h2 id="wr-rent-h" className="w-head">My rent</h2>

@@ -320,3 +320,12 @@ Pesta World never changes the console. These are the things it needs from it.
    - **Owners in the property system copy.** The copy of one client's Buildium has 313 rentals and no owners, so the
      whole town is one group "Landlords not in the console yet". Ask 17 covers reading owners; the copy must also
      hold them (`rental_owner`).
+
+23. **Start the call at once from World's Call button** (asked for on 2026-12-19; World is ready for it). The resident
+   portal now shows the agent's live page inside the "Talk to us now" card when the resident presses "Call Joy". The
+   page then shows its own "Start call", so the resident taps twice. World opens the page as `/embed/<key>?start=1`,
+   with `allow="microphone; autoplay"` on the frame, right after the resident's press. Asked for:
+   - In `src/app/embed/[token]/widget.tsx`, when the page is opened with `start=1`, start the call as soon as it has
+     loaded, as if "Start call" were pressed (the press on World's button counts as the visitor's go-ahead for the
+     microphone and sound). If the browser still blocks it, keep showing "Start call" as today.
+   - Nothing else changes: the same host check, greeting and logging as now.
