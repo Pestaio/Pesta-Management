@@ -29,6 +29,11 @@ const MIN_K = 0.08;
 const MAX_K = 5;
 const FAR = 0.3;
 const NEAR = 1.35;
+/**
+ * The far view tells landlords apart by colour. A town with one landlord group has nothing to tell apart, so up to this
+ * many buildings it is drawn as buildings at every zoom (a client whose landlords are not in the console yet).
+ */
+const ONE_GROUP_MOST = 600;
 const COMMIT_MS = 90;
 /** Width of the landlord list beside the board on a wide screen. */
 const PANEL_W = 340;
@@ -417,7 +422,8 @@ export function Board({ town, label, managerId, hqOrg }: { town: BoardTown; labe
 
   // What to draw for the committed view.
   const k = view?.k ?? 0.2;
-  const lod = !view ? "far" : k < FAR ? "far" : k < NEAR ? "mid" : "near";
+  const farOk = layout.districts.length > 1 || layout.buildings.length > ONE_GROUP_MOST;
+  const lod = !view ? (farOk ? "far" : "mid") : k < FAR && farOk ? "far" : k < NEAR ? "mid" : "near";
   // The drawn area: the screen plus half a screen each way, so a short pan needs no new draw.
   const drawnBox = useMemo<Box | null>(() => {
     if (!view || !size) return null;
