@@ -329,6 +329,8 @@ The client's own office writes down what happened with each prospect, on their L
 **Removed on 2026-12-18 (owner: "that town hall is useless").** It only repeated what the menu and the alerts in
 the top right corner already give. The board is now just the landlords' blocks and parks; Repairs, Rent, Leasing,
 Residents, Vendors and Agent results are in the menu. What follows is kept as a record.
+Its leftover code (the card's data methods, the week counted from console calls and its styles) was taken out
+in the launch cleanup on 2026-12-19; `src/lib/world/console/hours.ts` stays, tested in `tests/console-hours.test.ts`.
 
 Town Hall was a drawing. It is now the office in the middle of the board, and the first thing to open each morning.
 Tap it on the board (or "Town Hall" in the menu, from any page) and its card opens (`?hall=1`, so Back closes it):

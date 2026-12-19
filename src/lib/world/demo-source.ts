@@ -24,10 +24,10 @@ import { linkState, linkStore } from "./portal-access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
 import { demoAgentResults } from "./demo/results";
-import type { AgentResults, AgentWeek, ClientLeasingView, ConsolePull, DeskAgent, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
+import type { AgentResults, ClientLeasingView, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
-import { consoleManagers, consoleNeeds, consoleProperty, consoleTeam, consoleTown, consoleWeek, consoleWorldStatus, isConsoleOrg } from "./console/world";
+import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientPage, ConsoleClientProfile } from "./model";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
@@ -647,38 +647,6 @@ export class DemoSource implements OpsSource {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoAgentResults(managerId);
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
-  }
-
-  async agentWeek(orgId: string, managerId: string): Promise<Loaded<AgentWeek>> {
-    if (isConsoleOrg(orgId)) return consoleWeek(orgId, managerId);
-    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
-    const r = demoAgentResults(managerId);
-    if (!r) return { ok: false, missing: NO_MANAGER };
-    return {
-      ok: true,
-      value: {
-        span: r.span,
-        hours: r.hours.words,
-        requests: r.requests,
-        answered: r.answered,
-        waiting: r.waiting,
-        afterHours: r.afterHours,
-        afterHoursAnswered: r.afterHoursAnswered,
-        medianReplySec: r.medianReplySec,
-        workOrders: r.workOrders,
-        toursBooked: r.tours.booked,
-        emergencies: r.emergencies.count,
-        agents: r.agents.map((a) => ({ name: a.name, requests: a.requests, afterHours: a.afterHours })),
-        partial: false,
-      },
-    };
-  }
-
-  async frontDesk(orgId: string, managerId: string): Promise<Loaded<DeskAgent[]>> {
-    if (isConsoleOrg(orgId)) return consoleTeam(orgId);
-    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
-    const v = demoAgentResults(managerId);
-    return v ? { ok: true, value: v.agents.map((a) => ({ name: a.name, role: a.role })) } : { ok: false, missing: NO_MANAGER };
   }
 
   async consoleStatus(orgId: string, managerId: string): Promise<Loaded<ConsoleStatus>> {
