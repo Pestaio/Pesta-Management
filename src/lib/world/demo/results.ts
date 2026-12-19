@@ -11,7 +11,7 @@ export const SPAN_DAYS = 7;
 /** The demo office's hours. A real company's hours come from the console (docs/console-asks.md item 14). */
 export const DEMO_HOURS: OfficeHours = { days: [1, 2, 3, 4, 5], open: 8, close: 18, words: "Weekdays 8 AM to 6 PM" };
 
-const ROLE = { Joy: "Front desk and repairs", Sarah: "Leasing and new leads", Mike: "Emergencies and after hours" } as const;
+const ROLE = { Joy: "Questions and messages", Sarah: "Rent, leasing and new leads", Mike: "Repairs, lockouts and emergencies" } as const;
 
 function median(xs: number[]): number | null {
   if (!xs.length) return null;

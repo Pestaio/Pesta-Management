@@ -21,7 +21,7 @@ const I = (d: string) => (
 
 const ITEMS: Item[] = [
   { key: "board", path: "/world", label: "Town board", icon: I("M3 12l9-5 9 5-9 5-9-5zM3 12v3l9 5 9-5v-3") },
-  { key: "results", path: "/world/results", label: "Agent results", icon: I("M4 20V10M10 20V4M16 20v-7M21 20H3") },
+  { key: "results", path: "/world/results", label: "Performance", icon: I("M4 20V10M10 20V4M16 20v-7M21 20H3") },
   { key: "landlords", path: "/world/landlords", label: "Landlords", icon: I("M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6") },
   { key: "list", path: "/world/list", label: "Properties", icon: I("M4 21V8l8-5 8 5v13M9 21v-6h6v6M4 21h16") },
   { key: "residents", path: "/world/residents", label: "Residents", icon: I("M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.5a3.5 3.5 0 010 6.5M18 14.8c2 .6 3.5 2.3 3.5 5.2") },
@@ -33,8 +33,12 @@ const ITEMS: Item[] = [
   { key: "people", path: "/world/people", label: "People with access", icon: I("M15 7a4 4 0 11-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0115 7z") },
 ];
 
-/** A real client's World shows only the places its data fills today. The rest come as the voice console sends them. */
-const CLIENT_KEYS: (keyof MenuLinks)[] = ["board", "list", "landlords", "leasing", "map"];
+/**
+ * A real client's World opens the places its data fills today. The other places of a full portfolio stay in the menu
+ * as faint ghosts, in their usual spot, so the client sees the whole World and where it grows. A ghost is no link and
+ * says nothing: it lights up when the voice console sends what it needs.
+ */
+const CLIENT_KEYS: (keyof MenuLinks)[] = ["board", "results", "list", "landlords", "leasing", "map"];
 
 const SLIM_KEY = "w-menu-slim";
 
@@ -60,7 +64,7 @@ const PORTALS = [
 /** company: a real client's World (office-company.ts). Its name sits at the top of the menu, with the way back to Pesta
  *  HQ for the Pesta team, or Sign out for the client itself. */
 export function WorldShell({ links, theme, add, company = null, children }: { links: MenuLinks; theme: ThemeChoice; add?: { managerId: string; landlords: { id: string; name: string }[] }; company?: { name: string; own: boolean } | null; children: React.ReactNode }) {
-  const items = company ? ITEMS.filter((it) => CLIENT_KEYS.includes(it.key)) : ITEMS;
+  const ghost = (it: Item) => !!company && !CLIENT_KEYS.includes(it.key);
   const [open, setOpen] = useState(false);
   const path = usePathname();
   // The header's Menu button (phones) asks for the menu with an event, so the header can stay on the server.
@@ -114,14 +118,23 @@ export function WorldShell({ links, theme, add, company = null, children }: { li
           </p>
         )}
         <ul className="wsh-list">
-          {items.map((it) => (
+          {ITEMS.map((it) =>
+            ghost(it) ? (
+              <li key={it.key} className="wsh-ghost" aria-hidden>
+                <span title={slim ? it.label : undefined}>
+                  {it.icon}
+                  <span>{it.label}</span>
+                </span>
+              </li>
+            ) : (
             <li key={it.key}>
               <Link href={links[it.key]} aria-current={path === it.path ? "page" : undefined} onClick={close} title={slim ? it.label : undefined}>
                 {it.icon}
                 <span>{it.label}</span>
               </Link>
             </li>
-          ))}
+            ),
+          )}
         </ul>
         {add && !company && (
           <div className="wsh-add">

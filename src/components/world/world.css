@@ -1066,6 +1066,9 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wsh-list a[aria-current="page"] { background: color-mix(in oklab, var(--w-gold) 18%, var(--w-panel)); color: var(--w-navy); box-shadow: inset 3px 0 0 var(--w-gold); }
 .wsh-list a[aria-current="page"] svg { color: var(--w-navy); }
 .wsh-list a:focus-visible { outline: 3px solid var(--w-gold); outline-offset: -3px; }
+/* A place of a full portfolio this client's World does not fill yet: a faint ghost, no link, no words about it. */
+.wsh-ghost > span { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 12px; color: var(--w-ink); font-weight: 600; font-size: 0.92rem; opacity: 0.32; filter: grayscale(1); cursor: default; user-select: none; pointer-events: none; }
+.wsh-ghost > span svg { flex: none; }
 .wsh-small a { min-height: 36px; font-weight: 500; font-size: 0.86rem; }
 .wsh-h { margin: 16px 12px 6px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--w-ink-soft); }
 .wsh-add { display: grid; gap: 6px; }
@@ -1146,7 +1149,7 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
   .ws-notice { padding: 3px 12px; font-size: 0.74rem; }
   .wb-tools { flex-direction: row; align-items: flex-end; }
   .wb-mini { width: 160px; }
-  .wsh-list a { min-height: 36px; }
+  .wsh-list a, .wsh-ghost > span { min-height: 36px; }
   .wsh-small a { min-height: 32px; }
   .wsh-h { margin-top: 10px; }
 }
@@ -1447,8 +1450,8 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
   .wsh.is-slim .wsh-top { flex-direction: column; }
   .wsh.is-slim .wsh-co, .wsh.is-slim .wsh-brand, .wsh.is-slim .wsh-h, .wsh.is-slim .wsh-add, .wsh.is-slim .wsh-small, .wsh.is-slim .wsh-foot { display: none; }
   .wsh.is-slim .wsh-slim { order: 0; margin-bottom: 12px; }
-  .wsh.is-slim .wsh-list a { width: 46px; min-height: 44px; padding: 0; justify-content: center; }
-  .wsh.is-slim .wsh-list a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .wsh.is-slim .wsh-list a, .wsh.is-slim .wsh-ghost > span { width: 46px; min-height: 44px; padding: 0; justify-content: center; }
+  .wsh.is-slim .wsh-list a span, .wsh.is-slim .wsh-ghost > span > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 /* Phones keep the slide-in menu: no slim button there. */
 @media (max-width: 900px) { .wsh-slim { display: none; } }
@@ -2001,6 +2004,7 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wre-step { position: relative; display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--w-panel-2); }
 .wre-step-i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 0.72rem; font-weight: 700; color: #fff; background: var(--w-navy); }
 .wre-step-n { font-size: 1.6rem; font-weight: 600; color: var(--w-ink); line-height: 1.15; }
+.wre-step-n.is-word { display: block; font-size: 1rem; padding: 6px 0 3px; color: var(--w-ink-soft); }
 @media (max-width: 640px) { .wre-funnel { grid-template-columns: 1fr 1fr; } }
 .wre-chart.is-narrow { display: none; }
 @media (max-width: 640px) { .wre-chart.is-wide { display: none; } .wre-chart.is-narrow { display: block; } }

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { CHANNEL_LABEL, type AgentResults } from "@/lib/world/model";
 import { fmt } from "../board/words";
 
-// Agent results: the proof page. What Joy, Sarah and Mike did for this town in the last seven days, counted from each
-// request's own times. It leads with the one thing an office cannot do alone: answer when it is closed.
+// Performance (Agent results): the proof page. What the agents did for this town in the last seven days, counted from
+// each request's own times. It leads with the one thing an office cannot do alone: answer when it is closed. data.live:
+// a real client's World, counted from the voice console's own calls, by the agents' own names.
 
 /** "3 sec", "2 min", "1 hour 5 min". */
 export function replyWords(sec: number): string {
@@ -17,7 +18,7 @@ export function replyWords(sec: number): string {
 
 const share = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 
-function DayChart({ days, narrow = false }: { days: AgentResults["byDay"]; narrow?: boolean }) {
+function DayChart({ days, narrow = false, hours = true }: { days: AgentResults["byDay"]; narrow?: boolean; hours?: boolean }) {
   // A phone gets its own narrow drawing, so the labels stay readable instead of shrinking with the picture.
   const W = narrow ? 340 : 640;
   const H = narrow ? 230 : 220;
@@ -38,7 +39,7 @@ function DayChart({ days, narrow = false }: { days: AgentResults["byDay"]; narro
         const total = d.office + d.after;
         return (
           <g key={d.date} className="wre-day">
-            <title>{`${d.label}, ${d.date}: ${total} requests. ${d.office} in office hours, ${d.after} after hours.`}</title>
+            <title>{hours ? `${d.label}, ${d.date}: ${total} requests. ${d.office} in office hours, ${d.after} after hours.` : `${d.label}, ${d.date}: ${total} calls and messages.`}</title>
             <rect x={i * step} y={top - 20} width={step} height={H - top + 20} className="wre-hit" />
             {d.office > 0 && <rect x={x} y={base - ho} width={bar} height={ho} rx="4" className="wre-in" />}
             {d.after > 0 && <rect x={x} y={base - ho - gap - ha} width={bar} height={ha} rx="4" className="wre-out" />}
@@ -65,6 +66,11 @@ const FACE: Record<string, string> = { Joy: "is-joy", Sarah: "is-sarah", Mike: "
 export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentResults; leasingHref: string; repairsHref: string }) {
   const afterShare = share(data.afterHoursAnswered, data.afterHours);
   const chMax = Math.max(1, ...data.channels.map((c) => c.count));
+  const live = !!data.live;
+  const talk = data.medianReplySec === null && typeof data.talkMinutes === "number";
+  // Without office hours nothing can be called after hours: the page then counts every answer, never a made-up zero.
+  const hoursKnown = data.hours.days.length > 0;
+  const answeredShare = share(data.answered, data.requests);
   return (
     <div className="wre">
       <section className="wre-band">
@@ -79,46 +85,62 @@ export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentR
           )}
         </h1>
         <p className="wre-lede">
-          <span className="w-num">{fmt(data.requests)}</span> requests in all, by phone, text, email, chat and the resident portal. Office hours: {data.hours.words}.
+          <span className="w-num">{fmt(data.requests)}</span> {live ? "calls and messages in all" : "requests in all, by phone, text, email, chat and the resident portal"}. Office hours: {data.hours.words}.
         </p>
       </section>
 
       <ul className="wre-tiles" aria-label="Results at a glance">
-        <li className="wre-tile is-gold">
-          <span className="wre-k">Answered after hours</span>
-          <span className="w-num wre-n">{fmt(data.afterHoursAnswered)}</span>
-          <span className="wre-s">{afterShare === null ? "Nothing came in after hours" : <><span className="w-num">{afterShare}%</span> of what came in while you were closed</>}</span>
-        </li>
+        {hoursKnown ? (
+          <li className="wre-tile is-gold">
+            <span className="wre-k">Answered after hours</span>
+            <span className="w-num wre-n">{fmt(data.afterHoursAnswered)}</span>
+            <span className="wre-s">{afterShare === null ? "Nothing came in after hours" : <><span className="w-num">{afterShare}%</span> of what came in while you were closed</>}</span>
+          </li>
+        ) : (
+          <li className="wre-tile is-gold">
+            <span className="wre-k">Answered</span>
+            <span className="w-num wre-n">{fmt(data.answered)}</span>
+            <span className="wre-s">{answeredShare === null ? "Nothing came in this week" : <><span className="w-num">{answeredShare}%</span> of every call and message, day and night</>}</span>
+          </li>
+        )}
+        {talk ? (
+          <li className="wre-tile">
+            <span className="wre-k">Time on the phone</span>
+            <span className="w-num wre-n">{fmt(data.talkMinutes!)} min</span>
+            <span className="wre-s">Your agents talked with callers this long</span>
+          </li>
+        ) : (
+          <li className="wre-tile">
+            <span className="wre-k">Answered in</span>
+            <span className="w-num wre-n">{data.medianReplySec === null ? "Missing" : replyWords(data.medianReplySec)}</span>
+            <span className="wre-s">Half of all answers came faster than this</span>
+          </li>
+        )}
         <li className="wre-tile">
-          <span className="wre-k">Answered in</span>
-          <span className="w-num wre-n">{data.medianReplySec === null ? "Missing" : replyWords(data.medianReplySec)}</span>
-          <span className="wre-s">Half of all answers came faster than this</span>
-        </li>
-        <li className="wre-tile">
-          <span className="wre-k">Tours booked by Sarah</span>
+          <span className="wre-k">{live ? "Tours booked" : "Tours booked by Sarah"}</span>
           <span className="w-num wre-n">{fmt(data.tours.booked)}</span>
           <span className="wre-s">
             {data.tours.couldNotBook > 0 ? (
               <Link href={leasingHref} className="wre-link">
-                <span className="w-num">{fmt(data.tours.couldNotBook)}</span> she could not book wait in Leasing
+                <span className="w-num">{fmt(data.tours.couldNotBook)}</span> {live ? "visits to schedule wait" : "she could not book wait"} in Leasing
               </Link>
             ) : (
-              "Every tour asked for was booked"
+              live ? "No visit waits to be scheduled" : "Every tour asked for was booked"
             )}
           </span>
         </li>
         <li className={`wre-tile${data.emergencies.count ? " is-crit" : ""}`}>
-          <span className="wre-k">Emergencies sent to help by Mike</span>
+          <span className="wre-k">{live ? "Emergencies" : "Emergencies sent to help by Mike"}</span>
           <span className="w-num wre-n">{fmt(data.emergencies.count)}</span>
           <span className="wre-s">
-            {data.emergencies.medianHelpMin === null ? "None this week" : <>Help answered in <span className="w-num">{fmt(data.emergencies.medianHelpMin)}</span> min, half the time faster</>}
+            {data.emergencies.count === 0 ? "None this week" : data.emergencies.medianHelpMin === null ? "Each one is in the voice console" : <>Help answered in <span className="w-num">{fmt(data.emergencies.medianHelpMin)}</span> min, half the time faster</>}
           </span>
         </li>
       </ul>
 
       <section className="wo-sec wre-sec" aria-labelledby="wre-sarah">
-        <h2 id="wre-sarah" className="w-head">Sarah&apos;s leasing</h2>
-        <p className="wre-s">From the first question to an application, every step logged here.</p>
+        <h2 id="wre-sarah" className="w-head">{live ? "Leasing" : <>Sarah&apos;s leasing</>}</h2>
+        <p className="wre-s">From the first question to an application{live ? ". Came and applied count what your office marks in Leasing." : ", every step logged here."}</p>
         <ol className="wre-funnel">
           {[
             { label: "Asked about a home", n: data.leasingAsked },
@@ -128,7 +150,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentR
           ].map((s, i) => (
             <li key={s.label} className="wre-step">
               <span className="wre-step-i" aria-hidden>{i + 1}</span>
-              <span className="w-num wre-step-n">{fmt(s.n)}</span>
+              {s.n === null ? <span className="wre-step-n is-word">Not marked yet</span> : <span className="w-num wre-step-n">{fmt(s.n)}</span>}
               <span className="wre-s">{s.label}</span>
             </li>
           ))}
@@ -142,25 +164,35 @@ export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentR
       <section className="wo-sec wre-sec" aria-labelledby="wre-days">
         <div className="wre-sec-top">
           <h2 id="wre-days" className="w-head">Every day</h2>
-          <ul className="wre-legend" aria-label="Legend">
-            <li><span className="wre-key is-in" aria-hidden /> In office hours</li>
-            <li><span className="wre-key is-out" aria-hidden /> After hours and weekends</li>
-          </ul>
+          {hoursKnown ? (
+            <ul className="wre-legend" aria-label="Legend">
+              <li><span className="wre-key is-in" aria-hidden /> In office hours</li>
+              <li><span className="wre-key is-out" aria-hidden /> After hours and weekends</li>
+            </ul>
+          ) : (
+            <ul className="wre-legend" aria-label="Legend">
+              <li><span className="wre-key is-in" aria-hidden /> Calls and messages</li>
+            </ul>
+          )}
         </div>
-        <DayChart days={data.byDay} />
-        <DayChart days={data.byDay} narrow />
+        <DayChart days={data.byDay} hours={hoursKnown} />
+        <DayChart days={data.byDay} narrow hours={hoursKnown} />
         <details className="wre-table">
           <summary>See as a table</summary>
           <table>
             <thead>
-              <tr><th scope="col">Day</th><th scope="col">In office hours</th><th scope="col">After hours</th><th scope="col">All</th></tr>
+              <tr><th scope="col">Day</th>{hoursKnown && <><th scope="col">In office hours</th><th scope="col">After hours</th></>}<th scope="col">All</th></tr>
             </thead>
             <tbody>
               {data.byDay.map((d) => (
                 <tr key={d.date}>
                   <th scope="row">{d.label}, {d.date}</th>
-                  <td className="w-num">{fmt(d.office)}</td>
-                  <td className="w-num">{fmt(d.after)}</td>
+                  {hoursKnown && (
+                    <>
+                      <td className="w-num">{fmt(d.office)}</td>
+                      <td className="w-num">{fmt(d.after)}</td>
+                    </>
+                  )}
                   <td className="w-num">{fmt(d.office + d.after)}</td>
                 </tr>
               ))}
@@ -175,7 +207,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentR
           <ul className="wre-agents">
             {data.agents.map((a) => (
               <li key={a.name} className="wre-agent">
-                <span className={`wre-face ${FACE[a.name]}`} aria-hidden>{a.name[0]}</span>
+                <span className={`wre-face ${FACE[a.name] ?? "is-joy"}`} aria-hidden>{a.name[0]}</span>
                 <div className="wre-agent-t">
                   <p className="wre-agent-n">
                     {a.name} <span className="wre-tag">Virtual assistant</span>
@@ -184,13 +216,17 @@ export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentR
                 </div>
                 <div className="wre-agent-v">
                   <span className="w-num wre-agent-big">{fmt(a.requests)}</span>
-                  <span className="wre-s"><span className="w-num">{fmt(a.afterHours)}</span> after hours</span>
+                  {hoursKnown && <span className="wre-s"><span className="w-num">{fmt(a.afterHours)}</span> after hours</span>}
                 </div>
               </li>
             ))}
           </ul>
           <p className="wre-s wre-note">
-            Joy also opened <Link href={repairsHref} className="wre-link"><span className="w-num">{fmt(data.workOrders)}</span> work orders</Link> and sent each one to a vendor or your tech.
+            {live ? (
+              data.workOrders > 0 && <>The agents also filed <span className="w-num">{fmt(data.workOrders)}</span> {data.workOrders === 1 ? "work order" : "work orders"}.</>
+            ) : (
+              <>Mike also opened <Link href={repairsHref} className="wre-link"><span className="w-num">{fmt(data.workOrders)}</span> work orders</Link> and sent each one to a vendor or your tech.</>
+            )}{" "}
             Every agent tells people they are a virtual assistant.
           </p>
         </section>
@@ -214,7 +250,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref }: { data: AgentR
         </section>
       </div>
 
-      <p className="wre-foot">Counted from each request&apos;s own times, as the voice console logged them. Nothing here is typed in by hand.</p>
+      <p className="wre-foot">{live ? "Counted from the voice console's own calls, read live." : "Counted from each request's own times, as the voice console logged them."} Nothing here is typed in by hand.</p>
     </div>
   );
 }

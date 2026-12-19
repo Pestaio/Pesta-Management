@@ -845,14 +845,20 @@ export interface AgentResults {
   /** Half of the answers came faster than this. null when nothing was answered. */
   medianReplySec: number | null;
   workOrders: number;
-  tours: { booked: number; came: number; applied: number; couldNotBook: number };
+  /** came and applied: null when nobody logs them (a client's World counts what the office writes down in Leasing). */
+  tours: { booked: number; came: number | null; applied: number | null; couldNotBook: number };
   /** People who asked Sarah about renting a home (leasing requests). */
   leasingAsked: number;
   emergencies: { count: number; medianHelpMin: number | null };
-  agents: { name: "Joy" | "Sarah" | "Mike"; role: string; requests: number; afterHours: number }[];
+  /** By the names callers hear: Joy, Sarah and Mike in the demo, the console's own names in a client's World. */
+  agents: { name: string; role: string; requests: number; afterHours: number }[];
   channels: { channel: RequestChannel; count: number }[];
   /** Oldest first, one per day of the span. */
   byDay: { label: string; date: string; office: number; after: number }[];
+  /** Minutes the agents talked on the phone, when the voice console says. Shown when the reply time is not known. */
+  talkMinutes?: number | null;
+  /** True in a client's World: the numbers come straight from the voice console's calls. */
+  live?: boolean;
 }
 
 /** The link to the Pesta voice console's MCP server, as the office sees it. */

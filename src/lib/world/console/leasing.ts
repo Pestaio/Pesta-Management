@@ -195,17 +195,21 @@ export function withOffice(view: ClientLeasingView, moves: Loaded<LeasingMove[]>
   return { ...view, prospects: view.prospects.map((p) => ({ ...p, office: office.get(p.key) ?? NO_OFFICE })), saving: { on: true, problem: null } };
 }
 
-/** Up to PAGES pages of calls, newest first, each page starting before the oldest call of the one before. */
-async function readCalls(link: ConsoleLink): Promise<{ ok: true; calls: Rec[] } | { ok: false; problem: string }> {
+/**
+ * Up to `pages` pages of calls, newest first, each page starting before the oldest call of the one before. since: stop
+ * once a page reaches calls older than this (milliseconds), so a week is read whole however busy it was.
+ */
+export async function readCalls(link: ConsoleLink, pages = PAGES, since: number | null = null): Promise<{ ok: true; calls: Rec[] } | { ok: false; problem: string }> {
   const calls: Rec[] = [];
   let until: string | null = null;
-  for (let i = 0; i < PAGES; i++) {
+  for (let i = 0; i < pages; i++) {
     const r: Awaited<ReturnType<typeof callConsoleTool<unknown>>> = await callConsoleTool<unknown>(link, "list_calls", until ? { limit: PAGE, until } : { limit: PAGE });
     if (!r.ok) return i === 0 ? { ok: false, problem: r.problem } : { ok: true, calls };
     const page: Rec[] = listOf<Rec>(r, "calls");
     calls.push(...page);
     const last: unknown = page.at(-1)?.at;
     if (page.length < PAGE || typeof last !== "string" || last === until) break;
+    if (since !== null && Date.parse(last) < since) break;
     until = last;
   }
   return { ok: true, calls };

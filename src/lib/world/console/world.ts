@@ -84,6 +84,8 @@ export interface ConsoleWorld {
   callsProblem: string | null;
   /** False when the console did not give the agents, so "no agent live" is not known. */
   agentsRead: boolean;
+  /** The client's office hours as the console keeps them ("Mon-Fri 09:00-17:00 America/Los_Angeles"). null: none. */
+  hours: string | null;
   /** When the console was read. */
   at: number;
 }
@@ -217,7 +219,8 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   }
 
   const callsProblem = l.ok ? null : `The latest calls could not be read from the voice console just now, so this list may be missing some. ${l.problem}`;
-  const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, units, about, sheets, placeOf, at: now, callsProblem, agentsRead: a.ok };
+  const hours = typeof c.value.office_hours === "string" && c.value.office_hours.trim() ? c.value.office_hours.trim().slice(0, 120) : null;
+  const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, units, about, sheets, placeOf, hours, at: now, callsProblem, agentsRead: a.ok };
   // A read with a gap is not kept, so the next page load asks the console again.
   if (l.ok && a.ok) fresh.set(slug, world);
   return { ok: true, value: world };

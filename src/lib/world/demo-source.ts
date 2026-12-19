@@ -29,6 +29,7 @@ import type { AgentResults, ClientLeasingView, ConsolePull, ConsoleStatus, ListQ
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 import { rentAgentOf } from "./console/agents";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
+import { consoleResults } from "./console/results";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientPage, ConsoleClientProfile } from "./model";
 
@@ -793,6 +794,7 @@ export class DemoSource implements OpsSource {
   }
 
   async agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>> {
+    if (isConsoleOrg(orgId)) return consoleResults(orgId, managerId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoAgentResults(managerId);
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
