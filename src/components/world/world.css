@@ -2401,3 +2401,8 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 @media (max-width: 900px) { .wre-funnel.is-az { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .wre-funnel.is-az { grid-template-columns: 1fr 1fr; } }
 .wre-sec-top + .wre-s { margin-top: 8px; }
+
+/* A building's own name ("The Harbor"): it leads, and the address follows. */
+.wk-addr { margin: 2px 0 0; font-size: 0.95rem; font-weight: 600; color: var(--w-ink); }
+.wb-bname rect { fill: #134294; stroke: #fdac0f; stroke-width: 1.2; }
+.wb-t-bname { fill: #fff; font-size: 11px; font-weight: 700; font-family: var(--w-font-head); }

@@ -1,6 +1,7 @@
 import { countWindows, type WorldTown } from "@/lib/world/model";
 import { homeCls, homeCount } from "./board/words";
 import { OpenBuilding } from "./card/OpenBuilding";
+import { buildingLabel } from "@/lib/world/building-name";
 
 // The plain list: same town, same numbers as the board. For power users, screen readers and very large portfolios.
 export function TownList({ town }: { town: WorldTown }) {
@@ -17,7 +18,7 @@ export function TownList({ town }: { town: WorldTown }) {
         const rows = d.buildingIds
           .map((id) => byId.get(id))
           .filter((b) => b !== undefined)
-          .sort((a, b) => a.address.localeCompare(b.address, "en", { numeric: true }));
+          .sort((a, b) => buildingLabel(a).localeCompare(buildingLabel(b), "en", { numeric: true }));
         return (
           <section key={d.id} id={`landlord-${encodeURIComponent(d.id)}`} className="wl-section" aria-labelledby={`h-${d.id}`}>
             <h2 id={`h-${d.id}`} className="w-head">{d.name}</h2>
@@ -39,7 +40,7 @@ export function TownList({ town }: { town: WorldTown }) {
                     const c = countWindows(b.windows);
                     return (
                       <tr key={b.id}>
-                        <th scope="row"><OpenBuilding id={b.id} address={b.address} /></th>
+                        <th scope="row"><OpenBuilding id={b.id} address={buildingLabel(b)} /></th>
                         <td className={homeCls(c)}>{homeCount(c, c.total)}</td>
                         <td className={homeCls(c)}>{homeCount(c, c.occupied)}</td>
                         <td className={homeCls(c)}>{homeCount(c, c.forRent)}</td>

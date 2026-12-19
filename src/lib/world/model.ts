@@ -44,6 +44,8 @@ export interface WorldBuilding {
   kind: PropertyKind | null;
   /** Street address as written in the data. */
   address: string;
+  /** The building's own name ("The Harbor"), when the data gives one. Shown before the address (building-name.ts). */
+  name?: string | null;
   /** Where it is, as the data has it. Any part can be missing. */
   place: Place;
   /** One character per unit, in unit order: see WINDOW_CODE. */

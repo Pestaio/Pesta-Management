@@ -17,6 +17,7 @@ import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
 import { alertsByBuilding, alertTotals, freshEmergencies, hazards, HAZARD_WORD, type AlertKind, type BuildingAlert, type Hazard, type HazardReport } from "./alerts";
 import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
 import { fmt, homeCls, homeCount, homesIn } from "./words";
+import { buildingLabel, buildingName } from "@/lib/world/building-name";
 
 export interface BoardTown {
   districts: WorldDistrict[];
@@ -505,6 +506,34 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     return shown;
   }, [lod, layout, s]);
 
+  // Building names ("The Harbor") the same way: shown up close, and at the middle zoom for a small portfolio, but only
+  // where a name covers no landlord sign and no other name. Zoom in and the rest show.
+  const named = useMemo(() => {
+    const shown = new Set<number>();
+    if (lod === "far" || (lod === "mid" && layout.buildings.length > NAMED_MAX)) return shown;
+    const taken: Box[] = [];
+    for (const di of signs ?? []) {
+      const d = layout.districts[di];
+      const at = layout.blocks[d.blocks[0]];
+      const [x, y] = iso(at.x + 0.3, at.y + 0.3, 2);
+      const w = signWidth(d.name) * s;
+      taken.push({ x0: x - w / 2 - 4 * s, y0: y - 16 * s, x1: x + w / 2 + 16 * s, y1: y + 12 * s });
+    }
+    layout.buildings.forEach((b, i) => {
+      const data = byId.get(b.id);
+      const n = data ? buildingName(data) : null;
+      if (!n) return;
+      const [x, y0] = iso(b.x + b.w / 2, b.y + b.d / 2, b.height + b.roof + 10);
+      const y = y0 - (b.overflow > 0 ? 20 : 2) * s;
+      const w = nameWidth(n) * s;
+      const r = { x0: x - w / 2 - 2 * s, y0: y - 12 * s, x1: x + w / 2 + 2 * s, y1: y + 10 * s };
+      if (taken.some((t) => r.x0 < t.x1 && t.x0 < r.x1 && r.y0 < t.y1 && t.y0 < r.y1)) return;
+      taken.push(r);
+      shown.add(i);
+    });
+    return shown;
+  }, [lod, layout, s, signs, byId]);
+
   return (
     <div className={focusIdx >= 0 ? "wb has-lp" : "wb"}>
       <div
@@ -560,7 +589,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
               ) : it.t === "f" ? (
                 <Fountain key={`f${it.x},${it.y}`} x={it.x} y={it.y} />
               ) : (
-                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} alert={live?.alerts.get(layout.buildings[it.i].id)?.first ?? null} health={live ? health[it.i] : null} />
+                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} named={named.has(it.i)} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} alert={live?.alerts.get(layout.buildings[it.i].id)?.first ?? null} health={live ? health[it.i] : null} />
               ),
             )}
             {lod !== "far" &&
@@ -1083,7 +1112,7 @@ function LandlordPanel({ d, layout, byId, openId, health }: { d: TownLayout["dis
           <li key={b.id}>
             <button type="button" onClick={() => openBuilding(b.id)} aria-current={b.id === openId ? "true" : undefined}>
               <span className="wb-lp-addr">
-                {data.address}
+                {buildingLabel(data)}
                 {h && <span className={`wb-lp-health is-${h.level}`}>{HEALTH_WORD[h.level]}</span>}
               </span>
               {h && h.why.length > 0 && <span className="wb-lp-why">{h.why.join(" · ")}</span>}
@@ -1156,7 +1185,12 @@ function Tree({ x, y }: { x: number; y: number }) {
   );
 }
 
-const Building = memo(function Building({ i, b, data, near, selected, s, color, dim, alert, health }: { color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; selected: boolean; s: number; dim: boolean; alert: string | null; health: BuildingHealth | null }) {
+/** A small portfolio shows its building names on the board before zooming in; a big one only up close. */
+const NAMED_MAX = 40;
+/** A building name sign's width in screen pixels. */
+const nameWidth = (n: string) => n.length * 6.8 + 20;
+
+const Building = memo(function Building({ i, b, data, near, named, selected, s, color, dim, alert, health }: { color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; named: boolean; selected: boolean; s: number; dim: boolean; alert: string | null; health: BuildingHealth | null }) {
   const sh = useMemo(() => shell(b), [b]);
   const w = useMemo(() => (near ? windowPaths(b, data.windows) : null), [near, b, data.windows]);
   const X = b.x + b.w;
@@ -1168,7 +1202,7 @@ const Building = memo(function Building({ i, b, data, near, selected, s, color, 
   const glass = b.arch === "highrise";
   const [sideL, sideR] = sh.extraSide ? sh.extraSide.split("|") : ["", ""];
   return (
-    <g data-b={i} tabIndex={0} role="button" aria-label={`${data.address}: ${homesIn(b.counts)}${b.counts.unsure ? "" : `, ${fmt(b.counts.occupied)} occupied`}.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
+    <g data-b={i} tabIndex={0} role="button" aria-label={`${buildingLabel(data)}: ${homesIn(b.counts)}${b.counts.unsure ? "" : `, ${fmt(b.counts.occupied)} occupied`}.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
       <polygon points={shadow} className="wb-shadow" />
       <polygon points={sh.left} className={glass ? "wb-glass-l" : "wb-wall-l"} />
       <polygon points={sh.right} className={glass ? "wb-glass-r" : "wb-wall-r"} />
@@ -1197,6 +1231,12 @@ const Building = memo(function Building({ i, b, data, near, selected, s, color, 
         </g>
       )}
       {selected && <polygon points={poly(iso(b.x, b.y), iso(X, b.y), iso(X, Y), iso(b.x, Y))} fill="none" stroke="var(--w-gold)" strokeWidth={3 * s} />}
+      {named && buildingName(data) && (
+        <g transform={`translate(${tx} ${ty - (b.overflow > 0 ? 20 : 2) * s}) scale(${s})`} className="wb-bname" aria-hidden>
+          <rect x={-nameWidth(buildingName(data)!) / 2} y={-10} width={nameWidth(buildingName(data)!)} height={18} rx={9} />
+          <text y={3} textAnchor="middle" className="wb-t wb-t-bname">{buildingName(data)}</text>
+        </g>
+      )}
       {near && b.overflow > 0 && (
         <g transform={`translate(${tx} ${ty}) scale(${s})`}>
           <rect x={-30} y={-9} width={60} height={16} rx={8} fill="var(--w-panel)" stroke="var(--wb-line)" />

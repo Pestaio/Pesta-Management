@@ -1,4 +1,5 @@
 import "server-only";
+import { buildingLabel, buildingName } from "../building-name";
 import type { Loaded } from "../source";
 import type { ClientLeasingView, ClientProspect } from "../model";
 import { dateFormat } from "../dates";
@@ -135,7 +136,8 @@ export function leasingFrom(
     return null;
   };
   const nameIn = (c: Rec) => text(nameOf(c.caller_name), 60) ?? text(nameOf(byId.get(rootOf(c) ?? "")?.caller_name), 60);
-  const address = new Map(w.town.buildings.map((b) => [b.id, b.address]));
+  // The building's name leads ("The Harbor, 12 Bay Street"): callers and the office know buildings by name.
+  const address = new Map(w.town.buildings.map((b) => [b.id, buildingLabel(b)]));
 
   const visits = waiting.filter((m) => /visit|tour|showing/i.test(String(m.kind ?? "")));
   const visitCalls = new Set(visits.map((m) => text(m.call_id, 100)).filter(Boolean));
@@ -276,7 +278,9 @@ export function leasingFrom(
       twoPrices: more.sheet.value.twoPrices,
       buildings: more.sheet.value.buildings.map((b) => {
         const id = b.name ? w.placeOf(b.name) : w.town.buildings.length === 1 ? w.town.buildings[0]!.id : null;
-        return { name: b.name, buildingId: id, address: id ? (address.get(id) ?? null) : null, homes: b.homes, onSheet: b.onSheet };
+        // The sheet's own building name leads here, so the address follows alone.
+        const at = id ? w.town.buildings.find((x) => x.id === id) : undefined;
+        return { name: b.name ?? (at ? buildingName(at) : null), buildingId: id, address: at?.address ?? null, homes: b.homes, onSheet: b.onSheet };
       }),
     };
   }

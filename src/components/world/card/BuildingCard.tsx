@@ -5,6 +5,7 @@ import { loadBuilding, loadBuildingAsHq } from "@/lib/world/actions";
 import { countWindows, KIND_LABEL, type BuildingDetail, type WorldBuilding } from "@/lib/world/model";
 import type { Loaded } from "@/lib/world/source";
 import { fmt } from "../board/words";
+import { buildingName } from "@/lib/world/building-name";
 import { Requests, Team } from "./Requests";
 import { hazardOf, HAZARD_WORD } from "../board/alerts";
 
@@ -50,6 +51,7 @@ export function BuildingCard({ building: b, landlord, manager, onClose, hqOrg }:
 
   const d = detail?.id === b.id ? detail.value : null;
   const place = where(b);
+  const name = buildingName(b);
 
   return (
     <aside
@@ -66,8 +68,9 @@ export function BuildingCard({ building: b, landlord, manager, onClose, hqOrg }:
         <div>
           <p className="wk-kicker">Building</p>
           <h2 id="wk-title" ref={headRef} tabIndex={-1} className="w-head wk-title">
-            {b.address}
+            {name ?? b.address}
           </h2>
+          {name && <p className="wk-addr">{b.address}</p>}
           <p className="wk-where">{place || "No city or ZIP code in the data"}</p>
         </div>
         <button type="button" className="wk-x" onClick={onClose} aria-label="Close the building card">

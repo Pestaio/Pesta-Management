@@ -1,4 +1,5 @@
 import "server-only";
+import { buildingLabel } from "../building-name";
 import { geoAlbersUsa, geoContains, geoPath } from "d3-geo";
 import type { Feature, FeatureCollection, Geometry, MultiLineString } from "geojson";
 import { feature, mesh } from "topojson-client";
@@ -112,12 +113,12 @@ export function portfolioMap(towns: WorldTown[]): PortfolioMap {
       const landlord = landlordOf.get(b.id) ?? "";
       const g = locate(b.place);
       if (!g) {
-        noLocation.push({ id: b.id, address: b.address, landlord, manager: town.manager.name });
+        noLocation.push({ id: b.id, address: buildingLabel(b), landlord, manager: town.manager.name });
         continue;
       }
       const xy = projection([g.lng, g.lat]);
       if (!xy) {
-        outside.push({ id: b.id, address: b.address, where: where(b) });
+        outside.push({ id: b.id, address: buildingLabel(b), where: where(b) });
         continue;
       }
       const c = countWindows(b.windows);
@@ -139,7 +140,7 @@ export function portfolioMap(towns: WorldTown[]): PortfolioMap {
         homes: c.total,
         occupied: c.occupied,
         forRent: c.forRent,
-        address: b.address,
+        address: buildingLabel(b),
         where: where(b),
         kind: b.kind ? KIND_LABEL[b.kind] : null,
         landlord,

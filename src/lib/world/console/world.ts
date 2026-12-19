@@ -1,4 +1,5 @@
 import "server-only";
+import { buildingLabel, buildingName } from "../building-name";
 import type { Loaded } from "../source";
 import { HOMES_NOT_KNOWN, NEED_ORDER, type BuildingDetail, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
 import { Journal, needOf, toRequestView } from "../requests/intake";
@@ -144,7 +145,7 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     const id = buildingId(p.building.address);
     if (seen.has(id)) continue;
     seen.add(id);
-    buildings.push({ id, districtId: NO_LANDLORD, ...p.building });
+    buildings.push({ id, districtId: NO_LANDLORD, ...p.building, name: buildingName({ name: p.name, address: p.building.address }) });
     if (p.manager) {
       const mid = `${MANAGER}${p.manager.id}`;
       managerOf.set(id, mid);
@@ -173,6 +174,9 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
     }
     if (b.about.length) about.set(id, b.about);
     if (b.name) names.set(sameAddress(b.name), id);
+    // The fact sheets name the building when the property system does not.
+    const here = buildings.find((x) => x.id === id);
+    if (here && !here.name) here.name = buildingName({ name: b.name, address: here.address });
   }
   const manager: WorldManager = { id: OFFICE, name };
   const people = [...pmNames].map(([id, n]) => ({ id, name: n })).sort((x, y) => x.name.localeCompare(y.name));
@@ -289,7 +293,7 @@ export async function consoleNeeds(orgId: string, managerId: string, now = Date.
   const loose = managerId === OFFICE ? w.value.journal.unmatched() : [];
   for (const r of [...loose, ...town.buildings.flatMap((b) => w.value.journal.forProperty(b.id))]) {
     const b = r.propertyId ? byId.get(r.propertyId) : null;
-    const n = needOf(r, b ? { id: b.id, address: b.address } : null, w.value.zone, now);
+    const n = needOf(r, b ? { id: b.id, address: buildingLabel(b) } : null, w.value.zone, now);
     if (n && !(n.kind === "emergency" && n.weight > EMERGENCY_HOURS * 3_600_000)) items.push(n);
   }
   items.sort((x, y) => NEED_ORDER.indexOf(x.kind) - NEED_ORDER.indexOf(y.kind) || y.weight - x.weight);
