@@ -4,7 +4,6 @@ import { CHANNEL_LABEL, type RequestLogEntry, type RequestView, type ResidentPor
 import { dateFormat } from "../dates";
 import { demoHomes, type DemoHome } from "./detail";
 import { DEMO_COMPANY, demoProperty, demoTown, managerOf, seeded, type DemoProperty } from "./portfolio";
-import { buildingStaff } from "./team";
 
 const DAY = 86_400_000;
 
@@ -103,7 +102,6 @@ export function residentPortal(h: ResidentHere, now: number): ResidentPortal | n
   const short = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const name = home.resident!;
   const b = h.p.building;
-  const crew = buildingStaff(h.p);
   const all = home.requests.map((q) => residentRequest(q, name, h.p.landlord));
   const movingIn = home.start > now;
   return {
@@ -123,9 +121,6 @@ export function residentPortal(h: ResidentHere, now: number): ResidentPortal | n
       { name: "Joy, agent", role: "Questions, pets, pool and amenities, day or night" },
       { name: "Sarah, agent", role: "Rent, your lease, renewing and new homes" },
       { name: "Mike, agent", role: "Repairs, lockouts and emergencies, day or night" },
-      { name: crew.tech, role: "Your building's maintenance tech" },
-      { name: crew.leasing, role: "Leasing agent" },
-      { name: h.manager, role: "Your property manager" },
     ],
     open: all.filter((q) => q.status !== "done"),
     done: all.filter((q) => q.status === "done"),
