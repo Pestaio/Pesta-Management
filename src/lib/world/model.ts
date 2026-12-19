@@ -1,6 +1,7 @@
 // The town as the board sees it. This is a view model: it holds no sheet column names and no status words.
 // Sources (FixtureSource now, SheetSource and ConsoleSource later) map their rows into it in src/lib/world/map/.
 
+import type { MediaView } from "./media";
 import type { LeadStatus } from "@/contracts/ops";
 import type { OfficeView } from "./leasing-moves";
 
@@ -183,6 +184,8 @@ export interface RequestView {
   opened: string;
   /** What came with it: "2 photos", "Voice note", "Call recording". */
   media: string[];
+  /** The photos and videos the resident sent Mike, to open. */
+  files?: MediaView[];
   /** Oldest first: the whole story. */
   log: RequestLogEntry[];
   /** An emergency too old to sound the alarm on the building card (a console call after EMERGENCY_HOURS). */
@@ -387,6 +390,8 @@ export interface ResidentRequest {
   steps: RequestLogEntry[];
   /** What happens next, when the request is still open and that is known. */
   next: string | null;
+  /** The photos and videos they sent Mike with it. */
+  files?: MediaView[];
 }
 
 /** The resident portal: one resident's own home, lease, rent and requests. Never another resident, the landlord's money or vendor bills. */

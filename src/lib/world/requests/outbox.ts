@@ -5,6 +5,7 @@
 // When the office marks a vendor bill paid, a notice waits here too, so the agents can tell the vendor.
 // What landlords and vendors tap in their portals waits here as well, for the agents to pass on.
 
+import { consoleMediaPath, type MediaKind } from "../media";
 import type { AccessChange, LeasingRules, PortalKind, ResidentAskKind, ShowingAction, VendorAlerts, VendorStep } from "../model";
 
 export interface Assignment {
@@ -98,6 +99,8 @@ export interface ResidentAsk {
   about: ResidentAskKind;
   /** What they wrote, as they wrote it, checked for card, bank and Social Security numbers and codes first. */
   text: string;
+  /** Photos and videos for Mike. The console fetches each at consoleMediaPath with its key (console ask 26). */
+  media?: { id: string; kind: MediaKind; type: string; size: number }[];
   at: number;
 }
 
@@ -294,6 +297,7 @@ export function toWire(a: OutboxItem) {
       about: a.about,
       channel: "portal_chat",
       text: a.text,
+      media: (a.media ?? []).map((m) => ({ kind: m.kind, content_type: m.type, size: m.size, url: consoleMediaPath(m.id) })),
       asked_at: new Date(a.at).toISOString(),
     };
   }

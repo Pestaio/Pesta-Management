@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { nudgeVendor } from "@/lib/world/actions";
 import { CHANNEL_LABEL, REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type RequestView, type TeamView } from "@/lib/world/model";
 import { fmt } from "../board/words";
+import { Files } from "./Files";
 
 // Requests: everything people asked for at this building, however they asked (a call, a text, an email, the website chat,
 // the resident portal chat, a voice note or photos), and every step taken about it, from the first word to the close.
@@ -51,6 +52,7 @@ export function Requests({ requests }: { requests: RequestView[] }) {
                     ))}
                   </p>
                 )}
+                {q.files && <Files files={q.files} />}
                 {q.nudge && <AskForUpdate n={q.nudge} />}
                 <ol className="wq-log" aria-label={`Every step of ${q.title}`}>
                   {q.log.map((e, i) => (

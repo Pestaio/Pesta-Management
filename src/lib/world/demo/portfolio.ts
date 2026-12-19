@@ -1,6 +1,7 @@
 // DEMO DATA. Made up to show how Pesta World works, for the made-up company "Pesta Property Management".
 // Every name, address, amount and event here is invented. The screens say so wherever this data shows.
 // Seeded, so the same building always has the same homes, residents and history.
+import type { MediaKind } from "../media";
 import { WINDOW_CODE, type LeasingRules, type ShowingAction, type AccessChange, type BillAction, type PortalKind, type ResidentAskKind, type VendorStep, type VendorAlerts, type PropertyKind, type WindowState, type WorldBuilding, type WorldDistrict, type WorldManager, type WorldTown } from "../model";
 import { METRO, REGION, REGION_ZONE, rng } from "../places";
 
@@ -128,6 +129,8 @@ export interface DemoResidentAsk {
   about: ResidentAskKind;
   text: string;
   at: number;
+  /** Photos and videos sent with it, for Mike. */
+  media?: { id: string; kind: MediaKind }[];
 }
 /** Pesta HQ turned a portal on or off for a company. */
 export interface DemoPortalSwitch {

@@ -1191,6 +1191,34 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wr-sos-check:focus-within { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wr-sosnote { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in oklab, var(--w-crit) 40%, var(--w-hair)); }
 
+/* Show Mike: photos and a short video, for repairs only. */
+.wr-show { display: grid; gap: 8px; padding: 12px; border-radius: 14px; border: 1px dashed color-mix(in oklab, var(--w-navy) 35%, var(--w-hair)); background: color-mix(in oklab, var(--w-navy) 4%, var(--w-panel)); }
+.wr-show-h { margin: 0; }
+.wr-show-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wr-show-btn {
+  min-height: 56px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 8px;
+  border-radius: 14px; border: 2px solid var(--w-navy); background: var(--w-navy); color: #fff;
+  font: 700 .95rem var(--w-font-text), sans-serif; cursor: pointer; text-align: center;
+}
+.wr-show-btn.is-plain { background: var(--w-panel); color: var(--w-navy); }
+.wr-show-btn:disabled { opacity: .5; cursor: default; }
+.wr-show-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wr-files { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.wr-file { position: relative; display: grid; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid var(--w-hair); background: var(--w-panel); }
+.wr-file img, .wr-file video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; background: var(--w-hair); }
+.wr-file-state { font-size: .8rem; font-weight: 600; color: var(--w-navy); padding: 0 2px 2px; }
+.wr-file.is-ready .wr-file-state { color: var(--w-good, #1f7a4d); }
+.wr-file.is-bad .wr-file-state { color: var(--w-crit); }
+.wr-file.is-bad img, .wr-file.is-bad video { opacity: .4; }
+.wr-file-x { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 1.3rem; font-weight: 700; cursor: pointer; text-shadow: 0 1px 3px #000a; }
+.wr-file-x:focus-visible { outline: 3px solid var(--w-gold); }
+@media (max-width: 420px) { .wr-show-btn { font-size: .85rem; } }
+/* What the resident sent, on the request: small, each opening full size. */
+.wq-files { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.wq-files img, .wq-files video { display: block; width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--w-hair); background: var(--w-hair); }
+.wq-files video { width: 200px; }
+.wq-files a:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; border-radius: 10px; }
+
 /* The live call, inside the card: the console's own page. */
 .wr-call { display: grid; border: 1px solid var(--w-hair); border-radius: 16px; overflow: hidden; background: var(--w-panel); }
 .wr-call-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--w-hair); }

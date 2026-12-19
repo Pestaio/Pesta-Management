@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { askAsResident } from "@/lib/world/actions";
 import type { ResidentAskKind } from "@/lib/world/model";
 import { whoAnswers, type AgentNames } from "./names";
+import { ShowMike, type MikeFile } from "./ShowMike";
 
 // Talk to us now: one card, one place. Pick who you need (Joy, Sarah or Mike), then write to them right there, which is
 // open from the start, or press Call to talk with them live in the same card (the console's own live conversation page,
@@ -74,6 +75,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<{ n: number; text: string } | null>(null);
+  const [files, setFiles] = useState<MikeFile[]>([]);
   const sectionRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const callRef = useRef<HTMLButtonElement>(null);
@@ -81,6 +83,10 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const cur = picks.find((p) => p.key === who) ?? picks[0]!;
   const kind: ResidentAskKind = cur.urgent && sos ? "emergency" : cur.kind;
   const to = cur.agent ? cur.name : whoAnswers(kind, names);
+  // Photos and videos are for Mike only: the repairs agent.
+  const mike = cur.kind === "fix";
+  const ready = mike ? files.filter((f) => f.state === "ready" && f.id) : [];
+  const getting = mike && files.some((f) => f.state === "getting");
 
   useEffect(() => {
     if (said) saidRef.current?.focus();
@@ -139,7 +145,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const send = async () => {
     setBusy(true);
     setProblem(null);
-    const r = await askAsResident(asResident, kind, text).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    const r = await askAsResident(asResident, kind, text, ready.map((f) => f.id!)).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
     setBusy(false);
     if (!r.ok) {
       setProblem(r.problem);
@@ -148,6 +154,8 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     }
     setText("");
     setSos(false);
+    for (const f of files) URL.revokeObjectURL(f.preview);
+    setFiles([]);
     setSaid((c) => ({ n: (c?.n ?? 0) + 1, text: r.value.done }));
     router.refresh();
   };
@@ -243,10 +251,11 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
             />
           </label>
           <p className="wr-note">Never write a card or bank number, a password or a door code here.</p>
+          {mike && <ShowMike asResident={asResident} files={files} setFiles={setFiles} disabled={busy} />}
           {problem && <p className="wa-problem">{problem}</p>}
           <div className="wr-btns">
-            <button type="submit" className={sos && cur.urgent ? "wr-sos" : "wn-give wr-send"} disabled={busy || text.trim().length === 0}>
-              {busy ? "Sending..." : to ? `Send to ${to}${sos && cur.urgent ? " now" : ""}` : "Send"}
+            <button type="submit" className={sos && cur.urgent ? "wr-sos" : "wn-give wr-send"} disabled={busy || getting || (text.trim().length === 0 && ready.length === 0)}>
+              {busy ? "Sending..." : getting ? "Getting the photo ready..." : to ? `Send to ${to}${sos && cur.urgent ? " now" : ""}` : "Send"}
             </button>
             {cur.talkUrl ? (
               <button ref={callRef} type="button" className="wr-callbtn" onClick={() => setCalling(true)}>

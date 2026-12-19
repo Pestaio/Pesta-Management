@@ -19,6 +19,7 @@ import type { OutboxItem } from "./requests/outbox";
 import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorAlerts, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
 import { checkAskText } from "./validate";
+import { MEDIA_ID, MEDIA_LIMITS, mediaWords, sniffMedia, type MediaKind } from "./media";
 import { demoAccess, demoAccessPerson, demoPeople, type StoredAccess } from "./demo/access";
 import { linkState, linkStore } from "./portal-access";
 import { addOwner, addProperty, nextId } from "./demo/store";
@@ -44,6 +45,33 @@ const shared = globalThis as typeof globalThis & { __pestaWorldJournal?: Journal
 const journal = (shared.__pestaWorldJournal ??= new Journal());
 /** Picks and paid bills waiting for the console. */
 const outbox = (shared.__pestaWorldOutbox ??= []);
+
+/** A photo or video a resident sent Mike. Kept in memory with the rest of the demo, until the app restarts. */
+interface DemoMedia {
+  residentId: string;
+  kind: MediaKind;
+  type: string;
+  bytes: Uint8Array;
+  at: number;
+  /** On a sent message. One not sent within a day is dropped. */
+  sent: boolean;
+}
+const mediaShared = globalThis as typeof globalThis & { __pestaWorldMedia?: Map<string, DemoMedia> };
+const mediaStore: Map<string, DemoMedia> = (mediaShared.__pestaWorldMedia ??= new Map());
+/** All files together, so a small server keeps room: the oldest go first. */
+const MEDIA_TOTAL = 160_000_000;
+
+function keepMedia(id: string, m: DemoMedia, now: number) {
+  for (const [k, x] of mediaStore) if (!x.sent && now - x.at > 86_400_000) mediaStore.delete(k);
+  mediaStore.set(id, m);
+  let total = 0;
+  for (const x of mediaStore.values()) total += x.bytes.length;
+  for (const [k, x] of mediaStore) {
+    if (total <= MEDIA_TOTAL || k === id) break;
+    total -= x.bytes.length;
+    mediaStore.delete(k);
+  }
+}
 
 /** A console request's need, with who can take it when it is a job nobody has. */
 function liveNeed(r: RequestRecord, p: DemoProperty | null, zone: string | null, now: number) {
@@ -476,21 +504,55 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: DEMO_MANAGERS.flatMap((m) => demoResidents(m.id, now).map((r) => ({ ...r, managerId: m.id }))) };
   }
 
-  async residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string }): Promise<Saved<{ done: string }>> {
+  async saveResidentMedia(orgId: string, input: { residentId: string; bytes: Uint8Array }): Promise<Saved<{ id: string; kind: MediaKind }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const here = residentHere(input.residentId);
+    const now = Date.now();
+    if (!here || !residentHome(here, now)) return { ok: false, problem: "This resident is not in the demo data." };
+    const what = sniffMedia(input.bytes);
+    if (!what) return { ok: false, problem: "That file does not open here. Send a photo or a video from your phone's camera." };
+    const max = what.kind === "photo" ? MEDIA_LIMITS.photoBytes : MEDIA_LIMITS.videoBytes;
+    if (input.bytes.length > max) return { ok: false, problem: what.kind === "photo" ? "That photo is too big. Take a new one." : `That video is too long. Keep it under ${MEDIA_LIMITS.videoSeconds} seconds.` };
+    let lastHour = 0;
+    for (const m of mediaStore.values()) if (m.residentId === here.id && now - m.at < 3_600_000) lastHour++;
+    if (lastHour >= MEDIA_LIMITS.perHour) return { ok: false, problem: "That is a lot of photos in one hour. Send what you have, and Mike will ask if he needs more." };
+    const id = `m-${crypto.randomUUID()}`;
+    keepMedia(id, { residentId: here.id, kind: what.kind, type: what.type, bytes: input.bytes, at: now, sent: false }, now);
+    return { ok: true, value: { id, kind: what.kind } };
+  }
+
+  async media(orgId: string, id: string): Promise<Loaded<{ type: string; bytes: Uint8Array; residentId: string }>> {
+    const m = orgId === DEMO_ORG && MEDIA_ID.test(id) ? mediaStore.get(id) : undefined;
+    return m ? { ok: true, value: { type: m.type, bytes: m.bytes, residentId: m.residentId } } : { ok: false, missing: "This file is not here. Files sent on demo data are kept until the app restarts." };
+  }
+
+  async residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[] }): Promise<Saved<{ done: string }>> {
     if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
     const here = residentHere(input.residentId);
     const now = Date.now();
     const home = here ? residentHome(here, now) : null;
     if (!here || !home) return { ok: false, problem: "This resident is not in the demo data." };
     if (!ASK_KINDS.includes(input.about)) return { ok: false, problem: "Pick what it is about." };
-    const t = checkAskText(input.text);
+    // Photos and videos go to Mike only: a repair or an emergency, each file this resident's own and not sent yet.
+    const ids = [...new Set(input.media ?? [])];
+    const files = ids.map((id) => ({ id, m: mediaStore.get(id) }));
+    if (ids.length && input.about !== "fix" && input.about !== "emergency") return { ok: false, problem: "Photos and videos go to Mike. Pick Mike to send them." };
+    if (files.some((f) => !f.m || f.m.residentId !== here.id || f.m.sent)) return { ok: false, problem: "A photo or video did not come through. Take it again." };
+    const kinds = files.map((f) => f.m!.kind);
+    if (kinds.filter((k) => k === "photo").length > MEDIA_LIMITS.photos || kinds.filter((k) => k === "video").length > MEDIA_LIMITS.videos)
+      return { ok: false, problem: `Send up to ${MEDIA_LIMITS.photos} photos and one video at a time.` };
+    // A photo can say it all: with no words, the message says what came.
+    const words = typeof input.text === "string" && input.text.trim() === "" && kinds.length ? `Sent ${mediaWords(kinds)}.` : input.text;
+    const t = checkAskText(words);
     if (!t.ok) return t;
     const asks = demoShared.residentAsks.get(here.id) ?? [];
     // Two taps on Send, or a flood: the same words within a few minutes are already sent, and an hour holds ten.
-    if (asks.some((a) => a.text === t.value && now - a.at < 5 * 60_000)) return { ok: false, problem: "That is already sent. You can see it under My requests." };
+    if (!kinds.length && asks.some((a) => a.text === t.value && now - a.at < 5 * 60_000)) return { ok: false, problem: "That is already sent. You can see it under My requests." };
     if (asks.filter((a) => now - a.at < 3_600_000).length >= 10) return { ok: false, problem: "That is a lot of messages in one hour. The agents will answer the ones you sent. For an emergency, call 911." };
     const key = `${here.id}-a${asks.length + 1}`;
-    demoShared.residentAsks.set(here.id, [...asks, { key, about: input.about, text: t.value, at: now }]);
+    for (const f of files) f.m!.sent = true;
+    const sentFiles = files.map((f) => ({ id: f.id, kind: f.m!.kind, type: f.m!.type, size: f.m!.bytes.length }));
+    demoShared.residentAsks.set(here.id, [...asks, { key, about: input.about, text: t.value, at: now, media: sentFiles.map((f) => ({ id: f.id, kind: f.kind })) }]);
 
     const b = here.p.building;
     outbox.push({
@@ -501,8 +563,13 @@ export class DemoSource implements OpsSource {
       property: { address: b.address, city: b.place.city, state: b.place.state, zip: b.place.zip, unit: here.p.units.length === 1 ? null : home.label },
       about: input.about,
       text: t.value,
+      media: sentFiles,
       at: now,
     });
+    if (kinds.length) {
+      const with_ = mediaWords(kinds);
+      return { ok: true, value: { done: input.about === "emergency" ? `Sent to Mike with your ${with_.replace(/^an? /, "")}. He answers emergencies day or night. If anyone is in danger, call 911 now.` : `Sent to Mike with ${with_}. He looks at ${kinds.length === 1 ? "it" : "them"} to see what is wrong. Every step shows here, under My requests.` } };
+    }
     const done: Record<ResidentAskKind, string> = {
       fix: "Sent to Mike. Every step shows here, under My requests.",
       rent: "Sent to Sarah. The answer shows here, under My requests.",

@@ -103,7 +103,7 @@ describe("resident portal", () => {
     expect(mine.channel).toBe("Resident portal chat");
     expect(mine.steps[0]).toMatchObject({ who: "You" });
     expect(mine.steps[0].what).toContain("The kitchen sink is leaking");
-    expect(mine.next).toBe("Waiting for Joy to answer and open a work order.");
+    expect(mine.next).toBe("Waiting for Mike to answer and open a work order.");
 
     // The office sees it on the building's card, as the resident's own request.
     const h = residentHere(r.id)!;

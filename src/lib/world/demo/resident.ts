@@ -1,5 +1,6 @@
 // DEMO DATA. The resident portal for one home in the demo towns: the resident's own lease, rent and requests, read from
 // the same made-up building story the office sees (detail.ts). Nothing else from the building is ever put in it.
+import { residentMediaPath } from "../media";
 import { CHANNEL_LABEL, type RequestLogEntry, type RequestView, type ResidentPortal, type ResidentRequest } from "../model";
 import { dateFormat } from "../dates";
 import { demoHomes, type DemoHome } from "./detail";
@@ -68,6 +69,8 @@ export function residentRequest(q: RequestView, name: string, landlord: string):
     channel: q.channel ? CHANNEL_LABEL[q.channel] : null,
     steps,
     next: q.status === "done" ? null : next,
+    // Their own photos and videos, opened through the resident's own door.
+    files: q.files?.map((f) => ({ ...f, url: residentMediaPath(f.id, null) })),
   };
 }
 

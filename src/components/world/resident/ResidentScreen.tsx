@@ -1,3 +1,4 @@
+import { Files } from "../card/Files";
 import Link from "next/link";
 import type { ResidentPortal, ResidentRequest } from "@/lib/world/model";
 import { amount } from "@/lib/world/dates";
@@ -135,7 +136,7 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
           )}
         </section>
 
-        <Requests open={o.open} done={o.done} />
+        <Requests open={o.open} done={o.done} as={demo?.asResident ?? null} />
 
         <section className="wo-sec" id="wr-home" aria-labelledby="wr-home-h">
           <h2 id="wr-home-h" className="w-head">My home and lease</h2>
@@ -237,21 +238,21 @@ function PayRent({ url, owe, company }: { url: string | null; owe: boolean; comp
   );
 }
 
-function Requests({ open, done }: { open: ResidentRequest[]; done: ResidentRequest[] }) {
+function Requests({ open, done, as }: { open: ResidentRequest[]; done: ResidentRequest[]; as: string | null }) {
   return (
     <section className="wo-sec" id="wr-reqs-sec" aria-labelledby="wr-reqs">
       <h2 id="wr-reqs" className="w-head">
         My requests {open.length > 0 && <span className="w-num wk-count">{fmt(open.length)}</span>}
       </h2>
-      {open.length === 0 ? <p className="wn-clear">Nothing open. Everything you asked for is taken care of.</p> : <RequestList rows={open} openFirst />}
+      {open.length === 0 ? <p className="wn-clear">Nothing open. Everything you asked for is taken care of.</p> : <RequestList rows={open} openFirst as={as} />}
       {done.length > 0 && (
         <>
           <h3 className="wr-sub">Done lately</h3>
-          <RequestList rows={done.slice(0, FIRST_DONE)} />
+          <RequestList rows={done.slice(0, FIRST_DONE)} as={as} />
           {done.length > FIRST_DONE && (
             <details className="wo-more">
               <summary>Show all {fmt(done.length)}</summary>
-              <RequestList rows={done.slice(FIRST_DONE)} />
+              <RequestList rows={done.slice(FIRST_DONE)} as={as} />
             </details>
           )}
         </>
@@ -260,7 +261,7 @@ function Requests({ open, done }: { open: ResidentRequest[]; done: ResidentReque
   );
 }
 
-function RequestList({ rows, openFirst = false }: { rows: ResidentRequest[]; openFirst?: boolean }) {
+function RequestList({ rows, openFirst = false, as }: { rows: ResidentRequest[]; openFirst?: boolean; as: string | null }) {
   return (
     <ul className="wo-jobs">
       {rows.map((q, i) => {
@@ -283,6 +284,7 @@ function RequestList({ rows, openFirst = false }: { rows: ResidentRequest[]; ope
                   {q.next ? q.next : last ? `${last.who}: ${last.what}` : ""}
                 </span>
               </summary>
+              {q.files && <Files files={q.files} as={as} />}
               <ol className="wq-log">
                 {q.steps.map((e, j) => (
                   <li key={j}>

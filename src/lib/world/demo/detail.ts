@@ -6,6 +6,7 @@
 // (Joy: front desk and maintenance, Sarah: leasing, Mike: emergencies and after hours), and every step after that is
 // logged: the work order, the vendor for the area, the visit, the resident being told, the close. The work order,
 // emergency and activity tables are views of the same requests, so they always agree.
+import { mediaWords, officeMediaPath } from "../media";
 import type { Assignee, OwnerJob, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
 import { demoShared, demoTown, demoVersion, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty, type DemoResidentAsk } from "./portfolio";
 import { CALENDAR_WORD, RULE_WORDS, type LeasingRules, type ResidentAskKind, type ShowingState, type VendorStage, type WindowState } from "../model";
@@ -334,7 +335,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       agents: [...new Set(byAgent.map(([, who]) => who.slice(0, -", agent".length)))],
       workOrder: byAgent.some(([, , what]) => what.startsWith("Opened a work order")),
     });
-    requests.push({ ...q, id: `q${requests.length}`, opened: when(q.at), media: q.channel && MEDIA[q.channel] ? [MEDIA[q.channel]!] : [], log });
+    requests.push({ ...q, id: `q${requests.length}`, opened: when(q.at), media: q.files?.length ? [cap(mediaWords(q.files.map((f) => f.kind)))] : q.channel && MEDIA[q.channel] ? [MEDIA[q.channel]!] : [], log });
   };
 
   // Maintenance: open work orders (about one for every twelve homes, more in older buildings) and some finished ones.
@@ -690,12 +691,18 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       const from = `${u.resident}, resident`;
       const sos = a.about === "emergency";
       const title = askTitle(a.text);
+      const files = a.media ?? [];
+      const sent = files.length ? mediaWords(files.map((f) => f.kind)) : "";
+      const log: [number, string, string][] = [[a.at, from, sos ? `Pressed Emergency in the resident portal: "${a.text}"` : `Wrote in the resident portal chat: "${a.text}"`]];
+      // A message with only a photo already says "Sent a photo.": no second line for it.
+      if (sent && a.text !== `Sent ${sent}.`) log.push([a.at, from, `Sent ${sent} for Mike to see.`]);
+      // Mike has every repair (and reads the photos); Sarah rent; Joy the rest.
+      const waits = sos ? "Waiting for Mike to call back." : a.about === "fix" ? (sent ? `Waiting for Mike to look at the ${files.length === 1 ? files[0]!.kind : "files"} and open a work order.` : "Waiting for Mike to answer and open a work order.") : a.about === "rent" ? "Waiting for Sarah to answer." : "Waiting for Joy to answer.";
+      log.push([a.at, "Pesta World", waits]);
       add({
         at: a.at, channel: "portalChat", kind: ASK_KIND[a.about], status: "open", title: sos ? `Emergency: ${title}` : title, from, home: u.label,
-        log: [
-          [a.at, from, sos ? `Pressed Emergency in the resident portal: "${a.text}"` : `Wrote in the resident portal chat: "${a.text}"`],
-          [a.at, "Pesta World", sos ? "Waiting for Mike to call back." : `Waiting for ${a.about === "fix" ? "Joy to answer and open a work order" : "Joy to answer"}.`],
-        ],
+        log,
+        files: files.map((f) => ({ id: f.id, kind: f.kind, url: officeMediaPath(f.id) })),
       });
       if (sos) portalEms.push({ key: a.key, home: u.label, what: title, at: a.at });
     }

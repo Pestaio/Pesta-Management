@@ -1,5 +1,6 @@
 "use server";
 
+import { MEDIA_ID } from "./media";
 import { checkMove, officeViews, prospectKeyOk, type MoveKind, type OfficeView } from "./leasing-moves";
 import { movesStore } from "./moves-store";
 import { headers } from "next/headers";
@@ -191,7 +192,7 @@ export async function setAlertsAsVendor(asVendor: string, alerts: VendorAlerts):
 const ASK_KINDS: ResidentAskKind[] = ["fix", "rent", "other", "emergency"];
 
 /** A resident asks for something in their portal. Whose home it is is decided here, on the server. */
-export async function askAsResident(asResident: string, about: ResidentAskKind, text: string): Promise<Saved<{ done: string }>> {
+export async function askAsResident(asResident: string, about: ResidentAskKind, text: string, media: string[] = []): Promise<Saved<{ done: string }>> {
   if (await clientViewer()) return { ok: false, problem: NOT_FOR_CLIENTS };
   const v = await residentViewer(asResident);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
@@ -199,8 +200,9 @@ export async function askAsResident(asResident: string, about: ResidentAskKind, 
   if (off) return { ok: false, problem: off };
   if (!ASK_KINDS.includes(about)) return { ok: false, problem: "Pick what it is about." };
   if (typeof text !== "string") return { ok: false, problem: "Tell us what is going on, in a few words." };
+  if (!Array.isArray(media) || media.length > 8 || !media.every((m) => typeof m === "string" && MEDIA_ID.test(m))) return { ok: false, problem: "A photo or video did not come through. Take it again." };
   const source = await getSource();
-  return source.residentAsk(v.orgId, { residentId: v.residentId, about, text: text.slice(0, 2000) });
+  return source.residentAsk(v.orgId, { residentId: v.residentId, about, text: text.slice(0, 2000), media });
 }
 
 // Pesta HQ. Only Pesta's own team (a platform admin) gets past hqViewer; on demo data anyone may look, labelled demo.
