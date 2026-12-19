@@ -1,6 +1,6 @@
 # Bring your portfolio: the importer plan
 
-Written 2026-12-19. Status: plan, nothing built yet. One open decision (below) must be made before step 2.
+Written 2026-12-19. Status: step 1 being built. Decided 2026-12-19: the portfolio lives in the console's database (B).
 
 ## The goal
 
@@ -76,7 +76,7 @@ One button: **Bring your portfolio**. In Pesta HQ on each client's row, and in t
    possibly through an aggregator (the console's `docs/pms-integrations.md` suggests one). Files keep working for
    everything else, EliseAI included.
 
-## The decision: where the portfolio lives
+## The decision: where the portfolio lives (decided: B, the console's database)
 
 The agents live in the console. Whatever we import, **the console must see the residents**, or Mike cannot match a
 caller. World can only read from the console today, never write to it. So:
@@ -96,10 +96,10 @@ endpoint (a console ask), so step 2 waits for it.
 Fastest to build, all in World. But the console would not see the residents until it learns to read them from World, so
 Mike could not match callers. Not recommended alone.
 
-**Recommended:** build step 1 now, since it is needed whatever we pick. For saving, go with **B**, and use **A** for
-clients who need to be live before the console endpoint exists.
+**Decided 2026-12-19: B.** Step 1 is built now. Saving (step 2) waits for the console's import endpoint
+(`docs/console-asks.md` item 31). A is not used unless we decide again.
 
-## What the console will be asked for (added to docs/console-asks.md once decided)
+## What the console is asked for (docs/console-asks.md item 31)
 
 - An import endpoint that takes checked Operations records (Owners, Properties, Units, Residents, Leases, Vendors) for
   one client, updates by Old system ID, and can take one import back out. (B)

@@ -419,3 +419,19 @@ Pesta World never changes the console. These are the things it needs from it.
    - **A name and a title for each member** (`members[].name`, `members[].title`, such as "Broker" or "CEO"), and which
      members are property managers. Never their email, phone or password in World.
    - Until then the Pesta team names them once in HQ ("Add who manages"), and World keeps only the name and title.
+31. **Bring a whole portfolio into the console** (asked for on 2026-12-19; decided: the console's database is the one
+   home for imported portfolios). Plan: `docs/importer.md`. World reads the client's files (CSV, Excel, Google Sheet
+   links, exports from AppFolio, Buildium, Yardi, Rentvine, Knock and the rest), matches the columns to the Pesta
+   Operations schema, drops what is never kept, checks every row and shows a preview. The console keeps the result, so
+   Mike matches callers and every agent sees the same people. Asked for:
+   - **An import endpoint, staff only, for one client**: takes checked records for Owners, Properties, Units, Residents,
+     Leases and Vendors, with the schema's own column names, in pieces of up to 1,000 rows. Each row keeps its "Old
+     system ID"; sending a row again updates it, never doubles it. Answers with the console's ids for each row and the
+     rows it refused, with a plain reason.
+   - **Take one import back out**: every row an import added, by an import id the endpoint gives.
+   - **Read it back for World**: the same kinds through `export_pms` (or a new read tool), so client Worlds show their
+     residents, landlords and vendors (this also covers asks 17 and 22).
+   - **Match the caller for every client before the call is answered**, from these records, not only for Buildium.
+   - The endpoint never accepts Social Security numbers, bank or card numbers, passwords, or door and gate codes, even
+     if a column for them is sent.
+   Until it exists, World's importer reads, checks and previews, and saves nothing.
