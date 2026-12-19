@@ -989,6 +989,29 @@ export interface ConsoleClientCard {
   problem: string | null;
 }
 
+/** One client company as Pesta HQ shows it: the card, plus its World (buildings, homes, what needs someone) and its week. */
+export interface HqClientCompany {
+  card: ConsoleClientCard;
+  /** Who manages the company: as the Pesta team saved it, else the property managers its property system names. */
+  managers: { name: string; title: string | null }[];
+  managersFrom: "saved" | "system" | null;
+  /** null: not known yet (shown as a ghost, never as 0). */
+  buildings: number | null;
+  homes: number | null;
+  occupied: number | null;
+  /** What needs someone now in the company's World, by kind. null: the latest calls could not be read. */
+  needs: Record<NeedKind, number> | null;
+  /** The last 7 days, from the console's calls. null: they could not be read. */
+  week: {
+    /** Each agent that answered, most first, with its job as the console names it. */
+    byAgent: { name: string; job: string | null; calls: number }[];
+    urgent: number;
+    tours: number;
+    /** False when there were more calls than World reads at once: then each count is "at least". */
+    complete: boolean;
+  } | null;
+}
+
 export interface ConsoleClientProfile {
   slug: string;
   name: string;

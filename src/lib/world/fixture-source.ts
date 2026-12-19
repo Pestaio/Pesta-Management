@@ -8,7 +8,8 @@ import type { ConsoleEvent } from "./requests/intake";
 import type { OutboxItem } from "./requests/outbox";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
-import type { CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile } from "./model";
+import type { CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany } from "./model";
+import { consoleCompany } from "./console/company";
 import { consoleCallWords } from "./console/call";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { AgentResults, ConsolePull, ConsoleStatus, RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
@@ -268,5 +269,9 @@ export class FixtureSource implements OpsSource {
 
   async consoleClient(slug: string): Promise<Loaded<ConsoleClientProfile>> {
     return consoleClientProfile(slug);
+  }
+
+  async consoleCompany(slug: string): Promise<HqClientCompany> {
+    return consoleCompany(slug);
   }
 }

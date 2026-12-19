@@ -9,7 +9,9 @@ import { worldOrigin } from "./pesta-login";
 import { LINK_DAYS, linkKey, linkState, linkStore, mayKeepLinks, type PortalLink } from "./portal-access";
 import { portalLinksOn } from "./sign-in";
 import { isConsoleOrg } from "./console/world";
-import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, vendorViewer } from "./viewer";
+import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, teamSession, vendorViewer } from "./viewer";
+import { checkManagers, managersOf, MANAGERS_KEY, type CompanyManager } from "./company-managers";
+import { consoleClientSlugs } from "./console/clients";
 import { PORTAL_KINDS, whose, type CallWords, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorAlerts, type VendorStep, VENDOR_ALERTS } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
@@ -386,6 +388,24 @@ export async function saveShowingTeam(people: string[], calendarOwner: string | 
     if (!r.ok) return r;
   }
   return { ok: true, value: team.value };
+}
+
+/** Pesta HQ: who manages a client company, a name and a title each. The Pesta team only, for a client HQ shows. Kept
+ *  with the company's saved moves; a list equal to the one saved is not saved again. */
+export async function saveCompanyManagers(slug: string, managers: CompanyManager[]): Promise<Saved<CompanyManager[]>> {
+  if (!(await teamSession())) return { ok: false, problem: "Only the Pesta team can change this." };
+  if (typeof slug !== "string" || !(await consoleClientSlugs()).includes(slug)) return { ok: false, problem: "This client is not one Pesta HQ shows." };
+  const store = movesStore();
+  if (!store) return { ok: false, problem: "Saving is not switched on yet." };
+  const list = checkManagers(managers);
+  if (!list.ok) return list;
+  const orgId = `console-${slug}`;
+  const before = await store.list(orgId);
+  if (!before.ok) return { ok: false, problem: "World could not read who manages this company just now. Try again in a minute." };
+  const value = JSON.stringify(list.value);
+  if (JSON.stringify(managersOf(before.value)) === value) return { ok: true, value: list.value };
+  const r = await store.add(orgId, { prospect: MANAGERS_KEY, kind: "shownBy", value });
+  return r.ok ? { ok: true, value: list.value } : r;
 }
 
 export async function saveLeasingMove(prospect: string, kind: MoveKind, value: string, seenStageAt: string | null = null): Promise<Saved<OfficeView>> {

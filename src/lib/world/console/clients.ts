@@ -171,7 +171,7 @@ export const CARDS_PER_PAGE = 24;
 const cards = globalThis as unknown as { __pestaWorldClientCards?: Map<string, { at: number; card: Promise<ConsoleClientCard> }> };
 
 /** One client's card, read from the console at most once a minute (15 seconds after a failure), and once at a time. */
-function cardOf(slug: string, env: Env, now: number): Promise<ConsoleClientCard> {
+export function cardOf(slug: string, env: Env, now: number): Promise<ConsoleClientCard> {
   const all = (cards.__pestaWorldClientCards ??= new Map());
   const hit = all.get(slug);
   if (hit && now - hit.at < CARD_MS) return hit.card;

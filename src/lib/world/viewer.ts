@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { consoleClientSlugs } from "./console/clients";
 import { getCurrentUser } from "./current-user";
-import { SESSION_COOKIE, sessionOf, signInOn } from "./sign-in";
+import { PORTAL_COOKIE, SESSION_COOKIE, sessionOf, signInOn } from "./sign-in";
 import { signedOutBefore } from "./sign-out-all";
 import type { PortalKind } from "./model";
 import { getSource } from "./source";
@@ -70,6 +70,16 @@ export async function hqViewer(): Promise<HqViewer | null> {
   if (user.role === "platform-admin") return { name: user.name, demo: false };
   const source = await getSource();
   return source.name === "demo" ? { name: user.name, demo: true } : null;
+}
+
+/** A Pesta team session (signed in with the team password), on a phone not signed in to a portal. Never on demo data
+ *  with the sign-in off: then nobody is signed in, so nothing the team alone may save can be saved. */
+export async function teamSession(): Promise<boolean> {
+  if (!signInOn()) return false;
+  const jar = await cookies();
+  if (jar.get(PORTAL_COOKIE)) return false;
+  const session = await sessionOf(jar.get(SESSION_COOKIE)?.value, Date.now(), process.env, await signedOutBefore());
+  return session?.kind === "team";
 }
 
 export interface ClientViewer {

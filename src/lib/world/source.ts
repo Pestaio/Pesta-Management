@@ -1,6 +1,6 @@
 import type { MediaKind } from "./media";
 import "server-only";
-import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -188,6 +188,8 @@ export interface OpsSource {
   consoleClients(q?: { query?: string; page?: number }): Promise<Loaded<ConsoleClientPage>>;
   /** Pesta HQ only: one client company in full, read live from the voice console. */
   consoleClient(slug: string): Promise<Loaded<ConsoleClientProfile>>;
+  /** Pesta HQ only: one client company's section in the company list: who manages it, its World and its week. */
+  consoleCompany(slug: string): Promise<HqClientCompany>;
 }
 
 export async function getSource(): Promise<OpsSource> {

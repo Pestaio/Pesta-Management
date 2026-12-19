@@ -410,3 +410,10 @@ Pesta World never changes the console. These are the things it needs from it.
      starting `Agent:` or `User:`, one per turn. World already shows lines in that form as a conversation, with codes,
      passwords and account numbers taken out.
    - Keep the short account as `summary`, as now.
+
+30. **Who manages each client, by name** (asked for on 2026-12-19). Pesta HQ shows each client company with its property
+   managers. `get_client_details.members` gives each member's role and last sign-in, but most members have no name saved,
+   and none has a title. Asked for:
+   - **A name and a title for each member** (`members[].name`, `members[].title`, such as "Broker" or "CEO"), and which
+     members are property managers. Never their email, phone or password in World.
+   - Until then the Pesta team names them once in HQ ("Add who manages"), and World keeps only the name and title.
