@@ -103,7 +103,10 @@ Pesta World never changes the console. These are the things it needs from it.
    - **The vendor's taps** (from the vendor portal, `docs/portals.md`). Each tap on a job puts an entry in the outbox
      with `"kind":"vendor_update"`: `job_key`, `request_id`, `vendor` `{ id, name }`, `step` (`took`, `cant_do`,
      `booked`, `on_the_way`, `started`, `need_part`, `back_on`, `finished`, `bill`), `property`, `problem`,
-     `visit_at` (for `booked`), `amount` and `invoice` (for `bill`), `tapped_at`. Asked: on `booked` and `on_the_way`
+     `visit_at` (for `booked`), `amount` and `invoice` (for `bill`), `media` (for `bill`: the photo of the bill when
+     the vendor took one, `[{ kind: "photo", content_type, size, url }]`, else `[]`; fetch `url` with the same key as
+     item 26's files; any bank or card number on it was blacked out on the vendor's phone before it was sent),
+     `tapped_at`. Asked: on `booked` and `on_the_way`
      the agents tell the resident; on `cant_do` the agents tell the office; on `finished` the agents ask the resident
      if all is well. Every step is already logged on the job in World. A vendor working through the console (texts,
      calls) keeps sending the same steps the console sends today; both land on the same log.

@@ -186,6 +186,8 @@ export interface RequestView {
   media: string[];
   /** The photos and videos the resident sent Mike, to open. */
   files?: MediaView[];
+  /** Where to open the photo of the vendor's bill, when they sent one with it. */
+  billPhoto?: string;
   /** Oldest first: the whole story. */
   log: RequestLogEntry[];
   /** An emergency too old to sound the alarm on the building card (a console call after EMERGENCY_HOURS). */

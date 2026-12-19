@@ -1269,6 +1269,8 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wq-files { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .wq-files img, .wq-files video { display: block; width: 120px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--w-hair); background: var(--w-hair); }
 .wq-files video { width: 200px; }
+.wq-billphoto { display: grid; justify-items: start; gap: 4px; }
+.wq-billphoto figcaption { font-size: 0.8rem; color: var(--w-ink-soft); }
 .wq-files a:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; border-radius: 10px; }
 
 /* The live call, inside the card: the console's own page. */
@@ -2363,3 +2365,15 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wim-short { color: var(--w-crit); font-weight: 600; }
 .world[data-theme="dark"] .wim-short { color: #ff9a8f; }
 @media (prefers-color-scheme: dark) { .world[data-theme="auto"] .wim-short { color: #ff9a8f; } }
+/* The photo of a vendor's bill: drawn over before it is sent. */
+.wv-photo { display: grid; gap: 8px; }
+.wv-photo-add { min-height: 48px; padding: 0 14px; border-radius: 12px; border: 2px dashed var(--w-navy); background: var(--w-panel); color: var(--w-navy); font: 700 0.95rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wv-photo-add:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wv-photo-add:disabled { opacity: 0.6; cursor: progress; }
+.wv-photo-cover { margin: 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--w-gold) 18%, var(--w-panel)); border-left: 4px solid var(--w-gold); color: var(--w-ink); font-weight: 600; font-size: 0.88rem; }
+.wv-photo-img { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; border-radius: 10px; border: 1px solid var(--w-hair); touch-action: none; cursor: crosshair; }
+.wv-photo-do { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.world[data-theme="dark"] .wv-photo-add { border-color: var(--w-gold); color: var(--w-gold); }
+@media (prefers-color-scheme: dark) {
+  .world[data-theme="auto"] .wv-photo-add { border-color: var(--w-gold); color: var(--w-gold); }
+}

@@ -19,7 +19,7 @@ import type { OutboxItem } from "./requests/outbox";
 import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type ResidentPortal, type VendorAlerts, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
 import { checkAskText } from "./validate";
-import { MEDIA_ID, MEDIA_LIMITS, mediaWords, sniffMedia, type MediaKind } from "./media";
+import { MEDIA_ID, MEDIA_LIMITS, mediaWords, sniffMedia, type MediaKind, type MediaOwner } from "./media";
 import { demoAccess, demoAccessPerson, demoPeople, type StoredAccess } from "./demo/access";
 import { linkState, linkStore } from "./portal-access";
 import { addOwner, addProperty, nextId } from "./demo/store";
@@ -51,9 +51,9 @@ const journal = (shared.__pestaWorldJournal ??= new Journal());
 /** Picks and paid bills waiting for the console. */
 const outbox = (shared.__pestaWorldOutbox ??= []);
 
-/** A photo or video a resident sent Mike. Kept in memory with the rest of the demo, until the app restarts. */
+/** A photo or video a resident sent Mike, or a photo of a vendor's bill. Kept in memory with the rest of the demo, until the app restarts. */
 interface DemoMedia {
-  residentId: string;
+  owner: MediaOwner;
   kind: MediaKind;
   type: string;
   bytes: Uint8Array;
@@ -435,7 +435,7 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: vendorPortal(here, Date.now()) };
   }
 
-  async vendorStep(orgId: string, input: { vendorId: string; jobKey: string; step: VendorStep; visit?: number; amount?: number; invoice?: string | null }): Promise<Saved<{ done: string }>> {
+  async vendorStep(orgId: string, input: { vendorId: string; jobKey: string; step: VendorStep; visit?: number; amount?: number; invoice?: string | null; photo?: string | null }): Promise<Saved<{ done: string }>> {
     if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
     const here = vendorHere(input.vendorId);
     if (!here) return { ok: false, problem: "This vendor is not in the demo data." };
@@ -454,6 +454,7 @@ export class DemoSource implements OpsSource {
 
     let amount: number | null = null;
     let invoice: string | null = null;
+    let photo: { id: string; type: string; size: number } | null = null;
     if (input.step === "bill") {
       const a = Number(input.amount);
       if (!Number.isFinite(a) || a <= 0 || a > 1_000_000) return { ok: false, problem: "Type how much the job cost, in dollars, like 420.50." };
@@ -463,8 +464,15 @@ export class DemoSource implements OpsSource {
       if (invoice && /\d{12,}/.test(invoice.replace(/[\s-]/g, ""))) return { ok: false, problem: "That looks like a bank or card number. Type only the invoice number, or leave it empty." };
       if (invoice && invoice.length > 24) return { ok: false, problem: "Keep the invoice number short, up to 24 letters and numbers." };
       if (invoice && !/^[A-Za-z0-9 #/.-]+$/.test(invoice)) return { ok: false, problem: "Use only letters, numbers and dashes for the invoice number." };
+      // The photo of the bill: this vendor's own, a photo, not sent with another bill.
+      if (input.photo) {
+        const m = MEDIA_ID.test(input.photo) ? mediaStore.get(input.photo) : undefined;
+        if (!m || m.owner.kind !== "vendor" || m.owner.id !== here.id || m.kind !== "photo" || m.sent) return { ok: false, problem: "The photo of the bill did not come through. Take it again." };
+        photo = { id: input.photo, type: m.type, size: m.bytes.length };
+      }
     }
-    demoShared.jobSteps.set(job.key, [...(demoShared.jobSteps.get(job.key) ?? []), { step: input.step, by: here.name, at: now, visit: input.visit, amount: amount ?? undefined, invoice }]);
+    if (photo) mediaStore.get(photo.id)!.sent = true;
+    demoShared.jobSteps.set(job.key, [...(demoShared.jobSteps.get(job.key) ?? []), { step: input.step, by: here.name, at: now, visit: input.visit, amount: amount ?? undefined, invoice, photo: photo?.id }]);
 
     const pl = p.building.place;
     outbox.push({
@@ -479,6 +487,7 @@ export class DemoSource implements OpsSource {
       visit: input.step === "booked" ? input.visit! : null,
       amount,
       invoice,
+      photo,
       at: now,
     });
     const who = job.resident ?? "the office";
@@ -519,16 +528,32 @@ export class DemoSource implements OpsSource {
     const max = what.kind === "photo" ? MEDIA_LIMITS.photoBytes : MEDIA_LIMITS.videoBytes;
     if (input.bytes.length > max) return { ok: false, problem: what.kind === "photo" ? "That photo is too big. Take a new one." : `That video is too long. Keep it under ${MEDIA_LIMITS.videoSeconds} seconds.` };
     let lastHour = 0;
-    for (const m of mediaStore.values()) if (m.residentId === here.id && now - m.at < 3_600_000) lastHour++;
+    for (const m of mediaStore.values()) if (m.owner.kind === "resident" && m.owner.id === here.id && now - m.at < 3_600_000) lastHour++;
     if (lastHour >= MEDIA_LIMITS.perHour) return { ok: false, problem: "That is a lot of photos in one hour. Send what you have, and Mike will ask if he needs more." };
     const id = `m-${crypto.randomUUID()}`;
-    keepMedia(id, { residentId: here.id, kind: what.kind, type: what.type, bytes: input.bytes, at: now, sent: false }, now);
+    keepMedia(id, { owner: { kind: "resident", id: here.id }, kind: what.kind, type: what.type, bytes: input.bytes, at: now, sent: false }, now);
     return { ok: true, value: { id, kind: what.kind } };
   }
 
-  async media(orgId: string, id: string): Promise<Loaded<{ type: string; bytes: Uint8Array; residentId: string }>> {
+  async saveVendorMedia(orgId: string, input: { vendorId: string; bytes: Uint8Array }): Promise<Saved<{ id: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const here = vendorHere(input.vendorId);
+    if (!here) return { ok: false, problem: "This vendor is not in the demo data." };
+    const what = sniffMedia(input.bytes);
+    if (!what || what.kind !== "photo") return { ok: false, problem: "That file does not open here. Take a photo of the bill with your phone's camera." };
+    if (input.bytes.length > MEDIA_LIMITS.photoBytes) return { ok: false, problem: "That photo is too big. Take a new one." };
+    const now = Date.now();
+    let lastHour = 0;
+    for (const m of mediaStore.values()) if (m.owner.kind === "vendor" && m.owner.id === here.id && now - m.at < 3_600_000) lastHour++;
+    if (lastHour >= MEDIA_LIMITS.perHour) return { ok: false, problem: "That is a lot of photos in one hour. Send the bills you have, and try again later." };
+    const id = `m-${crypto.randomUUID()}`;
+    keepMedia(id, { owner: { kind: "vendor", id: here.id }, kind: "photo", type: what.type, bytes: input.bytes, at: now, sent: false }, now);
+    return { ok: true, value: { id } };
+  }
+
+  async media(orgId: string, id: string): Promise<Loaded<{ type: string; bytes: Uint8Array; owner: MediaOwner }>> {
     const m = orgId === DEMO_ORG && MEDIA_ID.test(id) ? mediaStore.get(id) : undefined;
-    return m ? { ok: true, value: { type: m.type, bytes: m.bytes, residentId: m.residentId } } : { ok: false, missing: "This file is not here. Files sent on demo data are kept until the app restarts." };
+    return m ? { ok: true, value: { type: m.type, bytes: m.bytes, owner: m.owner } } : { ok: false, missing: "This file is not here. Files sent on demo data are kept until the app restarts." };
   }
 
   async residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[] }): Promise<Saved<{ done: string }>> {
@@ -542,7 +567,7 @@ export class DemoSource implements OpsSource {
     const ids = [...new Set(input.media ?? [])];
     const files = ids.map((id) => ({ id, m: mediaStore.get(id) }));
     if (ids.length && input.about !== "fix" && input.about !== "emergency") return { ok: false, problem: "Photos and videos go to Mike. Pick Mike to send them." };
-    if (files.some((f) => !f.m || f.m.residentId !== here.id || f.m.sent)) return { ok: false, problem: "A photo or video did not come through. Take it again." };
+    if (files.some((f) => !f.m || f.m.owner.kind !== "resident" || f.m.owner.id !== here.id || f.m.sent)) return { ok: false, problem: "A photo or video did not come through. Take it again." };
     const kinds = files.map((f) => f.m!.kind);
     if (kinds.filter((k) => k === "photo").length > MEDIA_LIMITS.photos || kinds.filter((k) => k === "video").length > MEDIA_LIMITS.videos)
       return { ok: false, problem: `Send up to ${MEDIA_LIMITS.photos} photos and one video at a time.` };

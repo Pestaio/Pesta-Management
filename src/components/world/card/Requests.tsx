@@ -53,6 +53,15 @@ export function Requests({ requests }: { requests: RequestView[] }) {
                   </p>
                 )}
                 {q.files && <Files files={q.files} />}
+                {q.billPhoto && (
+                  <figure className="wq-files wq-billphoto">
+                    <a href={q.billPhoto} target="_blank" rel="noopener" aria-label="Open the photo of the bill full size">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={q.billPhoto} alt="Photo of the vendor's bill" loading="lazy" />
+                    </a>
+                    <figcaption>Photo of the bill</figcaption>
+                  </figure>
+                )}
                 {q.nudge && <AskForUpdate n={q.nudge} />}
                 <ol className="wq-log" aria-label={`Every step of ${q.title}`}>
                   {q.log.map((e, i) => (

@@ -1,5 +1,6 @@
 import { MEDIA_LIMITS } from "@/lib/world/media";
 import { reply } from "@/lib/world/requests/console-auth";
+import { fromWorld } from "@/lib/world/same-site";
 import { getSource } from "@/lib/world/source";
 import { clientViewer, portalClosed, residentViewer } from "@/lib/world/viewer";
 
@@ -7,19 +8,6 @@ import { clientViewer, portalClosed, residentViewer } from "@/lib/world/viewer";
 // home it is comes from their sign-in, never from the request. The id that comes back goes with their message.
 
 export const dynamic = "force-dynamic";
-
-/** Only World's own pages may send here: another site can't post a file in a resident's name. */
-function fromWorld(request: Request): boolean {
-  const site = request.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin") return false;
-  const origin = request.headers.get("origin");
-  if (!origin) return site === "same-origin";
-  try {
-    return new URL(origin).host === (request.headers.get("x-forwarded-host") ?? request.headers.get("host"));
-  } catch {
-    return false;
-  }
-}
 
 export async function POST(request: Request): Promise<Response> {
   if (!fromWorld(request)) return reply(403, { ok: false, problem: "Send it from the resident portal." });

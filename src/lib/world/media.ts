@@ -1,9 +1,15 @@
 // Photos and short videos a resident sends Mike, the maintenance agent, so he sees the problem. Only Mike gets them:
-// a repair or an emergency. The phone shrinks each photo before it is sent, which also drops where it was taken.
+// a repair or an emergency. A vendor's photo of their bill goes the same way, to the office's Vendor Bills. The phone shrinks each photo before it is sent, which also drops where it was taken.
 // World keeps the file and hands the console a link (console ask 26); Mike reads it in the console. World itself
 // never looks inside a photo or video, and never says what one shows.
 
 export type MediaKind = "photo" | "video";
+
+/** Who sent a file: a resident for Mike, or a vendor with their bill. */
+export interface MediaOwner {
+  kind: "resident" | "vendor";
+  id: string;
+}
 
 export const MEDIA_LIMITS = {
   /** A photo after the phone shrank it. */

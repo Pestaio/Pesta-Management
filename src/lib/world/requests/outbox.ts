@@ -81,6 +81,8 @@ export interface VendorUpdate {
   /** bill: dollars and the invoice number. */
   amount: number | null;
   invoice: string | null;
+  /** bill: the photo of the bill, if the vendor took one. The console fetches it from its url (console ask 8). */
+  photo?: { id: string; type: string; size: number } | null;
   at: number;
 }
 
@@ -314,6 +316,7 @@ export function toWire(a: OutboxItem) {
       visit_at: a.visit === null ? null : new Date(a.visit).toISOString(),
       amount: a.amount,
       invoice: a.invoice,
+      media: a.photo ? [{ kind: "photo", content_type: a.photo.type, size: a.photo.size, url: consoleMediaPath(a.photo.id) }] : [],
       tapped_at: new Date(a.at).toISOString(),
     };
   }

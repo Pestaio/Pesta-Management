@@ -13,6 +13,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!v) return noMedia();
   const source = await getSource();
   const m = await source.media(v.orgId, id);
-  if (!m.ok || m.value.residentId !== v.residentId) return noMedia();
+  if (!m.ok || m.value.owner.kind !== "resident" || m.value.owner.id !== v.residentId) return noMedia();
   return mediaResponse(m.value, request.headers.get("range"));
 }

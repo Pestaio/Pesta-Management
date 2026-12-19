@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import type React from "react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { MEDIA_LIMITS } from "@/lib/world/media";
 import { stepAsVendor } from "@/lib/world/actions";
 import type { VendorAction, VendorJob, VendorPortal, VendorStage } from "@/lib/world/model";
 import { fmt } from "../board/words";
@@ -43,7 +45,18 @@ const ASKED_NEXT: Partial<Record<VendorStage, string>> = {
   toBill: "Send your bill below.",
 };
 
-type Tap = (job: VendorJob, a: VendorAction, more?: { amount?: number; invoice?: string }) => Promise<void>;
+type Tap = (job: VendorJob, a: VendorAction, more?: { amount?: number; invoice?: string; photo?: Blob }) => Promise<void>;
+
+/** Sends the photo of the bill; its id goes with the bill. */
+async function sendPhoto(photo: Blob, asVendor: string): Promise<{ ok: true; id: string } | { ok: false; problem: string }> {
+  try {
+    const res = await fetch(`/world/vendor/media${asVendor ? `?as=${encodeURIComponent(asVendor)}` : ""}`, { method: "POST", body: photo, headers: { "Content-Type": "image/jpeg" } });
+    const r = (await res.json().catch(() => null)) as { ok: boolean; id?: string; problem?: string } | null;
+    return r?.ok && r.id ? { ok: true, id: r.id } : { ok: false, problem: r?.problem ?? "The photo did not go through. Try again." };
+  } catch {
+    return { ok: false, problem: "The photo did not go through. Check your signal and try again." };
+  }
+}
 
 export function VendorJobs({ portal: o, asVendor }: { portal: VendorPortal; asVendor: string }) {
   const router = useRouter();
@@ -109,7 +122,18 @@ export function VendorJobs({ portal: o, asVendor }: { portal: VendorPortal; asVe
   const tap: Tap = async (j, a, more) => {
     setBusy(j.key);
     setProblem(null);
-    const r = await stepAsVendor(asVendor, j.key, a.step, { visit: a.visit, ...more }).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    const { photo, ...rest } = more ?? {};
+    let photoId: string | undefined;
+    if (photo) {
+      const up = await sendPhoto(photo, asVendor);
+      if (!up.ok) {
+        setBusy(null);
+        setProblem({ key: j.key, text: up.problem });
+        return;
+      }
+      photoId = up.id;
+    }
+    const r = await stepAsVendor(asVendor, j.key, a.step, { visit: a.visit, ...rest, ...(photoId ? { photo: photoId } : {}) }).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
     setBusy(null);
     if (!r.ok) {
       setProblem({ key: j.key, text: r.problem });
@@ -299,18 +323,21 @@ function JobView({ job: j, busy, problem, tap }: { job: VendorJob; busy: string 
   );
 }
 
-/** The bill: how much, and the invoice number if they have one. Nothing else is asked, and no bank or card number is kept. */
+/** The bill: how much, the invoice number if they have one, and a photo of it if they like. No bank or card number is kept. */
 function BillForm({ job: j, off, tap }: { job: VendorJob; off: boolean; tap: Tap }) {
   const [amount, setAmount] = useState("");
   const [invoice, setInvoice] = useState("");
+  const photo = useRef<HTMLCanvasElement | null>(null);
   const send = j.actions.find((a) => a.step === "bill");
   if (!send) return null;
   return (
     <form
       className="wv-billform"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        void tap(j, send, { amount: Number(amount.replace(/[$,\s]/g, "")), invoice: invoice.trim() || undefined });
+        const c = photo.current;
+        const blob = c ? await new Promise<Blob | null>((res) => c.toBlob((b) => res(b), "image/jpeg", 0.82)) : null;
+        void tap(j, send, { amount: Number(amount.replace(/[$,\s]/g, "")), invoice: invoice.trim() || undefined, ...(blob ? { photo: blob } : {}) });
       }}
     >
       <label>
@@ -321,9 +348,165 @@ function BillForm({ job: j, off, tap }: { job: VendorJob; off: boolean; tap: Tap
         <span>Invoice number, if you have one</span>
         <input autoComplete="off" maxLength={24} value={invoice} onChange={(e) => setInvoice(e.target.value)} className="w-num" />
       </label>
+      <BillPhoto
+        onPhoto={(c) => {
+          photo.current = c;
+        }}
+        off={off}
+      />
       <button type="submit" className="wn-give" disabled={off || amount.trim() === ""}>
         {send.label}
       </button>
     </form>
   );
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * A photo of the bill, made smaller on the phone first (which also leaves out where it was taken). Before it is sent the
+ * vendor draws over any bank or card number with a finger: the black boxes are part of the photo that is sent, so the
+ * number never leaves the phone.
+ */
+function BillPhoto({ onPhoto, off }: { onPhoto: (photo: HTMLCanvasElement | null) => void; off: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const view = useRef<HTMLCanvasElement>(null);
+  const base = useRef<HTMLCanvasElement | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const [boxes, setBoxes] = useState<Box[]>([]);
+  const [has, setHas] = useState(false);
+  const [bad, setBad] = useState(false);
+
+  const draw = (all: Box[]) => {
+    const c = view.current;
+    const b = base.current;
+    const g = c?.getContext("2d");
+    if (!c || !b || !g) return;
+    g.drawImage(b, 0, 0);
+    g.fillStyle = "#000";
+    for (const x of all) g.fillRect(x.x, x.y, x.w, x.h);
+  };
+  useEffect(() => {
+    if (!has || !view.current || !base.current) return;
+    view.current.width = base.current.width;
+    view.current.height = base.current.height;
+    draw(boxes);
+  }, [has, boxes]);
+  // What is sent is this canvas: the photo with the black boxes on it.
+  useEffect(() => {
+    onPhoto(has ? view.current : null);
+    return () => onPhoto(null);
+  }, [has, onPhoto]);
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBad(false);
+    const c = await small(file);
+    if (!c) {
+      setBad(true);
+      return;
+    }
+    base.current = c;
+    setBoxes([]);
+    setHas(true);
+  };
+  const at = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const k = e.currentTarget.width / r.width;
+    return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
+  };
+  const boxOf = (a: { x: number; y: number }, b: { x: number; y: number }): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
+
+  return (
+    <div className="wv-photo">
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="w-sr"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          void pick(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      {!has ? (
+        <button type="button" className="wv-photo-add" disabled={off} onClick={() => input.current?.click()}>
+          Add a photo of the bill
+        </button>
+      ) : (
+        <>
+          <p className="wv-photo-cover" role="note">
+            See a bank or card number on it? Draw over it with your finger to hide it. We never keep those numbers.
+          </p>
+          <canvas
+            ref={view}
+            className="wv-photo-img"
+            role="img"
+            aria-label={boxes.length ? `Photo of the bill, with ${boxes.length} ${boxes.length === 1 ? "part" : "parts"} hidden` : "Photo of the bill"}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              start.current = at(e);
+            }}
+            onPointerMove={(e) => {
+              if (start.current) draw([...boxes, boxOf(start.current, at(e))]);
+            }}
+            onPointerUp={(e) => {
+              if (!start.current) return;
+              const b = boxOf(start.current, at(e));
+              start.current = null;
+              if (b.w > 6 && b.h > 6) setBoxes((all) => [...all, b]);
+              else draw(boxes);
+            }}
+            onPointerCancel={() => {
+              start.current = null;
+              draw(boxes);
+            }}
+          />
+          <div className="wv-photo-do">
+            {boxes.length > 0 && (
+              <button type="button" className="wn-other" disabled={off} onClick={() => setBoxes((all) => all.slice(0, -1))}>
+                Undo
+              </button>
+            )}
+            <button type="button" className="wn-other" disabled={off} onClick={() => input.current?.click()}>
+              Take another
+            </button>
+            <button
+              type="button"
+              className="wn-other"
+              disabled={off}
+              onClick={() => {
+                base.current = null;
+                setHas(false);
+                setBoxes([]);
+              }}
+            >
+              No photo
+            </button>
+          </div>
+        </>
+      )}
+      {bad && <p className="wa-problem">That photo does not open here. Try another one.</p>}
+    </div>
+  );
+}
+
+/** The photo, no bigger than the server takes, on a canvas; null when this phone can't open it. */
+async function small(file: File): Promise<HTMLCanvasElement | null> {
+  try {
+    const img = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const k = Math.min(1, MEDIA_LIMITS.photoSide / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * k);
+    c.height = Math.round(img.height * k);
+    const g = c.getContext("2d");
+    if (!g) return null;
+    g.drawImage(img, 0, 0, c.width, c.height);
+    img.close();
+    return c;
+  } catch {
+    return null;
+  }
 }

@@ -165,7 +165,7 @@ export async function answerAsLandlord(asOwner: string, askId: string, answer: "
 const VENDOR_STEPS: VendorStep[] = ["took", "cantDo", "booked", "onTheWay", "started", "needPart", "backOn", "finished", "bill"];
 
 /** A vendor taps the next step on one of their jobs. Whose jobs they are is decided here, on the server. */
-export async function stepAsVendor(asVendor: string, jobKey: string, step: VendorStep, more: { visit?: number; amount?: number; invoice?: string } = {}): Promise<Saved<{ done: string }>> {
+export async function stepAsVendor(asVendor: string, jobKey: string, step: VendorStep, more: { visit?: number; amount?: number; invoice?: string; photo?: string } = {}): Promise<Saved<{ done: string }>> {
   if (await clientViewer()) return { ok: false, problem: NOT_FOR_CLIENTS };
   const v = await vendorViewer(asVendor);
   if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
@@ -176,8 +176,10 @@ export async function stepAsVendor(asVendor: string, jobKey: string, step: Vendo
   const visit = typeof more?.visit === "number" ? more.visit : undefined;
   const amount = typeof more?.amount === "number" ? more.amount : undefined;
   const invoice = typeof more?.invoice === "string" ? more.invoice.slice(0, 200) : undefined;
+  const photo = typeof more?.photo === "string" && MEDIA_ID.test(more.photo) ? more.photo : undefined;
+  if (more?.photo !== undefined && !photo) return { ok: false, problem: "The photo of the bill did not come through. Take it again." };
   const source = await getSource();
-  return source.vendorStep(v.orgId, { vendorId: v.vendorId, jobKey, step, visit, amount, invoice });
+  return source.vendorStep(v.orgId, { vendorId: v.vendorId, jobKey, step, visit, amount, invoice, photo });
 }
 
 /** A vendor picks how the agents reach them: text, email or both. */

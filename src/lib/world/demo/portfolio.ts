@@ -119,6 +119,8 @@ export interface DemoJobStep {
   /** bill: dollars and the vendor's invoice number. */
   amount?: number;
   invoice?: string | null;
+  /** bill: the photo of the bill, if the vendor took one. */
+  photo?: string;
   /** picked: who the office gave it to. */
   name?: string;
   role?: "vendor" | "inHouse";

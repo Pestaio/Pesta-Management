@@ -117,8 +117,18 @@ gives sign-ins (item 9): `vendorViewer` in `src/lib/world/viewer.ts`.
 - Bills: still to be paid and paid lately, each with its step ("The office is checking it", "Waiting for the owner's
   OK", "Approved. Paid by Jan 16", "Paid Dec 3"). My papers: insurance and license end dates. Insurance that runs out
   within 30 days shows a nudge; run out, the office cannot pick that vendor for a new job.
-- Not yet: photos with Finished (waits for a place to keep them), jobs the console sent live, several companies in one
-  list, uploading new papers.
+- **Organized (2026-12-19):** five big tabs with counts say what to do: New, Today, Book, Bill, Later (a tab shows
+  only when it has a job; Today always). A tab lists its jobs in short rows. Tapping one opens just that job: a step
+  bar (Take it, Book, Go, Fix, Bill), the one big next button, and Previous job and Next job. After a tap the job stays
+  open and follows itself to its new tab; a job that is done (bill sent, can't do it) closes and the answer shows on top.
+  A busy vendor's page went from over 11,000 px to about 2,000 px on a phone.
+- **A photo of the bill (2026-12-19):** with the bill, "Add a photo of the bill" (camera or gallery). The phone makes
+  it smaller first, which also leaves out where it was taken. Before sending, the vendor draws over any bank or card
+  number with a finger: the black boxes are part of the photo that is sent, so the number never leaves the phone.
+  Photos only (no PDF yet), at most 15 an hour, each sent with one bill only. The office opens it on the job's card;
+  the console gets its link in the bill's `vendor_update` (`media`, console ask 8).
+- Not yet: photos with Finished, jobs the console sent live, several companies in one list, uploading new papers, a
+  PDF of the bill.
 
 ## 5. Resident portal
 

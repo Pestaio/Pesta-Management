@@ -31,7 +31,7 @@ const outbox = async () => {
 };
 const all = (o: VendorPortal) => [...o.offered, ...o.today, ...o.toBook, ...o.toBill, ...o.later];
 const find = async (vendorId: string, key: string): Promise<VendorJob | undefined> => all(await portalOf(vendorId)).find((j) => j.key === key);
-const step = (vendorId: string, jobKey: string, s: Parameters<DemoSource["vendorStep"]>[1]["step"], more: { visit?: number; amount?: number; invoice?: string } = {}) =>
+const step = (vendorId: string, jobKey: string, s: Parameters<DemoSource["vendorStep"]>[1]["step"], more: { visit?: number; amount?: number; invoice?: string; photo?: string } = {}) =>
   src.vendorStep("demo-org", { vendorId, jobKey, step: s, ...more });
 const logOf = (key: string) => {
   const p = demoProperty(key.slice(0, key.lastIndexOf("-w")))!;
@@ -125,6 +125,44 @@ describe("vendor portal", () => {
     expect(mine.map((a) => a.step)).toEqual(["took", "booked", "on_the_way", "started", "need_part", "back_on", "finished", "bill"]);
     expect(mine[1]).toMatchObject({ visit_at: new Date(slot.visit!).toISOString(), vendor: { id: vid, name: o.vendor.name } });
     expect(mine[7]).toMatchObject({ amount: 420.5, invoice: "INV 2207" });
+  });
+
+  it("sends a photo of the bill with it: only their own photo, only once, and the office and the console can open it", async () => {
+    const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(60).fill(7)]);
+    const MP4 = new Uint8Array([0, 0, 0, 24, ..."ftypisom".split("").map((c) => c.charCodeAt(0)), ...new Array(60).fill(1)]);
+    const o = await vendorWithOffer("pm-1", 1);
+    const vid = o.vendor.id;
+    const job = o.offered[0];
+    expect((await step(vid, job.key, "took")).ok).toBe(true);
+    const slot = (await find(vid, job.key))!.actions[0];
+    expect((await step(vid, job.key, "booked", { visit: slot.visit })).ok).toBe(true);
+    for (const s of ["started", "finished"] as const) expect((await step(vid, job.key, s)).ok).toBe(true);
+
+    // Photos only, and the photo is the vendor's own.
+    expect((await src.saveVendorMedia("demo-org", { vendorId: vid, bytes: MP4 })).ok).toBe(false);
+    expect((await src.saveVendorMedia("other-org", { vendorId: vid, bytes: JPEG })).ok).toBe(false);
+    const photo = await src.saveVendorMedia("demo-org", { vendorId: vid, bytes: JPEG });
+    if (!photo.ok) throw new Error(photo.problem);
+    const other = (await vendorsOf("pm-1")).find((v) => v.id !== vid)!;
+    const theirs = await src.saveVendorMedia("demo-org", { vendorId: other.id, bytes: JPEG });
+    if (!theirs.ok) throw new Error(theirs.problem);
+    const notThere = { ok: false, problem: "The photo of the bill did not come through. Take it again." };
+    expect(await step(vid, job.key, "bill", { amount: 180, photo: theirs.value.id })).toEqual(notThere);
+    expect(await step(vid, job.key, "bill", { amount: 180, photo: "m-00000000-0000-0000-0000-000000000000" })).toEqual(notThere);
+    expect((await step(vid, job.key, "bill", { amount: 180, invoice: "A 77", photo: photo.value.id })).ok).toBe(true);
+    const file = await src.media("demo-org", photo.value.id);
+    expect(file.ok && file.value.owner).toEqual({ kind: "vendor", id: vid });
+
+    // The office sees it on the job, and the console gets its link with the bill.
+    const { d } = logOf(job.key);
+    const request = d.requests!.find((q) => q.log.some((l) => l.what.startsWith("Sent the bill in the vendor portal") && l.what.includes("A 77")))!;
+    expect(request.log.map((l) => l.what)).toContain("Sent the bill in the vendor portal: $180, invoice A 77, with a photo of it.");
+    expect(request.billPhoto).toBe(`/world/media/${photo.value.id}`);
+    const bill = (await outbox()).find((a) => a.kind === "vendor_update" && a.job_key === job.key && a.step === "bill")!;
+    expect(bill.media).toEqual([{ kind: "photo", content_type: "image/jpeg", size: JPEG.length, url: `/world/api/media/${photo.value.id}` }]);
+    // A bill without a photo says so plainly: no media.
+    const plain = (await outbox()).filter((a) => a.kind === "vendor_update" && a.step !== "bill");
+    expect(plain.every((a) => Array.isArray(a.media) && (a.media as unknown[]).length === 0)).toBe(true);
   });
 
   it("can't do it: the job goes back to the office, which gives it to the building's tech", async () => {

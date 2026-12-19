@@ -60,7 +60,7 @@ describe("photos and videos for Mike", () => {
     expect(mine.next).toBe("Waiting for Mike to look at the files and open a work order.");
 
     const file = await src.media("demo-org", photo.value.id);
-    expect(file.ok && file.value.residentId).toBe(r.id);
+    expect(file.ok && file.value.owner).toEqual({ kind: "resident", id: r.id });
     expect((await src.media("other-org", photo.value.id)).ok).toBe(false);
 
     process.env.PESTA_WORLD_INTAKE_SECRET = "k".repeat(40);

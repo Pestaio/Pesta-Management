@@ -431,7 +431,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
     let visitAt: number | null = status === "Scheduled" ? visit : null;
     let onTheWay = false;
     let finishedAt: number | null = null;
-    let sent: { amount: number; number: string | null; at: number } | null = null;
+    let sent: { amount: number; number: string | null; at: number; photo: string | null } | null = null;
     const declined: string[] = [];
     const tell = u.resident ?? "the office";
     for (const s of done ? [] : (demoShared.jobSteps.get(key) ?? [])) {
@@ -476,7 +476,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
         finishedAt = s.at;
         log.push([s.at, s.by, "Finished the job."], [s.at, "Pesta World", `Waiting for the agents to tell ${tell} it is done.`]);
       } else if (s.step === "bill" && finishedAt !== null && !sent) {
-        sent = { amount: s.amount!, number: s.invoice ?? null, at: s.at };
+        sent = { amount: s.amount!, number: s.invoice ?? null, at: s.at, photo: s.photo ?? null };
       }
     }
     // The office asked whoever has it for an update (Ask for an update): each ask is in the log, and the agents send it.
@@ -491,7 +491,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
 
     const qs: RequestStatus = status === "Completed" ? "done" : status === "New" ? "open" : "inProgress";
     const nudge = quiet && doer ? { jobKey: key, managerId, vendor: doer, days: quiet.days, asked: asked === null ? null : recent(asked), canAsk: asked === null || now - asked >= DAY } : undefined;
-    add({ at, channel, kind: "maintenance", status: qs, title: problem, from: u.resident ? `${u.resident}, resident` : `${crew.tech}, maintenance tech`, home: u.label, log, nudge });
+    add({ at, channel, kind: "maintenance", status: qs, title: problem, from: u.resident ? `${u.resident}, resident` : `${crew.tech}, maintenance tech`, home: u.label, log, nudge, ...(sent?.photo ? { billPhoto: officeMediaPath(sent.photo) } : {}) });
     const assigned = status === "New" ? "Nobody yet" : pickedName ?? (vendor ?? `${crew.tech}, in house`);
     const stuck = quiet && doer ? { vendor: doer, days: quiet.days, asked, since: lastMove } : null;
     if (status !== "Completed") wos.push({ key, home: u.label, problem, trade, status, opened: at, days, assigned, estimate, calledFor: answers.some((a) => a.answer === "callMe") && !yes, declined, quiet: stuck });
@@ -841,7 +841,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
  * The vendor's bill for a finished job, with its steps added to the job's log: sent, matched, the landlord asked when it
  * is over their limit, approved, paid. Then whatever the office did in the app (demoShared.billMarks).
  */
-function demoBill(key: string, vendor: string, trade: string, problem: string, home: string | null, finished: number, now: number, landlord: string, limit: number, manager: string, log: [number, string, string][], sent?: { amount: number; number: string | null; at: number }): Bill {
+function demoBill(key: string, vendor: string, trade: string, problem: string, home: string | null, finished: number, now: number, landlord: string, limit: number, manager: string, log: [number, string, string][], sent?: { amount: number; number: string | null; at: number; photo: string | null }): Bill {
   const r = seeded(`bill:${key}`);
   const [lo, hi] = PRICE[trade] ?? [120, 500];
   // A bill the vendor sent in their portal is what they typed, and starts at Received.
@@ -856,7 +856,7 @@ function demoBill(key: string, vendor: string, trade: string, problem: string, h
   let landlordOk = false;
   let paid: number | undefined;
   if (sent) {
-    log.push([received, vendor, `Sent the bill in the vendor portal: ${billAmount(amount)}${number ? `, invoice ${number}` : ""}.`]);
+    log.push([received, vendor, `Sent the bill in the vendor portal: ${billAmount(amount)}${number ? `, invoice ${number}` : ""}${sent.photo ? ", with a photo of it" : ""}.`]);
     log.push([received + 1000, "Pesta World", over ? `Added it to Vendor Bills. It is over ${whose(landlord)} ${money(limit)} limit, so it waits for their OK.` : "Added it to Vendor Bills."]);
   } else {
     log.push([received, vendor, `Sent the bill: ${money(amount)}, invoice ${number}.`]);

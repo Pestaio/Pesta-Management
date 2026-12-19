@@ -1,4 +1,4 @@
-import type { MediaKind } from "./media";
+import type { MediaKind, MediaOwner } from "./media";
 import "server-only";
 import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { SheetFile } from "./import/sheet-link";
@@ -100,9 +100,10 @@ export interface OpsSource {
   vendors(orgId: string): Promise<Loaded<{ id: string; name: string; trade: string; city: string; managerId: string }[]>>;
   /**
    * The vendor taps the next step on one of their jobs. Only a step the job offers right now is taken; it is logged on
-   * the job and put in the outbox. bill: amount in dollars, and the invoice number if they have one.
+   * the job and put in the outbox. bill: amount in dollars, the invoice number if they have one, and a photo of the
+   * bill if they took one (saveVendorMedia's id).
    */
-  vendorStep(orgId: string, input: { vendorId: string; jobKey: string; step: VendorStep; visit?: number; amount?: number; invoice?: string | null }): Promise<Saved<{ done: string }>>;
+  vendorStep(orgId: string, input: { vendorId: string; jobKey: string; step: VendorStep; visit?: number; amount?: number; invoice?: string | null; photo?: string | null }): Promise<Saved<{ done: string }>>;
   /**
    * The resident portal: one resident's own home, lease, rent and requests. residentId comes from the viewer on the
    * server (src/lib/world/viewer.ts), never from the browser alone.
@@ -120,8 +121,13 @@ export interface OpsSource {
    * comes from its bytes (media.ts). Only for a repair or an emergency: the message checks that.
    */
   saveResidentMedia(orgId: string, input: { residentId: string; bytes: Uint8Array }): Promise<Saved<{ id: string; kind: MediaKind }>>;
-  /** One file, with whose it is: the office, the resident who sent it and the console may open it, nobody else. */
-  media(orgId: string, id: string): Promise<Loaded<{ type: string; bytes: Uint8Array; residentId: string }>>;
+  /**
+   * A photo of a vendor's bill, kept until they send the bill (vendorStep's photo). Photos only. The vendor covers any
+   * bank or card number on it on their phone first (VendorJobs), and is told to.
+   */
+  saveVendorMedia(orgId: string, input: { vendorId: string; bytes: Uint8Array }): Promise<Saved<{ id: string }>>;
+  /** One file, with whose it is: the office, the person who sent it and the console may open it, nobody else. */
+  media(orgId: string, id: string): Promise<Loaded<{ type: string; bytes: Uint8Array; owner: MediaOwner }>>;
   /**
    * Every property management company on the platform. The one call without an orgId: it is for Pesta HQ only, and
    * only a platform admin's viewer reaches it (src/lib/world/viewer.ts).

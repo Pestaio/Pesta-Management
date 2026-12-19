@@ -1,4 +1,4 @@
-import type { MediaKind } from "./media";
+import type { MediaKind, MediaOwner } from "./media";
 import "server-only";
 import { consoleLeasing } from "./console/leasing";
 import { existsSync } from "node:fs";
@@ -137,7 +137,12 @@ export class FixtureSource implements OpsSource {
     void input;
     return { ok: false, problem: NOT_LOADED };
   }
-  async media(orgId: string, id: string): Promise<Loaded<{ type: string; bytes: Uint8Array; residentId: string }>> {
+  async saveVendorMedia(orgId: string, input: unknown): Promise<Saved<{ id: string }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
+  async media(orgId: string, id: string): Promise<Loaded<{ type: string; bytes: Uint8Array; owner: MediaOwner }>> {
     void orgId;
     void id;
     return { ok: false, missing: NOT_LOADED };
