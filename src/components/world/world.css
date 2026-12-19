@@ -78,13 +78,13 @@
 
 /* Board Town */
 .world {
-  --wb-wall-l: #fbfaf7; --wb-wall-r: #e6e8ee; --wb-line: rgba(17, 26, 46, 0.12);
+  --wb-wall-l: #fbfaf7; --wb-wall-r: #d9dee8; --wb-line: rgba(17, 26, 46, 0.26);
   --wb-glass-l: #cfdaeb; --wb-glass-r: #b4c3dc; --wb-glass-cap: #e9eef6; --wb-roof-flat: #eef0f4;
   --wb-cornice: #dde1e8; --wb-floorline: rgba(19, 66, 148, 0.08); --wb-slate: #56647f; --wb-slate-back: #6f7c95; --wb-plant: #e2e5eb;
   --wb-lit: #f7c35c; --wb-dark: #1d3561; --wb-forrent: #ffffff; --wb-board: #b39a7c; --wb-board-x: #6e5538; --wb-unknown: #9aa3b5;
   --wb-side-l: #dfe5ef; --wb-side-r: #cfd7e5; --wb-plaza: #f7ecd2; --wb-gold-shade: #d99a12; --wb-pole: #6b5a44;
   --wb-shadow: rgba(19, 40, 90, 0.09); --wb-leaf: #9cc59a; --wb-leaf-hi: #b9d9b3; --wb-trunk: #b49a7a;
-  --wb-asphalt: #dde2ea; --wb-lane: #ffffff; --wb-zebra: rgba(255, 255, 255, 0.95); --wb-sidewalk: #f3f5f8; --wb-curb-l: #c3cad6; --wb-curb-r: #b3bccb;
+  --wb-asphalt: #c9d0dc; --wb-lane: #ffffff; --wb-zebra: rgba(255, 255, 255, 0.95); --wb-sidewalk: #f3f5f8; --wb-curb-l: #c3cad6; --wb-curb-r: #b3bccb;
   --wb-stage: radial-gradient(120% 90% at 50% 20%, #f8fafd 0%, #eaf0f7 100%);
   --wb-sea: #d4e6f4; --wb-land: #e4efdc; --wb-sand: #f1e4c2; --wb-cliff: #c8b28a;
 }
