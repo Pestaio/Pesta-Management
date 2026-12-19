@@ -81,11 +81,11 @@ export interface IslandGrid {
  * Scales the shape up until it holds `need` grid cells (cellW by cellD tiles, with padW and padD of road on the far
  * sides) all in one piece, plus some land around them, and at least `least` cells of land. The town takes the cells closest to the shape's heart.
  */
-export function gridIn(shape: Ring[], need: number, cellW: number, cellD: number, padW: number, padD: number, least = 6): IslandGrid {
+export function gridIn(shape: Ring[], need: number, cellW: number, cellD: number, padW: number, padD: number, least = 6, roomy = 1.25): IslandGrid {
   const mid = middleOf(shape);
   const local = (k: number) => shape.map((r) => r.map(([x, y]) => toTiles([x - mid[0], y - mid[1]], k)));
   // A little more land than the town needs, so it has countryside around it; the shore is the state's own outline.
-  const want = Math.max(need + 2, Math.ceil(need * 1.25), least);
+  const want = Math.max(need + 2, Math.ceil(need * roomy), least);
   const area = ringArea(shape[0]) / 2;
   let k = Math.sqrt((want * cellW * cellD) / Math.max(area, 1)) * 0.95;
   for (let tries = 0; ; tries++) {
@@ -177,4 +177,59 @@ export function gridIn(shape: Ring[], need: number, cellW: number, cellD: number
     }
     k *= 1.07;
   }
+}
+
+/** Order along a Hilbert curve over the map, so places next to each other in the order are next to each other on the map. */
+export function hilbert([x, y]: Pt): number {
+  const n = 1024;
+  let px = Math.max(0, Math.min(n - 1, Math.floor(x)));
+  let py = Math.max(0, Math.min(n - 1, Math.floor(y)));
+  let d = 0;
+  for (let s = n / 2; s > 0; s = Math.floor(s / 2)) {
+    const rx = (px & s) > 0 ? 1 : 0;
+    const ry = (py & s) > 0 ? 1 : 0;
+    d += s * s * ((3 * rx) ^ ry);
+    if (ry === 0) {
+      if (rx === 1) {
+        px = s - 1 - px;
+        py = s - 1 - py;
+      }
+      [px, py] = [py, px];
+    }
+  }
+  return d;
+}
+
+/**
+ * Gives each block the free land cell closest to where its buildings really are (targets in island tiles). Blocks on
+ * their own go first, so a lone building keeps its true spot; crowded places then grow around their middle. Blocks
+ * with no known spot take the free cells closest to the others.
+ */
+export function placeNear(land: Pt[], targets: (Pt | null)[], cellW: number, cellD: number, padW: number, padD: number): Pt[] {
+  const center = ([i, j]: Pt): Pt => [i * cellW + (cellW + padW) / 2, j * cellD + (cellD + padD) / 2];
+  const free = new Map(land.map((c) => [`${c[0]},${c[1]}`, c]));
+  const out: Pt[] = new Array(targets.length);
+  const known = targets.map((t, n) => [t, n] as const).filter((x): x is readonly [Pt, number] => x[0] !== null);
+  const near = (cellW + cellD) * 1.5;
+  const crowd = known.map(([t]) => known.filter(([u]) => Math.hypot(u[0] - t[0], u[1] - t[1]) < near).length);
+  const order = known.map((k, n) => ({ k, c: crowd[n] })).sort((a, b) => a.c - b.c || a.k[1] - b.k[1]);
+  const take = (t: Pt, n: number) => {
+    let best: Pt | null = null;
+    let bestD = Infinity;
+    for (const c of free.values()) {
+      const [cx, cy] = center(c);
+      const d = (cx - t[0]) ** 2 + (cy - t[1]) ** 2;
+      if (d < bestD || (d === bestD && best && (c[0] < best[0] || (c[0] === best[0] && c[1] < best[1])))) [best, bestD] = [c, d];
+    }
+    if (!best) best = out.find(Boolean) ?? [0, 0];
+    free.delete(`${best[0]},${best[1]}`);
+    out[n] = best;
+  };
+  for (const { k } of order) take(k[0], k[1]);
+  const placed = out.filter(Boolean).map(center);
+  const hub: Pt = placed.length ? [placed.reduce((a, p) => a + p[0], 0) / placed.length, placed.reduce((a, p) => a + p[1], 0) / placed.length] : [0, 0];
+  targets.forEach((t, n) => {
+    if (t === null) take(hub, n);
+  });
+  return out;
 }

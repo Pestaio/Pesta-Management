@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stateOf } from "@/lib/world/islands";
-import { layoutTown, type LaidIsland } from "@/lib/world/layout";
+import { iso, layoutTown, type LaidIsland } from "@/lib/world/layout";
 import { testTown } from "@/lib/world/dev/synthetic";
 
 /** Even odd point in polygon over all of an island's rings. */
@@ -78,5 +78,39 @@ describe("the land under a town", () => {
     const one = testTown("test-pm-2", 8, 1);
     const S = layoutTown({ ...one, buildings: one.buildings.map((b) => ({ ...b, place: { ...b.place, state: "CA", zip: "92101" } })) });
     expect(S.islands.map((i) => i.state)).toEqual(["CA"]);
+  });
+});
+
+describe("blocks placed by address", () => {
+  // Two landlords in California, one in San Diego and one in San Francisco, map points as the server gives them.
+  const base = testTown("test-pm-2", 60, 2);
+  const sd = new Set(base.districts[0].buildingIds);
+  const town = { ...base, buildings: base.buildings.map((b) => ({ ...b, place: { ...b.place, state: "CA", zip: sd.has(b.id) ? "92101" : "94103" } })) };
+  // Albers USA map pixels: San Diego is in the south of the state, San Francisco on the middle of the coast.
+  const at = Object.fromEntries(town.buildings.map((b) => [b.id, sd.has(b.id) ? [125, 330] : [36, 225]] as [string, [number, number]]));
+  const L = layoutTown(town, at);
+  const middle = (di: number) => {
+    const bs = L.buildings.filter((b) => b.district === di);
+    // Screen position: y down is south, x right is east.
+    const pts = bs.map((b) => iso(b.x, b.y));
+    return [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+  };
+
+  it("puts a San Diego landlord south and east of a San Francisco landlord", () => {
+    const sdIdx = L.districts.findIndex((d) => d.id === base.districts[0].id);
+    const sfIdx = 1 - sdIdx;
+    expect(middle(sdIdx)[1]).toBeGreaterThan(middle(sfIdx)[1]);
+    expect(middle(sdIdx)[0]).toBeGreaterThan(middle(sfIdx)[0]);
+  });
+
+  it("still keeps every building on land and every block apart", () => {
+    const isl = L.islands[0];
+    for (const b of L.buildings) expect(onLand(isl, b.x + b.w / 2, b.y + b.d / 2)).toBe(true);
+    const seen = new Set(L.blocks.map((b) => `${b.x.toFixed(2)},${b.y.toFixed(2)}`));
+    expect(seen.size).toBe(L.blocks.length);
+  });
+
+  it("is the same every time", () => {
+    expect(layoutTown(town, at)).toEqual(L);
   });
 });

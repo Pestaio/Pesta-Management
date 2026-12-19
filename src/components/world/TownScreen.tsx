@@ -3,6 +3,7 @@ import { countWindows, whose, type WorldTown } from "@/lib/world/model";
 import { pickPart, splitTown, townOf } from "@/lib/world/towns";
 import { Suspense } from "react";
 import { Board } from "./board/Board";
+import { boardPoints } from "@/lib/world/geo/board-points";
 import { BuildingCardHost } from "./card/BuildingCardHost";
 import { LandlordsTable, type LandlordRow } from "./LandlordsTable";
 import { menuLinks } from "./menu-links";
@@ -79,7 +80,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
                 </ul>
               </nav>
             )}
-            <Board key={part.no} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} managerId={town.manager.id} hqOrg={hq?.orgId} rentKnown={!company} />
+            <Board key={part.no} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} managerId={town.manager.id} hqOrg={hq?.orgId} rentKnown={!company} at={boardPoints(shown.buildings)} />
           </>
         ) : view === "landlords" ? (
           <LandlordsTable rows={landlordRows(town, parts)} pm={town.manager.id} />

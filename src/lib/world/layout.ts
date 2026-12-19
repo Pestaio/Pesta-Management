@@ -1,7 +1,7 @@
 // Pure layout for Board Town. Places every district as a parcel on an isometric board and every building on a lot.
 // Same input, same output: a town never reshuffles between visits. No React, no DOM, so it runs in tests and on the server.
 import { DISTRICT_SLOTS } from "./palette";
-import { gridIn, middleOf, shapeOf, stateOf, toTiles, type Pt } from "./islands";
+import { gridIn, hilbert, middleOf, placeNear, shapeOf, stateOf, toTiles, type Pt } from "./islands";
 import { addCounts, countWindows, EMPTY_COUNTS, type Archetype, type PropertyKind, type WindowCounts, type WorldTown } from "./model";
 
 /** Half the width of one tile, in board pixels at zoom 1. */
@@ -206,7 +206,12 @@ interface Holding {
 /** Room left around the islands, in tiles. */
 const SEA = 6;
 
-export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): TownLayout {
+/**
+ * at: where each building is on the map of the United States (map pixels, the same projection as the state outlines),
+ * from its address or its ZIP code. With it, a landlord's blocks are filled with buildings that are near each other, and
+ * each block stands on the land closest to where its buildings really are. Without it, the town grows from the middle.
+ */
+export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">, at: Record<string, [number, number]> | null = null): TownLayout {
   const byId = new Map(town.buildings.map((b) => [b.id, b]));
   const districts = [...town.districts].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   const plans = districts.map((d) => {
@@ -218,7 +223,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
     return { d, items };
   });
   const small = town.buildings.length <= FOUNTAIN_TOWN;
-  const at = (c: number, r: number) => r * LOTS_X + c;
+  const lotAt = (c: number, r: number) => r * LOTS_X + c;
 
   // One island per state, the state's buildings on it. Buildings with no known state share a round island.
   const keyOf = (it: Item) => stateOf(it.b.place) ?? "";
@@ -231,37 +236,72 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
   const plannedIslands = keys.map((key) => {
     let slot = 0;
     const holdings: Holding[] = [];
+    // Where each block wants to be on the map, by slot, when the board knows where its buildings are.
+    const aims: (Pt | null)[] = [];
+    const mapped = !!at && plans.some((p) => p.items.some((it) => keyOf(it) === key && at[it.id]));
     for (const [di, p] of plans.entries()) {
       const items = p.items.filter((it) => keyOf(it) === key);
       if (!items.length) continue;
-      // A park between each landlord and the next, so every landlord has room around them.
-      const h: Holding = { di, park: holdings.length ? slot++ : -1, slots: [], used: [], placed: [], plaza: null };
+      // A park between each landlord and the next, so every landlord has room around them. When the board knows where
+      // buildings are, the land between places gives that room instead.
+      const h: Holding = { di, park: holdings.length && !mapped ? slot++ : -1, slots: [], used: [], placed: [], plaza: null };
+      let from = 0;
       const newBlock = () => {
+        aims[slot] = h.slots.length ? aims[h.slots[h.slots.length - 1]] : null;
         h.slots.push(slot++);
         h.used.push(Array.from({ length: PER_BLOCK }, () => false));
       };
       newBlock();
       const find = (lots: 1 | 2): [number, number, number] | null => {
-        for (let k = 0; k < h.used.length; k++)
+        for (let k = from; k < h.used.length; k++)
           for (let r = 0; r + lots <= LOTS_Y; r++)
-            for (let c = 0; c < LOTS_X; c++) if (!h.used[k][at(c, r)] && (lots === 1 || !h.used[k][at(c, r + 1)])) return [k, c, r];
+            for (let c = 0; c < LOTS_X; c++) if (!h.used[k][lotAt(c, r)] && (lots === 1 || !h.used[k][lotAt(c, r + 1)])) return [k, c, r];
         return null;
       };
-      for (const it of items) {
-        let spot = find(it.s.lots);
-        if (!spot) {
-          newBlock();
-          spot = find(it.s.lots)!;
+      // Known places: buildings near each other on the map share blocks. Each group fills fresh blocks, biggest first.
+      const groups: Item[][] = [];
+      if (mapped) {
+        const near = [...items].sort((a, b) => (at?.[a.id] ? hilbert(at[a.id]) : Infinity) - (at?.[b.id] ? hilbert(at[b.id]) : Infinity) || items.indexOf(a) - items.indexOf(b));
+        let group: Item[] = [];
+        let lots = 0;
+        for (const it of near) {
+          if (group.length && lots + it.s.lots > PER_BLOCK - 2) {
+            groups.push(group);
+            group = [];
+            lots = 0;
+          }
+          group.push(it);
+          lots += it.s.lots;
         }
-        const [k, c, r] = spot;
-        h.used[k][at(c, r)] = true;
-        if (it.s.lots === 2) h.used[k][at(c, r + 1)] = true;
-        h.placed.push({ it, k, c, r });
+        if (group.length) groups.push(group);
+        groups.forEach((g) => g.sort((a, b) => items.indexOf(a) - items.indexOf(b)));
+      } else groups.push(items);
+      for (const [gi, group] of groups.entries()) {
+        if (gi > 0) {
+          from = h.used.length;
+          newBlock();
+        }
+        const first = h.slots.length - 1;
+        for (const it of group) {
+          let spot = find(it.s.lots);
+          if (!spot) {
+            newBlock();
+            spot = find(it.s.lots)!;
+          }
+          const [k, c, r] = spot;
+          h.used[k][lotAt(c, r)] = true;
+          if (it.s.lots === 2) h.used[k][lotAt(c, r + 1)] = true;
+          h.placed.push({ it, k, c, r });
+        }
+        // The group's blocks aim at the middle of its buildings on the map.
+        const pts = group.map((it) => at?.[it.id]).filter((p): p is [number, number] => !!p);
+        const aim: Pt | null = pts.length ? [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length] : null;
+        for (let k = first; k < h.slots.length; k++) aims[h.slots[k]] = aim;
       }
       // A small town gets a fountain on four free lots (two rows of both columns), as close in front of its buildings
       // as they allow: in front means further down the block, toward the viewer. One per landlord.
       if (small && !fountainDone.has(di)) {
-        const free = (k: number, r: number) => [0, 1].every((c) => !h.used[k][at(c, r)] && !h.used[k][at(c, r + 1)]);
+        const free = (k: number, r: number) => [0, 1].every((c) => !h.used[k][lotAt(c, r)] && !h.used[k][lotAt(c, r + 1)]);
         const look = () => {
           const spots: [number, number][] = [];
           h.used.forEach((u, k) => {
@@ -287,8 +327,22 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
     }
     const shape = shapeOf(key || null);
     // The island for buildings with no known state is just big enough for them.
-    const grid = gridIn(shape.rings, slot, cellX, cellY, AVENUE, STREET, key ? 6 : 1);
-    return { key, name: shape.name, mid: middleOf(shape.rings), holdings, grid };
+    const mid = middleOf(shape.rings);
+    // With known places the island gets more land, so a town can sit near its real spot, not just at the middle.
+    const grid = gridIn(shape.rings, slot, cellX, cellY, AVENUE, STREET, key ? 6 : 1, mapped ? 1.8 : 1.25);
+    let cells = grid.cells;
+    let spare = grid.spare;
+    if (mapped) {
+      const land = [...grid.cells, ...grid.spare];
+      const targets = Array.from({ length: slot }, (_, n) => {
+        const aim = aims[n];
+        return aim ? toTiles([aim[0] - mid[0], aim[1] - mid[1]], grid.scale) : null;
+      });
+      cells = placeNear(land, targets, cellX, cellY, AVENUE, STREET);
+      const used = new Set(cells.map(([i, j]) => `${i},${j}`));
+      spare = land.filter(([i, j]) => !used.has(`${i},${j}`));
+    }
+    return { key, name: shape.name, mid, holdings, grid: { ...grid, cells, spare } };
   });
 
   // Then the islands on the map: each starts at its state's place, then neighbors that would touch are nudged apart,
@@ -407,7 +461,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">): To
       if (h.plaza) {
         const blk = mine[h.plaza.k];
         a.fountain = [blk.x + SIDEWALK + LOT, blk.y + SIDEWALK + (h.plaza.r + 1) * LOT];
-        for (const c of [0, 1]) for (const rr of [h.plaza.r, h.plaza.r + 1]) plaza.add(`${h.plaza.k}:${at(c, rr)}`);
+        for (const c of [0, 1]) for (const rr of [h.plaza.r, h.plaza.r + 1]) plaza.add(`${h.plaza.k}:${lotAt(c, rr)}`);
       }
       // Lots nobody uses become small parks.
       h.used.forEach((u, k) => {

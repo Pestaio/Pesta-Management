@@ -108,8 +108,9 @@ function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
 }
 
 /** rentKnown false: this World has no rent data yet, so the board never says "All rent paid". */
-export function Board({ town, label, managerId, hqOrg, rentKnown = true }: { town: BoardTown; label: string; managerId?: string; hqOrg?: string; rentKnown?: boolean }) {
-  const layout = useMemo(() => layoutTown(town), [town]);
+/** at: each building's spot on the US map, from its address or ZIP code, so its block stands in the right part of its state. */
+export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = null }: { town: BoardTown; label: string; managerId?: string; hqOrg?: string; rentKnown?: boolean; at?: Record<string, [number, number]> | null }) {
+  const layout = useMemo(() => layoutTown(town, at), [town, at]);
   const live = useAlerts(managerId, hqOrg);
   const [show, setShow] = useState<Record<AlertKind, boolean>>({ emergency: true, needsYou: false, rent: false });
   const onBoard = useMemo(() => new Set(town.buildings.map((b) => b.id)), [town]);
