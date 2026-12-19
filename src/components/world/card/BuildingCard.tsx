@@ -77,7 +77,7 @@ export function BuildingCard({ building: b, landlord, manager, onClose, hqOrg }:
 
       {d?.ok &&
         (d.value.requests ?? [])
-          .filter((q) => q.kind === "emergency" && q.status !== "done")
+          .filter((q) => q.kind === "emergency" && q.status !== "done" && !q.quiet)
           .map((q) => {
             const h = hazardOf(q.title);
             const last = q.log[q.log.length - 1];

@@ -185,6 +185,8 @@ export interface RequestView {
   media: string[];
   /** Oldest first: the whole story. */
   log: RequestLogEntry[];
+  /** An emergency too old to sound the alarm on the building card (a console call after EMERGENCY_HOURS). */
+  quiet?: boolean;
 }
 
 /** Who works this building: the in-house team, and the vendors who cover its area (often for other landlords too). */

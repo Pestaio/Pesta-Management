@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { consoleSlugOf, consoleWorld, propertyOf, sameAddress } from "@/lib/world/console/world";
+import { consoleNeeds, consoleProperty, consoleSlugOf, consoleWorld, EMERGENCY_HOURS, propertyOf, sameAddress } from "@/lib/world/console/world";
 import { consoleAnswer } from "./support/console-answer";
 import { addCounts, countWindows, EMPTY_COUNTS, HOMES_NOT_KNOWN } from "@/lib/world/model";
 import { homeCount, homesIn } from "@/components/world/board/words";
@@ -9,7 +9,7 @@ const ENV = {
   PESTA_WORLD_PASSWORD: "correct horse battery",
   PESTA_CONSOLE_URL: "https://console.example.com",
   PESTA_CONSOLE_MCP_KEY: "pk_staff_test-abcdefghijkl",
-  PESTA_CONSOLE_CLIENTS: "oak-homes,elm-homes",
+  PESTA_CONSOLE_CLIENTS: "oak-homes,elm-homes,ash-homes",
 } as unknown as NodeJS.ProcessEnv;
 const NOW = Date.parse("2026-12-18T18:00:00Z");
 
@@ -64,6 +64,40 @@ describe("a client's World from the console", () => {
     expect(w.value.journal.forProperty(main.id).map((r) => r.id)).toEqual(["call-k1"]);
     expect(w.value.journal.unmatched().map((r) => r.id)).toEqual(["call-k2"]);
     expect(w.value.agents).toEqual([{ name: "Joy", role: "Reception" }]);
+  });
+
+  it("counts a draft agent whose line rings it, and keeps an emergency on the board for a day only", async () => {
+    const hour = 3_600_000;
+    const at = (h: number) => new Date(Date.now() - h * hour).toISOString();
+    const tools: Record<string, unknown> = {
+      get_client: { name: "Ash Homes", properties: ["8 Elm Ct, Springfield, CA 94112"], phone_numbers: [{ number: "+15555550122", rings: "Sarah" }] },
+      list_agents: [
+        { name: "Sarah", job: "Leasing", status: "draft", phone_numbers: ["+15555550122"] },
+        { name: "Mike", job: "Maintenance", status: "paused", phone_numbers: ["+15555550122"] },
+      ],
+      list_calls: [
+        { id: "e1", at: at(2), agent: "Joy", urgent: true, summary: "Smell of gas in the hallway", property: "8 Elm Ct, Springfield, CA 94112" },
+        { id: "e2", at: at(EMERGENCY_HOURS + 1), agent: "Joy", urgent: true, summary: "Smoke in the stairwell", property: "8 Elm Ct, Springfield, CA 94112" },
+      ],
+    };
+    vi.stubGlobal("fetch", vi.fn(async (_: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      return consoleAnswer(body.id, body.params.name, tools[body.params.name]);
+    }));
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v as string);
+    const w = await consoleWorld("console-ash-homes");
+    if (!w.ok) throw new Error(w.missing);
+    expect(w.value.agents).toEqual([{ name: "Sarah", role: "Leasing" }]);
+    const needs = await consoleNeeds("console-ash-homes", "office");
+    if (!needs.ok) throw new Error(needs.missing);
+    expect(needs.value.filter((n) => n.kind === "emergency").map((n) => n.what)).toEqual([expect.stringContaining("Smell of gas")]);
+    // The older one is still in the building's calls.
+    expect(w.value.journal.forProperty(w.value.town.buildings[0].id).map((r) => r.id).sort()).toEqual(["call-e1", "call-e2"]);
+    // On the building card only the new one sounds the alarm.
+    const card = await consoleProperty("console-ash-homes", w.value.town.buildings[0].id);
+    if (!card.ok) throw new Error(card.missing);
+    expect((card.value.requests ?? []).filter((q) => q.kind === "emergency").map((q) => [q.title.slice(0, 9), Boolean(q.quiet)]).sort()).toEqual([["Smell of ", false], ["Smoke in ", true]]);
+    vi.unstubAllEnvs();
   });
 
   it("never shows a console that did not answer as a quiet board, and asks again next time", async () => {

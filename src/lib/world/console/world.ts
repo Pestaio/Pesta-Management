@@ -210,6 +210,13 @@ export async function consoleTown(orgId: string, managerId: string): Promise<Loa
   return { ok: true, value: w.value.town };
 }
 
+/**
+ * How long an emergency from a call stays on the board and in Needs you now. A client's World cannot close a call
+ * (the agent hands an emergency to the on-call line while the caller is still on), so without this a gas smell from two
+ * weeks ago would still burn on the board. After this it shows only in the building's list of calls.
+ */
+export const EMERGENCY_HOURS = 24;
+
 export async function consoleNeeds(orgId: string, managerId: string, now = Date.now()): Promise<Loaded<NeedItem[]>> {
   const w = await consoleWorld(orgId);
   if (!w.ok) return w;
@@ -220,7 +227,7 @@ export async function consoleNeeds(orgId: string, managerId: string, now = Date.
   for (const r of [...w.value.journal.unmatched(), ...w.value.town.buildings.flatMap((b) => w.value.journal.forProperty(b.id))]) {
     const b = r.propertyId ? byId.get(r.propertyId) : null;
     const n = needOf(r, b ? { id: b.id, address: b.address } : null, w.value.zone, now);
-    if (n) items.push(n);
+    if (n && !(n.kind === "emergency" && n.weight > EMERGENCY_HOURS * 3_600_000)) items.push(n);
   }
   items.sort((x, y) => NEED_ORDER.indexOf(x.kind) - NEED_ORDER.indexOf(y.kind) || y.weight - x.weight);
   return { ok: true, value: items };
@@ -254,14 +261,20 @@ function homesSection(list: PmsUnit[] | undefined): BuildingDetail["sections"] {
   ];
 }
 
-export async function consoleProperty(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
+export async function consoleProperty(orgId: string, propertyId: string, now = Date.now()): Promise<Loaded<BuildingDetail>> {
   const w = await consoleWorld(orgId);
   if (!w.ok) return w;
   if (!w.value.town.buildings.some((b) => b.id === propertyId)) return { ok: false, missing: "This building is not in the console's property list." };
   return {
     ok: true,
     value: {
-      requests: w.value.journal.forProperty(propertyId).map((r) => toRequestView(r, w.value.zone)).reverse(),
+      requests: w.value.journal
+        .forProperty(propertyId)
+        .map((r) => {
+          const v = toRequestView(r, w.value.zone);
+          return v.kind === "emergency" && now - r.events[0].at > EMERGENCY_HOURS * 3_600_000 ? { ...v, quiet: true } : v;
+        })
+        .reverse(),
       team: { staff: [], agents: w.value.agents, vendors: [] },
       // Residents, leases and rent are not in the console yet: the card says they are missing.
       sections: homesSection(w.value.units.get(propertyId)),
