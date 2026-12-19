@@ -11,6 +11,7 @@ import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWor
 import type { CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
 import { consoleCompany } from "./console/company";
 import { consoleCard, consoleHub } from "./console/hub";
+import { readSheetLink, type SheetFile } from "./import/sheet-link";
 import { consoleCallWords } from "./console/call";
 import type { AccessState, LeasingView, HqCompany, OwnerPortal, PeopleAccess, PortalKind, ResidentPortal, VendorPortal } from "./model";
 import type { AgentResults, ConsolePull, ConsoleStatus, RentView, RepairList, ResidentList, VendorList, BuildingDetail, NeedItem, WorldManager, WorldTown } from "./model";
@@ -282,5 +283,10 @@ export class FixtureSource implements OpsSource {
 
   async consoleCard(slug: string): Promise<{ card: ConsoleClientCard; reasons: HqReason[] }> {
     return consoleCard(slug);
+  }
+
+  async importSheet(link: string): Promise<Loaded<SheetFile>> {
+    const r = await readSheetLink(link);
+    return r.ok ? r : { ok: false, missing: r.problem };
   }
 }

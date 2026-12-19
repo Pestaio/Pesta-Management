@@ -1,6 +1,7 @@
 import type { MediaKind } from "./media";
 import "server-only";
 import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { SheetFile } from "./import/sheet-link";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -194,6 +195,8 @@ export interface OpsSource {
   consoleHub(q: { query?: string; filter?: HqHubFilter; sort?: HqHubSort; page?: number }): Promise<HqHub>;
   /** One client's row in that list: its card and why it needs someone. */
   consoleCard(slug: string): Promise<{ card: ConsoleClientCard; reasons: HqReason[] }>;
+  /** Pesta HQ's importer: a Google Sheet a client shared by link, as a file the browser reads (import/sheet-link.ts). */
+  importSheet(link: string): Promise<Loaded<SheetFile>>;
 }
 
 export async function getSource(): Promise<OpsSource> {

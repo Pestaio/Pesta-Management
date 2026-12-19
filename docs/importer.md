@@ -1,6 +1,6 @@
 # Bring your portfolio: the importer plan
 
-Written 2026-12-19. Status: step 1 being built. Decided 2026-12-19: the portfolio lives in the console's database (B).
+Written 2026-12-19. Status: step 1 built (Pesta HQ, a client's page, Bring in their portfolio). Decided 2026-12-19: the portfolio lives in the console's database (B).
 
 ## The goal
 
@@ -67,6 +67,11 @@ One button: **Bring your portfolio**. In Pesta HQ on each client's row, and in t
    the exports the schema's `importFrom` names (AppFolio, Buildium, Yardi, Rentvine, Knock), match columns by meaning,
    drop the never-kept columns, check rows, and show the preview. Nothing is saved yet, so we can try it on real
    exports from clients right away and see what breaks. Tests with made up files of 50,000 rows.
+   Built: `src/lib/world/import/` (fields, read, match, clean, build, sheet-link), the page
+   `/world/hq/client/<slug>/import` and `src/components/world/hq/Importer.tsx`. Files are read in the browser; a Google
+   Sheet link is fetched by the server (team only) as the whole workbook, or the linked tab as CSV when Google will not
+   hand the workbook over, and never kept. Answers to "what is this file" and "what does this column mean" are kept
+   on that computer for files with the same columns.
 2. **Save it** where we decide below. Client Worlds then fill: Residents, Landlords, Vendors and People with access work
    for real clients as they do in the demo.
 3. **Mike finds people.** Search by name, phone, building or home in the client's World. Requests link to the resident.

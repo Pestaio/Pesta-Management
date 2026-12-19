@@ -14,6 +14,7 @@ import { checkManagers, managersOf, MANAGERS_KEY, type CompanyManager } from "./
 import { consoleClientSlugs } from "./console/clients";
 import { PORTAL_KINDS, whose, type CallWords, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorAlerts, type VendorStep, VENDOR_ALERTS } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
+import type { SheetFile } from "./import/sheet-link";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
 // Server functions the screens call. Each one finds the person's organization itself: the browser never says which
@@ -426,4 +427,11 @@ export async function saveLeasingMove(prospect: string, kind: MoveKind, value: s
   if (!saved.ok) return saved;
   const all = await store.list(me.orgId);
   return { ok: true, value: (all.ok ? officeViews(all.value).get(prospect) : null) ?? officeViews([saved.value]).get(prospect)! };
+}
+
+/** Pesta HQ's importer: a Google Sheet a client shared by link. Team only; the sheet is read, never kept. */
+export async function readImportSheet(link: string): Promise<Loaded<SheetFile>> {
+  if (typeof link !== "string" || link.length > 2000) return { ok: false, missing: "That is not a Google Sheets link." };
+  if (!(await hqViewer()) || !(await teamSession())) return { ok: false, missing: "The importer is for the Pesta team only." };
+  return (await getSource()).importSheet(link);
 }

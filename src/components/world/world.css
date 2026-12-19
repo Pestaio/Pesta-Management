@@ -2264,3 +2264,50 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
   .whb-row.is-needy { border-left: 4px solid var(--w-gold) !important; }
   .whb-go { width: 100%; justify-content: center; }
 }
+
+/* Pesta HQ importer (docs/importer.md). */
+.wim-note { border: 2px solid var(--w-gold); }
+.wim-note p { margin: 0; }
+.wim-step { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 999px; background: var(--w-navy); color: #fff; font-size: 0.85rem; }
+.wim-drop { display: grid; justify-items: center; gap: 10px; padding: 28px 16px; border: 2px dashed color-mix(in srgb, var(--w-navy) 40%, var(--w-hair)); border-radius: 16px; background: var(--w-panel-2); text-align: center; }
+.wim-drop.is-over { border-color: var(--w-gold); background: color-mix(in srgb, var(--w-gold) 12%, var(--w-panel-2)); }
+.wim-drop-big { margin: 0; font: 700 1.15rem var(--w-font-head), sans-serif; color: var(--w-navy); }
+.wim-drop label.wof-go { cursor: pointer; }
+.wim-drop:focus-within label.wof-go { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wim-link { display: grid; gap: 6px; margin-top: 14px; }
+.wim-link-row { display: flex; gap: 8px; }
+.wim-link-row .wls-in { flex: 1; }
+.wim-link-row .wls-save:disabled { opacity: 0.6; cursor: default; }
+.wim-busy { margin: 8px 0 0; min-height: 1.2em; font-size: 0.88rem; color: var(--w-ink-soft); }
+.wim-failed { display: grid; gap: 6px; margin-top: 8px !important; }
+.wim-failed li { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--w-crit) 10%, var(--w-panel)); border: 1px solid color-mix(in srgb, var(--w-crit) 35%, var(--w-hair)); font-size: 0.9rem; }
+.wim-files { display: grid; gap: 10px; }
+.wim-file { display: grid; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid var(--w-hair); background: var(--w-panel-2); min-width: 0; }
+.wim-file.is-ask { border: 2px solid var(--w-gold); }
+.wim-file-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wim-file-name { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.wim-main { display: grid; gap: 6px; font: 600 0.9rem var(--w-font-text), sans-serif; }
+.wim-file summary, .wim-problems summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
+.wim-file summary:focus-visible, .wim-problems summary:focus-visible, .wim-scroll:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; border-radius: 8px; }
+.wim-cols { display: grid; gap: 8px; margin-top: 6px !important; }
+.wim-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 8px; }
+.wim-col-h { font-weight: 600; overflow-wrap: anywhere; }
+.wim-never { justify-self: start; padding: 4px 10px; border-radius: 999px; background: var(--w-navy); color: #fff; font: 600 0.78rem var(--w-font-text), sans-serif; }
+.wim-tiles { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.wim-h3 { margin: 18px 0 8px; font: 700 1rem var(--w-font-head), sans-serif; }
+.wim-problems { display: grid; gap: 4px; }
+.wim-problems > li { padding: 0 12px; border-radius: 12px; background: var(--w-panel-2); }
+.wim-count { display: inline-block; min-width: 2.6em; color: var(--w-navy); }
+.wim-examples { display: grid; gap: 4px; padding: 0 0 10px 2.6em !important; font-size: 0.88rem; color: var(--w-ink-soft); overflow-wrap: anywhere; }
+.wim-sample { margin-top: 12px; }
+.wim-sample-t { margin: 0 0 6px; font-weight: 700; }
+.wim-scroll { overflow-x: auto; border: 1px solid var(--w-hair); border-radius: 12px; }
+.wim-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.wim-table th, .wim-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--w-hair); white-space: nowrap; }
+.wim-table th { font: 600 0.8rem var(--w-font-text), sans-serif; color: var(--w-ink-soft); background: var(--w-panel-2); }
+.wim-table tr:last-child td { border-bottom: 0; }
+.wim-gap { color: var(--w-ink-soft); font-style: italic; }
+@media (max-width: 560px) {
+  .wim-col { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .wim-link-row { flex-direction: column; }
+}

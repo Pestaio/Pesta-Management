@@ -34,6 +34,9 @@ export function ClientProfile({ c, children }: { c: ConsoleClientProfile; childr
           <Link className="wof-go" href={`/world/hq/look?org=${encodeURIComponent(`console-${c.slug}`)}`}>
             Open their World
           </Link>
+          <Link className="wof-btn" href={`/world/hq/client/${encodeURIComponent(c.slug)}/import`}>
+            Bring in their portfolio
+          </Link>
           {c.consoleHref && (
             <a className="wre-link" href={c.consoleHref} target="_blank" rel="noopener noreferrer">
               Open in the voice console

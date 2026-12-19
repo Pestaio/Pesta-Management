@@ -35,6 +35,7 @@ import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWor
 import type { ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
 import { consoleCompany } from "./console/company";
 import { consoleCard, consoleHub } from "./console/hub";
+import { readSheetLink, type SheetFile } from "./import/sheet-link";
 
 // Made-up data for the made-up company Pesta Property Management, until the Operations contract and the 25K demo
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
@@ -836,6 +837,11 @@ export class DemoSource implements OpsSource {
 
   async consoleCard(slug: string): Promise<{ card: ConsoleClientCard; reasons: HqReason[] }> {
     return consoleCard(slug);
+  }
+
+  async importSheet(link: string): Promise<Loaded<SheetFile>> {
+    const r = await readSheetLink(link);
+    return r.ok ? r : { ok: false, missing: r.problem };
   }
 
   async clientCall(orgId: string, callId: string): Promise<Loaded<CallWords>> {
