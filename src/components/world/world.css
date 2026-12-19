@@ -86,6 +86,7 @@
   --wb-shadow: rgba(19, 40, 90, 0.09); --wb-leaf: #9cc59a; --wb-leaf-hi: #b9d9b3; --wb-trunk: #b49a7a;
   --wb-asphalt: #dde2ea; --wb-lane: #ffffff; --wb-zebra: rgba(255, 255, 255, 0.95); --wb-sidewalk: #f3f5f8; --wb-curb-l: #c3cad6; --wb-curb-r: #b3bccb;
   --wb-stage: radial-gradient(120% 90% at 50% 20%, #f8fafd 0%, #eaf0f7 100%);
+  --wb-sea: #d4e6f4; --wb-land: #e4efdc; --wb-sand: #f1e4c2; --wb-cliff: #c8b28a;
 }
 .world[data-theme="dark"] {
   --wb-wall-l: #2c3c62; --wb-wall-r: #213052; --wb-line: rgba(0, 0, 0, 0.3);
@@ -95,7 +96,7 @@
   --wb-side-l: #13244a; --wb-side-r: #0e1b3a; --wb-plaza: #3a3317; --wb-gold-shade: #c98a00; --wb-pole: #c9b69a;
   --wb-shadow: rgba(0, 0, 0, 0.28); --wb-leaf: #4f8a62; --wb-leaf-hi: #67a27a; --wb-trunk: #6d5a44;
   --wb-asphalt: #0f1b36; --wb-lane: rgba(255, 255, 255, 0.35); --wb-zebra: rgba(255, 255, 255, 0.22); --wb-sidewalk: #24345a; --wb-curb-l: #0b1530; --wb-curb-r: #081127;
-  --wb-stage: radial-gradient(120% 90% at 50% 20%, #13234a 0%, #0a1530 100%);
+  --wb-stage: radial-gradient(120% 90% at 50% 20%, #13234a 0%, #0a1530 100%); --wb-sea: #0a1734; --wb-land: #1b3433; --wb-sand: #3b3a2c; --wb-cliff: #2b261c;
 }
 @media (prefers-color-scheme: dark) {
   .world[data-theme="auto"] {
@@ -106,7 +107,7 @@
     --wb-side-l: #13244a; --wb-side-r: #0e1b3a; --wb-plaza: #3a3317; --wb-gold-shade: #c98a00; --wb-pole: #c9b69a;
     --wb-shadow: rgba(0, 0, 0, 0.28); --wb-leaf: #4f8a62; --wb-leaf-hi: #67a27a; --wb-trunk: #6d5a44;
   --wb-asphalt: #0f1b36; --wb-lane: rgba(255, 255, 255, 0.35); --wb-zebra: rgba(255, 255, 255, 0.22); --wb-sidewalk: #24345a; --wb-curb-l: #0b1530; --wb-curb-r: #081127;
-    --wb-stage: radial-gradient(120% 90% at 50% 20%, #13234a 0%, #0a1530 100%);
+    --wb-stage: radial-gradient(120% 90% at 50% 20%, #13234a 0%, #0a1530 100%); --wb-sea: #0a1734; --wb-land: #1b3433; --wb-sand: #3b3a2c; --wb-cliff: #2b261c;
   }
 }
 
@@ -138,7 +139,8 @@
 /* The town overview while zoomed in: where you are, and a tap to go anywhere. */
 .wb-mini { position: absolute; left: 12px; top: 12px; width: 190px; padding: 6px; border-radius: 14px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); }
 .wb-mini svg { display: block; width: 100%; height: auto; cursor: pointer; touch-action: none; overflow: hidden; }
-.wb-mini-ground { fill: var(--w-panel-2); }
+.wb-mini-sea { fill: var(--wb-sea); }
+.wb-mini-ground { fill: var(--wb-land); }
 .wb-mini-block { fill: var(--de); opacity: 0.55; }
 .wb-mini-frame { fill: rgba(253, 172, 15, 0.16); stroke: var(--w-navy); stroke-width: 2; }
 @media (max-width: 640px) { .wb-mini { display: none; } }
@@ -342,6 +344,13 @@
 .wb-sign-shadow { fill: rgba(19, 40, 90, 0.12); }
 .wb-sign:focus-visible .wb-sign-bg { stroke: var(--w-gold); stroke-width: 3; }
 .wb-asphalt { fill: var(--wb-asphalt); }
+/* The land: the sea all around, each state an island with a sandy shore and a low cliff. */
+.wb-sea { fill: var(--wb-sea); }
+.wb-land { fill: var(--wb-land); stroke: var(--wb-sand); stroke-width: 5; stroke-linejoin: round; }
+.wb-cliff { fill: var(--wb-cliff); stroke: var(--wb-cliff); stroke-width: 5; stroke-linejoin: round; }
+.wb-isle { font-family: var(--w-font-play), sans-serif; font-weight: 700; fill: var(--w-navy); opacity: 0.55; text-anchor: middle; letter-spacing: 0.04em; }
+.world[data-theme="dark"] .wb-isle { fill: #c9d6f2; }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] .wb-isle { fill: #c9d6f2; } }
 .wb-lane { fill: none; stroke: var(--wb-lane); stroke-width: 1.2; stroke-dasharray: 7 7; }
 .wb-zebra { fill: var(--wb-zebra); }
 .wb-sidewalk { fill: var(--wb-sidewalk); }

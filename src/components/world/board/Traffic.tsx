@@ -68,41 +68,44 @@ export function lanesFor(layout: TownLayout, view: { x0: number; y0: number; x1:
   const box = tileBox(view);
   const lanes: LaneGeom[] = [];
   const half = CAR_L / 2;
-  const add = (g: Omit<LaneGeom, "uStart" | "uEnd" | "cap" | "headway">, len: number, lo: number, hi: number) => {
-    const a = Math.max(half, lo - 1);
-    const b = Math.min(len - half, hi + 1);
+  const add = (g: Omit<LaneGeom, "uStart" | "uEnd" | "cap" | "headway">, from: number, to: number, lo: number, hi: number) => {
+    const a = Math.max(from + half, lo - 1);
+    const b = Math.min(to - half, hi + 1);
     if (b <= a) return;
     const [u0, uEnd] = g.dir === 1 ? [a, b] : [-b, -a];
     const uStart = entryPoint(u0, g.stops);
     if (uEnd <= uStart) return;
     lanes.push({ ...g, uStart, uEnd, cap: 0, headway: 0 });
   };
-  // Avenues run along y. Right hand traffic, one lane each way. Cars stop before the crosswalks.
+  // Avenues run along y. Right hand traffic, one lane each way. Cars stop before the crosswalks. Each run of road is
+  // its own lane, and only the streets that cross it on the same island have lights on it.
   layout.avenues.forEach((av, i) => {
-    if (av.x + av.w < box.x0 - 1 || av.x > box.x1 + 1) return;
+    if (av.x + av.w < box.x0 - 1 || av.x > box.x1 + 1 || av.y + av.d < box.y0 - 1 || av.y > box.y1 + 1) return;
     const sp = 2.2 + hash(i, 1) * 0.5;
+    const cross = layout.streets.map((st, j) => [st, j] as const).filter(([st]) => st.island === av.island && st.x <= av.x + 0.01 && st.x + st.w >= av.x + av.w - 0.01 && st.y >= av.y - 0.01 && st.y + st.d <= av.y + av.d + 0.01);
     for (const dir of [1, -1] as const) {
-      const stops = layout.streets
-        .map((st, j) => {
+      const stops = cross
+        .map(([st, j]) => {
           const u = dir === 1 ? st.y - 0.6 - half : -(st.y + st.d + 0.6 + half);
           return { u, clear: u + st.d + 1.2 + CAR_L, offset: cornerOffset(i, j) };
         })
         .sort((p, q) => p.u - q.u);
-      add({ key: `a${i}${dir}`, kind: "avenue", axis: "y", at: av.x + av.w * (dir === 1 ? 0.28 : 0.72), dir, stops, speed: sp * (dir === 1 ? 1 : 0.95) }, layout.depth, box.y0, box.y1);
+      add({ key: `a${i}${dir}`, kind: "avenue", axis: "y", at: av.x + av.w * (dir === 1 ? 0.28 : 0.72), dir, stops, speed: sp * (dir === 1 ? 1 : 0.95) }, av.y, av.y + av.d, box.y0, box.y1);
     }
   });
   // Streets run along x, narrower and a little slower.
   layout.streets.forEach((st, j) => {
-    if (st.y + st.d < box.y0 - 1 || st.y > box.y1 + 1) return;
+    if (st.y + st.d < box.y0 - 1 || st.y > box.y1 + 1 || st.x + st.w < box.x0 - 1 || st.x > box.x1 + 1) return;
     const sp = 1.5 + hash(j, 2) * 0.4;
+    const cross = layout.avenues.map((av, i) => [av, i] as const).filter(([av]) => av.island === st.island && av.y <= st.y + 0.01 && av.y + av.d >= st.y + st.d - 0.01 && av.x >= st.x - 0.01 && av.x + av.w <= st.x + st.w + 0.01);
     for (const dir of [1, -1] as const) {
-      const stops = layout.avenues
-        .map((av, i) => {
+      const stops = cross
+        .map(([av, i]) => {
           const u = dir === 1 ? av.x - 0.15 - half : -(av.x + av.w + 0.15 + half);
           return { u, clear: u + av.w + 0.3 + CAR_L, offset: cornerOffset(i, j) };
         })
         .sort((p, q) => p.u - q.u);
-      add({ key: `s${j}${dir}`, kind: "street", axis: "x", at: st.y + st.d * (dir === 1 ? 0.7 : 0.3), dir, stops, speed: sp * (dir === 1 ? 1 : 0.95) }, layout.width, box.x0, box.x1);
+      add({ key: `s${j}${dir}`, kind: "street", axis: "x", at: st.y + st.d * (dir === 1 ? 0.7 : 0.3), dir, stops, speed: sp * (dir === 1 ? 1 : 0.95) }, st.x, st.x + st.w, box.x0, box.x1);
     }
   });
   // Share the car elements out, and space cars further apart when a lot of road is in view.

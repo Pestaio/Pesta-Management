@@ -76,7 +76,8 @@ describe("Board Town layout", () => {
 
   it("finds exactly the buildings in view", () => {
     const idx = new SpatialIndex(L.buildings.map((b) => b.box));
-    const [cx, cy] = iso(L.width / 2, L.depth / 2);
+    const mid = L.buildings[L.paintOrder[Math.floor(L.paintOrder.length / 2)]];
+    const [cx, cy] = iso(mid.x, mid.y);
     const v = { x0: cx - 300, y0: cy - 200, x1: cx + 300, y1: cy + 200 };
     const brute = L.buildings.map((b, i) => [b, i] as const).filter(([b]) => b.box.x1 >= v.x0 && b.box.x0 <= v.x1 && b.box.y1 >= v.y0 && b.box.y0 <= v.y1).map(([, i]) => i);
     expect([...idx.query(v)].sort((a, b) => a - b)).toEqual(brute);

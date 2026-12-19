@@ -25,7 +25,8 @@ export interface BoardTown {
 
 type View = { x: number; y: number; k: number };
 type Item = { t: "b"; i: number; depth: number; box: Box } | { t: "t"; x: number; y: number; depth: number; box: Box } | { t: "f"; x: number; y: number; depth: number; box: Box };
-const MIN_K = 0.08;
+// Low enough to see every island of a landlord with buildings from coast to coast on a phone.
+const MIN_K = 0.03;
 const MAX_K = 5;
 const FAR = 0.3;
 const NEAR = 1.35;
@@ -127,7 +128,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true }: { tow
   // Buildings and trees share one back to front paint list, so a tree never draws over a building in front of it.
   const items = useMemo(() => {
     const list: Item[] = layout.buildings.map((b, i) => ({ t: "b", i, depth: b.x + b.w / 2 + b.y + b.d / 2, box: b.box }));
-    [...layout.districts.map((d) => d.trees), ...layout.parks.map(parkTrees)].forEach((trees) =>
+    [...layout.districts.map((d) => d.trees), ...layout.parks.map(parkTrees), layout.wild].forEach((trees) =>
       trees.forEach(([x, y]) => {
         const [sx, sy] = iso(x, y);
         list.push({ t: "t", x, y, depth: x + y, box: { x0: sx - 10, y0: sy - 26, x1: sx + 10, y1: sy + 4 } });
@@ -520,7 +521,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true }: { tow
       >
         <svg className="wb-svg" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden={false}>
           <g ref={camRef} transform={camera}>
-            <Ground w={layout.width} d={layout.depth} />
+            <Ground layout={layout} />
             {lod !== "far" && <Markings layout={layout} />}
             {layout.districts.map((d, di) => (
               <g key={d.id} className={`wd${d.color}${focusIdx >= 0 && di !== focusIdx ? " wb-dim" : ""}`} data-d={lod === "far" ? di : undefined}>
@@ -535,6 +536,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true }: { tow
             ))}
             {live &&
               layout.buildings.map((b) => (live.alerts.get(b.id)?.hazard === "flood" ? <Flood key={`f${b.id}`} b={b} /> : null))}
+            {lod === "far" && <IslandNames layout={layout} s={s} />}
             {lod === "far" &&
               layout.districts.map((d, di) => (
                 <g key={`c${d.id}`} className={`wd${d.color}${focusIdx >= 0 && di !== focusIdx ? " wb-dim" : ""}`}>
@@ -613,12 +615,40 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true }: { tow
   );
 }
 
-function Ground({ w, d }: { w: number; d: number }) {
+/** The sea, then each state's island: its shore (drawn twice, the lower copy as the cliff), grass, and roads. */
+const Ground = memo(function Ground({ layout }: { layout: TownLayout }) {
+  const r = (n: number) => Math.round(n * 10) / 10;
+  const B = layout.bounds;
+  // Far past the islands, so no edge shows even fully zoomed out on a tall phone screen.
+  const sea = 4000 + 4 * Math.max(B.x1 - B.x0, B.y1 - B.y0);
   return (
-    <g>
-      <polygon points={poly(iso(0, d), iso(w, d), iso(w, d, -10), iso(0, d, -10))} fill="var(--wb-side-l)" />
-      <polygon points={poly(iso(w, 0), iso(w, d), iso(w, d, -10), iso(w, 0, -10))} fill="var(--wb-side-r)" />
-      <polygon points={poly(iso(0, 0), iso(w, 0), iso(w, d), iso(0, d))} className="wb-asphalt" />
+    <g aria-hidden>
+      <rect x={B.x0 - sea} y={B.y0 - sea} width={B.x1 - B.x0 + sea * 2} height={B.y1 - B.y0 + sea * 2} className="wb-sea" />
+      {layout.islands.map((isl, n) => {
+        const shore = (z: number) => isl.rings.map((ring) => `M${ring.map(([x, y]) => iso(x, y, z).map(r).join(" ")).join("L")}Z`).join("");
+        const roads = isl.roads.map((b) => `M${[iso(b.x, b.y), iso(b.x + b.w, b.y), iso(b.x + b.w, b.y + b.d), iso(b.x, b.y + b.d)].map((p) => p.map(r).join(" ")).join("L")}Z`).join("");
+        return (
+          <g key={n}>
+            <path d={shore(-9)} className="wb-cliff" />
+            <path d={shore(0)} className="wb-land" />
+            <path d={roads} className="wb-asphalt" />
+          </g>
+        );
+      })}
+    </g>
+  );
+});
+
+/** Each island's name in the water below it, when the whole town is in view and there is more than one. */
+function IslandNames({ layout, s }: { layout: TownLayout; s: number }) {
+  if (layout.islands.length < 2) return null;
+  return (
+    <g aria-hidden>
+      {layout.islands.map((isl, n) => (
+        <text key={n} x={isl.label[0]} y={isl.label[1] + 8 * s} fontSize={13 * s} className="wb-t wb-isle">
+          {isl.name ?? "Place not known"}
+        </text>
+      ))}
     </g>
   );
 }
@@ -629,15 +659,18 @@ const Markings = memo(function Markings({ layout }: { layout: TownLayout }) {
     const r = (n: number) => Math.round(n * 10) / 10;
     const seg = (a: [number, number], b: [number, number]) => `M${r(a[0])} ${r(a[1])}L${r(b[0])} ${r(b[1])}`;
     let lanes = "";
-    for (const a of layout.avenues) lanes += seg(iso(a.x + a.w / 2, 0), iso(a.x + a.w / 2, layout.depth));
+    for (const a of layout.avenues) lanes += seg(iso(a.x + a.w / 2, a.y), iso(a.x + a.w / 2, a.y + a.d));
     let zebra = "";
     const quad = (x0: number, y0: number, x1: number, y1: number) => `M${[iso(x0, y0), iso(x1, y0), iso(x1, y1), iso(x0, y1)].map(([a, b]) => `${r(a)} ${r(b)}`).join("L")}Z`;
     for (const a of layout.avenues)
-      for (const st of layout.streets)
+      for (const st of layout.streets) {
+        // Crosswalks where this avenue run meets this street run, on the same island.
+        if (st.island !== a.island || a.x < st.x - 0.01 || a.x + a.w > st.x + st.w + 0.01) continue;
         for (const y0 of [st.y - 0.55, st.y + st.d + 0.05]) {
-          if (y0 < 0 || y0 + 0.5 > layout.depth) continue;
+          if (y0 < a.y || y0 + 0.5 > a.y + a.d) continue;
           for (let x = a.x + 0.15; x < a.x + a.w - 0.2; x += 0.32) zebra += quad(x, y0, x + 0.16, y0 + 0.5);
         }
+      }
     return { lanes, zebra };
   }, [layout]);
   return (
@@ -929,7 +962,10 @@ const Overview = memo(function Overview({ layout, frameRef, onJump }: { layout: 
         onPointerUp={() => (down.current = false)}
         onPointerCancel={() => (down.current = false)}
       >
-        <polygon points={poly(iso(0, 0), iso(layout.width, 0), iso(layout.width, layout.depth), iso(0, layout.depth))} className="wb-mini-ground" />
+        <rect x={B.x0 - pad} y={B.y0 - pad} width={B.x1 - B.x0 + pad * 2} height={B.y1 - B.y0 + pad * 2} className="wb-mini-sea" />
+        {layout.islands.map((isl, n) => (
+          <path key={n} d={isl.rings.map((ring) => `M${ring.map(([x, y]) => iso(x, y).map(Math.round).join(" ")).join("L")}Z`).join("")} className="wb-mini-ground" />
+        ))}
         {layout.districts.map((d) => (
           <g key={d.id} className={`wd${d.color}`}>
             {d.blocks.map((k) => (
