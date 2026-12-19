@@ -428,6 +428,9 @@ Pesta World never changes the console. These are the things it needs from it.
      Leases and Vendors, with the schema's own column names, in pieces of up to 1,000 rows. Each row keeps its "Old
      system ID"; sending a row again updates it, never doubles it. Answers with the console's ids for each row and the
      rows it refused, with a plain reason.
+   - **Every building keeps its landlord**: a building's row carries its landlord (the schema's "Owner ID" on Properties),
+     sent by the landlord's Old system ID or by the landlord row sent in the same import, and the console keeps that
+     link. A landlord's buildings, statements and repair approvals all hang on it.
    - **Take one import back out**: every row an import added, by an import id the endpoint gives.
    - **Read it back for World**: the same kinds through `export_pms` (or a new read tool), so client Worlds show their
      residents, landlords and vendors (this also covers asks 17 and 22).

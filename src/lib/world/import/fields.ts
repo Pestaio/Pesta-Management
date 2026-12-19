@@ -56,7 +56,7 @@ const ID_WORDS = (thing: string[]) => thing.flatMap((t) => [`${t} id`, `${t} cod
 
 export const FIELDS: Field[] = [
   // Links, read in any file.
-  { key: "link.building", tab: null, word: "Building (name)", words: W("property", "property name", "building", "building name", "community", "community name", "rental", "rental name", "complex", "property title", "site"), kind: "text" },
+  { key: "link.building", tab: null, word: "Building (name)", words: W("property", "property name", "building", "building name", "community", "community name", "rental", "rental name", "complex", "property title", "site", "properties", "buildings", "rentals", "properties owned", "property list", "owned properties"), kind: "text" },
   { key: "link.home", tab: null, word: "Home (unit number)", words: W("unit", "unit number", "unit name", "apt", "apartment", "apt number", "apartment number", "suite", "space", "door", "unit address"), kind: "text" },
   { key: "link.landlord", tab: null, word: "Landlord (name)", words: W("owner", "owners", "owner name", "landlord", "landlord name", "property owner", "rental owner", "rental owners"), kind: "text" },
   { key: "link.fullAddress", tab: null, word: "Address (whole)", words: W("address", "full address", "property address", "street address", "location"), kind: "text" },

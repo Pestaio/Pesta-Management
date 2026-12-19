@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { build, label, preview, splitAddress, splitNames, type Plan } from "@/lib/world/import/build";
+import { build, label, preview, splitAddress, splitBuildings, splitNames, type Plan } from "@/lib/world/import/build";
 import { date, listWord, money, phone, yesNo } from "@/lib/world/import/clean";
 import { neverKept } from "@/lib/world/import/fields";
 import { mainTab, match } from "@/lib/world/import/match";
@@ -188,17 +188,65 @@ describe("several files make one portfolio", () => {
   });
 });
 
+describe("every building with its landlord", () => {
+  const landlordOf = (p: ReturnType<typeof build>, building: string) => {
+    const b = [...p.records.Properties.values()].find((r) => r.values["Property name"] === building)!;
+    return b.links.landlord ? label(p.records.Owners.get(b.links.landlord)!) : null;
+  };
+  const kinds = (p: ReturnType<typeof build>) => p.problems.map((x) => x.kind);
+
+  it("by the landlord's id in the buildings file, whichever file comes first", () => {
+    const buildings = plan(`Property Name,Address,City,State,Zip,Owner ID\nSunny Court,410 Maple Ave,Los Angeles,CA,90012,OW-7\nPalm Rows,88 Ocean Blvd,Long Beach,CA,90802,OW-9\n`, "properties.csv");
+    const owners = plan(`Owner ID,Name,Phone\nOW-7,Harbor Lane Holdings LLC,(310) 555-0150\n`, "owners.csv");
+    const p = build([buildings, owners]);
+    expect(landlordOf(p, "Sunny Court")).toBe("Harbor Lane Holdings LLC");
+    expect(landlordOf(p, "Palm Rows")).toBeNull();
+    expect(p.problems.find((x) => x.kind === "landlordNotFound")).toMatchObject({ count: 1, examples: [{ text: "Palm Rows: OW-9" }] });
+    expect(p.problems.find((x) => x.kind === "noLandlord")).toMatchObject({ count: 1 });
+  });
+
+  it("by a landlords file that lists its buildings", () => {
+    const owners = plan(`Name,Phone,Properties\nHarbor Lane Holdings LLC,(310) 555-0150,Sunny Court; Palm Rows\nOcean Gate Trust,(310) 555-0151,"Seaview Lofts, Dune House"\n`, "Owner list.csv");
+    const buildings = plan(`Property Name,Address,City,State,Zip\nSunny Court,410 Maple Ave,Los Angeles,CA,90012\nPalm Rows,88 Ocean Blvd,Long Beach,CA,90802\n`, "properties.csv");
+    const p = build([owners, buildings]);
+    // The landlords file came first: its buildings are still the buildings file's, not new ones.
+    expect(preview(p).counts).toMatchObject({ Owners: 2, Properties: 4 });
+    expect(landlordOf(p, "Sunny Court")).toBe("Harbor Lane Holdings LLC");
+    expect(landlordOf(p, "Palm Rows")).toBe("Harbor Lane Holdings LLC");
+    expect(landlordOf(p, "Dune House")).toBe("Ocean Gate Trust");
+    expect(kinds(p)).toEqual([]);
+    expect(preview(p).buildingsOf).toEqual(Object.fromEntries([...p.records.Owners.values()].map((o) => [o.key, 2])));
+  });
+
+  it("by the landlord column of a rent roll, and says when a building has two landlords or none", () => {
+    const roll = plan(`Property,Unit,Tenant,Phone,Owner\nSunny Court,101,Pat Lane,2135550101,Harbor Lane Holdings LLC\nSunny Court,102,Kim Doe,2135550102,Ocean Gate Trust\nPalm Rows,A,Lee Park,5625550111,\n`, "rent roll.csv");
+    const p = build([roll]);
+    expect(landlordOf(p, "Sunny Court")).toBe("Harbor Lane Holdings LLC");
+    expect(p.problems.find((x) => x.kind === "twoLandlords")).toMatchObject({ count: 1, examples: [{ text: "Sunny Court" }] });
+    expect(p.problems.find((x) => x.kind === "noLandlord")).toMatchObject({ count: 1, examples: [{ text: "Palm Rows" }] });
+    expect(p.problems.find((x) => x.kind === "landlordAlone")).toMatchObject({ count: 1, examples: [{ text: "Ocean Gate Trust" }] });
+  });
+
+  it("cuts a list of buildings at commas, but never one address", () => {
+    const none = () => false;
+    expect(splitBuildings("Sunny Court, Palm Rows", none)).toEqual(["Sunny Court", "Palm Rows"]);
+    expect(splitBuildings("12 Pier St, Santa Monica, CA 90401", none)).toEqual(["12 Pier St, Santa Monica, CA 90401"]);
+    expect(splitBuildings("Smith, Jones Court\nPalm Rows", (x) => x === "Smith, Jones Court")).toEqual(["Smith, Jones Court", "Palm Rows"]);
+  });
+});
+
 describe("a big portfolio", () => {
   it("reads 50,000 residents quickly", () => {
-    const lines = ["Property,Unit,Tenant,Phone,Email,Rent,Lease Start,Lease End,Status"];
+    const lines = ["Property,Unit,Tenant,Phone,Email,Rent,Lease Start,Lease End,Status,Owner"];
     for (let i = 0; i < 50_000; i++) {
       const b = `Block ${Math.floor(i / 200)}`;
-      lines.push(`${b},${i % 200},Person ${i} Test,(213) 555-${String(i % 10_000).padStart(4, "0")},p${i}@example.com,"1,${String(i % 1000).padStart(3, "0")}.00",01/01/2026,12/31/2026,Current`);
+      lines.push(`${b},${i % 200},Person ${i} Test,(213) 555-${String(i % 10_000).padStart(4, "0")},p${i}@example.com,"1,${String(i % 1000).padStart(3, "0")}.00",01/01/2026,12/31/2026,Current,Owner ${Math.floor(i / 2000)} LLC`);
     }
     const t0 = performance.now();
     const p = build([plan(lines.join("\n"), "big.csv")]);
     const ms = performance.now() - t0;
-    expect(preview(p).counts).toMatchObject({ Properties: 250, Units: 50_000, Residents: 50_000, Leases: 50_000 });
+    expect(preview(p).counts).toMatchObject({ Owners: 25, Properties: 250, Units: 50_000, Residents: 50_000, Leases: 50_000 });
+    expect(preview(p).withLandlord).toBe(250);
     expect(p.problems).toEqual([]);
     expect(ms).toBeLessThan(15_000);
   });

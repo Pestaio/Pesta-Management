@@ -39,7 +39,11 @@ export type ProblemKind =
   | "badNumber"
   | "unknownWord"
   | "differs"
-  | "twice";
+  | "twice"
+  | "noLandlord"
+  | "twoLandlords"
+  | "landlordAlone"
+  | "landlordNotFound";
 
 export interface Problem {
   kind: ProblemKind;
@@ -163,6 +167,22 @@ function same(col: string, a: Value, b: Value): boolean {
   return words(a) === words(b);
 }
 
+/**
+ * A landlords file's list of buildings: "Sunny Court; Palm Rows", one per line, or "Sunny Court, Palm Rows". A piece
+ * that is a known building, or reads as one address ("12 Pier St, Santa Monica, CA 90401"), is never cut at its commas.
+ */
+export function splitBuildings(cell: string, known: (piece: string) => boolean): string[] {
+  const out: string[] = [];
+  for (const piece of cell.split(/\s*[;|\n]\s*/).map((p) => p.trim()).filter(Boolean)) {
+    if (known(piece) || /\b[A-Za-z]{2}\s+\d{5}\b/.test(piece)) {
+      out.push(piece);
+      continue;
+    }
+    out.push(...piece.split(/\s*,\s*/).filter(Boolean));
+  }
+  return out;
+}
+
 class Problems {
   private map = new Map<string, Problem>();
   add(kind: ProblemKind, tab: ImportTab, where: Where, said: string, field?: string) {
@@ -194,6 +214,12 @@ class Book {
     return undefined;
   }
 
+  /** Gives a building its landlord; a second, different landlord is counted, never swapped in. */
+  own(building: Rec, owner: Rec, where: Where) {
+    if (!building.links.landlord) building.links.landlord = owner.key;
+    else if (building.links.landlord !== owner.key) this.problems.add("twoLandlords", "Properties", where, label(building));
+  }
+
   /** The record that answers to any of these names, filled with these values; or a new one. */
   /** watch: say when a row names a record an earlier row of the same sheet already gave (a person or home twice). */
   put(tab: ImportTab, names: string[], values: Record<string, Value>, links: Links, where: Where, sameRow: Set<string>, watch = false): Rec {
@@ -212,6 +238,7 @@ class Book {
       if (had === undefined) rec.values[col] = v;
       else if (!same(col, had, v)) this.problems.add("differs", tab, where, `${col}: ${had} or ${v}`);
     }
+    if (tab === "Properties" && links.landlord && rec.links.landlord && rec.links.landlord !== links.landlord) this.problems.add("twoLandlords", tab, where, label(rec));
     for (const k of ["building", "home", "landlord"] as const) if (links[k] && !rec.links[k]) rec.links[k] = links[k];
     if (links.people?.length) rec.links.people = [...new Set([...(rec.links.people ?? []), ...links.people])];
     return rec;
@@ -242,6 +269,10 @@ export function build(plans: Plan[]): Portfolio {
   const problems = new Problems();
   const book = new Book(problems);
   const dropped: Dropped[] = [];
+  // Links that can only be made once every file is read: a building that names its landlord by the old system's id,
+  // and a landlord whose row lists their buildings by name.
+  const ownerIds: { building: Rec; id: string; where: Where }[] = [];
+  const ownedNames: { owner: Rec; cell: string; where: Where }[] = [];
   let rows = 0;
   let skipped = 0;
 
@@ -295,12 +326,13 @@ export function build(plans: Plan[]): Portfolio {
       if (main !== "Owners" && s("link.landlord")) ownerVals["Owner name"] ??= s("link.landlord");
       let owner: Rec | undefined;
       const ownerName = String(ownerVals["Owner name"] ?? ownerVals["Entity / LLC"] ?? "");
+      const ownerIdOnly = main !== "Owners" && !ownerName && ownerVals["Old system ID"] ? String(ownerVals["Old system ID"]) : "";
       if (main === "Owners" || ownerName) {
         if (!ownerName && !ownerVals["Old system ID"]) {
           if (main === "Owners") problems.add("noName", "Owners", where, filled.slice(0, 3).join(", "));
         } else {
           const names = [ownerVals["Old system ID"] ? `id:${ownerVals["Old system ID"]}` : "", ownerName ? `n:${norm(ownerName)}` : ""];
-          owner = book.put("Owners", names, main === "Owners" ? ownerVals : { "Owner name": ownerName }, {}, where, sameRow, main === "Owners");
+          owner = book.put("Owners", names, main === "Owners" ? ownerVals : { "Owner name": ownerName, ...(ownerVals["Old system ID"] ? { "Old system ID": ownerVals["Old system ID"] } : {}) }, {}, where, sameRow, main === "Owners");
         }
       }
 
@@ -332,6 +364,11 @@ export function build(plans: Plan[]): Portfolio {
       const street = String(pv["Street address"] ?? "");
       const zip = String(pv["ZIP"] ?? "");
       let building: Rec | undefined;
+      if (main === "Owners" && owner && !street && buildingName) {
+        // A landlords file that lists its buildings by name: linked once every file is read.
+        ownedNames.push({ owner, cell: s("link.building"), where });
+        return;
+      }
       if (buildingName || street || pv["Old system ID"]) {
         const names = [
           main === "Properties" && pv["Old system ID"] ? `id:${pv["Old system ID"]}` : "",
@@ -339,6 +376,7 @@ export function build(plans: Plan[]): Portfolio {
           street ? `a:${streetKey(street)}|${zip}` : "",
         ];
         building = book.put("Properties", names, pv, owner ? { landlord: owner.key } : {}, where, sameRow, main === "Properties");
+        if (ownerIdOnly) ownerIds.push({ building, id: ownerIdOnly, where });
       } else if (main === "Properties") problems.add("noName", "Properties", where, filled.slice(0, 3).join(", "));
       if (main === "Properties" || main === "Owners") return;
 
@@ -390,6 +428,33 @@ export function build(plans: Plan[]): Portfolio {
     });
   }
 
+  // Every building with its landlord.
+  for (const { building, id, where } of ownerIds) {
+    const owner = book.find("Owners", [`id:${id}`]);
+    if (owner) book.own(building, owner, where);
+    else problems.add("landlordNotFound", "Properties", where, `${label(building)}: ${id}`);
+  }
+  const isBuilding = (piece: string) => !!book.find("Properties", [`n:${norm(piece)}`]);
+  for (const { owner, cell, where } of ownedNames) {
+    for (const piece of splitBuildings(cell, isBuilding)) {
+      const parts = splitAddress(piece);
+      const names = [`n:${norm(piece)}`, parts.street && parts.zip ? `a:${streetKey(parts.street)}|${parts.zip}` : ""].filter(Boolean);
+      const found = book.find("Properties", names);
+      if (found) book.own(found, owner, where);
+      else {
+        const values: Record<string, Value> = { "Property name": text(piece) };
+        if (parts.zip && parts.street) Object.assign(values, { "Street address": parts.street, ...(parts.city ? { City: parts.city } : {}), State: parts.state!, ZIP: parts.zip });
+        book.put("Properties", names, values, { landlord: owner.key }, where, new Set());
+      }
+    }
+  }
+  const owned = new Set<string>();
+  for (const b of book.records.Properties.values()) {
+    if (b.links.landlord) owned.add(b.links.landlord);
+    else problems.add("noLandlord", "Properties", b.from, label(b));
+  }
+  for (const o of book.records.Owners.values()) if (!owned.has(o.key)) problems.add("landlordAlone", "Owners", o.from, label(o));
+
   // Who the agents could not reach: residents with no phone and no email, alone in their home or with nobody in it who
   // has one. A household reached through one person's phone is reachable.
   const reached = new Set<string>();
@@ -404,6 +469,10 @@ export function build(plans: Plan[]): Portfolio {
 
 export interface Preview {
   counts: Record<ImportTab, number>;
+  /** Buildings that have their landlord, and for the first look: each building's landlord, each landlord's buildings. */
+  withLandlord: number;
+  landlordOf: Record<string, string>;
+  buildingsOf: Record<string, number>;
   samples: Record<ImportTab, Rec[]>;
   problems: Problem[];
   dropped: Dropped[];
@@ -418,5 +487,15 @@ export function preview(p: Portfolio, n = 5): Preview {
     counts[t] = p.records[t].size;
     samples[t] = [...p.records[t].values()].slice(0, n);
   }
-  return { counts, samples, problems: p.problems, dropped: p.dropped, rows: p.rows, skipped: p.skipped };
+  let withLandlord = 0;
+  const landlordOf: Record<string, string> = {};
+  const buildingsOf: Record<string, number> = {};
+  for (const b of p.records.Properties.values()) {
+    const o = b.links.landlord ? p.records.Owners.get(b.links.landlord) : undefined;
+    if (!o) continue;
+    withLandlord++;
+    landlordOf[b.key] = label(o);
+    buildingsOf[o.key] = (buildingsOf[o.key] ?? 0) + 1;
+  }
+  return { counts, withLandlord, landlordOf, buildingsOf, samples, problems: p.problems, dropped: p.dropped, rows: p.rows, skipped: p.skipped };
 }

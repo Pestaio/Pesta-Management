@@ -44,6 +44,10 @@ const PROBLEM: Record<ProblemKind, (p: Problem) => string> = {
   unknownWord: (p) => `${p.field ?? "Words"} we do not know`,
   differs: (p) => `${title(TAB_WORD[p.tab].many)} where two rows disagree: the first one is kept`,
   twice: (p) => `${title(TAB_WORD[p.tab].many)} named twice: kept once`,
+  noLandlord: () => "Buildings with no landlord: add a landlord column, or a landlords file that lists their buildings",
+  twoLandlords: () => "Buildings named with two different landlords: the first one is kept",
+  landlordAlone: () => "Landlords with no building",
+  landlordNotFound: () => "Landlord ids that are in no landlords file",
 };
 
 const READ_FAIL: Record<ImportFileError["reason"], string> = {
@@ -231,6 +235,11 @@ export function Importer({ client }: { client: string }) {
               <div key={t} className="wo-tile">
                 <span className="wo-label">{title(TAB_WORD[t].many)}</span>
                 <span className="wo-big w-num">{fmt(found.counts[t])}</span>
+                {t === "Properties" && found.counts.Properties > 0 && (
+                  <span className={`wo-sub${found.withLandlord < found.counts.Properties ? " wim-short" : ""}`}>
+                    <span className="w-num">{fmt(found.withLandlord)}</span> with their landlord
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -273,7 +282,19 @@ export function Importer({ client }: { client: string }) {
 
           <h3 className="wim-h3">A first look</h3>
           {IMPORT_TABS.filter((t) => found.counts[t] > 0).map((t) => (
-            <Sample key={t} tab={t} recs={found.samples[t]} total={found.counts[t]} />
+            <Sample
+              key={t}
+              tab={t}
+              recs={found.samples[t]}
+              total={found.counts[t]}
+              extra={
+                t === "Properties"
+                  ? { head: "Landlord", of: (r) => found.landlordOf[r.key] }
+                  : t === "Owners"
+                    ? { head: "Buildings", of: (r) => (found.buildingsOf[r.key] ? fmt(found.buildingsOf[r.key]) : undefined), num: true }
+                    : undefined
+              }
+            />
           ))}
         </section>
       )}
@@ -371,7 +392,14 @@ const SHOW: Record<ImportTab, string[]> = {
 
 const HEAD: Record<string, string> = { "Unit number": "Home", "Residents on lease": "Residents", "Owner name": "Name", "Property name": "Name" };
 
-function Sample({ tab, recs, total }: { tab: ImportTab; recs: Rec[]; total: number }) {
+/** A column made from the links: a building's landlord, a landlord's buildings. */
+interface Extra {
+  head: string;
+  of: (r: Rec) => string | undefined;
+  num?: boolean;
+}
+
+function Sample({ tab, recs, total, extra }: { tab: ImportTab; recs: Rec[]; total: number; extra?: Extra }) {
   const cols = SHOW[tab];
   const head = (c: string) => HEAD[c] ?? FIELD.get(`${tab}.${c}` as FieldKey)?.word ?? c;
   return (
@@ -388,6 +416,7 @@ function Sample({ tab, recs, total }: { tab: ImportTab; recs: Rec[]; total: numb
                   {head(c)}
                 </th>
               ))}
+              {extra && <th scope="col">{extra.head}</th>}
             </tr>
           </thead>
           <tbody>
@@ -401,6 +430,11 @@ function Sample({ tab, recs, total }: { tab: ImportTab; recs: Rec[]; total: numb
                     </td>
                   );
                 })}
+                {extra && (
+                  <td className={extra.num ? "w-num" : undefined}>
+                    {extra.of(r) ?? <span className="wim-gap">Missing</span>}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

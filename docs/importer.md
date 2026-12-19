@@ -57,6 +57,10 @@ One button: **Bring your portfolio**. In Pesta HQ on each client's row, and in t
   notes. The preview says what was left out.
 - Column names and status words come only from the Operations schema (`src/contracts/ops.ts`).
 - New ids never come from "last row + 1".
+- **Every building has its landlord.** The link is read however the files give it: a landlord column (name or the old
+  system's landlord id) in a buildings file or a rent roll, or a landlords file that lists its buildings. Links are made
+  once every file is read, so file order never matters. The preview counts buildings with their landlord and lists
+  any building with none, any building named with two landlords, and any landlord with no building.
 - Nothing is made up: a missing phone stays missing and shows as missing.
 - No real client's name or data in World's code, tests or git. Tests use made up files only.
 - Big files are read in pieces, never all at once in memory. Up to 50 MB a file to start.

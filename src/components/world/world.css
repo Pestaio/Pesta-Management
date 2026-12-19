@@ -2311,3 +2311,6 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
   .wim-col { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .wim-link-row { flex-direction: column; }
 }
+.wim-short { color: var(--w-crit); font-weight: 600; }
+.world[data-theme="dark"] .wim-short { color: #ff9a8f; }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] .wim-short { color: #ff9a8f; } }
