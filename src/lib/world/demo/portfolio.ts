@@ -180,9 +180,11 @@ const shared = globalThis as typeof globalThis & {
     showingMarks: Map<string, DemoShowingMark[]>;
     calendarLinks: Map<string, DemoCalendarLink>;
     leasingRules: Map<string, DemoLeasingRules>;
+    /** Residents the office asked the rent collection agent to remind, by the home's ID. */
+    rentReminders: Map<string, { by: string; at: number }>;
   };
 };
-export const demoShared: NonNullable<typeof shared.__pestaWorldDemo> = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map(), jobSteps: new Map(), residentAsks: new Map(), portalSwitches: new Map(), access: new Map(), showingMarks: new Map(), calendarLinks: new Map(), leasingRules: new Map() });
+export const demoShared: NonNullable<typeof shared.__pestaWorldDemo> = (shared.__pestaWorldDemo ??= { towns: new Map(), addedOwner: new Map(), counters: { owners: 0, properties: 0, units: 0 }, picks: new Map(), billMarks: new Map(), ownerAnswers: new Map(), jobSteps: new Map(), residentAsks: new Map(), portalSwitches: new Map(), access: new Map(), showingMarks: new Map(), calendarLinks: new Map(), leasingRules: new Map(), rentReminders: new Map() });
 // A process that started before these existed (dev reloads) gets the new maps too.
 demoShared.billMarks ??= new Map();
 demoShared.ownerAnswers ??= new Map();
@@ -193,6 +195,7 @@ demoShared.access ??= new Map();
 demoShared.showingMarks ??= new Map();
 demoShared.calendarLinks ??= new Map();
 demoShared.leasingRules ??= new Map();
+demoShared.rentReminders ??= new Map();
 const cache = demoShared.towns;
 
 export function demoTown(managerId: string): DemoTown | null {

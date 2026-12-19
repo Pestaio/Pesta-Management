@@ -138,7 +138,20 @@ export function demoRepairList(managerId: string, q: ListQuery, now = Date.now()
 }
 
 /** This month's rent: the town's total, each landlord's, and every home that still owes, biggest first. */
-export function demoRent(managerId: string, q: ListQuery, now = Date.now()): RentView | null {
+/** Everyone in the town who still owes this month, biggest first, with their landlord's ID. */
+export function demoOwing(managerId: string, now = Date.now()): (ResidentRow & { landlordId: string })[] | null {
+  const all = sides(managerId, now);
+  if (!all) return null;
+  const out: (ResidentRow & { landlordId: string })[] = [];
+  for (const s of all) for (const h of s.data.homes) {
+    const r = residentRow(s, h, now);
+    if (r && (r.balance ?? 0) > 0) out.push({ ...r, landlordId: s.districtId });
+  }
+  return out.sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0));
+}
+
+/** The month's rent. show is a landlord's ID to see only their residents who owe, or "all". */
+export function demoRent(managerId: string, q: ListQuery, now = Date.now()): Omit<RentView, "reminded" | "agent"> | null {
   const all = sides(managerId, now);
   const t = demoTown(managerId);
   if (!all || !t) return null;
@@ -160,14 +173,15 @@ export function demoRent(managerId: string, q: ListQuery, now = Date.now()): Ren
     l.paid += sum.rentPaid;
     l.homesOwing += sum.homesOwing;
     byLandlord.set(s.districtId, l);
-    for (const h of s.data.homes) {
-      const r = residentRow(s, h, now);
-      if (r && (r.balance ?? 0) > 0 && hit(residentText(r))) owing.push(r);
-    }
   }
-  owing.sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0));
+  const focus = byLandlord.get(q.show) ?? null;
+  for (const r of demoOwing(managerId, now) ?? []) if ((!focus || r.landlordId === focus.id) && hit(residentText(r))) {
+    const { landlordId, ...row } = r;
+    void landlordId;
+    owing.push(row);
+  }
   const landlords = [...byLandlord.values()].sort((a, b) => b.due - b.paid - (a.due - a.paid));
-  return { ...paged(owing, q.page), month, due, paid, homesOwing, landlords };
+  return { ...paged(owing, q.page), month, due, paid, homesOwing, landlords, focus };
 }
 
 /** The area vendors who cover the town, with their open jobs and unpaid bills. */

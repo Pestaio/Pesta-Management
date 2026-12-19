@@ -203,6 +203,11 @@ export class FixtureSource implements OpsSource {
     void q;
     return { ok: false, missing: NOT_LOADED };
   }
+  async remindRent(orgId: string, input: unknown): Promise<Saved<{ done: string; asked: number }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
   async vendorList(orgId: string, managerId: string, q: unknown): Promise<Loaded<VendorList>> {
     void orgId;
     void managerId;

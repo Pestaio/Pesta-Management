@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { consoleTalkAgents, forgetTalkAgents, readableNumber, talkAgentsFrom } from "@/lib/world/console/agents";
+import { consoleTalkAgents, forgetTalkAgents, readableNumber, rentAgentFrom, talkAgentsFrom } from "@/lib/world/console/agents";
 import { agentNames, whoAnswers } from "@/components/world/resident/names";
 
 // Made-up agents shaped as the console's list_agents answers.
@@ -91,5 +91,14 @@ describe("who answers what in the resident portal", () => {
     expect((["fix", "rent", "other", "emergency"] as const).map((k) => whoAnswers(k, n))).toEqual(["Mike", "Sarah", "Joy", "Mike"]);
     // With no leasing agent, rent goes to the front desk.
     expect(whoAnswers("rent", agentNames(agents.filter((a) => a.name !== "Sarah")))).toBe("Joy");
+  });
+});
+
+describe("the rent collection agent", () => {
+  it("is the agent whose job is collecting rent, never leasing", () => {
+    expect(rentAgentFrom([{ name: "Sarah", job: "Leasing and rent" }, { name: "Joy", job: "Front desk" }])).toEqual({ name: null });
+    expect(rentAgentFrom([{ name: "Sarah", job: "Leasing" }, { name: "Rita · Collections", job: "Rent collections" }])).toEqual({ name: "Rita" });
+    expect(rentAgentFrom([{ name: "Max", job: "Past due rent reminders" }])).toEqual({ name: "Max" });
+    expect(rentAgentFrom([])).toEqual({ name: null });
   });
 });

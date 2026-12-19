@@ -1,5 +1,5 @@
 import "server-only";
-import type { AgentResults, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, ResidentPortal, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -158,6 +158,9 @@ export interface OpsSource {
   residentList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<ResidentList>>;
   repairList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RepairList>>;
   rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView>>;
+  /** Ask the rent collection agent to remind one resident who owes, or everyone who owes under one landlord. Waits in the
+   *  outbox for the console. Someone asked in the last 3 days is not asked again. */
+  remindRent(orgId: string, input: { managerId: string; who: RemindWho; by: string }): Promise<Saved<{ done: string; asked: number }>>;
   vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>>;
   /** What the agents did for one manager's town in the last seven days, counted from each request's own times. */
   agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>>;

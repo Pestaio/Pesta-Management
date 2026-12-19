@@ -9,7 +9,7 @@ import { LINK_DAYS, linkKey, linkState, linkStore, mayKeepLinks, type PortalLink
 import { portalLinksOn } from "./sign-in";
 import { isConsoleOrg } from "./console/world";
 import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, vendorViewer } from "./viewer";
-import { PORTAL_KINDS, whose, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type ResidentAskKind, type VendorStep } from "./model";
+import { PORTAL_KINDS, whose, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorStep } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 
@@ -100,6 +100,14 @@ export async function assignJob(managerId: string, jobKey: string, to: Pick<Assi
   if (typeof jobKey !== "string" || jobKey.length === 0 || jobKey.length > 200) return { ok: false, problem: "That job is not in the data." };
   if (!to || typeof to.name !== "string" || (to.role !== "vendor" && to.role !== "inHouse")) return { ok: false, problem: "Pick one of the choices shown." };
   return r.source.assignJob(r.user.orgId, { managerId: r.managerId, jobKey, to: { name: to.name, role: to.role }, by: r.user.name });
+}
+
+/** Ask the rent collection agent to remind one resident who owes, or everyone who owes under one landlord. */
+export async function remindRent(managerId: string, who: RemindWho): Promise<Saved<{ done: string; asked: number }>> {
+  const r = await ready(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  if (!who || (who.kind !== "resident" && who.kind !== "landlord") || typeof who.id !== "string" || !who.id || who.id.length > 200) return { ok: false, problem: "Pick someone who owes rent." };
+  return r.source.remindRent(r.user.orgId, { managerId: r.managerId, who: { kind: who.kind, id: who.id }, by: r.user.name });
 }
 
 const BILL_ACTIONS: BillAction[] = ["approve", "landlordApproved", "paid"];

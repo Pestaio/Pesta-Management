@@ -329,3 +329,17 @@ Pesta World never changes the console. These are the things it needs from it.
      loaded, as if "Start call" were pressed (the press on World's button counts as the visitor's go-ahead for the
      microphone and sound). If the browser still blocks it, keep showing "Start call" as today.
    - Nothing else changes: the same host check, greeting and logging as now.
+
+24. **A rent collection agent, and rent reminders from World** (asked for on 2026-12-19; World is ready for it). The
+   office's Rent page in World lists who still owes, by landlord. Each person has a Remind button, and each landlord
+   has "Remind all". World never texts or calls anyone: each tap waits in the outbox (item 7) for the console. Asked for:
+   - **A rent collection agent per client.** A new agent whose job is collecting rent. It texts and calls a resident
+     who owes, says how much and for which month, points them to the office's own payment page, and can offer a
+     payment plan the office allows. It never takes a payment or card or bank numbers on the call. World finds it in
+     `list_agents` by its `job`: any job with "collect", "delinquent", "arrears", "receivable", "past due" or "rent
+     reminder" in it. Until one exists, World's Rent page shows "Not set up yet" and the reminders wait.
+   - **Read the reminders from the outbox.** Each one is an entry with `"kind":"rent_reminder"`: `resident` (`id`,
+     `name`), `property` (address, city, state, ZIP, unit), `landlord`, `owes` (dollars still owed this month),
+     `month`, `asked_by` and `asked_at`. World asks for the same person at most once every 3 days.
+   - **Post back what happened**, as for other requests (item 2): reminded, promised to pay (and the date), asked for
+     a plan, or could not reach them. World shows it on the person's row.

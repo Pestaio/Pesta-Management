@@ -753,7 +753,24 @@ export interface RentView extends Paged<ResidentRow> {
   homesOwing: number;
   /** Biggest amount owed first. */
   landlords: { id: string; name: string; due: number; paid: number; homesOwing: number }[];
+  /** The landlord picked, to see only their residents who owe. null: everyone. */
+  focus: RentView["landlords"][number] | null;
+  /** Residents the office asked the rent collection agent to remind, and when: "Dec 19". */
+  reminded: Record<string, string>;
+  agent: RentAgent;
 }
+
+/**
+ * The agent who reminds residents who owe rent, by text and call, and sets up payment plans. It is made in the Pesta
+ * console (docs/console-asks.md); World only hands it the office's "remind them" through the outbox.
+ * name: the agent's name once the console has it. null: not set up yet, so reminders wait.
+ */
+export interface RentAgent {
+  name: string | null;
+}
+
+/** Who to remind: one resident, or everyone who owes under one landlord. */
+export type RemindWho = { kind: "resident"; id: string } | { kind: "landlord"; id: string };
 
 export interface VendorRow {
   /** Opens their portal. */

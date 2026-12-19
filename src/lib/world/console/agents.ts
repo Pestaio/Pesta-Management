@@ -2,6 +2,7 @@ import "server-only";
 import { consoleOrigin, liveAgents, websiteKey, type LiveAgent } from "../live-agents";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
 import { consoleSlugOf } from "./world";
+import type { RentAgent } from "../model";
 
 /**
  * Who a resident can talk to, read from the voice console for every client by itself: the console's list_agents gives
@@ -83,20 +84,45 @@ export function talkAgentsFrom(rows: ConsoleAgentRow[], origin: string | null): 
 }
 
 const FRESH_MS = 5 * 60_000;
-const shared = globalThis as typeof globalThis & { __pestaWorldTalkAgents?: Map<string, { at: number; value: LiveAgent[] }> };
-const cache: Map<string, { at: number; value: LiveAgent[] }> = (shared.__pestaWorldTalkAgents ??= new Map());
+const shared = globalThis as typeof globalThis & { __pestaWorldAgentRows?: Map<string, { at: number; rows: ConsoleAgentRow[] }> };
+const cache: Map<string, { at: number; rows: ConsoleAgentRow[] }> = (shared.__pestaWorldAgentRows ??= new Map());
 
-/** One client's agents from the console, kept 5 minutes. null when the console cannot be read (the last list stays). */
-export async function consoleTalkAgents(slug: string, env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<LiveAgent[] | null> {
+/** One client's agent list from the console, kept 5 minutes. null when the console cannot be read (the last list stays). */
+async function consoleAgentRows(slug: string, env: Env, now: number, fetcher: typeof fetch): Promise<ConsoleAgentRow[] | null> {
   const link = consoleLink(env);
   if (!link || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
   const hit = cache.get(slug);
-  if (hit && now - hit.at < FRESH_MS) return hit.value;
+  if (hit && now - hit.at < FRESH_MS) return hit.rows;
   const answer = await callConsoleTool<unknown>({ ...link, org: slug }, "list_agents", {}, fetcher);
-  if (!answer.ok) return hit?.value ?? null;
-  const value = talkAgentsFrom(listOf<ConsoleAgentRow>(answer, "agents"), consoleOrigin(env.PESTA_CONSOLE_URL));
-  cache.set(slug, { at: now, value });
-  return value;
+  if (!answer.ok) return hit?.rows ?? null;
+  const rows = listOf<ConsoleAgentRow>(answer, "agents");
+  cache.set(slug, { at: now, rows });
+  return rows;
+}
+
+/** One client's agents from the console, kept 5 minutes. null when the console cannot be read (the last list stays). */
+export async function consoleTalkAgents(slug: string, env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<LiveAgent[] | null> {
+  const rows = await consoleAgentRows(slug, env, now, fetcher);
+  return rows && talkAgentsFrom(rows, consoleOrigin(env.PESTA_CONSOLE_URL));
+}
+
+/** A rent collection agent's job, as a client names it in the console. Leasing, which also talks about rent, is not one. */
+const COLLECTS = /collect|delinquen|arrear|receivable|past[ -]?due|rent remind/i;
+
+/**
+ * The rent collection agent, from the console's list (pure): the first agent whose job is collecting rent. It reminds
+ * residents who owe, by text and call. null until the client has one in the console (docs/console-asks.md).
+ */
+export function rentAgentFrom(rows: ConsoleAgentRow[]): RentAgent {
+  const a = rows.find((r) => COLLECTS.test(text(r.job)) && text(r.name));
+  return { name: a ? text(a.name).split(/\s+[·|]\s+/)[0]!.trim().slice(0, 60) : null };
+}
+
+/** This organization's rent collection agent: a client's own from the console, the demo's from Pesta's demo account. */
+export async function rentAgentOf(orgId: string, env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<RentAgent> {
+  const slug = (await consoleSlugOf(orgId, env)) ?? (text(env.PESTA_WORLD_DEMO_AGENTS_ORG) || null);
+  const rows = slug ? await consoleAgentRows(slug, env, now, fetcher) : null;
+  return rentAgentFrom(rows ?? []);
 }
 
 export function forgetTalkAgents(): void {

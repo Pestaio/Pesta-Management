@@ -3,6 +3,8 @@ import { money } from "@/lib/world/dates";
 import type { RentView, RepairList, RepairRow, ResidentList, ResidentRow, VendorList } from "@/lib/world/model";
 import { fmt } from "../board/words";
 import { Ring } from "../portal-art";
+import { Busy } from "./Busy";
+import { RemindButton } from "./RemindButton";
 import { Avatar, Chips, listHref, OfficeTop, Pager, SearchBox, unitOf, type ListPlace } from "./OfficeParts";
 
 // The office's lists: Residents, Repairs, Rent and Vendors. The same shape on every page, so it is learned once:
@@ -19,7 +21,7 @@ function BuildingLink({ at, id, children }: { at: ListPlace; id: string; childre
   );
 }
 
-function ResidentLine({ r, at }: { r: ResidentRow; at: ListPlace }) {
+function ResidentLine({ r, at, extra }: { r: ResidentRow; at: ListPlace; extra?: React.ReactNode }) {
   const owes = (r.balance ?? 0) > 0;
   return (
     <li className="wof-row">
@@ -48,6 +50,7 @@ function ResidentLine({ r, at }: { r: ResidentRow; at: ListPlace }) {
         {r.openRequests > 0 ? <span className="wof-pill is-gold"><span className="w-num">{fmt(r.openRequests)}</span> open</span> : <span className="wof-faint">None open</span>}
       </div>
       <div className="wof-acts">
+        {extra}
         <Link className="wof-btn" href={`/world/resident?as=${encodeURIComponent(r.id)}`}>
           Their portal
         </Link>
@@ -143,9 +146,39 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
   );
 }
 
+/** The rent collection agent: who reminds residents who owe. Made in the Pesta console; World only maps it. */
+function RentAgentCard({ name }: { name: string | null }) {
+  return (
+    <section className={`wof-agent${name ? " is-ready" : ""}`} aria-label="Rent collection agent">
+      <span className="wof-agent-ic" aria-hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22">
+          <path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM9.5 19a2.5 2.5 0 0 0 5 0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+      </span>
+      <div className="wof-agent-t">
+        <p className="wof-agent-h">
+          {name ?? "Rent collection agent"} <span className={`wof-pill ${name ? "is-good" : "is-gold"}`}>{name ? "Ready" : "Not set up yet"}</span>
+        </p>
+        <p className="wof-sub">
+          {name
+            ? `${name} reminds the people you pick by text and call, and can set up a payment plan.`
+            : "Tap Remind and the reminder waits here. The agent texts and calls each one once it is set up in the Pesta console."}
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
   const share = pct(data.paid, data.due);
   const left = data.due - data.paid;
+  const f = data.focus;
+  const remindRow = (r: ResidentRow) =>
+    data.reminded[r.id] ? (
+      <span className="wof-pill is-navy wof-asked">Reminder asked {data.reminded[r.id]}</span>
+    ) : (
+      <RemindButton managerId={at.pm} who={{ kind: "resident", id: r.id }} label="Remind" />
+    );
   return (
     <div className="wof">
       <OfficeTop title="Rent" lede={`${data.month} rent. Pesta World shows what came in. Payments happen on your own payment page, never here.`} />
@@ -161,14 +194,16 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
           </p>
         </div>
       </section>
+      <RentAgentCard name={data.agent.name} />
       <section className="wo-sec wof-sec" aria-labelledby="wof-ll">
         <h2 id="wof-ll" className="w-head">By landlord</h2>
         <ul className="wof-ll">
           {data.landlords.map((l) => {
             const p = pct(l.paid, l.due);
+            const on = f?.id === l.id;
             return (
               <li key={l.id}>
-                <Link className="wof-ll-row" href={listHref(at, { find: l.name })} scroll={false}>
+                <Link className={`wof-ll-row${on ? " is-on" : ""}`} href={`${listHref(at, { show: on ? "all" : l.id, find: null })}#owe`} aria-current={on ? "true" : undefined}>
                   <span className="wof-ll-name">{l.name}</span>
                   <span className="wof-bar" aria-hidden>
                     <span style={{ width: `${p ?? 0}%` }} />
@@ -177,17 +212,37 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
                     <span className="w-num">{p === null ? "?" : `${p}%`}</span>
                     {l.due - l.paid > 0 && <span className="wof-faint"> <span className="w-num">{money(l.due - l.paid)}</span> owed</span>}
                   </span>
+                  <Busy />
                 </Link>
               </li>
             );
           })}
         </ul>
-        <p className="wof-hint">Tap a landlord to see only their residents who still owe.</p>
+        <p className="wof-hint">Tap a landlord to see who still owes and remind them.</p>
       </section>
-      <h2 className="w-head wof-h2">Still owe rent</h2>
+      <h2 id="owe" className="w-head wof-h2">{f ? `${f.name}: still owe rent` : "Still owe rent"}</h2>
+      {f && (
+        <section className="wof-focus" aria-label={`${f.name} rent`}>
+          <p className="wof-focus-t">
+            <span className="w-num">{fmt(f.homesOwing)}</span> {f.homesOwing === 1 ? "home owes" : "homes owe"} <span className="w-num">{money(f.due - f.paid)}</span>
+          </p>
+          {f.homesOwing > 0 && (
+            <RemindButton
+              managerId={at.pm}
+              who={{ kind: "landlord", id: f.id }}
+              label={f.homesOwing === 1 ? "Remind them" : `Remind all ${fmt(f.homesOwing)}`}
+              sure={f.homesOwing === 1 ? undefined : `Remind ${fmt(f.homesOwing)} residents of ${f.name}?`}
+            />
+          )}
+          <Link className="wof-clear" href={`${listHref(at, { show: "all", find: null })}#owe`}>
+            Show every landlord
+            <Busy />
+          </Link>
+        </section>
+      )}
       <SearchBox at={at} label="Find someone who owes" hint="Name, address, unit or landlord" />
       <ul className="wof-list" aria-label="Residents who still owe rent">
-        {data.rows.map((r) => <ResidentLine key={r.id} r={r} at={at} />)}
+        {data.rows.map((r) => <ResidentLine key={r.id} r={r} at={at} extra={remindRow(r)} />)}
       </ul>
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["home", "homes"]} />
     </div>

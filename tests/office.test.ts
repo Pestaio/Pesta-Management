@@ -44,6 +44,43 @@ describe("the office's lists", () => {
     expect(v.landlords.reduce((s, l) => s + l.due, 0)).toBe(v.due);
     expect(v.landlords.reduce((s, l) => s + l.paid, 0)).toBe(v.paid);
     expect(v.matching).toBe(v.homesOwing);
+    expect(v.focus).toBeNull();
+  });
+
+  it("rent: a landlord picked shows only their residents who owe, and Remind waits in the outbox once", async () => {
+    const all = await src.rent("demo-org", "pm-2", ALL);
+    if (!all.ok) throw new Error(all.missing);
+    const l = all.value.landlords.find((x) => x.homesOwing > 1)!;
+    const r = await src.rent("demo-org", "pm-2", { ...ALL, show: l.id });
+    if (!r.ok) throw new Error(r.missing);
+    expect(r.value.focus?.id).toBe(l.id);
+    expect(r.value.matching).toBe(l.homesOwing);
+    expect(r.value.rows.every((x) => x.landlord === l.name && (x.balance ?? 0) > 0)).toBe(true);
+    expect(r.value.agent).toEqual({ name: null });
+
+    const since = Date.now() - 1;
+    const one = r.value.rows[0]!;
+    const a = await src.remindRent("demo-org", { managerId: "pm-2", who: { kind: "resident", id: one.id }, by: "Test" });
+    if (!a.ok) throw new Error(a.problem);
+    expect(a.value.asked).toBe(1);
+    expect(a.value.done).toMatch(/waits for the rent collection agent/);
+    const again = await src.rent("demo-org", "pm-2", { ...ALL, show: l.id });
+    if (!again.ok) throw new Error(again.missing);
+    expect(again.value.reminded[one.id]).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+
+    // Everyone under the landlord: the one just asked is left out.
+    const b = await src.remindRent("demo-org", { managerId: "pm-2", who: { kind: "landlord", id: l.id }, by: "Test" });
+    if (!b.ok) throw new Error(b.problem);
+    expect(b.value.asked).toBe(l.homesOwing - 1);
+    const out = await src.outbox("demo-org", since);
+    if (!out.ok) throw new Error(out.missing);
+    const asks = out.value.filter((x) => x.kind === "rentReminder");
+    expect(asks.length).toBe(l.homesOwing);
+    expect(new Set(asks.map((x) => (x.kind === "rentReminder" ? x.resident.id : ""))).size).toBe(l.homesOwing);
+
+    // Someone who does not owe, or another town's landlord, is never asked.
+    const no = await src.remindRent("demo-org", { managerId: "pm-1", who: { kind: "landlord", id: l.id }, by: "Test" });
+    expect(no.ok).toBe(false);
   });
 
   it("repairs: emergencies first, done ones only under Done", async () => {

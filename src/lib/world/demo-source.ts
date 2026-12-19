@@ -22,10 +22,11 @@ import { checkAskText } from "./validate";
 import { demoAccess, demoAccessPerson, demoPeople, type StoredAccess } from "./demo/access";
 import { linkState, linkStore } from "./portal-access";
 import { addOwner, addProperty, nextId } from "./demo/store";
-import { demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
+import { demoOwing, demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
 import { demoAgentResults } from "./demo/results";
-import type { AgentResults, ClientLeasingView, ConsolePull, ConsoleStatus, ListQuery, RentView, RepairList, ResidentList, VendorList } from "./model";
+import type { AgentResults, ClientLeasingView, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
+import { rentAgentOf } from "./console/agents";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientPage, ConsoleClientProfile } from "./model";
@@ -77,6 +78,10 @@ function liveBillNeed(r: RequestRecord, p: DemoProperty, zone: string | null, no
 /** The demo portfolio's own numbers for Pesta HQ, worked out again after a minute or as soon as anything is saved:
  *  they come from every demo building, which is slow on a small server. */
 const HQ_TOWNS_MS = 60_000;
+/** Someone reminded about rent is not reminded again for 3 days; the list shows the reminder for 2 weeks. */
+const REMIND_AGAIN = 3 * 86_400_000;
+const REMIND_SHOWN = 14 * 86_400_000;
+
 const hqKept = globalThis as unknown as { __pestaWorldDemoHqTowns?: { at: number; changes: string; towns: HqTown[] } };
 
 /** A short fingerprint of everything saved in the demo (a resident's request, a bill, a pick, a new building): when
@@ -633,8 +638,41 @@ export class DemoSource implements OpsSource {
 
   async rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
-    const v = demoRent(managerId, q);
-    return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
+    const now = Date.now();
+    const v = demoRent(managerId, q, now);
+    if (!v) return { ok: false, missing: NO_MANAGER };
+    const zone = demoTown(managerId)?.town.timeZone ?? undefined;
+    const said = dateFormat({ month: "short", day: "numeric", timeZone: zone });
+    const reminded: Record<string, string> = {};
+    for (const r of v.rows) {
+      const asked = demoShared.rentReminders.get(r.id);
+      if (asked && now - asked.at < REMIND_SHOWN) reminded[r.id] = said(asked.at);
+    }
+    return { ok: true, value: { ...v, reminded, agent: await rentAgentOf(orgId) } };
+  }
+
+  async remindRent(orgId: string, input: { managerId: string; who: RemindWho; by: string }): Promise<Saved<{ done: string; asked: number }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const now = Date.now();
+    const owing = demoOwing(input.managerId, now);
+    if (!owing) return { ok: false, problem: NO_MANAGER };
+    const who = input.who;
+    const picked = owing.filter((r) => (who.kind === "resident" ? r.id === who.id : r.landlordId === who.id));
+    if (!picked.length) return { ok: false, problem: who.kind === "resident" ? "They do not owe rent now." : "Nobody under this landlord owes rent now." };
+    const fresh = picked.filter((r) => now - (demoShared.rentReminders.get(r.id)?.at ?? 0) >= REMIND_AGAIN);
+    const month = demoRent(input.managerId, { find: null, show: "all", page: 1 }, now)?.month ?? "";
+    for (const r of fresh) {
+      demoShared.rentReminders.set(r.id, { by: input.by, at: now });
+      const pl = demoProperty(r.buildingId)?.building.place;
+      outbox.push({ kind: "rentReminder", id: crypto.randomUUID(), resident: { id: r.id, name: r.name }, property: { address: r.address, city: pl?.city ?? null, state: pl?.state ?? null, zip: pl?.zip ?? null, unit: r.home }, landlord: r.landlord, owes: r.balance ?? 0, month, by: input.by, at: now });
+    }
+    if (!fresh.length) return { ok: true, value: { asked: 0, done: picked.length === 1 ? `${picked[0]!.name} was already reminded in the last 3 days.` : "Everyone here was already reminded in the last 3 days." } };
+    const agent = await rentAgentOf(orgId);
+    const people = fresh.length === 1 ? fresh[0]!.name : `${fresh.length.toLocaleString("en-US")} residents`;
+    const skipped = picked.length - fresh.length;
+    const also = skipped ? ` ${skipped.toLocaleString("en-US")} reminded in the last 3 days ${skipped === 1 ? "was" : "were"} left out.` : "";
+    const done = agent.name ? `Done. ${agent.name} reminds ${people} by text and call.${also}` : `Saved. The reminder for ${people} waits for the rent collection agent, who starts once it is set up in the Pesta console.${also}`;
+    return { ok: true, value: { asked: fresh.length, done } };
   }
 
   async vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>> {

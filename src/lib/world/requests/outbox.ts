@@ -161,12 +161,42 @@ export interface LeasingRulesChange {
   at: number;
 }
 
-export type OutboxItem = Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange;
+/**
+ * The office asked the rent collection agent to remind a resident who owes. The agent texts and calls them from the
+ * console, and can offer a payment plan. World never sends the reminder itself.
+ */
+export interface RentReminder {
+  kind: "rentReminder";
+  id: string;
+  resident: { id: string; name: string };
+  property: Assignment["property"];
+  landlord: string;
+  /** Dollars still owed this month, and the month: "December". */
+  owes: number;
+  month: string;
+  by: string;
+  at: number;
+}
+
+export type OutboxItem = RentReminder | Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange;
 
 const VENDOR_STEP_WIRE = { took: "took", cantDo: "cant_do", booked: "booked", onTheWay: "on_the_way", started: "started", needPart: "need_part", backOn: "back_on", finished: "finished", bill: "bill" } as const;
 
 /** The outbox as the console reads it: snake case, ISO times. */
 export function toWire(a: OutboxItem) {
+  if (a.kind === "rentReminder") {
+    return {
+      id: a.id,
+      kind: "rent_reminder",
+      resident: a.resident,
+      property: a.property,
+      landlord: a.landlord,
+      owes: a.owes,
+      month: a.month,
+      asked_by: a.by,
+      asked_at: new Date(a.at).toISOString(),
+    };
+  }
   if (a.kind === "showing") {
     return {
       id: a.id,
