@@ -1,5 +1,5 @@
 import { FIELD, IMPORT_TABS, norm, type FieldKey, type ImportTab } from "./fields";
-import { clean, text, type Value } from "./clean";
+import { clean, listWord, text, words, type Value } from "./clean";
 import type { Match } from "./match";
 import type { Table } from "./read";
 
@@ -154,6 +154,15 @@ export function splitNames(s: string): { first: string; last: string }[] {
   return named.map((p) => (p.last ? p : { first: p.first, last: lastName }));
 }
 
+/** Two values that say the same thing: "410 Maple Ave" and "410 Maple Avenue", "Unit 4" and "4". */
+function same(col: string, a: Value, b: Value): boolean {
+  if (a === b) return true;
+  if (typeof a === "number" || typeof b === "number") return false;
+  if (col === "Street address" || col === "Mailing address") return streetKey(a) === streetKey(b);
+  if (col === "Unit number") return homeKey(a) === homeKey(b);
+  return words(a) === words(b);
+}
+
 class Problems {
   private map = new Map<string, Problem>();
   add(kind: ProblemKind, tab: ImportTab, where: Where, said: string, field?: string) {
@@ -201,7 +210,7 @@ class Book {
     for (const [col, v] of Object.entries(values)) {
       const had = rec.values[col];
       if (had === undefined) rec.values[col] = v;
-      else if (had !== v && String(had).toLowerCase() !== String(v).toLowerCase()) this.problems.add("differs", tab, where, `${col}: ${had} or ${v}`);
+      else if (!same(col, had, v)) this.problems.add("differs", tab, where, `${col}: ${had} or ${v}`);
     }
     for (const k of ["building", "home", "landlord"] as const) if (links[k] && !rec.links[k]) rec.links[k] = links[k];
     if (links.people?.length) rec.links.people = [...new Set([...(rec.links.people ?? []), ...links.people])];
@@ -247,7 +256,7 @@ export function build(plans: Plan[]): Portfolio {
       rows++;
       const where: Where = { file: table.file, sheet: table.sheet, line: table.firstLine + i };
       const filled = row.filter((c) => c);
-      if (filled.length && TOTAL.test(norm(filled[0]))) {
+      if (filled.length && TOTAL.test(words(filled[0]))) {
         skipped++;
         return;
       }
@@ -265,7 +274,11 @@ export function build(plans: Plan[]): Portfolio {
         if (!raw || got.has(b.field!)) continue;
         const f = FIELD.get(b.field!)!;
         const c = clean(f, raw);
-        if (c.ok) {
+        // A rent roll's one Status column says Current for a resident and Vacant-Unrented for an empty home.
+        const homeWord = !c.ok && f.key === "Residents.Resident status" ? listWord("Unit status", raw) : null;
+        if (homeWord) {
+          if (!got.has("Units.Status")) got.set("Units.Status", homeWord);
+        } else if (c.ok) {
           if (c.value !== "") got.set(f.key, c.value);
         } else problems.add(c.why, f.tab ?? main, where, text(raw, 60), f.word);
       }
@@ -333,10 +346,10 @@ export function build(plans: Plan[]): Portfolio {
       const uv = of("Units");
       const homeText = s("link.home") || parts.home || "";
       if (homeText) uv["Unit number"] = homeText;
-      const people = splitNames(s("link.fullName")).filter((p) => !NOBODY.test(norm(`${p.first} ${p.last}`)));
+      const people = splitNames(s("link.fullName")).filter((p) => !NOBODY.test(words(`${p.first} ${p.last}`)));
       const first = s("Residents.First name");
       const last = s("Residents.Last name");
-      if (!people.length && (first || last) && !NOBODY.test(norm(`${first} ${last}`))) people.push({ first, last });
+      if (!people.length && (first || last) && !NOBODY.test(words(`${first} ${last}`))) people.push({ first, last });
       const anyLease = [...got.keys()].some((k) => k.startsWith("Leases."));
       let home: Rec | undefined;
       if (homeText || Object.keys(uv).length || people.length || anyLease) {
@@ -377,8 +390,14 @@ export function build(plans: Plan[]): Portfolio {
     });
   }
 
-  // Who the agents could not reach: residents with no phone and no email.
-  for (const r of book.records.Residents.values()) if (!r.values["Phone"] && !r.values["Email"]) problems.add("noReach", "Residents", r.from, label(r));
+  // Who the agents could not reach: residents with no phone and no email, alone in their home or with nobody in it who
+  // has one. A household reached through one person's phone is reachable.
+  const reached = new Set<string>();
+  for (const r of book.records.Residents.values()) if ((r.values["Phone"] || r.values["Email"]) && r.links.home) reached.add(r.links.home);
+  for (const r of book.records.Residents.values()) {
+    if (r.values["Phone"] || r.values["Email"] || (r.links.home && reached.has(r.links.home))) continue;
+    problems.add("noReach", "Residents", r.from, label(r));
+  }
 
   return { records: book.records, problems: problems.list(), dropped, rows, skipped };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { build, label, preview, splitAddress, splitNames, type Plan } from "@/lib/world/import/build";
-import { date, listWord, money, phone } from "@/lib/world/import/clean";
+import { date, listWord, money, phone, yesNo } from "@/lib/world/import/clean";
 import { neverKept } from "@/lib/world/import/fields";
 import { mainTab, match } from "@/lib/world/import/match";
 import { cellText, findHeader, sheetFromText, toTable } from "@/lib/world/import/read";
@@ -57,6 +57,8 @@ describe("cleaning cells", () => {
     expect(listWord("Trade", "Handyman")).toBe("General");
     expect(listWord("Property type", "Residential - Single Family")).toBe("Single-family home");
     expect(listWord("Resident status", "sideways")).toBeNull();
+    expect(yesNo("No")).toBe("No");
+    expect(yesNo("Y")).toBe("Yes");
   });
 
   it("splits addresses and names", () => {
@@ -135,7 +137,14 @@ describe("a rent roll", () => {
     const bad = pre.problems.find((x) => x.kind === "badDate")!;
     expect(bad.count).toBe(1);
     expect(bad.examples[0]).toMatchObject({ where: { file: "rent roll.csv", line: 8 }, text: "soon" });
-    expect(pre.problems.find((x) => x.kind === "noReach")?.count).toBe(2);
+    // Robin is reached through Sam's phone in the same home; Kim has no phone or email at all.
+    expect(pre.problems.find((x) => x.kind === "noReach")).toMatchObject({ count: 1, examples: [{ text: "Kim Doe" }] });
+  });
+
+  it("gives an empty home's status to the home, not to a resident", () => {
+    const home = [...p.records.Units.values()].find((r) => r.values["Unit number"] === "102")!;
+    expect(home.values.Status).toBe("Vacant-Unrented");
+    expect(pre.problems.find((x) => x.kind === "unknownWord")).toBeUndefined();
   });
 
   it("drops never-kept columns whole: their values are nowhere", () => {
@@ -168,6 +177,8 @@ describe("several files make one portfolio", () => {
     expect(pat.values["Move-in date"]).toBe("2026-01-01");
     expect(JSON.stringify(pat)).not.toContain("4521");
     expect(p.problems.find((x) => x.kind === "twice")).toMatchObject({ tab: "Residents", count: 1 });
+    // "410 Maple Avenue" in one file and nothing else in the other: the same street, so no disagreement.
+    expect(p.problems.find((x) => x.kind === "differs")).toBeUndefined();
   });
 
   it("reads vendors with their trade and after hours word", () => {

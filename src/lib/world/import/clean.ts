@@ -1,6 +1,6 @@
 import { LISTS, type ListName } from "@/contracts/ops";
 import { redact } from "../redact";
-import { norm, type Field } from "./fields";
+import type { Field } from "./fields";
 
 // One cell to a clean value, or the reason it could not be read. Pure.
 
@@ -90,8 +90,11 @@ export function number(s: string, key: string): number | null {
   return n;
 }
 
+/** Lower case, letters and digits only, for reading a cell's words (unlike norm, "No" stays "no"). */
+export const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
 export function yesNo(s: string): "Yes" | "No" | null {
-  const t = norm(s);
+  const t = words(s);
   if (/^(yes|y|true|t|1|x|on|24 7|always)$/.test(t)) return "Yes";
   if (/^(no|n|false|f|0|off|never)$/.test(t)) return "No";
   return null;
@@ -173,9 +176,9 @@ const SAME: Partial<Record<ListName, [RegExp, string][]>> = {
 
 /** A list word from the schema, or null. Trades take the first trade named ("Plumbing, HVAC"). */
 export function listWord(list: ListName, s: string): string | null {
-  const t = norm(s);
+  const t = words(s);
   if (!t) return null;
-  for (const w of LISTS[list] as readonly string[]) if (norm(w) === t) return w;
+  for (const w of LISTS[list] as readonly string[]) if (words(w) === t) return w;
   for (const [re, w] of SAME[list] ?? []) if (re.test(t)) return w;
   return null;
 }
