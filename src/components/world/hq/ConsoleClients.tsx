@@ -1,8 +1,12 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { ClientCompany, ClientCompanyWaiting } from "./ClientCompany";
 import type { ConsoleClientCard, ConsoleClientPage } from "@/lib/world/model";
 import { fmt } from "../board/words";
 
-// Pesta HQ: the real client companies, read live from the voice console as the page loads. Nothing is kept in World.
+// Pesta HQ: the company list. Every client company, read live from the voice console as the page loads, each in full
+// (ClientCompany) and each streamed in on its own, so one slow company never holds the others. Nothing is kept in World
+// but who manages each company.
 
 /** Where a search or a page of HQ's client list lives: in the address, so Back and a shared link work. */
 const pageHref = (query: string, page: number) => {
@@ -17,19 +21,20 @@ const pageHref = (query: string, page: number) => {
 export function ConsoleClientsWaiting() {
   return (
     <section className="wo-sec whc" aria-labelledby="whc-h">
-      <h2 id="whc-h" className="w-head">Clients in the voice console</h2>
-      <p className="wre-s" role="status">Reading your clients from the voice console…</p>
+      <h2 id="whc-h" className="w-head">Companies</h2>
+      <p className="wre-s" role="status">Reading the companies from the voice console…</p>
     </section>
   );
 }
 
-export function ConsoleClients({ list, on }: { list: ConsoleClientPage | null; on: boolean }) {
+export function ConsoleClients({ list, on, canSave }: { list: ConsoleClientPage | null; on: boolean; canSave: boolean }) {
   const clients: ConsoleClientCard[] = list?.cards ?? [];
   const query = list?.query ?? "";
   return (
-    <section className="wo-sec whc" aria-labelledby="whc-h">
+    <>
+    <section className={`wo-sec whc${on && clients.length > 0 && !(list && (list.total > CARDS_SEARCH_FROM || query)) ? " is-bare" : ""}`} aria-labelledby="whc-h">
       <h2 id="whc-h" className="w-head">
-        Clients in the voice console {list && list.total > 0 && <span className="wls-count w-num">{fmt(list.total)}</span>}
+        Companies {list && list.total > 0 && <span className="wls-count w-num">{fmt(list.total)}</span>}
       </h2>
       {on && list && (list.total > CARDS_SEARCH_FROM || query) && (
         <form className="whc-find" action="/world/hq" role="search">
@@ -52,45 +57,15 @@ export function ConsoleClients({ list, on }: { list: ConsoleClientPage | null; o
         <p className="wre-s">No client matches &ldquo;{query}&rdquo;.</p>
       ) : clients.length === 0 ? (
         <p className="wre-s">No clients picked yet. Pesta picks which clients show here in World&apos;s settings.</p>
-      ) : (
-        <ul className="whc-list">
-          {clients.map((c) => (
-            <li key={c.slug}>
-              {/* A plain link: opening a World picks the company (hq/open), so it must never be prefetched. */}
-              <a className="whc-card" href={`/world/hq/open?org=${encodeURIComponent(`console-${c.slug}`)}`}>
-                <span className="whc-name">{c.name}</span>
-                {c.problem ? (
-                  <span className="whc-bad">{c.problem}</span>
-                ) : (
-                  <span className="whc-facts">
-                    <span className="whc-chip">{c.status}</span>
-                    {c.agents !== null && c.agentsLive !== null && (
-                      <span>
-                        <span className="w-num">{fmt(c.agentsLive)}</span> of <span className="w-num">{fmt(c.agents)}</span> agents answering calls
-                      </span>
-                    )}
-                    {c.callsWeek !== null && (
-                      <span>
-                        <span className="w-num">{fmt(c.callsWeek)}</span> calls in 7 days
-                      </span>
-                    )}
-                    {c.messagesWaiting !== null && (
-                      <span>
-                        <span className="w-num">{fmt(c.messagesWaiting)}</span> {c.messagesWaiting === 1 ? "message" : "messages"} waiting
-                      </span>
-                    )}
-                  </span>
-                )}
-              </a>
-              <Link className="whc-more" href={`/world/hq/client/${encodeURIComponent(c.slug)}`}>
-                Agents and details
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      ) : null}
+    </section>
+    {clients.map((c) => (
+      <Suspense key={c.slug} fallback={<ClientCompanyWaiting card={c} />}>
+        <ClientCompany slug={c.slug} canSave={canSave} />
+      </Suspense>
+    ))}
       {on && list && list.pages > 1 && (
-        <nav className="whc-pages" aria-label="Pages of clients">
+        <nav className="whc-pages wo-sec" aria-label="Pages of companies">
           {list.page > 1 ? <Link className="wk-more" href={pageHref(query, list.page - 1)}>Back</Link> : <span />}
           <span className="w-num">
             Page {fmt(list.page)} of {fmt(list.pages)}
@@ -98,7 +73,7 @@ export function ConsoleClients({ list, on }: { list: ConsoleClientPage | null; o
           {list.page < list.pages ? <Link className="wk-more" href={pageHref(query, list.page + 1)}>Next</Link> : <span />}
         </nav>
       )}
-    </section>
+    </>
   );
 }
 

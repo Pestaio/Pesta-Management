@@ -43,6 +43,20 @@ for the demo user, labelled demo. It shows:
   that is off shows its people a plain note and refuses every tap on the server. Each switch is logged with who and when.
 - Who has a portal shows "nobody yet" until the console gives sign-ins (`docs/console-asks.md` item 9).
 
+**Changed (2026-12-19): one company list, real clients only.** HQ no longer shows the made-up demo company next to the
+real clients: it was not a client, and it shared a name with one. Each client in the voice console is now a full company
+section, read live from the console and each streamed in on its own (`src/components/world/hq/ClientCompany.tsx`):
+- **Who manages it:** a name and a title each, saved once by the Pesta team in HQ ("Add who manages", kept in World's
+  database with the company's saved moves, never in the code). Until saved, the property managers the client's
+  property system names. The console keeps the people who sign in, mostly without a name (console ask 30).
+- **Managers, buildings, homes and occupied**, from the client's World (its property system copy and fact sheets).
+- **Needs someone now:** emergencies, jobs nobody has, jobs with no news, showings nobody can do, calls with no
+  building, and messages waiting, as the company's own World counts them.
+- **The agents, last 7 days:** calls by agent with its job, tours booked and urgent calls (`console/company.ts`).
+- What a full portfolio has and the company does not have in World yet (landlords, rent, bills) is a faint ghost, with
+  no number and no words about it.
+- One button opens the company's World; Agents and details opens its console profile.
+
 ## 2. Property manager (exists today)
 
 The town board, Needs you now, the building card, one tap assign, vendor bills. Added for the portals:

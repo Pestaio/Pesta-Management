@@ -2054,6 +2054,41 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .whc-clear { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--w-navy); font-weight: 600; }
 .whc-pages { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .whc-pages .wk-more { display: inline-flex; align-items: center; text-decoration: none; margin: 0; }
+/* Pesta HQ, one company list: each client company in full. A ghost is what a full portfolio has and this company does not
+   have in World yet: faint, grey, no number and no words about it. */
+.wh-company.is-alarm { border: 2px solid var(--w-crit); }
+.whc.is-bare { background: none; box-shadow: none; border: 0; padding: 0 4px; margin-bottom: -6px; }
+.wh-cname { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 1.5rem; }
+.wh-who { display: grid; gap: 4px; }
+.wh-mgr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; }
+.wh-mgr.is-none { font-size: 0.92rem; color: var(--w-ink-soft); }
+.wh-mgr-k { font-size: 0.78rem; font-weight: 600; color: var(--w-ink-soft); text-transform: uppercase; letter-spacing: 0.04em; }
+.wh-people { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.wh-person { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.wh-person > span:last-child { display: grid; line-height: 1.2; }
+.wh-person b { color: var(--w-navy); }
+.wh-person small { font-size: 0.8rem; color: var(--w-ink-soft); }
+.wh-from { margin: 0; }
+.wh-acts { display: grid; gap: 4px; justify-items: start; flex: 0 1 auto; }
+.wh-acts .wh-go { padding: 0 18px; }
+.whm .wlt-edit-list li span { font-size: 0.85rem; color: var(--w-ink-soft); }
+.whm-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 10px; align-items: end; margin-top: 8px; }
+.whm-add label { font-size: 0.85rem; font-weight: 600; }
+.whm-add .wls-in { min-height: 44px; }
+.whm-add label:nth-of-type(1) { grid-column: 1; grid-row: 1; }
+.whm-add input:nth-of-type(1) { grid-column: 1; grid-row: 2; }
+.whm-add label:nth-of-type(2) { grid-column: 2; grid-row: 1; }
+.whm-add input:nth-of-type(2) { grid-column: 2; grid-row: 2; }
+.whm-add button { grid-column: 3; grid-row: 2; min-height: 44px; }
+@media (max-width: 520px) {
+  .whm-add { grid-template-columns: 1fr; }
+  .whm-add label, .whm-add input, .whm-add button { grid-column: 1 !important; grid-row: auto !important; }
+}
+.is-ghost { opacity: 0.32; filter: grayscale(1); user-select: none; pointer-events: none; }
+.wh-ghost-n { display: block; width: 3.2em; height: 1.1em; margin: 3px 0; border-radius: 6px; background: repeating-linear-gradient(135deg, var(--w-hair) 0 6px, transparent 6px 10px); }
+.wo-tile .wh-ghost-n { height: 1.6em; width: 4em; }
+.wh-need.is-ghost { border-left-color: var(--w-hair); }
+.wh-island.is-ghost { opacity: 0.28; }
 .wcp-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 0; }
 .wcp-dl dt { color: var(--w-ink-soft); font-size: 0.9rem; }
 .wcp-dl dd { margin: 0; color: var(--w-ink); }
