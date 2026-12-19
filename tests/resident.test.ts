@@ -59,6 +59,30 @@ describe("resident portal", () => {
     expect(moving.afterHours).toBeNull();
   });
 
+  it("shows the payment history newest first, one row a month, within the lease", async () => {
+    const list = await residentsOf("pm-2");
+    const moving = await portalOf(list.find((r) => r.note === "Moving in soon")!.id);
+    // Nothing is paid before the lease starts.
+    expect(moving.payments).toEqual([]);
+    let seen = 0;
+    for (const r of list.slice(0, 12)) {
+      const o = await portalOf(r.id);
+      if (o.movingIn) continue;
+      // This month plus at most twelve before it.
+      expect(o.payments.length).toBeLessThanOrEqual(13);
+      const starts = o.payments.map((p) => Date.parse(`1 ${p.month}`));
+      for (const s of starts) expect(Number.isNaN(s)).toBe(false);
+      for (let i = 1; i < starts.length; i++) expect(starts[i]).toBeLessThan(starts[i - 1]);
+      // Earlier months were paid in full.
+      const past = o.rent ? o.payments.slice(1) : o.payments;
+      for (const p of past) expect(p.paid).toBe(o.lease!.rent);
+      // The same on every look.
+      expect((await portalOf(r.id)).payments).toEqual(o.payments);
+      seen += o.payments.length;
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
   it("refuses an ID that is not a resident", async () => {
     for (const id of ["x", "pm-1-p2", "pm-1-p2-h9999", "pm-9-p1-h0", "../pm-1-p2-h0"]) expect((await src.residentPortal("demo-org", id)).ok).toBe(false);
     const p = demoProperty("pm-2-p26")!;

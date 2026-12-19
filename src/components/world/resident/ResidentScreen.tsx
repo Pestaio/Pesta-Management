@@ -93,7 +93,9 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
 
         <QuickActions payUrl={o.payUrl} owe={owe} company={o.company} names={names} />
 
-        <TalkNow agents={agents} company={o.company} />
+        <TalkNow agents={agents} company={o.company}>
+          <AskBox asResident={demo?.asResident ?? ""} afterHours={o.afterHours} names={names} />
+        </TalkNow>
 
         <section className="wo-sec" id="wr-rent" aria-labelledby="wr-rent-h">
           <h2 id="wr-rent-h" className="w-head">My rent</h2>
@@ -123,6 +125,7 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
                   <b className="w-num">{o.rent.lastPaid ?? "None yet"}</b>
                 </li>
               </ul>
+              <Payments list={o.payments} />
               <PayRent url={o.payUrl} owe={owe} company={o.company} />
             </>
           ) : (
@@ -134,8 +137,6 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
             </>
           )}
         </section>
-
-        <AskBox asResident={demo?.asResident ?? ""} afterHours={o.afterHours} names={names} />
 
         <Requests open={o.open} done={o.done} />
 
@@ -322,5 +323,34 @@ function Steps({ status, kind }: { status: ResidentRequest["status"]; kind: Resi
         </span>
       ))}
     </span>
+  );
+}
+
+/** Rent paid, newest first: the last three in sight, the rest one tap away. */
+function Payments({ list }: { list: ResidentPortal["payments"] }) {
+  if (list.length === 0) return null;
+  const row = (p: ResidentPortal["payments"][number]) => (
+    <li key={p.month}>
+      <span className="wx-pay-ok" aria-hidden>
+        ✓
+      </span>
+      <span className="wx-pay-m">{p.month}</span>
+      <b className="w-num">{amount(p.paid)}</b>
+      <span className="wx-pay-on">{p.on ? <>Paid <span className="w-num">{p.on}</span></> : "Paid"}</span>
+    </li>
+  );
+  return (
+    <div className="wx-pays">
+      <h3 className="wx-pays-h">Payment history</h3>
+      <ul>{list.slice(0, 3).map(row)}</ul>
+      {list.length > 3 && (
+        <details>
+          <summary>
+            <span>See all <span className="w-num">{list.length}</span> payments</span>
+          </summary>
+          <ul>{list.slice(3).map(row)}</ul>
+        </details>
+      )}
+    </div>
   );
 }

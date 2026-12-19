@@ -830,7 +830,15 @@
 /* Resident portal: one narrow column, made for a phone. One big button to ask, a red one for an emergency. */
 .wr-main { max-width: 640px; }
 .wr-welcome { margin: 6px 0 0; font-size: 1rem; font-weight: 600; }
-.wr-ask { display: grid; gap: 12px; border: 2px solid var(--w-gold); }
+.wr-ask { display: grid; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--w-hair); }
+.wr-quiet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 0.9rem; color: var(--w-ink-soft); }
+.wr-quiet {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--w-hair); border-radius: 12px; cursor: pointer;
+  background: transparent; color: var(--w-ink); font: 600 0.92rem var(--w-font-text), sans-serif;
+}
+.wr-quiet:hover { border-color: var(--w-navy); }
+.wr-quiet.is-sos { color: var(--w-crit); border-color: color-mix(in srgb, var(--w-crit) 40%, transparent); }
+.wr-quiet:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wr-said { margin: 0 !important; }
 .wr-big {
   display: grid; gap: 4px; padding: 18px 20px; min-height: 84px; border: 0; border-radius: 18px; cursor: pointer; text-align: left;
@@ -892,6 +900,7 @@
 .world[data-theme="dark"] .wr-911 { color: #ffb4ab; }
 .world[data-theme="dark"] .wr-req.is-sos { border-left-color: #ffb4ab; }
 .world[data-theme="dark"] .wr-sos { background: #c4372c; }
+.world[data-theme="dark"] .wr-quiet.is-sos { color: #ffb4ab; }
 .world[data-theme="dark"] .wr-sosform { border-color: #ffb4ab; background: rgba(255, 180, 171, 0.08); }
 @media (prefers-color-scheme: dark) {
   .world[data-theme="auto"] .wr-big { background: var(--w-gold); color: #111a2e; }
@@ -900,6 +909,7 @@
   .world[data-theme="auto"] .wr-911 { color: #ffb4ab; }
   .world[data-theme="auto"] .wr-req.is-sos { border-left-color: #ffb4ab; }
   .world[data-theme="auto"] .wr-sos { background: #c4372c; }
+  .world[data-theme="auto"] .wr-quiet.is-sos { color: #ffb4ab; }
   .world[data-theme="auto"] .wr-sosform { border-color: #ffb4ab; background: rgba(255, 180, 171, 0.08); }
 }
 
@@ -1582,6 +1592,16 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wx-facts li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--w-hair); }
 .wx-facts span { font-size: 0.78rem; color: var(--w-ink-soft); }
 .wx-facts b { font-size: 1.05rem; }
+.wx-pays { margin-top: 12px; }
+.wx-pays-h { margin: 0 0 6px; font: 700 0.95rem var(--w-font-head), sans-serif; }
+.wx-pays ul { list-style: none; margin: 0; padding: 0; }
+.wx-pays li { display: grid; grid-template-columns: 22px 1fr auto; column-gap: 8px; align-items: baseline; padding: 9px 2px; border-bottom: 1px solid var(--w-hair); }
+.wx-pay-ok { grid-row: span 2; color: var(--w-good, #1e6b45); font-weight: 700; }
+.wx-pay-m { font-weight: 600; }
+.wx-pay-on { grid-column: 2 / -1; font-size: 0.8rem; color: var(--w-ink-soft); }
+.wx-pays summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--w-navy); }
+.world[data-theme="dark"] .wx-pays summary { color: var(--w-gold); }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] .wx-pays summary { color: var(--w-gold); } }
 .wx-steps { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; font-size: 0.72rem; color: var(--w-ink-soft); }
 .wx-steps span { display: grid; gap: 4px; }
 .wx-steps i { display: block; height: 5px; border-radius: 99px; background: var(--w-panel-2); }

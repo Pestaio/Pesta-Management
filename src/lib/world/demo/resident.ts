@@ -3,7 +3,7 @@
 import { CHANNEL_LABEL, type RequestLogEntry, type RequestView, type ResidentPortal, type ResidentRequest } from "../model";
 import { dateFormat } from "../dates";
 import { demoHomes, type DemoHome } from "./detail";
-import { DEMO_COMPANY, demoProperty, demoTown, managerOf, type DemoProperty } from "./portfolio";
+import { DEMO_COMPANY, demoProperty, demoTown, managerOf, seeded, type DemoProperty } from "./portfolio";
 import { buildingStaff } from "./team";
 
 const DAY = 86_400_000;
@@ -72,6 +72,29 @@ export function residentRequest(q: RequestView, name: string, landlord: string):
   };
 }
 
+/** How many past months of rent the portal lists. */
+const HISTORY_MONTHS = 12;
+
+/**
+ * The demo's rent paid, newest first: this month as the Rent Ledger has it, then each earlier month of the lease, paid in
+ * full early in the month (made up, like all demo data, and the same on every look).
+ */
+function demoPayments(h: ResidentHere, home: DemoHome, now: number, tz: string): ResidentPortal["payments"] {
+  const monthWord = dateFormat({ month: "long", year: "numeric", timeZone: tz });
+  const short = dateFormat({ month: "short", day: "numeric", timeZone: tz });
+  const out: ResidentPortal["payments"] = [];
+  const d = new Date(now);
+  if (home.paid) out.push({ month: monthWord(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1, 12)), paid: home.paid, on: home.lastPaid ? short(home.lastPaid) : null });
+  for (let i = 1; i <= HISTORY_MONTHS; i++) {
+    const first = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1, 12);
+    const r = seeded(`paid:${h.id}:${first}`);
+    const on = first + Math.floor(r() * 6) * DAY;
+    if (on < home.start) break;
+    out.push({ month: monthWord(first), paid: home.rent, on: short(on) });
+  }
+  return out;
+}
+
 export function residentPortal(h: ResidentHere, now: number): ResidentPortal | null {
   const home = residentHome(h, now);
   if (!home) return null;
@@ -90,15 +113,16 @@ export function residentPortal(h: ResidentHere, now: number): ResidentPortal | n
     movingIn,
     lease: { start: day(home.start), end: day(home.end), rent: home.rent, daysLeft: Math.max(0, Math.ceil((home.end - now) / DAY)) },
     rent: home.paid === null ? null : { month: home.month, due: home.rent, paid: home.paid, balance: home.balance!, lastPaid: home.lastPaid ? short(home.lastPaid) : null },
+    payments: demoPayments(h, home, now, tz),
     // The demo has no lease documents, payment page or after-hours number: the data and the console give them
     // (docs/console-asks.md).
     agreementUrl: null,
     payUrl: null,
     afterHours: null,
     contacts: [
-      { name: "Joy, agent", role: "Repairs, rent and questions, day or night" },
-      { name: "Mike, agent", role: "Emergencies and after hours" },
-      { name: "Sarah, agent", role: "Leases, renewals and moving" },
+      { name: "Joy, agent", role: "Questions, pets, pool and amenities, day or night" },
+      { name: "Sarah, agent", role: "Rent, your lease, renewing and new homes" },
+      { name: "Mike, agent", role: "Repairs, lockouts and emergencies, day or night" },
       { name: crew.tech, role: "Your building's maintenance tech" },
       { name: crew.leasing, role: "Leasing agent" },
       { name: h.manager, role: "Your property manager" },

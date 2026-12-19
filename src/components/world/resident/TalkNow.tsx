@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+
 import { useEffect, useRef, useState } from "react";
 import { namesOf } from "./names";
 
@@ -20,7 +22,7 @@ export interface TalkAgent {
   urgent: boolean;
 }
 
-export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: string }) {
+export function TalkNow({ agents, company, children }: { agents: TalkAgent[]; company: string; children?: React.ReactNode }) {
   const [live, setLive] = useState<{ agent: TalkAgent; mode: "talk" | "chat" } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -73,6 +75,7 @@ export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: str
             </span>
           </span>
         </div>
+        {children}
       </section>
     );
   return (
@@ -160,6 +163,7 @@ export function TalkNow({ agents, company }: { agents: TalkAgent[]; company: str
           </>
         )}
       </dialog>
+      {children}
     </section>
   );
 }

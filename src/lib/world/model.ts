@@ -388,6 +388,8 @@ export interface ResidentPortal {
   agreementUrl: string | null;
   /** This month's rent. null before the lease starts. */
   rent: { month: string; due: number; paid: number; balance: number; lastPaid: string | null } | null;
+  /** Rent paid, newest first, at most 12 months: the month, the amount and the day it came in. Empty when none. */
+  payments: { month: string; paid: number; on: string | null }[];
   /** The property manager's own payment page. World never takes a payment. null when it is not linked. */
   payUrl: string | null;
   /** The after-hours number Mike answers. null when the console has not given it. */

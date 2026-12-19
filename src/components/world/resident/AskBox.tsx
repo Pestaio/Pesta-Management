@@ -1,12 +1,14 @@
 "use client";
 
+import type React from "react";
+
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { askAsResident } from "@/lib/world/actions";
 import type { ResidentAskKind } from "@/lib/world/model";
 import { whoAnswers, type AgentNames } from "./names";
 
-// The resident's one big button: ask for something. And the red one, for an emergency. What they write goes to the
+// Under the agents in Talk to us now: a quiet line to write instead, and to report an emergency in writing. What they write goes to the
 // agents through the console; World itself answers nobody, calls nobody and texts nobody.
 
 const ABOUT: { kind: Exclude<ResidentAskKind, "emergency">; label: string; hint: string }[] = [
@@ -72,17 +74,22 @@ export function AskBox({ asResident, afterHours, names }: { asResident: string; 
   const hint = ABOUT.find((a) => a.kind === about)!.hint;
 
   return (
-    <section ref={sectionRef} id="wr-ask" className="wo-sec wr-ask" aria-label="Ask for something">
+    <div ref={sectionRef as React.RefObject<HTMLDivElement>} id="wr-ask" className="wr-ask" role="region" aria-label="Ask for something">
       {said && (
         <p ref={saidRef} key={said.n} tabIndex={-1} className="wn-done wr-said" role="status">
           {said.text}
         </p>
       )}
-      {open !== "ask" && (
-        <button type="button" className="wr-big" onClick={() => start("ask")} aria-expanded={false}>
-          Ask for something
-          <small>A repair, your rent, or anything else. Someone answers day or night.</small>
-        </button>
+      {open === null && (
+        <p className="wr-quiet-row">
+          <span>Rather write?</span>
+          <button type="button" className="wr-quiet" onClick={() => start("ask")} aria-expanded={false}>
+            Ask for something
+          </button>
+          <button type="button" className="wr-quiet is-sos" onClick={() => start("emergency")} aria-expanded={false}>
+            Emergency
+          </button>
+        </p>
       )}
       {open === "ask" && (
         <form
@@ -116,11 +123,6 @@ export function AskBox({ asResident, afterHours, names }: { asResident: string; 
         </form>
       )}
 
-      {open !== "emergency" && (
-        <button type="button" className="wr-sos" onClick={() => start("emergency")} aria-expanded={false}>
-          Emergency
-        </button>
-      )}
       {open === "emergency" && (
         <form
           className="wr-form wr-sosform"
@@ -152,6 +154,6 @@ export function AskBox({ asResident, afterHours, names }: { asResident: string; 
           </button>
         </form>
       )}
-    </section>
+    </div>
   );
 }
