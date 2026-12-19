@@ -396,7 +396,12 @@ Pesta World never changes the console. These are the things it needs from it.
      `not_connected` or `none`, `since`).
    - **Sarah books into the right person's calendar** for the building asked about, and the booking says who
      (`booking.who` already exists: the person showing the home).
-   - Until then World shows the people the office picks under "Who shows the home", and the one calendar.
+   - **Sooner, from what the console already keeps:** in `get_client_details.connected_accounts`, add for a calendar its
+     `label` (the account, e.g. the showing agent's Google address), `connected_by` (the member's name) and `calendar`
+     (the calendar's name, such as a shared "Showings" calendar, from the saved `calendarId`). Never the credentials.
+     World would then name the showing agent itself.
+   - Until then the office names them once in World (Your team, Who shows the homes, "Whose calendar is it?"), and
+     World marks whose calendar the console's connected one is.
 
 29. **Keep the whole call, word for word** (asked for on 2026-12-19). `get_call` gives `transcript`, but the console
    keeps only the engine's short account of the call there (`transcript_summary`), so World shows it as "The call in
