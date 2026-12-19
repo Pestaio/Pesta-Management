@@ -885,9 +885,25 @@ export interface RentView extends Paged<ResidentRow> {
   landlords: { id: string; name: string; due: number; paid: number; homesOwing: number }[];
   /** The landlord picked, to see only their residents who owe. null: everyone. */
   focus: RentView["landlords"][number] | null;
-  /** Residents the office asked the rent collection agent to remind, and when: "Dec 19". */
-  reminded: Record<string, string>;
+  /** Residents the office asked the rent collection agent to remind: when, by whom, and whether it went out. */
+  reminded: Record<string, RentReminded>;
+  /** Of everyone who owes this month: nobody reminded yet, asked and waiting to go out, and sent. */
+  remindCounts: Record<RemindStage, number>;
   agent: RentAgent;
+}
+
+/** Where a resident who owes rent stands with reminders. The Rent page's chips use the same words as show. */
+export type RemindStage = "notYet" | "waiting" | "sent";
+export const REMIND_STAGES: RemindStage[] = ["notYet", "waiting", "sent"];
+
+export interface RentReminded {
+  stage: Exclude<RemindStage, "notYet">;
+  /** When the office tapped Remind, and who: "Dec 19, 2:10 PM", "Owen Castillo". */
+  asked: string;
+  by: string;
+  /** When the agent sent it and how, once the console says so: "Dec 19, 2:12 PM", "by text and call". */
+  sent: string | null;
+  how: string | null;
 }
 
 /**

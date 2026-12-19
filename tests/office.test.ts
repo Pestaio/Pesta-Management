@@ -66,7 +66,20 @@ describe("the office's lists", () => {
     expect(a.value.done).toMatch(/waits for the rent collection agent/);
     const again = await src.rent("demo-org", "pm-2", { ...ALL, show: l.id });
     if (!again.ok) throw new Error(again.missing);
-    expect(again.value.reminded[one.id]).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+    // With no rent collection agent, the reminder honestly waits: asked, by whom, never "sent".
+    expect(again.value.reminded[one.id]).toMatchObject({ stage: "waiting", by: "Test", sent: null });
+    expect(again.value.reminded[one.id]!.asked).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M$/);
+    const counts = again.value.remindCounts;
+    expect(counts.waiting).toBeGreaterThanOrEqual(1);
+    // The chips: who is waiting, and who has not been reminded yet.
+    const waiting = await src.rent("demo-org", "pm-2", { ...ALL, show: "waiting" });
+    if (!waiting.ok) throw new Error(waiting.missing);
+    expect(waiting.value.rows.map((x) => x.id)).toContain(one.id);
+    expect(waiting.value.matching).toBe(counts.waiting);
+    const notYet = await src.rent("demo-org", "pm-2", { ...ALL, show: "notYet" });
+    if (!notYet.ok) throw new Error(notYet.missing);
+    expect(notYet.value.rows.map((x) => x.id)).not.toContain(one.id);
+    expect(notYet.value.matching).toBe(counts.notYet);
 
     // Everyone under the landlord: the one just asked is left out.
     const b = await src.remindRent("demo-org", { managerId: "pm-2", who: { kind: "landlord", id: l.id }, by: "Test" });

@@ -16,7 +16,7 @@ import { buildingStaff, demoCalendar, townShowingAgents } from "./demo/team";
 import { startOfDayIn } from "./dates";
 import type { LeasingRules, LeasingView, RequestView, ShowingAction, ShowingView, WorldBuilding } from "./model";
 import type { OutboxItem } from "./requests/outbox";
-import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type FixProblem, fixProblem, type ResidentPortal, type VendorAlerts, type VendorPortal, type VendorStep } from "./model";
+import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type FixProblem, type RemindStage, type RentReminded, REMIND_STAGES, fixProblem, type ResidentPortal, type VendorAlerts, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
 import { checkAskText } from "./validate";
 import { MEDIA_ID, MEDIA_LIMITS, mediaWords, sniffMedia, type MediaKind, type MediaOwner } from "./media";
@@ -114,6 +114,8 @@ const HQ_TOWNS_MS = 60_000;
 /** Someone reminded about rent is not reminded again for 3 days; the list shows the reminder for 2 weeks. */
 const REMIND_AGAIN = 3 * 86_400_000;
 const REMIND_SHOWN = 14 * 86_400_000;
+/** On demo data, the rent collection agent sends a reminder this long after the office taps Remind. */
+const REMIND_SENDS = 2 * 60_000;
 
 const hqKept = globalThis as unknown as { __pestaWorldDemoHqTowns?: { at: number; changes: string; towns: HqTown[] } };
 
@@ -749,16 +751,30 @@ export class DemoSource implements OpsSource {
   async rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const now = Date.now();
-    const v = demoRent(managerId, q, now);
-    if (!v) return { ok: false, missing: NO_MANAGER };
     const zone = demoTown(managerId)?.town.timeZone ?? undefined;
-    const said = dateFormat({ month: "short", day: "numeric", timeZone: zone });
-    const reminded: Record<string, string> = {};
+    const said = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
+    const agent = await rentAgentOf(orgId);
+    // Where each reminder stands. World only asks: the agent sends it. On demo data, once the rent collection agent is
+    // set up, it sends each one two minutes after the tap. With no agent, every reminder honestly waits.
+    const stateOf = (id: string): RentReminded | null => {
+      const asked = demoShared.rentReminders.get(id);
+      if (!asked || now - asked.at >= REMIND_SHOWN) return null;
+      const out = agent.name ? asked.at + REMIND_SENDS : null;
+      const sent = out !== null && out <= now;
+      return { stage: sent ? "sent" : "waiting", asked: said(asked.at), by: asked.by, sent: sent ? said(out!) : null, how: sent ? "by text and call" : null };
+    };
+    const stageOf = (id: string): RemindStage => stateOf(id)?.stage ?? "notYet";
+    const remindCounts: Record<RemindStage, number> = { notYet: 0, waiting: 0, sent: 0 };
+    for (const r of demoOwing(managerId, now) ?? []) remindCounts[stageOf(r.id)]++;
+    const stage = REMIND_STAGES.find((x) => x === q.show) ?? null;
+    const v = demoRent(managerId, q, now, stage ? (id) => stageOf(id) === stage : undefined);
+    if (!v) return { ok: false, missing: NO_MANAGER };
+    const reminded: Record<string, RentReminded> = {};
     for (const r of v.rows) {
-      const asked = demoShared.rentReminders.get(r.id);
-      if (asked && now - asked.at < REMIND_SHOWN) reminded[r.id] = said(asked.at);
+      const st = stateOf(r.id);
+      if (st) reminded[r.id] = st;
     }
-    return { ok: true, value: { ...v, reminded, agent: await rentAgentOf(orgId) } };
+    return { ok: true, value: { ...v, reminded, remindCounts, agent } };
   }
 
   async nudgeVendor(orgId: string, input: { managerId: string; jobKey: string; by: string }): Promise<Saved<{ done: string }>> {

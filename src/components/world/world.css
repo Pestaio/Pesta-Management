@@ -1886,6 +1886,24 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wof-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .wof-row { display: grid; gap: 10px 16px; padding: 14px 16px; border-radius: 16px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); min-width: 0; grid-template-columns: 1fr 1fr; }
 .wof-row.is-sos { border-left: 4px solid var(--w-crit); }
+/* Rent: one line per person who owes. Name first, then what they owe, then where the reminder stands. */
+.wof-owes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wof-owe { display: grid; gap: 10px 16px; padding: 14px 16px; border-radius: 16px; background: var(--w-panel); border: 1px solid var(--w-hair); border-left: 5px solid var(--w-crit); box-shadow: var(--w-shadow); min-width: 0; grid-template-columns: 1fr 1fr; }
+.wof-owe.is-waiting { border-left-color: var(--w-gold); }
+.wof-owe.is-sent { border-left-color: var(--w-good); }
+.wof-owe .wof-name { font-size: 1.08rem; }
+.wof-owe-amt, .wof-owe-rem { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; font-size: 0.9rem; min-width: 0; }
+.wof-owe-n { font-size: 1.35rem; font-weight: 700; color: var(--w-crit); line-height: 1.1; }
+.wof-rem { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.wof-rem i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-style: normal; font-size: 0.8rem; color: #fff; }
+.wof-rem.is-notYet { color: var(--w-crit); }
+.wof-rem.is-notYet i { background: var(--w-crit); }
+.wof-rem.is-waiting { color: var(--w-gold-ink); }
+.wof-rem.is-waiting i { background: var(--w-gold); color: #1d1d1d; }
+.wof-rem.is-sent { color: var(--w-good); }
+.wof-rem.is-sent i { background: var(--w-good); }
+.wof-owe .wof-remind { width: 100%; }
+.wof-owe .wof-remind .wof-go { width: 100%; min-height: 44px; }
 .wof-who { grid-column: 1 / -1; display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
 .wof-who-t { min-width: 0; }
 .wof-name { margin: 0; font-weight: 600; font-size: 1.02rem; color: var(--w-ink); overflow-wrap: anywhere; }
@@ -1904,6 +1922,9 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wof-pill.is-good { background: color-mix(in srgb, var(--w-good) 14%, var(--w-panel)); color: var(--w-good); }
 @media (min-width: 900px) {
   .wof-row { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; padding: 12px 16px; }
+  .wof-owe { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.6fr) auto; align-items: center; padding: 12px 16px; }
+  .wof-owe .wof-who { grid-column: auto; }
+  .wof-owe .wof-acts { grid-column: auto; }
   .wof-who, .wof-acts { grid-column: auto; }
   .wof-acts .wof-btn { flex: none; }
 }

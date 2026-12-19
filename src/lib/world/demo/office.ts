@@ -151,7 +151,7 @@ export function demoOwing(managerId: string, now = Date.now()): (ResidentRow & {
 }
 
 /** The month's rent. show is a landlord's ID to see only their residents who owe, or "all". */
-export function demoRent(managerId: string, q: ListQuery, now = Date.now()): Omit<RentView, "reminded" | "agent"> | null {
+export function demoRent(managerId: string, q: ListQuery, now = Date.now(), keep: (residentId: string) => boolean = () => true): Omit<RentView, "reminded" | "remindCounts" | "agent"> | null {
   const all = sides(managerId, now);
   const t = demoTown(managerId);
   if (!all || !t) return null;
@@ -175,7 +175,7 @@ export function demoRent(managerId: string, q: ListQuery, now = Date.now()): Omi
     byLandlord.set(s.districtId, l);
   }
   const focus = byLandlord.get(q.show) ?? null;
-  for (const r of demoOwing(managerId, now) ?? []) if ((!focus || r.landlordId === focus.id) && hit(residentText(r))) {
+  for (const r of demoOwing(managerId, now) ?? []) if ((!focus || r.landlordId === focus.id) && keep(r.id) && hit(residentText(r))) {
     const { landlordId, ...row } = r;
     void landlordId;
     owing.push(row);

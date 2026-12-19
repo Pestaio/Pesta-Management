@@ -859,7 +859,10 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
   if (owing.length > 0) {
     const total = owing.reduce((a, l) => a + l.balance, 0);
     const n = owing.length;
-    needs.push({ id: `${id}-r`, kind: "rentOwed", buildingId: id, address: p.building.address, what: `${n === 1 ? (p.units.length === 1 ? "The home" : "1 home") : `${n} homes`} still ${n === 1 ? "owes" : "owe"} ${money(total)} for ${month}.`, since: recent(today), weight: total });
+    // Who owes, by name, the biggest first: the office knows at once who to remind.
+    const named = owing.slice(0, 3).map((l) => `${l.u.resident ?? "No resident"}${p.units.length === 1 ? "" : ` (Unit ${l.u.label})`} owes ${money(l.balance)}`);
+    const more = n - named.length;
+    needs.push({ id: `${id}-r`, kind: "rentOwed", buildingId: id, address: p.building.address, what: `${named.join(", ")}${more > 0 ? `, and ${more} more ${more === 1 ? "home" : "homes"}` : ""}. ${month} rent, ${money(total)} in all.`, since: recent(today), weight: total });
   }
   const homes: DemoHome[] = units.map((u, i) => {
     const l = ledger.find((x) => x.u === u);
