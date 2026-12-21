@@ -332,6 +332,9 @@
 .wb-w-boards { stroke: var(--wb-board-x); stroke-width: 0.9; fill: none; }
 .wb-w-unknown { fill: none; stroke: var(--wb-unknown); stroke-width: 0.7; stroke-dasharray: 1.5 1; }
 .wb-wall-r { fill: var(--wb-wall-r); }
+.wb-real-win-l { fill: color-mix(in oklab, var(--wb-glass-l) 70%, var(--wb-wall-r)); }
+.wb-real-win-r { fill: color-mix(in oklab, var(--wb-glass-r) 75%, #1d2a44); }
+.wb-roof-rim { fill: color-mix(in oklab, var(--wb-wall-r) 70%, #8a93a6); }
 .wb-shadow { fill: var(--wb-shadow); }
 .wb-tile-l { fill: color-mix(in oklch, var(--df) 82%, #6b7a99); }
 .wb-tile-r { fill: color-mix(in oklch, var(--df) 70%, #6b7a99); }

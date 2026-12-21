@@ -176,22 +176,32 @@ export function shell(b: LaidBuilding): Shell {
 export interface RealShell {
   /** Walls that face the viewer, farthest first. l: lit like the left face, r: like the right face. */
   walls: { pts: string; side: "l" | "r" }[];
+  /** The roof edge all round, and the roof inside it, a little lower. */
+  rim: string;
   top: string;
-  /** Floor lines on the walls that show. */
+  /** Floor bands on the walls that show. */
   lines: string;
+  /** Windows on the walls that show, left lit and right lit. Only the look of a wall: homes are not drawn here. */
+  winL: string;
+  winR: string;
   /** Wall height in board pixels. */
   height: number;
   /** The outline on the ground, for the shadow and the picked outline. */
   ground: string;
 }
 
+type Shape = { ring: [number, number][]; height: number };
+
 /** Meters in one tile, at least: a house keeps a house's size beside an apartment block. */
 const METERS_PER_TILE = 12;
-/** Meters in one floor, to turn a real height into floors on the board. */
+/** Meters in one floor. */
 const METERS_PER_FLOOR = 3.3;
+/** Board pixels along one tile's edge, to keep height and ground at the same scale. */
+const TILE_EDGE = Math.hypot(16, 8);
+/** A little taller than true, so low buildings still read as buildings from above. */
+const LIFT = 1.35;
 
-export function realShell(b: LaidBuilding, shape: { ring: [number, number][]; height: number }): RealShell {
-  const r = shape.ring;
+function spans(r: [number, number][]) {
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
   for (const [x, y] of r) {
     w = Math.min(w, x);
@@ -199,16 +209,35 @@ export function realShell(b: LaidBuilding, shape: { ring: [number, number][]; he
     s = Math.min(s, y);
     n = Math.max(n, y);
   }
-  // Fit the lot: the biggest building fills it, smaller ones keep their size against it.
-  const room = (b.lots === 2 ? LOT * 2 : LOT) - 0.2;
-  const per = Math.max(METERS_PER_TILE, (e - w) / (LOT - 0.2), (n - s) / room);
+  return { w, s, e, n };
+}
+
+/**
+ * Meters per tile for a whole town: the one that fits its biggest real building on its lot. Every real building uses
+ * it, so they keep their true size against each other.
+ */
+export function realScale(items: { b: LaidBuilding; shape: Shape }[]): number {
+  let per = METERS_PER_TILE;
+  for (const { b, shape } of items) {
+    const { w, s, e, n } = spans(shape.ring);
+    const room = (b.lots === 2 ? LOT * 2 : LOT) - 0.2;
+    per = Math.max(per, (e - w) / (LOT - 0.2), (n - s) / room);
+  }
+  return per;
+}
+
+export function realShell(b: LaidBuilding, shape: Shape, per = realScale([{ b, shape }])): RealShell {
+  const r = shape.ring;
+  const { w, s, e, n } = spans(r);
   const cx = b.x + b.w / 2;
   const cy = b.y + b.d / 2;
   const mx = (w + e) / 2;
   const my = (s + n) / 2;
   const pts: Pt[] = r.map(([x, y]) => [cx + (x - mx) / per, cy + (y - my) / per]);
-  const floors = Math.max(1, Math.min(40, Math.round(shape.height / METERS_PER_FLOOR)));
-  const h = 4 + floors * FLOOR;
+  const meter = TILE_EDGE / per;
+  const floors = Math.max(1, Math.min(60, Math.round(shape.height / METERS_PER_FLOOR)));
+  const h = Math.max(10, shape.height * meter * LIFT);
+  const fh = h / floors;
   // Which way the outline runs, to know which side of each wall is outside.
   let area = 0;
   for (let i = 0; i < pts.length; i++) {
@@ -218,29 +247,57 @@ export function realShell(b: LaidBuilding, shape: { ring: [number, number][]; he
   }
   const walls: { pts: string; side: "l" | "r"; depth: number }[] = [];
   const lines: string[] = [];
+  const win = { l: [] as string[], r: [] as string[] };
+  const quad = (a: Pt, c: Pt, t0: number, t1: number, z0: number, z1: number) => {
+    const at = (t: number, z: number) => iso(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, z);
+    return sub(at(t0, z0), at(t1, z0), at(t1, z1), at(t0, z1));
+  };
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i]!;
     const c = pts[(i + 1) % pts.length]!;
     const dx = c[0] - a[0];
     const dy = c[1] - a[1];
-    if (Math.hypot(dx, dy) < 1e-3) continue;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-3) continue;
     const nx = area > 0 ? dy : -dy;
     const ny = area > 0 ? -dx : dx;
     // The viewer looks from +x and +y: a wall shows when it faces them.
     if (nx + ny <= 0) continue;
-    walls.push({ pts: poly(iso(a[0], a[1], 0), iso(c[0], c[1], 0), iso(c[0], c[1], h), iso(a[0], a[1], h)), side: nx > ny ? "r" : "l", depth: a[0] + a[1] + c[0] + c[1] });
+    const side = nx > ny ? "r" : "l";
+    walls.push({ pts: poly(iso(a[0], a[1], 0), iso(c[0], c[1], 0), iso(c[0], c[1], h), iso(a[0], a[1], h)), side, depth: a[0] + a[1] + c[0] + c[1] });
     for (let f = 1; f < floors; f++) {
-      const z = 4 + f * FLOOR;
-      const p0 = iso(a[0], a[1], z);
-      const p1 = iso(c[0], c[1], z);
+      const p0 = iso(a[0], a[1], f * fh);
+      const p1 = iso(c[0], c[1], f * fh);
       lines.push(`M${p0[0].toFixed(1)} ${p0[1].toFixed(1)}L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`);
+    }
+    // Windows about every 3.2 meters along the wall, 1.3 meters wide, when they are big enough to see.
+    const meters = len * per;
+    const slots = Math.floor(meters / 3.2);
+    const wide = 1.3 / meters;
+    if (slots < 1 || fh < 1.5 || 1.3 * meter < 0.3) continue;
+    for (let f = 0; f < floors; f++) {
+      const z0 = f * fh + fh * 0.3;
+      const z1 = f * fh + fh * 0.78;
+      for (let k = 0; k < slots; k++) {
+        const t = (k + 0.5) / slots;
+        win[side].push(quad(a, c, t - wide / 2, t + wide / 2, z0, z1));
+      }
     }
   }
   walls.sort((p, q) => p.depth - q.depth);
+  // The roof sits inside a low edge, about a meter in.
+  let rad = 0;
+  const [ox, oy] = [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length];
+  for (const [x, y] of pts) rad += Math.hypot(x - ox, y - oy) / pts.length;
+  const k = Math.max(0.7, 1 - 1 / per / Math.max(rad, 1e-6));
+  const inner: Pt[] = pts.map(([x, y]) => [ox + (x - ox) * k, oy + (y - oy) * k]);
   return {
     walls: walls.map(({ pts: p, side }) => ({ pts: p, side })),
-    top: poly(...pts.map(([x, y]) => iso(x, y, h))),
+    rim: poly(...pts.map(([x, y]) => iso(x, y, h))),
+    top: poly(...inner.map(([x, y]) => iso(x, y, h - Math.min(2, h * 0.04)))),
     lines: lines.join(""),
+    winL: win.l.join(""),
+    winR: win.r.join(""),
     height: h,
     ground: poly(...pts.map(([x, y]) => iso(x, y, 0))),
   };

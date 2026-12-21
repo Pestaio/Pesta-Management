@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { localShape, matchBuilding, type MapOutline, type Poly } from "@/lib/world/geo/find-building";
-import { realShell } from "@/components/world/board/geometry";
+import { realScale, realShell } from "@/components/world/board/geometry";
 import type { LaidBuilding } from "@/lib/world/layout";
 
 // A made-up block: two buildings side by side, about 20 m square each.
@@ -56,7 +56,20 @@ describe("drawing the real shape on the board", () => {
     const shell = realShell(b, { ring: [[-10, -10], [10, -10], [10, 10], [-10, 10]], height: 10 });
     expect(shell.walls).toHaveLength(2);
     expect(new Set(shell.walls.map((w) => w.side))).toEqual(new Set(["l", "r"]));
-    expect(shell.height).toBe(4 + 3 * 11);
+    expect(shell.height).toBeGreaterThan(10);
+    expect(shell.lines.split("M").length - 1).toBe(2 * 2);
+    expect(shell.winL.length).toBeGreaterThan(0);
+    expect(shell.winR.length).toBeGreaterThan(0);
+  });
+
+  it("keeps buildings' true size against each other with one town scale", () => {
+    const small = { ring: [[-5, -5], [5, -5], [5, 5], [-5, 5]] as [number, number][], height: 12 };
+    const big = { ring: [[-15, -8], [15, -8], [15, 8], [-15, 8]] as [number, number][], height: 24 };
+    const per = realScale([{ b, shape: small }, { b, shape: big }]);
+    expect(per).toBeGreaterThan(12);
+    const tall = realShell(b, big, per);
+    const low = realShell(b, small, per);
+    expect(tall.height / low.height).toBeCloseTo(2, 1);
   });
 
   it("draws the same walls whichever way the outline runs", () => {
@@ -68,7 +81,6 @@ describe("drawing the real shape on the board", () => {
   it("keeps an L shape's inside corner", () => {
     const shell = realShell(b, { ring: [[0, 0], [20, 0], [20, 8], [8, 8], [8, 20], [0, 20]], height: 3 });
     expect(shell.walls.length).toBe(4);
-    expect(shell.height).toBe(4 + 11);
   });
 });
 
