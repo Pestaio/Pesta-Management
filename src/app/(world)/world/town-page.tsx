@@ -12,6 +12,9 @@ import { getSource } from "@/lib/world/source";
 import { clientsSetting } from "@/lib/world/console/clients";
 import { hqViewer } from "@/lib/world/viewer";
 import { officeCompany } from "@/lib/world/office-company";
+import { realPositions, realShapes } from "@/lib/world/geo/positions";
+import { OPEN_STYLES, satelliteConfig, streetMapConfig } from "@/lib/world/geo/street-map";
+import type { RealPoint } from "@/components/world/map/RealMap";
 
 export async function TownPage({ pm, view, want }: { pm: string | undefined; view: Exclude<WorldView, MenuView>; want?: { t?: string; landlord?: string; b?: string } }) {
   const user = await getCurrentUser();
@@ -53,5 +56,43 @@ export async function TownPage({ pm, view, want }: { pm: string | undefined; vie
   // The Pesta team on the demo company, with real clients in the console: the way to them is in the notice.
   const set = clientsSetting();
   const realClients = !company && (set === "all" || set.length > 0) && Boolean(source.notice) && Boolean(await hqViewer());
-  return <TownScreen town={town.value} view={view} links={links} theme={theme} notice={notice} canAdd={source.canWrite && !company} want={want} realClients={realClients} company={company} />;
+  const real = view === "real" ? await realMap(user.orgId, town.value) : undefined;
+  // A real client's board draws each building in its real shape and height, when the map has its outline.
+  const shown = view === "board" ? await withRealShapes(user.orgId, town.value) : town.value;
+  return <TownScreen town={shown} view={view} real={real} links={links} theme={theme} notice={notice} canAdd={source.canWrite && !company} want={want} realClients={realClients} company={company} />;
+}
+
+/** What the real map needs: where each building is, from its address, and a plain word for those not on it. */
+async function realMap(orgId: string, town: WorldTown) {
+  const found = await realPositions(orgId, town.buildings);
+  const points: RealPoint[] = [];
+  // Real buildings whose address the map could not find: the office can still tap them on the map.
+  const unplaced: { id: string; name: string | null; address: string }[] = [];
+  let missing = 0;
+  let later = 0;
+  let made = 0;
+  for (const b of town.buildings) {
+    const a = found[b.id];
+    if (a?.at) points.push({ id: b.id, name: b.name ?? null, address: b.address, lat: a.at.lat, lng: a.at.lng, on: a.at.on });
+    else if (a?.why === "later") later++;
+    else if (orgId === "demo-org") made++;
+    else {
+      missing++;
+      unplaced.push({ id: b.id, name: b.name ?? null, address: b.address });
+    }
+  }
+  const words: string[] = [];
+  if (made) words.push("The demo company's addresses are made up, so its buildings are not on the real map. A real client's buildings stand here at their own address.");
+  if (missing) words.push(`${missing === 1 ? "1 building is" : `${missing} buildings are`} not on the map: the address could not be found. Check the street, city and ZIP code in the property system, or tap the building on the map.`);
+  if (later) words.push(`Still finding ${later === 1 ? "1 address" : `${later} addresses`}. Open this again in a minute.`);
+  // The street map's own styles when Pesta set open ones; Mapbox styles do not open in this map, so the open ones then.
+  const street = streetMapConfig();
+  const styles = street?.kind === "open" ? street.styles : OPEN_STYLES;
+  return { settings: { styles: { light: styles.light, dark: styles.dark }, satellite: satelliteConfig() }, points, unplaced, missing: words.length ? words.join(" ") : null, canPick: orgId.startsWith("console-") };
+}
+
+async function withRealShapes(orgId: string, town: WorldTown): Promise<WorldTown> {
+  const shapes = await realShapes(orgId, town.buildings);
+  if (Object.keys(shapes).length === 0) return town;
+  return { ...town, buildings: town.buildings.map((b) => (shapes[b.id] ? { ...b, realShape: shapes[b.id] } : b)) };
 }

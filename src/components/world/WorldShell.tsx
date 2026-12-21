@@ -128,7 +128,7 @@ export function WorldShell({ links, theme, add, company = null, children }: { li
               </li>
             ) : (
             <li key={it.key}>
-              <Link href={links[it.key]} aria-current={path === it.path ? "page" : undefined} onClick={close} title={slim ? it.label : undefined}>
+              <Link href={links[it.key]} aria-current={path === it.path || (it.key === "board" && path === "/world/real") ? "page" : undefined} onClick={close} title={slim ? it.label : undefined}>
                 {it.icon}
                 <span>{it.label}</span>
               </Link>

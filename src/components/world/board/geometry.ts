@@ -1,4 +1,4 @@
-import { FLOOR, iso, type LaidBuilding } from "@/lib/world/layout";
+import { FLOOR, iso, LOT, type LaidBuilding } from "@/lib/world/layout";
 import { CODE_WINDOW, type WindowState } from "@/lib/world/model";
 
 type Pt = [number, number];
@@ -170,4 +170,78 @@ export function shell(b: LaidBuilding): Shell {
     }
   }
   return { left, right, top, slope, gable, lines: lines.join(""), cornice, extra, extraSide };
+}
+
+/** A building drawn from its real outline and height (geo/footprint.ts), in place of the generic shape. */
+export interface RealShell {
+  /** Walls that face the viewer, farthest first. l: lit like the left face, r: like the right face. */
+  walls: { pts: string; side: "l" | "r" }[];
+  top: string;
+  /** Floor lines on the walls that show. */
+  lines: string;
+  /** Wall height in board pixels. */
+  height: number;
+  /** The outline on the ground, for the shadow and the picked outline. */
+  ground: string;
+}
+
+/** Meters in one tile, at least: a house keeps a house's size beside an apartment block. */
+const METERS_PER_TILE = 12;
+/** Meters in one floor, to turn a real height into floors on the board. */
+const METERS_PER_FLOOR = 3.3;
+
+export function realShell(b: LaidBuilding, shape: { ring: [number, number][]; height: number }): RealShell {
+  const r = shape.ring;
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of r) {
+    w = Math.min(w, x);
+    e = Math.max(e, x);
+    s = Math.min(s, y);
+    n = Math.max(n, y);
+  }
+  // Fit the lot: the biggest building fills it, smaller ones keep their size against it.
+  const room = (b.lots === 2 ? LOT * 2 : LOT) - 0.2;
+  const per = Math.max(METERS_PER_TILE, (e - w) / (LOT - 0.2), (n - s) / room);
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.d / 2;
+  const mx = (w + e) / 2;
+  const my = (s + n) / 2;
+  const pts: Pt[] = r.map(([x, y]) => [cx + (x - mx) / per, cy + (y - my) / per]);
+  const floors = Math.max(1, Math.min(40, Math.round(shape.height / METERS_PER_FLOOR)));
+  const h = 4 + floors * FLOOR;
+  // Which way the outline runs, to know which side of each wall is outside.
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x0, y0] = pts[i]!;
+    const [x1, y1] = pts[(i + 1) % pts.length]!;
+    area += x0 * y1 - x1 * y0;
+  }
+  const walls: { pts: string; side: "l" | "r"; depth: number }[] = [];
+  const lines: string[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]!;
+    const c = pts[(i + 1) % pts.length]!;
+    const dx = c[0] - a[0];
+    const dy = c[1] - a[1];
+    if (Math.hypot(dx, dy) < 1e-3) continue;
+    const nx = area > 0 ? dy : -dy;
+    const ny = area > 0 ? -dx : dx;
+    // The viewer looks from +x and +y: a wall shows when it faces them.
+    if (nx + ny <= 0) continue;
+    walls.push({ pts: poly(iso(a[0], a[1], 0), iso(c[0], c[1], 0), iso(c[0], c[1], h), iso(a[0], a[1], h)), side: nx > ny ? "r" : "l", depth: a[0] + a[1] + c[0] + c[1] });
+    for (let f = 1; f < floors; f++) {
+      const z = 4 + f * FLOOR;
+      const p0 = iso(a[0], a[1], z);
+      const p1 = iso(c[0], c[1], z);
+      lines.push(`M${p0[0].toFixed(1)} ${p0[1].toFixed(1)}L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`);
+    }
+  }
+  walls.sort((p, q) => p.depth - q.depth);
+  return {
+    walls: walls.map(({ pts: p, side }) => ({ pts: p, side })),
+    top: poly(...pts.map(([x, y]) => iso(x, y, h))),
+    lines: lines.join(""),
+    height: h,
+    ground: poly(...pts.map(([x, y]) => iso(x, y, 0))),
+  };
 }

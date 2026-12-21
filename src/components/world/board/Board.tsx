@@ -8,7 +8,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { layoutTown, SpatialIndex, iso, TILE, SIDEWALK, type Box, type CityBlock, type LaidBuilding, type TownLayout } from "@/lib/world/layout";
 import { KIND_LABEL, type WindowCounts, type WorldBuilding, type WorldDistrict } from "@/lib/world/model";
-import { boxFaces, poly, shell, windowPaths } from "./geometry";
+import { realShell, boxFaces, poly, shell, windowPaths } from "./geometry";
 import { useSearchParams } from "next/navigation";
 import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../card/url";
 import { Traffic } from "./Traffic";
@@ -1192,10 +1192,11 @@ const nameWidth = (n: string) => n.length * 6.8 + 20;
 
 const Building = memo(function Building({ i, b, data, near, named, selected, s, color, dim, alert, health }: { color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; named: boolean; selected: boolean; s: number; dim: boolean; alert: string | null; health: BuildingHealth | null }) {
   const sh = useMemo(() => shell(b), [b]);
+  const real = useMemo(() => (data.realShape ? realShell(b, data.realShape) : null), [b, data.realShape]);
   const w = useMemo(() => (near ? windowPaths(b, data.windows) : null), [near, b, data.windows]);
   const X = b.x + b.w;
   const Y = b.y + b.d;
-  const [tx, ty] = iso(b.x + b.w / 2, b.y + b.d / 2, b.height + b.roof + 10);
+  const [tx, ty] = iso(b.x + b.w / 2, b.y + b.d / 2, (real ? real.height : b.height + b.roof) + 10);
   // Soft light from the back left: the shadow falls to the front right and grows with height.
   const e = Math.min(1.6, 0.2 + (b.height + b.roof) / 120);
   const shadow = poly(iso(X, b.y), iso(X + e, b.y + e * 0.4), iso(X + e, Y + e * 0.4), iso(b.x + e * 0.2, Y + e * 0.1), iso(b.x, Y));
@@ -1203,6 +1204,18 @@ const Building = memo(function Building({ i, b, data, near, named, selected, s, 
   const [sideL, sideR] = sh.extraSide ? sh.extraSide.split("|") : ["", ""];
   return (
     <g data-b={i} tabIndex={0} role="button" aria-label={`${buildingLabel(data)}: ${homesIn(b.counts)}${b.counts.unsure ? "" : `, ${fmt(b.counts.occupied)} occupied`}.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
+      {real ? (
+        <>
+          <polygon points={real.ground} className="wb-shadow" transform={`translate(${(0.8 + real.height / 60).toFixed(1)} ${(0.4 + real.height / 120).toFixed(1)})`} />
+          {real.walls.map((w, k) => (
+            <polygon key={k} points={w.pts} className={w.side === "l" ? "wb-wall-l" : "wb-wall-r"} />
+          ))}
+          {near && real.lines && <path d={real.lines} className="wb-floorline" />}
+          <polygon points={real.top} className="wb-roof" />
+          {selected && <polygon points={real.ground} fill="none" stroke="var(--w-gold)" strokeWidth={3 * s} />}
+        </>
+      ) : (
+      <>
       <polygon points={shadow} className="wb-shadow" />
       <polygon points={sh.left} className={glass ? "wb-glass-l" : "wb-wall-l"} />
       <polygon points={sh.right} className={glass ? "wb-glass-r" : "wb-wall-r"} />
@@ -1231,6 +1244,8 @@ const Building = memo(function Building({ i, b, data, near, named, selected, s, 
         </g>
       )}
       {selected && <polygon points={poly(iso(b.x, b.y), iso(X, b.y), iso(X, Y), iso(b.x, Y))} fill="none" stroke="var(--w-gold)" strokeWidth={3 * s} />}
+      </>
+      )}
       {named && buildingName(data) && (
         <g transform={`translate(${tx} ${ty - (b.overflow > 0 ? 20 : 2) * s}) scale(${s})`} className="wb-bname" aria-hidden>
           <rect x={-nameWidth(buildingName(data)!) / 2} y={-10} width={nameWidth(buildingName(data)!)} height={18} rx={9} />

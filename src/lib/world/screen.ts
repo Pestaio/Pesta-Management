@@ -22,6 +22,7 @@ export function screenLinks(base: string, managers: WorldManager[], current: str
   if (view === "map" && managers.length > 1) options.unshift({ id: ALL_MANAGERS, name: "All managers", href: `${here}${q(ALL_MANAGERS)}` });
   return {
     board: `${base}${q(one)}`,
+    real: `${base}/real${q(one)}`,
     map: `${base}/map${q(current)}`,
     list: `${base}/list${q(one)}`,
     managers: options,

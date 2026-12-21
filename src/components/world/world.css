@@ -2467,3 +2467,40 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wk-addr { margin: 2px 0 0; font-size: 0.95rem; font-weight: 600; color: var(--w-ink); }
 .wb-bname rect { fill: #134294; stroke: #fdac0f; stroke-width: 1.2; }
 .wb-t-bname { fill: #fff; font-size: 11px; font-weight: 700; font-family: var(--w-font-head); }
+
+/* The real map: each building at its address, in its real shape and height, on photos or the street map, on a globe. */
+.wr-looks { display: inline-flex; padding: 3px; margin: 0 0 10px; border-radius: 99px; background: var(--w-panel-2); }
+.wr-looks a { min-height: 44px; display: grid; place-items: center; padding: 0 18px; border-radius: 99px; font: 700 0.92rem var(--w-font-text), sans-serif; color: var(--w-ink-soft); text-decoration: none; }
+.wr-looks a[aria-current="page"] { background: var(--w-panel); color: var(--w-ink); box-shadow: var(--w-shadow); }
+.wr-looks a:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wr { display: grid; gap: 12px; }
+.wr-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.wr-seg { display: inline-flex; padding: 3px; border-radius: 99px; background: var(--w-panel-2); }
+.wr-seg button, .wr-earth, .wr-open { min-height: 44px; padding: 0 16px; border-radius: 99px; border: 0; background: transparent; color: var(--w-ink-soft); font: 700 0.9rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wr-seg button[aria-pressed="true"] { background: var(--w-panel); color: var(--w-ink); box-shadow: var(--w-shadow); }
+.wr-earth { background: var(--w-navy); color: #fff; }
+.world[data-theme="dark"] .wr-earth { color: #0b1630; }
+.wr-earth:disabled { opacity: 0.55; cursor: default; }
+.wr-seg button:focus-visible, .wr-earth:focus-visible, .wr-go:focus-visible, .wr-open:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wr-stage { position: relative; height: min(72vh, 760px); min-height: 380px; border-radius: 18px; overflow: hidden; border: 1px solid var(--w-hair); background: #0b1630; box-shadow: var(--w-shadow); }
+.wr-map { width: 100%; height: 100%; }
+.wr-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; margin: 0; padding: 10px 16px; border-radius: 12px; background: var(--w-panel); color: var(--w-ink); border: 1px solid var(--w-hair); font-size: 0.9rem; }
+.wr-stage .maplibregl-ctrl-group { border-radius: 12px; overflow: hidden; }
+.wr-stage .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+.wr-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.wr-list li { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; padding: 6px; border-radius: 14px; background: var(--w-panel); border: 1px solid var(--w-hair); }
+.wr-go { flex: 1 1 100%; min-height: 44px; display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--w-ink); font: 0.9rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wr-go:hover { background: var(--w-panel-2); }
+.wr-go b { font-family: var(--w-font-head), sans-serif; }
+.wr-go span { color: var(--w-ink-soft); font-size: 0.84rem; }
+.wr-go small { color: var(--w-ink-soft); font-size: 0.78rem; }
+.wr-open { align-self: center; flex: 1 1 auto; white-space: nowrap; background: var(--w-panel-2); color: var(--w-ink); }
+.wr-missing { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--w-panel-2); color: var(--w-ink-soft); font-size: 0.88rem; }
+@media (max-width: 760px) { .wr-stage { height: 62vh; border-radius: 14px; } }
+.wr-pick { position: absolute; left: 12px; right: 12px; top: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--w-panel); color: var(--w-ink); border: 2px solid var(--w-gold); box-shadow: var(--w-shadow); }
+.wr-pick span { color: var(--w-ink-soft); font-size: 0.86rem; flex: 1 1 220px; }
+.wr-pick button { min-height: 44px; margin-left: auto; padding: 0 16px; border-radius: 99px; border: 1px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink); font: 700 0.88rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wr-pick-go { background: var(--w-gold); color: #111a2e; }
+.wr-said { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--w-panel-2); color: var(--w-ink); font-size: 0.9rem; }
+.wr-said.is-bad { color: var(--w-crit); }
+div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }

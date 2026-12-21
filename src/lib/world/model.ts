@@ -52,6 +52,9 @@ export interface WorldBuilding {
   windows: string;
   /** Year built, when the data has it. */
   yearBuilt: number | null;
+  /** Its real outline (meters around its middle, x east, y south) and height, from the map, when found (geo/footprint.ts).
+   *  The board then draws this in place of the generic shape. */
+  realShape?: { ring: [number, number][]; height: number } | null;
 }
 
 export interface Place {

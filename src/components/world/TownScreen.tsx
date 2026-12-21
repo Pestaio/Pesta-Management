@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { Board } from "./board/Board";
 import { boardPoints } from "@/lib/world/geo/board-points";
 import { BuildingCardHost } from "./card/BuildingCardHost";
+import { RealView } from "./map/RealView";
+import type { RealPoint, RealSettings } from "./map/RealMap";
 import { LandlordsTable, type LandlordRow } from "./LandlordsTable";
 import { menuLinks } from "./menu-links";
 import { TownHeader, type ScreenLinks } from "./TownHeader";
@@ -16,16 +18,23 @@ import { signOut } from "@/lib/world/sign-in-actions";
 /** hq: Pesta HQ is looking at this company's World as its PM sees it, read only. A banner says so, and nothing changes data.
  *  hq.own: the client company itself, signed in with their Pesta login, looking at their own World (/world/mine).
  *  want: what the address asks for on the board (a town number, a landlord or a building), to pick the town to show. */
-export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq, want = {}, realClients = false, company = null }: { town: WorldTown; view: "board" | "list" | "landlords"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean; own?: boolean }; want?: { t?: string; landlord?: string; b?: string }; realClients?: boolean; company?: { name: string; own: boolean } | null }) {
+export function TownScreen({ town, view, links, theme, notice, canAdd = false, hq, want = {}, realClients = false, company = null, real }: { town: WorldTown; view: "board" | "real" | "list" | "landlords"; links: ScreenLinks; theme: ThemeChoice; notice?: string; canAdd?: boolean; hq?: { orgId: string; company: string; demo: boolean; own?: boolean }; want?: { t?: string; landlord?: string; b?: string }; realClients?: boolean; company?: { name: string; own: boolean } | null; real?: { settings: RealSettings; points: RealPoint[]; unplaced: { id: string; name: string | null; address: string }[]; missing: string | null; canPick: boolean } }) {
   const menu = !hq;
   const leasing = hq?.own ? "/world/mine/leasing" : hq?.orgId.startsWith("console-") ? `/world/hq/leasing?org=${encodeURIComponent(hq.orgId)}` : undefined;
   // A big portfolio is more than one town, so each board stays readable. A landlord is never split.
   const parts = splitTown(town);
   const part = pickPart(parts, town, want);
   const shown = view === "board" && parts.length > 1 ? townOf(town, part) : town;
+  // Board and Real are two looks at the same town: one switch above both.
+  const looks = (
+    <nav className="wr-looks" aria-label="How to see the town">
+      <Link href={links.board} aria-current={view === "board" ? "page" : undefined}>Game board</Link>
+      <Link href={links.real} aria-current={view === "real" ? "page" : undefined}>Real map</Link>
+    </nav>
+  );
   const screen = (
     <div className={`ws ws-${view}`}>
-      <TownHeader town={town} view={view === "landlords" ? "list" : view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq || company ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} menu={menu} />
+      <TownHeader town={town} view={view === "landlords" ? "list" : view === "real" ? "board" : view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq || company ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} menu={menu} />
       {hq?.own ? (
         <div className="ws-notice wh-banner wmine-bar" role="note">
           <span>
@@ -59,8 +68,14 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
         </p>
       )}
       <main className="ws-main">
-        {view === "board" ? (
+        {view === "real" && real ? (
           <>
+            {looks}
+            <RealView settings={real.settings} points={real.points} title={`Town of ${town.manager.name}`} missing={real.missing} unplaced={real.unplaced} canPick={real.canPick} />
+          </>
+        ) : view === "board" ? (
+          <>
+            {looks}
             {parts.length > 1 && (
               <nav className="wtn" aria-label="Towns">
                 <span className="wtn-why">

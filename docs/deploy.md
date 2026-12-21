@@ -54,6 +54,24 @@ To draw it with Mapbox instead, and to place buildings at their exact address, i
 
 Save, and Render restarts the service with them.
 
+## Real map and real building shapes
+
+A real client's Town board has a **Real map** tab: a globe with satellite photos, each building standing at its
+address in its real outline and height. The game board then draws those buildings in the same shape and height in
+place of the generic houses. It works with nothing set:
+- Addresses are found with the US Census geocoder (geocoding.geo.census.gov, free, no key). With
+  `MAPBOX_GEOCODING_TOKEN` set, Mapbox is used instead. A Census answer in another state or ZIP area is not used.
+- Outlines and heights come from OpenStreetMap through OpenFreeMap, matched by the house number on the map.
+- Photos come from USGS The National Map (public domain). They are sharp up to street level, softer closer in. For
+  sharper photos set `SATELLITE_TILES` (a tile address with `{z}`, `{x}`, `{y}`), `SATELLITE_ATTRIBUTION` and
+  `SATELLITE_MAXZOOM`, or a `MAPBOX_PUBLIC_TOKEN` for Mapbox satellite.
+- When the map has no house number for a building, or its address is not found, the office taps the building once on
+  the Real map ("Tap it on the map", or "Find it on the map"). World keeps that outline and height. Only World's map
+  changes, nothing in the voice console.
+- What was found is kept in World's database, in the `world_addresses` table (made on first use): position, how it was
+  found, and the kept shape. Misses are tried again after 30 days, shapes from the map after 90 days. Tapped shapes are
+  kept until tapped again. The demo company's made-up addresses are never looked up.
+
 ## Connect the agents for live talk
 
 Residents talk to Joy, Sarah and Mike from "Talk to us now" in their portal. World only opens the console's own
