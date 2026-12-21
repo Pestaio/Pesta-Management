@@ -1,0 +1,304 @@
+import "server-only";
+import type { Pool } from "pg";
+import { worldPool } from "../db";
+import type { WorldBuilding } from "../model";
+import { censusGeocode } from "./census";
+import { centerOf, localShape, meters } from "./find-building";
+import { realShape, type RealShape } from "./footprint";
+import { geocodeAddress, geocodingToken, type AddressQuery, type GeocodeResult } from "./geocode";
+
+// Where each real client building is, for the real map: from its address, looked up once and kept in World's
+// database, so a building is never looked up twice. Mapbox when Pesta has a geocoding token, else the US Census
+// Bureau's free geocoder (census.ts).
+//
+// Never for the demo company: its addresses are made up, and a made up address on a real street would point at
+// somebody's real home.
+//
+// What is kept: the address as the lookup was asked, and where it is. Building addresses only, never a person.
+
+export interface RealPosition {
+  lat: number;
+  lng: number;
+  /** "street": on the street in front of the house number (Census), so the map looks for the building by its number.
+   *  "roof":  on the building itself (Mapbox rooftop or parcel). */
+  on: "street" | "roof";
+}
+
+export type PositionAnswer = { at: RealPosition } | { at: null; why: "not-found" | "later" | "no-address" };
+
+const TABLE = `
+CREATE TABLE IF NOT EXISTS world_addresses (
+  key text PRIMARY KEY,
+  lat double precision,
+  lng double precision,
+  on_what text,
+  by_whom text NOT NULL,
+  checked_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE world_addresses ADD COLUMN IF NOT EXISTS shape jsonb;
+ALTER TABLE world_addresses ADD COLUMN IF NOT EXISTS shaped_at timestamptz;
+ALTER TABLE world_addresses ADD COLUMN IF NOT EXISTS shape_by text;
+`;
+
+/** A miss is looked up again after this long, in case the address was new or misspelled and fixed since. */
+const RETRY_MISS_MS = 30 * 86_400_000;
+/** New lookups in one page load: enough for a whole small company at once, the rest on the next load. */
+const NEW_PER_LOAD = 60;
+const AT_ONCE = 6;
+const WAIT_MS = 7000;
+
+type Row = { key: string; lat: number | null; lng: number | null; on_what: string | null; checked_at: Date; shape?: RealShape | null; shaped_at?: Date | null; shape_by?: string | null };
+
+/** The street line, city, state and ZIP code, folded so the same address always gives the same key. */
+export function addressKey(q: AddressQuery): string {
+  const f = (s: string | null) => (s ?? "").toLowerCase().replace(/[.,#]/g, " ").replace(/\s+/g, " ").trim();
+  return [f(q.line1), f(q.city), f(q.state), f(q.zip?.slice(0, 5) ?? null)].join("|");
+}
+
+/** A building's address as a lookup: the first line only, apartment numbers dropped. */
+export function queryOf(b: Pick<WorldBuilding, "address" | "place">): AddressQuery | null {
+  const line1 = b.address.split(",")[0]!.replace(/\s+(apt|unit|ste|suite|#)\s*\S+$/i, "").trim();
+  if (!/^\d/.test(line1)) return null;
+  const q = { line1, city: b.place.city, state: b.place.state, zip: b.place.zip };
+  return q.zip || (q.city && q.state) ? q : null;
+}
+
+const shared = globalThis as typeof globalThis & { __pestaWorldAddr?: { pool: Pool | null; ready: Promise<void> | null; mem: Map<string, Row> } };
+
+function store(env: NodeJS.ProcessEnv) {
+  const pool = worldPool(env);
+  if (!shared.__pestaWorldAddr || shared.__pestaWorldAddr.pool !== pool) shared.__pestaWorldAddr = { pool, ready: null, mem: new Map() };
+  return shared.__pestaWorldAddr;
+}
+
+async function table(s: ReturnType<typeof store>) {
+  if (!s.pool) return;
+  s.ready ??= s.pool.query(TABLE).then(
+    () => undefined,
+    (e) => {
+      s.ready = null;
+      throw e;
+    },
+  );
+  return s.ready;
+}
+
+async function readRows(s: ReturnType<typeof store>, keys: string[]): Promise<Map<string, Row>> {
+  const out = new Map<string, Row>();
+  for (const k of keys) {
+    const m = s.mem.get(k);
+    if (m) out.set(k, m);
+  }
+  if (!s.pool) return out;
+  try {
+    await table(s);
+    const r = await s.pool.query<Row>("SELECT key, lat, lng, on_what, checked_at, shape, shaped_at, shape_by FROM world_addresses WHERE key = ANY($1)", [keys]);
+    for (const row of r.rows) out.set(row.key, { ...s.mem.get(row.key), ...row, ...(row.shaped_at == null && s.mem.get(row.key)?.shaped_at ? { shape: s.mem.get(row.key)!.shape, shaped_at: s.mem.get(row.key)!.shaped_at } : {}) });
+  } catch {
+    // The database is busy or away: what is in memory is used, and nothing is lost but a lookup.
+  }
+  return out;
+}
+
+async function keep(s: ReturnType<typeof store>, row: Row & { by: string }) {
+  s.mem.set(row.key, row);
+  if (!s.pool) return;
+  try {
+    await table(s);
+    await s.pool.query(
+      `INSERT INTO world_addresses (key, lat, lng, on_what, by_whom, checked_at) VALUES ($1, $2, $3, $4, $5, now())
+       ON CONFLICT (key) DO UPDATE SET lat = EXCLUDED.lat, lng = EXCLUDED.lng, on_what = EXCLUDED.on_what, by_whom = EXCLUDED.by_whom, checked_at = now()`,
+      [row.key, row.lat, row.lng, row.on_what, row.by],
+    );
+  } catch {
+    // Kept in memory for now; it is written on a later lookup.
+  }
+}
+
+type Lookup = (q: AddressQuery) => Promise<{ result: GeocodeResult; by: string }>;
+
+function defaultLookup(env: NodeJS.ProcessEnv): Lookup {
+  const token = geocodingToken(env);
+  if (token) return async (q) => ({ result: await geocodeAddress(q, { token }), by: "mapbox" });
+  return async (q) => ({ result: await censusGeocode(q), by: "census" });
+}
+
+function answer(row: Row | undefined): PositionAnswer | null {
+  if (!row) return null;
+  if (row.lat == null || row.lng == null) return Date.now() - row.checked_at.getTime() < RETRY_MISS_MS ? { at: null, why: "not-found" } : null;
+  return { at: { lat: row.lat, lng: row.lng, on: row.on_what === "roof" ? "roof" : "street" } };
+}
+
+/**
+ * Positions for the buildings, by building id. Known ones come from the database at once. New ones are looked up
+ * now, a few at a time and for a few seconds at most; what is not ready by then says "later" and is found on the
+ * next load. orgId keeps the demo company out.
+ */
+export async function realPositions(
+  orgId: string,
+  buildings: Pick<WorldBuilding, "id" | "address" | "place">[],
+  opts: { env?: NodeJS.ProcessEnv; lookup?: Lookup; waitMs?: number } = {},
+): Promise<Record<string, PositionAnswer>> {
+  const out: Record<string, PositionAnswer> = {};
+  if (orgId === "demo-org" || !orgId.startsWith("console-")) {
+    for (const b of buildings) out[b.id] = { at: null, why: "no-address" };
+    return out;
+  }
+  const env = opts.env ?? process.env;
+  const s = store(env);
+  const asks = new Map<string, { q: AddressQuery; ids: string[] }>();
+  for (const b of buildings) {
+    // The data's own exact position wins: nothing to look up.
+    if (b.place.lat != null && b.place.lng != null && Number.isFinite(b.place.lat) && Number.isFinite(b.place.lng)) {
+      out[b.id] = { at: { lat: b.place.lat, lng: b.place.lng, on: "roof" } };
+      continue;
+    }
+    const q = queryOf(b);
+    if (!q) {
+      out[b.id] = { at: null, why: "no-address" };
+      continue;
+    }
+    const k = addressKey(q);
+    const a = asks.get(k);
+    if (a) a.ids.push(b.id);
+    else asks.set(k, { q, ids: [b.id] });
+  }
+  const rows = await readRows(s, [...asks.keys()]);
+  const todo: string[] = [];
+  for (const [k, a] of asks) {
+    const known = answer(rows.get(k));
+    if (known) for (const id of a.ids) out[id] = known;
+    else todo.push(k);
+  }
+
+  const lookup = opts.lookup ?? defaultLookup(env);
+  const now = todo.slice(0, NEW_PER_LOAD);
+  let next = 0;
+  const work = async () => {
+    while (next < now.length) {
+      const k = now[next++]!;
+      const a = asks.get(k)!;
+      const { result, by } = await lookup(a.q);
+      if (result.ok) {
+        const on = result.position.accuracy === "rooftop" || result.position.accuracy === "parcel" ? "roof" : "street";
+        const row = { key: k, lat: result.position.lat, lng: result.position.lng, on_what: on, checked_at: new Date(), by };
+        await keep(s, row);
+        for (const id of a.ids) out[id] = answer(row)!;
+      } else if (result.reason === "not-found") {
+        const row = { key: k, lat: null, lng: null, on_what: null, checked_at: new Date(), by };
+        await keep(s, row);
+        for (const id of a.ids) out[id] = { at: null, why: "not-found" };
+      }
+      // "failed" or "not-set-up": nothing kept, asked again next time.
+    }
+  };
+  const all = Promise.all(Array.from({ length: Math.min(AT_ONCE, now.length) }, work));
+  await Promise.race([all, new Promise((r) => setTimeout(r, opts.waitMs ?? WAIT_MS))]);
+  for (const b of buildings) out[b.id] ??= { at: null, why: "later" };
+  return out;
+}
+
+/** The outline is read again after this long: OpenStreetMap grows, and a missing outline may be drawn by then. */
+const RESHAPE_MS = 90 * 86_400_000;
+
+async function keepShape(s: ReturnType<typeof store>, key: string, shape: RealShape | null) {
+  const now = new Date();
+  const m = s.mem.get(key);
+  if (m) s.mem.set(key, { ...m, shape, shaped_at: now });
+  if (!s.pool) return;
+  try {
+    await table(s);
+    await s.pool.query("UPDATE world_addresses SET shape = $2, shaped_at = now() WHERE key = $1", [key, shape ? JSON.stringify(shape) : null]);
+  } catch {
+    // Kept in memory; read from the tiles again on a later visit.
+  }
+}
+
+/**
+ * Each building's real outline and height, for the game board, by building id. Only for buildings the real map has a
+ * position for (realPositions). Known ones come from the database; new ones are read from the map tiles for a few
+ * seconds at most, the rest on the next visit. A building with no outline on the map keeps its drawn shape.
+ */
+export async function realShapes(
+  orgId: string,
+  buildings: Pick<WorldBuilding, "id" | "address" | "place">[],
+  opts: { env?: NodeJS.ProcessEnv; waitMs?: number; read?: typeof realShape } = {},
+): Promise<Record<string, RealShape>> {
+  const out: Record<string, RealShape> = {};
+  const env = opts.env ?? process.env;
+  const where = await realPositions(orgId, buildings, { env, waitMs: opts.waitMs ?? 2500 });
+  const s = store(env);
+  const asks = new Map<string, { address: string; at: RealPosition; ids: string[] }>();
+  for (const b of buildings) {
+    const a = where[b.id];
+    const q = queryOf(b);
+    if (!a?.at || !q) continue;
+    const k = addressKey(q);
+    const ask = asks.get(k);
+    if (ask) ask.ids.push(b.id);
+    else asks.set(k, { address: q.line1, at: a.at, ids: [b.id] });
+  }
+  if (asks.size === 0) return out;
+  const rows = await readRows(s, [...asks.keys()]);
+  const todo: string[] = [];
+  for (const [k, a] of asks) {
+    const r = rows.get(k);
+    // A building someone picked on the map stays picked: the map is never read again over it.
+    if (r?.shaped_at && (r.shape_by === "picked" || Date.now() - new Date(r.shaped_at).getTime() < RESHAPE_MS)) {
+      if (r.shape) for (const id of a.ids) out[id] = r.shape;
+    } else todo.push(k);
+  }
+  const read = opts.read ?? realShape;
+  let next = 0;
+  const work = async () => {
+    while (next < todo.length) {
+      const k = todo[next++]!;
+      const a = asks.get(k)!;
+      const got = await read(a.address, a.at);
+      if (got === "failed") continue;
+      await keepShape(s, k, got);
+      if (got) for (const id of a.ids) out[id] = got;
+    }
+  };
+  const all = Promise.all(Array.from({ length: Math.min(AT_ONCE, todo.length) }, work));
+  await Promise.race([all, new Promise((r) => setTimeout(r, opts.waitMs ?? 2500))]);
+  return { ...out };
+}
+
+/**
+ * The office tapped its building on the real map: keep that outline and height, and put the building's position on it.
+ * The outline must stand near the address (within 250 meters), so a slip of the finger across town is refused.
+ */
+export async function keepPicked(
+  b: Pick<WorldBuilding, "address" | "place">,
+  outline: [number, number][],
+  height: number,
+  opts: { env?: NodeJS.ProcessEnv; near?: RealPosition | null } = {},
+): Promise<{ ok: true; shape: RealShape } | { ok: false; problem: string }> {
+  const q = queryOf(b);
+  if (!q) return { ok: false, problem: "This building has no street address to keep it under." };
+  const ring = outline.filter((p) => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90);
+  if (ring.length < 3 || ring.length > 400 || ring.length !== outline.length) return { ok: false, problem: "That is not a building outline. Tap a building on the map." };
+  if (!Number.isFinite(height) || height < 0 || height > 600) return { ok: false, problem: "That building's height is not one World can keep." };
+  const poly = [ring];
+  const middle = centerOf(poly);
+  if (opts.near && meters(middle, [opts.near.lng, opts.near.lat]) > 250) return { ok: false, problem: "That building is too far from this address. Tap the building at the address." };
+  const shape: RealShape = { ring: localShape(poly), height: Math.round(Math.max(3, height) * 10) / 10 };
+  const env = opts.env ?? process.env;
+  const s = store(env);
+  const key = addressKey(q);
+  const row: Row = { key, lat: Math.round(middle[1] * 1e6) / 1e6, lng: Math.round(middle[0] * 1e6) / 1e6, on_what: "roof", checked_at: new Date(), shape, shaped_at: new Date(), shape_by: "picked" };
+  s.mem.set(key, row);
+  if (!s.pool) return { ok: true, shape };
+  try {
+    await table(s);
+    await s.pool.query(
+      `INSERT INTO world_addresses (key, lat, lng, on_what, by_whom, checked_at, shape, shaped_at, shape_by) VALUES ($1, $2, $3, 'roof', 'picked', now(), $4, now(), 'picked')
+       ON CONFLICT (key) DO UPDATE SET lat = EXCLUDED.lat, lng = EXCLUDED.lng, on_what = 'roof', by_whom = 'picked', checked_at = now(), shape = EXCLUDED.shape, shaped_at = now(), shape_by = 'picked'`,
+      [key, row.lat, row.lng, JSON.stringify(shape)],
+    );
+    return { ok: true, shape };
+  } catch {
+    return { ok: false, problem: "World could not keep that just now. Try again in a minute." };
+  }
+}

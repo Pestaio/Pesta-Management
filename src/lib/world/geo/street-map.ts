@@ -48,3 +48,40 @@ export function streetMapConfig(env: Record<string, string | undefined> = proces
   const style = (v: string | undefined, fallback: string) => (v && OPEN_STYLE.test(v.trim()) ? v.trim() : fallback);
   return { kind: "open", styles: { light: style(env.STREET_MAP_STYLE_LIGHT, OPEN_STYLES.light), dark: style(env.STREET_MAP_STYLE_DARK, OPEN_STYLES.dark) } };
 }
+
+// Satellite photos for the real map (RealMap.tsx). With nothing set, the US Geological Survey's aerial photos from
+// The National Map: public domain, no key, no account, the whole United States.
+//
+//   SATELLITE_TILES        Optional. Another photo source: an https address with {z}, {x} and {y} in it.
+//   SATELLITE_ATTRIBUTION  Optional. The credit line that source asks for.
+//   SATELLITE_MAXZOOM      Optional. The closest zoom that source has photos for (the map enlarges past it).
+// With a Mapbox public token set (above), Mapbox's own satellite photos are used instead.
+
+export interface SatelliteConfig {
+  tiles: string;
+  attribution: string;
+  maxzoom: number;
+  tileSize: 256 | 512;
+}
+
+export const USGS_SATELLITE: SatelliteConfig = {
+  tiles: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",
+  attribution: "Photos: USDA, USGS The National Map",
+  maxzoom: 16,
+  tileSize: 256,
+};
+
+const TILE_URL = /^https:\/\/[\w.-]+(:\d+)?\/[\w./%{}@-]*(\?[\w.=&%{}-]*)?$/;
+
+export function satelliteConfig(env: Record<string, string | undefined> = process.env): SatelliteConfig {
+  const own = env.SATELLITE_TILES?.trim();
+  if (own && TILE_URL.test(own) && own.includes("{z}") && own.includes("{x}") && own.includes("{y}")) {
+    const z = Number(env.SATELLITE_MAXZOOM);
+    return { tiles: own, attribution: (env.SATELLITE_ATTRIBUTION ?? "").trim().slice(0, 120) || "Satellite photos", maxzoom: Number.isInteger(z) && z >= 10 && z <= 22 ? z : 19, tileSize: 256 };
+  }
+  const token = env.MAPBOX_PUBLIC_TOKEN?.trim();
+  if (token && token.startsWith("pk.")) {
+    return { tiles: `https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token=${encodeURIComponent(token)}`, attribution: "© Mapbox © Maxar", maxzoom: 22, tileSize: 512 };
+  }
+  return USGS_SATELLITE;
+}
