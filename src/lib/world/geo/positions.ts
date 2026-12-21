@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { worldPool } from "../db";
 import type { WorldBuilding } from "../model";
 import { censusGeocode } from "./census";
-import { centerOf, localShape, meters } from "./find-building";
+import { centerOf, meters, shapeOf, type Poly } from "./find-building";
 import { realShape, type RealShape } from "./footprint";
 import { geocodeAddress, geocodingToken, type AddressQuery, type GeocodeResult } from "./geocode";
 
@@ -244,7 +244,9 @@ export async function realShapes(
   for (const [k, a] of asks) {
     const r = rows.get(k);
     // A building someone picked on the map stays picked: the map is never read again over it.
-    if (r?.shaped_at && (r.shape_by === "picked" || Date.now() - new Date(r.shaped_at).getTime() < RESHAPE_MS)) {
+    // Shapes read from the map before courtyards and parts were kept are read again.
+    const fresh = r?.shaped_at && Date.now() - new Date(r.shaped_at).getTime() < RESHAPE_MS && (!r.shape || r.shape.v === 2);
+    if (r?.shaped_at && (r.shape_by === "picked" || fresh)) {
       if (r.shape) for (const id of a.ids) out[id] = r.shape;
     } else todo.push(k);
   }
@@ -269,21 +271,40 @@ export async function realShapes(
  * The office tapped its building on the real map: keep that outline and height, and put the building's position on it.
  * The outline must stand near the address (within 250 meters), so a slip of the finger across town is refused.
  */
+export interface PickedPart {
+  poly: Poly;
+  height: number;
+  base: number;
+}
+
+const isPoly = (p: unknown): p is Poly =>
+  Array.isArray(p) &&
+  p.length >= 1 &&
+  p.length <= 50 &&
+  p.every(
+    (r) =>
+      Array.isArray(r) &&
+      r.length >= 4 &&
+      r.length <= 1500 &&
+      r.every((q) => Array.isArray(q) && q.length === 2 && Number.isFinite(q[0]) && Number.isFinite(q[1]) && Math.abs(q[0]) <= 180 && Math.abs(q[1]) <= 90),
+  );
+const isHeight = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 600;
+
 export async function keepPicked(
   b: Pick<WorldBuilding, "address" | "place">,
-  outline: [number, number][],
+  outline: Poly,
   height: number,
+  parts: PickedPart[],
   opts: { env?: NodeJS.ProcessEnv; near?: RealPosition | null } = {},
 ): Promise<{ ok: true; shape: RealShape } | { ok: false; problem: string }> {
   const q = queryOf(b);
   if (!q) return { ok: false, problem: "This building has no street address to keep it under." };
-  const ring = outline.filter((p) => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90);
-  if (ring.length < 3 || ring.length > 400 || ring.length !== outline.length) return { ok: false, problem: "That is not a building outline. Tap a building on the map." };
-  if (!Number.isFinite(height) || height < 0 || height > 600) return { ok: false, problem: "That building's height is not one World can keep." };
-  const poly = [ring];
-  const middle = centerOf(poly);
+  if (!isPoly(outline)) return { ok: false, problem: "That is not a building outline. Tap a building on the map." };
+  if (!isHeight(height)) return { ok: false, problem: "That building's height is not one World can keep." };
+  if (!Array.isArray(parts) || parts.length > 40 || !parts.every((p) => p && isPoly(p.poly) && isHeight(p.height) && isHeight(p.base))) return { ok: false, problem: "That building's parts are not ones World can keep." };
+  const middle = centerOf(outline);
   if (opts.near && meters(middle, [opts.near.lng, opts.near.lat]) > 250) return { ok: false, problem: "That building is too far from this address. Tap the building at the address." };
-  const shape: RealShape = { ring: localShape(poly), height: Math.round(Math.max(3, height) * 10) / 10 };
+  const shape: RealShape = shapeOf(outline, height, parts);
   const env = opts.env ?? process.env;
   const s = store(env);
   const key = addressKey(q);

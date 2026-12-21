@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { openBuilding } from "../card/url";
 import { useRouter } from "next/navigation";
 import { pickRealBuilding } from "@/lib/world/actions";
-import { centerOf, covers, inPoly, matchBuilding, meters, type LngLat, type MapNumber, type MapOutline, type Match, type Poly } from "@/lib/world/geo/find-building";
+import { centerOf, covers, inPoly, matchBuilding, meters, partsCover, partsOf, type LngLat, type MapNumber, type MapOutline, type Match, type Poly } from "@/lib/world/geo/find-building";
 
 // The real map: each building at its real address, as its real shape and height, on satellite photos or on the
 // street map, on a globe that you can turn. Loaded only when someone opens it, so the board never pays for it.
@@ -69,7 +69,34 @@ function widen(poly: Poly, by: number): Poly {
   );
 }
 
-type Found = Match;
+type Part = { poly: Poly; height: number; base: number };
+/** A building found on the map, with the parts inside it that have their own heights. */
+type Found = Match & { parts: Part[]; partsOnly: boolean };
+
+function outlinesOf(map: GlMap): MapOutline[] {
+  return map.querySourceFeatures(OMT, { sourceLayer: "building" }).map((f) => ({
+    polys: polysOf(f),
+    height: Number(f.properties?.render_height) || 0,
+    base: Number(f.properties?.render_min_height) || 0,
+  }));
+}
+
+function withParts(m: Match, outlines: MapOutline[]): Found {
+  const parts = m.poly ? partsOf(m.poly, outlines) : [];
+  return { ...m, parts, partsOnly: !!m.poly && partsCover(m.poly, parts) };
+}
+
+/** The corners of a box around an outline, to tell a whole building from one of its parts. */
+function spanOf(poly: Poly): [LngLat, LngLat] {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of poly[0]!) {
+    w = Math.min(w, x);
+    e = Math.max(e, x);
+    s = Math.min(s, y);
+    n = Math.max(n, y);
+  }
+  return [[w, s], [e, n]];
+}
 
 function polysOf(f: GeoJSONFeature): Poly[] {
   const g = f.geometry;
@@ -80,17 +107,13 @@ function polysOf(f: GeoJSONFeature): Poly[] {
 
 /** Find a building's outline among the map's tiles. null: its tiles are not loaded yet, look again later. */
 function findBuilding(map: GlMap, p: RealPoint): Found | null {
-  const outlines: MapOutline[] = map.querySourceFeatures(OMT, { sourceLayer: "building" }).map((f) => ({
-    polys: polysOf(f),
-    height: Number(f.properties?.render_height) || 0,
-    base: Number(f.properties?.render_min_height) || 0,
-  }));
+  const outlines = outlinesOf(map);
   if (!covers([p.lng, p.lat], outlines)) return null;
   const numbers: MapNumber[] = [];
   for (const f of map.querySourceFeatures(OMT, { sourceLayer: "housenumber" })) {
     if (f.geometry.type === "Point") numbers.push({ n: String(f.properties?.housenumber ?? ""), at: f.geometry.coordinates as LngLat });
   }
-  return matchBuilding(p, numbers, outlines);
+  return withParts(matchBuilding(p, numbers, outlines), outlines);
 }
 
 function label(p: { name: string | null; address: string }) {
@@ -256,7 +279,10 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
           shapes.features = [];
           for (const p of points) {
             const f = found.current.get(p.id);
-            if (f?.poly) shapes.features.push({ type: "Feature", id: shapes.features.length + 1, geometry: { type: "Polygon", coordinates: widen(f.poly, 0.4) }, properties: { id: p.id, h: f.height + 0.6, b: f.base } });
+            if (!f?.poly) continue;
+            // The whole building, then each part at its own height: a tower stands up out of its podium.
+            const blocks = f.partsOnly ? f.parts : [{ poly: f.poly, height: f.height, base: f.base }, ...f.parts];
+            for (const k of blocks) shapes.features.push({ type: "Feature", id: shapes.features.length + 1, geometry: { type: "Polygon", coordinates: widen(k.poly, 0.4) }, properties: { id: p.id, h: k.height + 0.6, b: k.base } });
           }
           (map.getSource("wr-pins") as GeoJSONSource | undefined)?.setData(pins);
           (map.getSource("wr-shapes") as GeoJSONSource | undefined)?.setData(shapes);
@@ -279,18 +305,30 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
           const p = pickingRef.current;
           if (!p) return;
           const hits = map.queryRenderedFeatures(e.point).filter((f) => f.source === OMT && f.sourceLayer === "building");
-          const f = hits[0];
-          if (!f) {
+          if (!hits.length) {
             setPickSay({ text: "No building there. Tap right on the building's roof.", bad: true });
             return;
           }
+          // The whole building under the finger: the biggest outline there, even when the tap lands on one of its parts.
           const tap: LngLat = [e.lngLat.lng, e.lngLat.lat];
-          const polys = polysOf(f);
-          const poly = polys.find((q) => inPoly(tap, q)) ?? polys[0];
-          if (!poly) return;
-          const height = Number(f.properties?.render_height) || 6;
+          const outlines = outlinesOf(map);
+          let best: { poly: Poly; height: number; base: number; size: number } | null = null;
+          for (const o of [...hits.map((f) => ({ polys: polysOf(f), height: Number(f.properties?.render_height) || 0, base: Number(f.properties?.render_min_height) || 0 })), ...outlines]) {
+            for (const q of o.polys) {
+              if (!q[0] || !inPoly(tap, q)) continue;
+              const size = meters(...spanOf(q));
+              if (!best || size > best.size) best = { poly: q, height: o.height, base: o.base, size };
+            }
+          }
+          if (!best) {
+            setPickSay({ text: "No building there. Tap right on the building's roof.", bad: true });
+            return;
+          }
+          const poly = best.poly;
+          const height = best.height || 6;
+          const one = withParts({ poly, height, base: best.base, at: centerOf(poly) }, outlines);
           setPickSay({ text: "Keeping it", bad: false });
-          const r = await pickRealBuilding(p.id, poly[0]!, height);
+          const r = await pickRealBuilding(p.id, poly, height, one.parts);
           if (!r.ok) {
             setPickSay({ text: r.problem, bad: true });
             return;
@@ -303,7 +341,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
             router.refresh();
             return;
           }
-          found.current.set(p.id, { poly, height, base: Number(f.properties?.render_min_height) || 0, at: centerOf(poly) });
+          found.current.set(p.id, one);
           refresh(true);
         });
         map.on("error", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localShape, matchBuilding, type MapOutline, type Poly } from "@/lib/world/geo/find-building";
+import { floorsOf, matchBuilding, partsOf, shapeOf, topOf, type MapOutline, type Poly } from "@/lib/world/geo/find-building";
 import { realScale, realShell } from "@/components/world/board/geometry";
 import type { LaidBuilding } from "@/lib/world/layout";
 
@@ -39,13 +39,42 @@ describe("finding our building on the map", () => {
     expect(m.height).toBe(9);
   });
 
-  it("keeps the outline in meters around its middle", () => {
-    const ring = localShape(west);
+  it("keeps the outline in meters around its middle, every corner", () => {
+    const ring = shapeOf(west, 9).ring;
     expect(ring).toHaveLength(4);
     const xs = ring.map((p) => p[0]);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(15);
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(18);
     expect(xs.reduce((a, b) => a + b, 0)).toBeCloseTo(0, 0);
+    // A round building with many corners keeps them all.
+    const round: Poly = [Array.from({ length: 201 }, (_, i) => [-118 + Math.cos((i / 200) * 2 * Math.PI) * D, 34 + Math.sin((i / 200) * 2 * Math.PI) * D] as [number, number])];
+    expect(shapeOf(round, 9).ring).toHaveLength(200);
+  });
+
+  it("keeps courtyards", () => {
+    const yard: Poly = [west[0]!, [[-118 + D / 3, 34 + D / 3], [-118 + (2 * D) / 3, 34 + D / 3], [-118 + (2 * D) / 3, 34 + (2 * D) / 3], [-118 + D / 3, 34 + (2 * D) / 3], [-118 + D / 3, 34 + D / 3]]];
+    const shape = shapeOf(yard, 12);
+    expect(shape.holes).toHaveLength(1);
+    expect(shape.holes![0]).toHaveLength(4);
+  });
+
+  it("finds the parts inside a building, each with its own height", () => {
+    const half = (x0: number, x1: number): Poly => [[[x0, 34], [x1, 34], [x1, 34 + D], [x0, 34 + D], [x0, 34]]];
+    const low = half(-118, -118 + D / 2);
+    const tower = half(-118 + D / 2, -118 + D);
+    const map: MapOutline[] = [{ polys: [west], height: 5, base: 0 }, { polys: [low], height: 7.32, base: 0 }, { polys: [tower], height: 36.6, base: 0 }, { polys: [east], height: 30, base: 0 }];
+    const parts = partsOf(west, map);
+    expect(parts.map((p) => p.height).sort((a, b) => a - b)).toEqual([7.32, 36.6]);
+    const shape = shapeOf(west, 5, parts);
+    expect(shape.partsOnly).toBe(true);
+    expect(shape.parts!.map((p) => p.floors).sort()).toEqual([10, 2]);
+    expect(topOf(shape)).toBe(36.6);
+  });
+
+  it("takes the map's floor count only when the height came from one", () => {
+    expect(floorsOf(3 * 3.66)).toBe(3);
+    expect(floorsOf(5)).toBeUndefined();
+    expect(floorsOf(12.5)).toBeUndefined();
   });
 });
 
@@ -54,12 +83,14 @@ describe("drawing the real shape on the board", () => {
 
   it("shows the two walls that face the viewer, and floors from the height", () => {
     const shell = realShell(b, { ring: [[-10, -10], [10, -10], [10, 10], [-10, 10]], height: 10 });
-    expect(shell.walls).toHaveLength(2);
-    expect(new Set(shell.walls.map((w) => w.side))).toEqual(new Set(["l", "r"]));
-    expect(shell.height).toBeGreaterThan(10);
-    expect(shell.lines.split("M").length - 1).toBe(2 * 2);
-    expect(shell.winL.length).toBeGreaterThan(0);
-    expect(shell.winR.length).toBeGreaterThan(0);
+    const one = shell.blocks[0]!;
+    expect(shell.blocks).toHaveLength(1);
+    expect(one.walls).toHaveLength(2);
+    expect(new Set(one.walls.map((w) => w.side))).toEqual(new Set(["l", "r"]));
+    expect(shell.height).toBeGreaterThanOrEqual(10);
+    expect(one.lines.split("M").length - 1).toBe(2 * 2);
+    expect(one.winL.length).toBeGreaterThan(0);
+    expect(one.winR.length).toBeGreaterThan(0);
   });
 
   it("keeps buildings' true size against each other with one town scale", () => {
@@ -75,12 +106,21 @@ describe("drawing the real shape on the board", () => {
   it("draws the same walls whichever way the outline runs", () => {
     const one = realShell(b, { ring: [[-10, -10], [10, -10], [10, 10], [-10, 10]], height: 10 });
     const two = realShell(b, { ring: [[-10, 10], [10, 10], [10, -10], [-10, -10]], height: 10 });
-    expect(two.walls.map((w) => w.side).sort()).toEqual(one.walls.map((w) => w.side).sort());
+    expect(two.blocks[0]!.walls.map((w) => w.side).sort()).toEqual(one.blocks[0]!.walls.map((w) => w.side).sort());
   });
 
   it("keeps an L shape's inside corner", () => {
     const shell = realShell(b, { ring: [[0, 0], [20, 0], [20, 8], [8, 8], [8, 20], [0, 20]], height: 3 });
-    expect(shell.walls.length).toBe(4);
+    expect(shell.blocks[0]!.walls.length).toBe(4);
+  });
+
+  it("shows the courtyard's far walls, and a tower above its podium", () => {
+    const yard = realShell(b, { ring: [[-15, -15], [15, -15], [15, 15], [-15, 15]], holes: [[[-5, -5], [5, -5], [5, 5], [-5, 5]]], height: 10 });
+    expect(yard.blocks[0]!.walls).toHaveLength(4);
+    expect(yard.ground.match(/M/g)).toHaveLength(2);
+    const towered = realShell(b, { ring: [[-15, -15], [15, -15], [15, 15], [-15, 15]], height: 7, parts: [{ ring: [[-5, -5], [5, -5], [5, 5], [-5, 5]], height: 40, base: 0 }] });
+    expect(towered.blocks).toHaveLength(2);
+    expect(towered.height).toBeGreaterThan(realShell(b, { ring: [[-15, -15], [15, -15], [15, 15], [-15, 15]], height: 7 }).height * 4);
   });
 });
 

@@ -16,7 +16,8 @@ import { PORTAL_KINDS, fixProblem, whose, type CallWords, type ConsolePull, type
 import { getSource, type Loaded, type Saved } from "./source";
 import type { SheetFile } from "./import/sheet-link";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
-import { keepPicked, realPositions } from "./geo/positions";
+import { keepPicked, realPositions, type PickedPart } from "./geo/positions";
+import type { Poly } from "./geo/find-building";
 
 // Server functions the screens call. Each one finds the person's organization itself: the browser never says which
 // organization it is, so it cannot ask for or change another one's data.
@@ -447,13 +448,13 @@ export async function readImportSheet(link: string): Promise<Loaded<SheetFile>> 
  * The company's own office, or the Pesta team setting up the client World it has open. Only World's map changes: the
  * company's data in the voice console is never touched.
  */
-export async function pickRealBuilding(buildingId: string, outline: [number, number][], height: number): Promise<Saved<{ done: string }>> {
+export async function pickRealBuilding(buildingId: string, outline: Poly, height: number, parts: PickedPart[] = []): Promise<Saved<{ done: string }>> {
   const client = await clientViewer();
   const user = client ? null : await getCurrentUser();
   const hq = !!user && !user.portal && isConsoleOrg(user.orgId);
   const me = client ?? (hq ? { orgId: user!.orgId } : null);
   if (!me) return { ok: false, problem: "Only the company's own office can change this." };
-  if (typeof buildingId !== "string" || buildingId.length === 0 || buildingId.length > 200 || !Array.isArray(outline) || typeof height !== "number") return { ok: false, problem: "Tap a building on the map." };
+  if (typeof buildingId !== "string" || buildingId.length === 0 || buildingId.length > 200 || !Array.isArray(outline) || typeof height !== "number" || !Array.isArray(parts)) return { ok: false, problem: "Tap a building on the map." };
   const source = await getSource();
   const managers = await source.managers(me.orgId);
   if (!managers.ok) return { ok: false, problem: managers.missing };
@@ -462,7 +463,7 @@ export async function pickRealBuilding(buildingId: string, outline: [number, num
     const b = town.ok ? town.value.buildings.find((x) => x.id === buildingId) : undefined;
     if (!b) continue;
     const where = (await realPositions(me.orgId, [b], { waitMs: 3000 }))[b.id];
-    const kept = await keepPicked(b, outline, height, { near: where?.at ?? null });
+    const kept = await keepPicked(b, outline, height, parts, { near: where?.at ?? null });
     return kept.ok ? { ok: true, value: { done: "Kept. This building now shows in its real shape on the map and the board." } } : kept;
   }
   return { ok: false, problem: "That building is not in this company's data." };

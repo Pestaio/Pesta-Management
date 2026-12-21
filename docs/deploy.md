@@ -61,7 +61,9 @@ address in its real outline and height. The game board then draws those building
 place of the generic houses. It works with nothing set:
 - Addresses are found with the US Census geocoder (geocoding.geo.census.gov, free, no key). With
   `MAPBOX_GEOCODING_TOKEN` set, Mapbox is used instead. A Census answer in another state or ZIP area is not used.
-- Outlines and heights come from OpenStreetMap through OpenFreeMap, matched by the house number on the map.
+- Outlines and heights come from OpenStreetMap through OpenFreeMap, matched by the house number on the map. Every
+  corner is kept, with courtyards, and parts with their own heights (a tower on a podium, a lower wing). Floors come
+  from the map's floor count when it has one, else from the height. The shape is only as exact as OpenStreetMap's.
 - Photos come from USGS The National Map (public domain). They are sharp up to street level, softer closer in. For
   sharper photos set `SATELLITE_TILES` (a tile address with `{z}`, `{x}`, `{y}`), `SATELLITE_ATTRIBUTION` and
   `SATELLITE_MAXZOOM`, or a `MAPBOX_PUBLIC_TOKEN` for Mapbox satellite.

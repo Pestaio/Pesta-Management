@@ -1,3 +1,4 @@
+import type { RealShape } from "./geo/find-building";
 // The town as the board sees it. This is a view model: it holds no sheet column names and no status words.
 // Sources (FixtureSource now, SheetSource and ConsoleSource later) map their rows into it in src/lib/world/map/.
 
@@ -54,7 +55,7 @@ export interface WorldBuilding {
   yearBuilt: number | null;
   /** Its real outline (meters around its middle, x east, y south) and height, from the map, when found (geo/footprint.ts).
    *  The board then draws this in place of the generic shape. */
-  realShape?: { ring: [number, number][]; height: number } | null;
+  realShape?: RealShape | null;
 }
 
 export interface Place {

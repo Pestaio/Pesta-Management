@@ -1214,16 +1214,20 @@ const Building = memo(function Building({ i, b, data, near, named, selected, s, 
     <g data-b={i} tabIndex={0} role="button" aria-label={`${buildingLabel(data)}: ${homesIn(b.counts)}${b.counts.unsure ? "" : `, ${fmt(b.counts.occupied)} occupied`}.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
       {real ? (
         <>
-          <polygon points={real.ground} className="wb-shadow" transform={`translate(${(0.8 + real.height / 60).toFixed(1)} ${(0.4 + real.height / 120).toFixed(1)})`} />
-          {real.walls.map((w, k) => (
-            <polygon key={k} points={w.pts} className={w.side === "l" ? "wb-wall-l" : "wb-wall-r"} />
+          <path d={real.ground} className="wb-shadow" fillRule="evenodd" transform={`translate(${(0.8 + real.height / 60).toFixed(1)} ${(0.4 + real.height / 120).toFixed(1)})`} />
+          {real.blocks.map((k, j) => (
+            <g key={j}>
+              {k.walls.map((w, q) => (
+                <polygon key={q} points={w.pts} className={w.side === "l" ? "wb-wall-l" : "wb-wall-r"} />
+              ))}
+              {near && k.lines && <path d={k.lines} className="wb-floorline" />}
+              {near && k.winL && <path d={k.winL} className="wb-real-win-l" />}
+              {near && k.winR && <path d={k.winR} className="wb-real-win-r" />}
+              {k.rim && <path d={k.rim} className="wb-roof-rim" />}
+              <path d={k.top} className="wb-roof" fillRule="evenodd" />
+            </g>
           ))}
-          {near && real.lines && <path d={real.lines} className="wb-floorline" />}
-          {near && real.winL && <path d={real.winL} className="wb-real-win-l" />}
-          {near && real.winR && <path d={real.winR} className="wb-real-win-r" />}
-          <polygon points={real.rim} className="wb-roof-rim" />
-          <polygon points={real.top} className="wb-roof" />
-          {selected && <polygon points={real.ground} fill="none" stroke="var(--w-gold)" strokeWidth={3 * s} />}
+          {selected && <path d={real.ground} fill="none" stroke="var(--w-gold)" strokeWidth={3 * s} />}
         </>
       ) : (
       <>

@@ -120,18 +120,124 @@ export function matchBuilding(p: { lat: number; lng: number; on: "street" | "roo
   return { poly: pick.poly, height: pick.o.height > 0 ? pick.o.height : 6, base: pick.o.base, at: centerOf(pick.poly) };
 }
 
+/** A point in meters around the building's middle: x to the east, y to the south. */
+export type XY = [number, number];
+
+/** One part of a building with its own height: a tower on a podium, a lower wing. */
+export interface ShapePart {
+  ring: XY[];
+  /** Courtyards and light wells inside it. */
+  holes?: XY[][];
+  /** Roof and bottom above the ground, in meters. */
+  height: number;
+  base: number;
+  /** Floors, when the map gives them. */
+  floors?: number;
+}
+
+/** A building as the map draws it: its outline on the ground, its courtyards, its height, and its parts. */
+export interface RealShape {
+  ring: XY[];
+  holes?: XY[][];
+  /** Height of the outline's own roof, in meters. */
+  height: number;
+  floors?: number;
+  /** Parts with their own heights, in the same meters. */
+  parts?: ShapePart[];
+  /** The parts make up the whole building: the outline itself is not drawn as a block. */
+  partsOnly?: boolean;
+  /** 2: read with courtyards and parts. Older shapes from the map are read again. */
+  v?: 2;
+}
+
+/** OpenStreetMap heights from a floor count are floors times 3.66 m; 5 m means the map does not know. */
+const LEVEL = 3.66;
+export function floorsOf(height: number): number | undefined {
+  if (!(height > 0) || height === 5) return undefined;
+  const n = height / LEVEL;
+  return Math.abs(n - Math.round(n)) < 0.02 && Math.round(n) >= 1 ? Math.round(n) : undefined;
+}
+
+function ringArea(r: Ring): number {
+  let a = 0;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j]![0] - r[i]![0]) * (r[j]![1] + r[i]![1]);
+  return Math.abs(a / 2);
+}
+
+const sig = (r: Ring) => `${r.length}:${r[0]![0].toFixed(6)},${r[0]![1].toFixed(6)}:${ringArea(r).toExponential(3)}`;
+
 /**
- * The outline in meters around its own middle, for the game board: x to the east, y to the south. Rounded to 10 cm and
- * trimmed to 80 corners, so it stays small to keep and to send.
+ * The parts inside a building: smaller outlines whose middle stands inside it, each with its own height. Tiles repeat
+ * features along their edges, so a part seen twice is kept once.
  */
-export function localShape(poly: Poly): [number, number][] {
-  const [cx, cy] = centerOf(poly);
-  const k = Math.cos(cy * (Math.PI / 180));
-  let ring = poly[0]!.map(([x, y]) => [Math.round((x - cx) * 111_320 * k * 10) / 10, Math.round(-(y - cy) * 110_540 * 10) / 10] as [number, number]);
-  if (ring.length > 1 && ring[0]![0] === ring.at(-1)![0] && ring[0]![1] === ring.at(-1)![1]) ring = ring.slice(0, -1);
-  if (ring.length > 80) {
-    const step = ring.length / 80;
-    ring = Array.from({ length: 80 }, (_, i) => ring[Math.floor(i * step)]!);
+export function partsOf(pick: Poly, outlines: MapOutline[]): { poly: Poly; height: number; base: number }[] {
+  const big = ringArea(pick[0]!);
+  const seen = new Set([sig(pick[0]!)]);
+  const out: { poly: Poly; height: number; base: number }[] = [];
+  for (const o of outlines) {
+    for (const q of o.polys) {
+      if (!q[0] || q[0].length < 4) continue;
+      const k = sig(q[0]);
+      if (seen.has(k)) continue;
+      const a = ringArea(q[0]);
+      if (a >= big * 0.98 || a < big * 0.005) continue;
+      if (!inPoly(centerOf(q), pick)) continue;
+      seen.add(k);
+      out.push({ poly: q, height: o.height, base: o.base });
+      if (out.length >= 40) return out;
+    }
   }
-  return ring;
+  return out;
+}
+
+/** Whether the parts cover most of the outline, so the outline itself is no block of its own. */
+export function partsCover(pick: Poly, parts: { poly: Poly; base: number }[]): boolean {
+  const ground = parts.filter((p) => p.base <= 0.5).reduce((t, p) => t + ringArea(p.poly[0]!), 0);
+  return parts.length > 0 && ground >= ringArea(pick[0]!) * 0.6;
+}
+
+/** At most this many corners on one ring: more than any real building, so nothing is cut but a broken outline. */
+const MAX_CORNERS = 1500;
+
+/** The building in meters around its own middle, rounded to 10 cm: kept as it is on the map, every corner. */
+export function shapeOf(pick: Poly, height: number, parts: { poly: Poly; height: number; base: number }[] = []): RealShape {
+  const [cx, cy] = centerOf(pick);
+  const k = Math.cos(cy * (Math.PI / 180));
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const loc = (r: Ring): XY[] => {
+    let ring = r.map(([x, y]) => [r1((x - cx) * 111_320 * k), r1(-(y - cy) * 110_540)] as XY);
+    if (ring.length > 1 && ring[0]![0] === ring.at(-1)![0] && ring[0]![1] === ring.at(-1)![1]) ring = ring.slice(0, -1);
+    return ring.length > MAX_CORNERS ? [] : ring;
+  };
+  const holesOf = (poly: Poly) => poly.slice(1).map(loc).filter((h) => h.length >= 3);
+  const h = r1(Math.max(3, height || 0));
+  const shape: RealShape = { v: 2, ring: loc(pick[0]!), height: h };
+  const holes = holesOf(pick);
+  if (holes.length) shape.holes = holes;
+  const f = floorsOf(height);
+  if (f) shape.floors = f;
+  const ps: ShapePart[] = [];
+  for (const p of parts) {
+    const ring = loc(p.poly[0]!);
+    const top = r1(p.height > 0 ? p.height : h);
+    const base = r1(Math.max(0, p.base));
+    if (ring.length < 3 || top <= base) continue;
+    const part: ShapePart = { ring, height: top, base };
+    const ph = holesOf(p.poly);
+    if (ph.length) part.holes = ph;
+    const pf = floorsOf(p.height);
+    if (pf) part.floors = pf;
+    ps.push(part);
+  }
+  if (ps.length) {
+    shape.parts = ps;
+    if (partsCover(pick, parts)) shape.partsOnly = true;
+  }
+  return shape;
+}
+
+/** The tallest roof of a shape, in meters. */
+export function topOf(shape: Pick<RealShape, "height" | "parts" | "partsOnly">): number {
+  const parts = shape.parts?.map((p) => p.height) ?? [];
+  return Math.max(shape.partsOnly && parts.length ? 0 : shape.height, ...parts);
 }

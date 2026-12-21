@@ -1,18 +1,13 @@
 import "server-only";
 import { VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
-import { covers, localShape, matchBuilding, type LngLat, type MapNumber, type MapOutline, type Poly } from "./find-building";
+import { covers, matchBuilding, partsOf, shapeOf, type LngLat, type MapNumber, type MapOutline, type Poly, type RealShape } from "./find-building";
 import type { RealPosition } from "./positions";
 
 // A building's real outline and height, for the game board: read on the server from the same OpenStreetMap tiles the
 // real map draws (OpenFreeMap, no key), so the board and the real map show the same building.
 
-export interface RealShape {
-  /** The outline in meters around its middle: x to the east, y to the south. */
-  ring: [number, number][];
-  /** Height of the roof above the ground, in meters. */
-  height: number;
-}
+export type { RealShape };
 
 const TILEJSON = "https://tiles.openfreemap.org/planet";
 const Z = 14;
@@ -68,7 +63,7 @@ export function readTile(buf: ArrayBuffer | Uint8Array, x: number, y: number, z 
 }
 
 /**
- * The building's outline and height, found by its house number near its address. null: the map has no outline for it.
+ * The building's outline, courtyards, height and parts, found by its house number near its address. null: the map has no outline for it.
  * "failed": the tiles could not be read just now.
  */
 export async function realShape(address: string, at: RealPosition, opts: { fetch?: Fetch } = {}): Promise<RealShape | null | "failed"> {
@@ -102,8 +97,8 @@ export async function realShape(address: string, at: RealPosition, opts: { fetch
   if (!covers([at.lng, at.lat], outlines)) return null;
   const m = matchBuilding({ ...at, address }, numbers, outlines);
   if (!m.poly) return null;
-  const ring = localShape(m.poly);
-  return ring.length >= 3 ? { ring, height: Math.round(m.height * 10) / 10 } : null;
+  const shape = shapeOf(m.poly, m.height, partsOf(m.poly, outlines));
+  return shape.ring.length >= 3 ? shape : null;
 }
 
 /** A neighbor tile is read only when the address is within 150 meters of the edge it shares. */
