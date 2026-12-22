@@ -5,7 +5,7 @@ import type { WorldBuilding } from "../model";
 import { censusGeocode } from "./census";
 import { AT_THE_DOOR, centerOf, MAX_FLOORS, meters, shapeOf, withFloors, type Poly } from "./find-building";
 import { realShape, tilesShapeAt, type RealShape } from "./footprint";
-import { osmShape, osmShapeAt } from "./overpass";
+import { osmShape, osmShapeAt, streetKey, streetOf } from "./overpass";
 import { overturePoint } from "./overture";
 import { geocodeAddress, geocodingToken, type AddressQuery, type GeocodeResult } from "./geocode";
 
@@ -57,9 +57,28 @@ export function addressKey(q: AddressQuery): string {
   return [f(q.line1), f(q.city), f(q.state), f(q.zip?.slice(0, 5) ?? null)].join("|");
 }
 
-/** A building's address as a lookup: the first line only, apartment numbers dropped. */
-export function queryOf(b: Pick<WorldBuilding, "address" | "place">): AddressQuery | null {
-  const line1 = b.address.split(",")[0]!.replace(/\s+(apt|unit|ste|suite|#)\s*\S+$/i, "").trim();
+/**
+ * An address's first line, cleaned for a lookup: apartment numbers and notes such as "(New)" or "- Garage" dropped.
+ * "1500 Maple Way (New)" and "1500 Maple Way- Garage" are both "1500 Maple Way".
+ */
+export function cleanLine(address: string): string {
+  let line = address.split(",")[0]!.replace(/\s*\([^)]*\)/g, " ").replace(/\s+(apt|unit|ste|suite|#)\s*\S+$/i, "").replace(/\s+/g, " ").trim();
+  const m = /^(\d+[a-z]?(?:\s*-\s*\d+[a-z]?)*\s+)(.+)$/i.exec(line);
+  if (m) line = m[1]! + m[2]!.split(/\s+-\s*|\s*-\s+/)[0]!.trim();
+  return line.replace(/\s+(apt|unit|ste|suite|#)\s*\S+$/i, "").trim();
+}
+
+/**
+ * A building's address as a lookup. When the address has no house number but the building's name is a full street
+ * address on the same street ("112-114 Maple Way" for "Maple Way"), the name gives the number.
+ */
+export function queryOf(b: Pick<WorldBuilding, "address" | "place"> & { name?: string | null }): AddressQuery | null {
+  let line1 = cleanLine(b.address);
+  if (!/^\d/.test(line1) && b.name) {
+    const named = cleanLine(b.name);
+    const street = streetOf(named);
+    if (/^\d/.test(named) && street && streetKey(street) === streetKey(line1)) line1 = named;
+  }
   if (!/^\d/.test(line1)) return null;
   const q = { line1, city: b.place.city, state: b.place.state, zip: b.place.zip };
   return q.zip || (q.city && q.state) ? q : null;
@@ -138,7 +157,7 @@ function answer(row: Row | undefined): PositionAnswer | null {
  */
 export async function realPositions(
   orgId: string,
-  buildings: Pick<WorldBuilding, "id" | "address" | "place">[],
+  buildings: (Pick<WorldBuilding, "id" | "address" | "place"> & { name?: string | null })[],
   opts: { env?: NodeJS.ProcessEnv; lookup?: Lookup; waitMs?: number } = {},
 ): Promise<Record<string, PositionAnswer>> {
   const out: Record<string, PositionAnswer> = {};
@@ -214,11 +233,22 @@ const OSM_SINCE = Date.parse("2026-12-22T21:23:00Z");
  * 3. The map tiles: a house number near the address.
  * "failed" only when a step that could have found it could not be read, so it is tried again on the next load.
  */
-export async function bestShape(
-  address: string,
-  at: RealPosition,
-  opts: { osm?: typeof osmShape; point?: typeof overturePoint; osmAt?: typeof osmShapeAt; tilesAt?: typeof tilesShapeAt; tiles?: typeof realShape } = {},
-): Promise<RealShape | null | "failed"> {
+type ShapeSteps = { osm?: typeof osmShape; point?: typeof overturePoint; osmAt?: typeof osmShapeAt; tilesAt?: typeof tilesShapeAt; tiles?: typeof realShape };
+
+/** The number without its letter: "331A Maple Way" is "331 Maple Way". null when the number has no letter. */
+export function withoutLetter(address: string): string | null {
+  const m = /^(\s*\d+)[a-z]\b/i.exec(address);
+  return m ? m[1]! + address.slice(m[0].length) : null;
+}
+
+export async function bestShape(address: string, at: RealPosition, opts: ShapeSteps = {}): Promise<RealShape | null | "failed"> {
+  const got = await shapeSteps(address, at, opts);
+  // "331A Maple Way" is often filed as 331 in the records: the building at 331, on the same street.
+  const bare = got === null ? withoutLetter(address) : null;
+  return bare ? shapeSteps(bare, at, opts) : got;
+}
+
+async function shapeSteps(address: string, at: RealPosition, opts: ShapeSteps): Promise<RealShape | null | "failed"> {
   const osm = await (opts.osm ?? osmShape)(address, at);
   if (osm && osm !== "failed") return osm;
   const point = await (opts.point ?? overturePoint)(address, at);
@@ -255,7 +285,7 @@ async function keepShape(s: ReturnType<typeof store>, key: string, shape: RealSh
  */
 export async function realShapes(
   orgId: string,
-  buildings: Pick<WorldBuilding, "id" | "address" | "place">[],
+  buildings: (Pick<WorldBuilding, "id" | "address" | "place"> & { name?: string | null })[],
   opts: { env?: NodeJS.ProcessEnv; waitMs?: number; read?: typeof bestShape; readAt?: typeof osmShapeAt } = {},
 ): Promise<Record<string, RealShape>> {
   const out: Record<string, RealShape> = {};
@@ -349,7 +379,7 @@ const isPoly = (p: unknown): p is Poly =>
 const isHeight = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 600;
 
 export async function keepPicked(
-  b: Pick<WorldBuilding, "address" | "place">,
+  b: Pick<WorldBuilding, "address" | "place"> & { name?: string | null },
   outline: Poly,
   height: number,
   parts: PickedPart[],
@@ -387,7 +417,7 @@ export async function keepPicked(
  * never reads over it. The building needs its shape first, from the map or a tap.
  */
 export async function keepFloors(
-  b: Pick<WorldBuilding, "address" | "place">,
+  b: Pick<WorldBuilding, "address" | "place"> & { name?: string | null },
   floors: number,
   opts: { env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ ok: true; shape: RealShape } | { ok: false; problem: string }> {

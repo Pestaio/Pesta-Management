@@ -83,6 +83,9 @@ are drawn twice as tall as true so they read well beside the board's own houses.
   address files (about 45 MB, a few seconds), kept as a small index in the table `world_overture_index`; then about
   250 KB for each address, one at a time. Set `WORLD_OVERTURE=off` to skip this step.
 - A letter is part of a house number only when it touches it ("12B"): in "1500 S Maple Way" the S is South.
+- Addresses are cleaned before a lookup: notes such as "(New)" or "- Garage" after the street are dropped. An address
+  with no house number takes it from the building's name when the name is a full address on the same street. A
+  lettered number ("331A") that finds nothing is tried once without its letter, on the same street.
 - When Overpass has nothing, the map tiles are used (below), matched by the house number near the address.
 - Outlines and heights come from OpenStreetMap through OpenFreeMap, matched by the house number on the map. Every
   corner is kept, with courtyards, and parts with their own heights (a tower on a podium, a lower wing). Floors come

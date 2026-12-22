@@ -116,3 +116,39 @@ describe("the order of the lookups", () => {
     expect(await bestShape("1500 Maple Way", at, { osm: none, point: async () => "failed", osmAt: none, tilesAt: none, tiles: none })).toBe("failed");
   });
 });
+
+describe("addresses as offices write them", () => {
+  const place = { city: "Springfield", state: "IL", zip: "62701", lat: null, lng: null };
+
+  it("drops notes after the street, keeping hyphens inside a number", async () => {
+    const { cleanLine } = await import("@/lib/world/geo/positions");
+    expect(cleanLine("1500 Maple Way (New)")).toBe("1500 Maple Way");
+    expect(cleanLine("1500 Maple Way- Garage")).toBe("1500 Maple Way");
+    expect(cleanLine("1500 Maple Way - Garage, Springfield")).toBe("1500 Maple Way");
+    expect(cleanLine("63-67 Maple Way #4")).toBe("63-67 Maple Way");
+    expect(cleanLine("1500 Wilkes-Barre Way")).toBe("1500 Wilkes-Barre Way");
+  });
+
+  it("takes the house number from the building's name only when the name is on the same street", async () => {
+    const { queryOf } = await import("@/lib/world/geo/positions");
+    expect(queryOf({ address: "Maple Way", name: "112-114 Maple Way", place })?.line1).toBe("112-114 Maple Way");
+    expect(queryOf({ address: "Maple Way", name: "112 Oak Street", place })).toBeNull();
+    expect(queryOf({ address: "Maple Way", name: "The Linden", place })).toBeNull();
+    expect(queryOf({ address: "1500 Maple Way (New)", name: "1400 Maple Way", place })?.line1).toBe("1500 Maple Way");
+  });
+
+  it("tries the number without its letter when the lettered one is not found", async () => {
+    const { withoutLetter } = await import("@/lib/world/geo/positions");
+    expect(withoutLetter("331A Maple Way")).toBe("331 Maple Way");
+    expect(withoutLetter("331 Maple Way")).toBeNull();
+    const shape = { ring: [[0, 0], [1, 0], [1, 1]] as [number, number][], height: 10 };
+    const asked: string[] = [];
+    const got = await bestShape("331A Maple Way", { ...near, on: "street" }, {
+      osm: async (a) => (asked.push(a), a.startsWith("331 ") ? shape : null),
+      point: async () => null,
+      tiles: async () => null,
+    });
+    expect(got).toBe(shape);
+    expect(asked).toEqual(["331A Maple Way", "331 Maple Way"]);
+  });
+});
