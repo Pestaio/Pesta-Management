@@ -61,6 +61,13 @@ address in its real outline and height. The game board then draws those building
 place of the generic houses. It works with nothing set:
 - Addresses are found with the US Census geocoder (geocoding.geo.census.gov, free, no key). With
   `MAPBOX_GEOCODING_TOKEN` set, Mapbox is used instead. A Census answer in another state or ZIP area is not used.
+- Each building is first looked for in OpenStreetMap's own data through its free Overpass service
+  (overpass-api.de, no key), by its house number AND its street, within 250 meters of its address. Only a building
+  that carries the address, or holds the address point inside it, is taken. A few lookups run at a time, and when
+  the service is busy the building is tried again on the next load. `OVERPASS_URL` points World at another Overpass
+  service (https only) when Pesta runs its own for many clients. A building OpenStreetMap does not have is looked for
+  again after 30 days, since people add buildings to it every day.
+- When Overpass has nothing, the map tiles are used (below), matched by the house number near the address.
 - Outlines and heights come from OpenStreetMap through OpenFreeMap, matched by the house number on the map. Every
   corner is kept, with courtyards, and parts with their own heights (a tower on a podium, a lower wing). Floors come
   from the map's floor count when it has one, else from the height. The shape is only as exact as OpenStreetMap's.

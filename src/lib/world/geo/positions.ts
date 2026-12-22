@@ -5,6 +5,7 @@ import type { WorldBuilding } from "../model";
 import { censusGeocode } from "./census";
 import { centerOf, MAX_FLOORS, meters, shapeOf, withFloors, type Poly } from "./find-building";
 import { realShape, type RealShape } from "./footprint";
+import { osmShape } from "./overpass";
 import { geocodeAddress, geocodingToken, type AddressQuery, type GeocodeResult } from "./geocode";
 
 // Where each real client building is, for the real map: from its address, looked up once and kept in World's
@@ -200,6 +201,20 @@ export async function realPositions(
 
 /** The outline is read again after this long: OpenStreetMap grows, and a missing outline may be drawn by then. */
 const RESHAPE_MS = 90 * 86_400_000;
+/** When World began to look in OpenStreetMap's own data: a building not found before then is looked for again. */
+const OSM_SINCE = Date.parse("2026-12-22T00:00:00Z");
+
+/**
+ * A building's shape: from OpenStreetMap's own data first (house number and street), else from the map tiles (house
+ * number near the address). "failed" only when neither could be read, so it is tried again on the next load.
+ */
+export async function bestShape(address: string, at: RealPosition, opts: { osm?: typeof osmShape; tiles?: typeof realShape } = {}): Promise<RealShape | null | "failed"> {
+  const osm = await (opts.osm ?? osmShape)(address, at);
+  if (osm && osm !== "failed") return osm;
+  const tiles = await (opts.tiles ?? realShape)(address, at);
+  if (tiles && tiles !== "failed") return tiles;
+  return osm === "failed" || tiles === "failed" ? "failed" : null;
+}
 
 async function keepShape(s: ReturnType<typeof store>, key: string, shape: RealShape | null) {
   const now = new Date();
@@ -222,7 +237,7 @@ async function keepShape(s: ReturnType<typeof store>, key: string, shape: RealSh
 export async function realShapes(
   orgId: string,
   buildings: Pick<WorldBuilding, "id" | "address" | "place">[],
-  opts: { env?: NodeJS.ProcessEnv; waitMs?: number; read?: typeof realShape } = {},
+  opts: { env?: NodeJS.ProcessEnv; waitMs?: number; read?: typeof bestShape } = {},
 ): Promise<Record<string, RealShape>> {
   const out: Record<string, RealShape> = {};
   const env = opts.env ?? process.env;
@@ -245,12 +260,14 @@ export async function realShapes(
     const r = rows.get(k);
     // A building someone picked on the map stays picked: the map is never read again over it.
     // Shapes read from the map before courtyards and parts were kept are read again.
-    const fresh = r?.shaped_at && Date.now() - new Date(r.shaped_at).getTime() < RESHAPE_MS && (!r.shape || r.shape.v === 2);
+    const at = r?.shaped_at ? new Date(r.shaped_at).getTime() : 0;
+    // A building not found is looked for again after 30 days, or now when OpenStreetMap was not yet asked.
+    const fresh = r?.shaped_at && (r.shape ? Date.now() - at < RESHAPE_MS && r.shape.v === 2 : Date.now() - at < RETRY_MISS_MS && at >= OSM_SINCE);
     if (r?.shaped_at && (r.shape_by === "picked" || fresh)) {
       if (r.shape) for (const id of a.ids) out[id] = r.shape;
     } else todo.push(k);
   }
-  const read = opts.read ?? realShape;
+  const read = opts.read ?? bestShape;
   let next = 0;
   const work = async () => {
     while (next < todo.length) {
