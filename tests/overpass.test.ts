@@ -76,6 +76,15 @@ describe("finding a building in OpenStreetMap", () => {
     expect(heightOf({ height: "40'" }).height).toBe(5);
   });
 
+  it("asks a spare copy when the main service is busy", async () => {
+    await new Promise((r) => setTimeout(r, 10));
+    const seen: string[] = [];
+    const first = async (url: string) => (seen.push(url), url.includes("overpass-api.de") ? new Response("", { status: 429 }) : Response.json({ elements: [west] }));
+    expect((await osmShape("1500 Maple Way", at, { fetch: first, restMs: 5 })) as { floors?: number }).toMatchObject({ floors: 4 });
+    expect(seen.length).toBe(2);
+    await new Promise((r) => setTimeout(r, 10));
+  });
+
   it("asks around the address, at the public service unless Pesta set its own", () => {
     expect(overpassQuery({ lat: 34, lng: -118 })).toContain("around:250,34.000000,-118.000000");
     expect(overpassUrl({} as unknown as NodeJS.ProcessEnv)).toBe("https://overpass-api.de/api/interpreter");
@@ -85,7 +94,13 @@ describe("finding a building in OpenStreetMap", () => {
 
   it("says failed when the service is busy, so it is asked again later", async () => {
     const busy = async () => new Response("", { status: 503 });
-    expect(await osmShape("1500 Maple Way", at, { fetch: busy })).toBe("failed");
+    let asked = 0;
+    const busyCount = async () => (asked++, new Response("", { status: 429 }));
+    expect(await osmShape("1500 Maple Way", at, { fetch: busyCount, restMs: 5 })).toBe("failed");
+    // Each public copy is asked in each of the three rounds, then the building waits for the next load.
+    expect(asked).toBe(9);
+    expect(await osmShape("1500 Maple Way", at, { fetch: busy, restMs: 5 })).toBe("failed");
+    await new Promise((r) => setTimeout(r, 10));
     const ok = async () => Response.json({ elements: [west] });
     expect((await osmShape("1500 Maple Way", at, { fetch: ok })) as { floors?: number }).toMatchObject({ floors: 4 });
   });

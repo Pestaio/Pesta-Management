@@ -11,6 +11,12 @@ import type { RealPosition } from "./positions";
 // Data © OpenStreetMap contributors, ODbL (the real map shows the attribution).
 
 const DEFAULT_URL = "https://overpass-api.de/api/interpreter";
+/** Other public copies of the same service, asked when the main one is busy. */
+const SPARE_URLS = ["https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+/** How long a busy service is left alone. */
+const REST_MS = 60_000;
+/** How many times a building waits for a busy service before it is left for the next load. */
+const ROUNDS = 3;
 /** How far around the address position its building is looked for, in meters. */
 const AROUND = 250;
 /** Overpass asks each user to keep to a few requests at a time. */
@@ -39,8 +45,13 @@ export interface OsmElement {
 
 /** Where Overpass is: OVERPASS_URL when Pesta runs its own, else the public one. Only https. */
 export function overpassUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return overpassUrls(env)[0]!;
+}
+
+/** Every Overpass service to ask, in order: Pesta's own alone when set, else the public one and its spare copies. */
+export function overpassUrls(env: NodeJS.ProcessEnv = process.env): string[] {
   const own = (env.OVERPASS_URL ?? "").trim();
-  return /^https:\/\/[^\s]+$/.test(own) ? own : DEFAULT_URL;
+  return /^https:\/\/[^\s]+$/.test(own) ? [own] : [DEFAULT_URL, ...SPARE_URLS];
 }
 
 export function overpassQuery(at: { lat: number; lng: number }): string {
@@ -167,11 +178,12 @@ function span(poly: Poly): [LngLat, LngLat] {
   return [[w, s], [e, n]];
 }
 
-const shared = globalThis as typeof globalThis & { __pestaWorldOverpass?: { busy: number; queue: (() => void)[]; restUntil: number } };
+const shared = globalThis as typeof globalThis & { __pestaWorldOverpass?: { busy: number; queue: (() => void)[]; restUntil: Record<string, number> } };
+const state = () => (shared.__pestaWorldOverpass ??= { busy: 0, queue: [], restUntil: {} });
 
-/** A few requests at a time, and a pause when Overpass says it is busy. */
+/** A few requests at a time, so World never asks more than its share. */
 async function turn<T>(work: () => Promise<T>): Promise<T> {
-  const s = (shared.__pestaWorldOverpass ??= { busy: 0, queue: [], restUntil: 0 });
+  const s = state();
   while (s.busy >= AT_ONCE) await new Promise<void>((r) => s.queue.push(r));
   s.busy++;
   try {
@@ -182,32 +194,55 @@ async function turn<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+type Asked = { elements: OsmElement[] } | "busy" | "failed";
+
+async function ask(url: string, at: RealPosition, get: Fetch): Promise<Asked> {
+  try {
+    const res = await get(url, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "PestaWorld/1.0 (building shapes for a property map)" },
+      body: new URLSearchParams({ data: overpassQuery(at) }).toString(),
+      signal: AbortSignal.timeout(40_000),
+    });
+    if (res.status === 429 || res.status === 503 || res.status === 504) return "busy";
+    if (!res.ok) return "failed";
+    const json = (await res.json()) as { elements?: OsmElement[]; remark?: string };
+    if (!Array.isArray(json.elements)) return "failed";
+    // A query cut short by the service answers with a remark: the list may be partial, so it is not used.
+    if (json.remark && /error|timed out|runtime/i.test(json.remark)) return "busy";
+    return { elements: json.elements };
+  } catch {
+    return "failed";
+  }
+}
+
 /**
  * The building at this address from OpenStreetMap. null: OpenStreetMap has no building with this address.
- * "failed": Overpass could not answer just now (busy or away), so it is asked again later.
+ * "failed": no Overpass service could answer just now (busy or away), so it is asked again later.
+ * A busy service is left alone for a minute and the next one is asked; when all are resting, the building waits.
  */
-export async function osmShape(address: string, at: RealPosition, opts: { fetch?: Fetch; env?: NodeJS.ProcessEnv } = {}): Promise<RealShape | null | "failed"> {
-  const s = (shared.__pestaWorldOverpass ??= { busy: 0, queue: [], restUntil: 0 });
-  if (Date.now() < s.restUntil) return "failed";
+export async function osmShape(address: string, at: RealPosition, opts: { fetch?: Fetch; env?: NodeJS.ProcessEnv; restMs?: number } = {}): Promise<RealShape | null | "failed"> {
+  const s = state();
   const get = opts.fetch ?? fetch;
-  return turn(async () => {
-    try {
-      const res = await get(overpassUrl(opts.env), {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "PestaWorld/1.0 (building shapes for a property map)" },
-        body: new URLSearchParams({ data: overpassQuery(at) }).toString(),
-        signal: AbortSignal.timeout(30_000),
-      });
-      if (res.status === 429 || res.status === 504) {
-        s.restUntil = Date.now() + 60_000;
-        return "failed";
-      }
-      if (!res.ok) return "failed";
-      const json = (await res.json()) as { elements?: OsmElement[]; remark?: string };
-      if (!Array.isArray(json.elements) || (json.remark && /error|timed out/i.test(json.remark))) return "failed";
-      return matchOsm(json.elements, address, at);
-    } catch {
-      return "failed";
+  const urls = overpassUrls(opts.env);
+  const rest = opts.restMs ?? REST_MS;
+  for (let round = 0; round < ROUNDS; ) {
+    const ready = urls.filter((u) => (s.restUntil[u] ?? 0) <= Date.now());
+    if (ready.length === 0) {
+      // Every service is resting: wait for the first to be ready. Waiting is not one of the building's tries.
+      const soonest = Math.min(...urls.map((u) => s.restUntil[u] ?? 0));
+      await new Promise((r) => setTimeout(r, Math.max(0, soonest - Date.now()) + 50));
+      continue;
     }
-  });
+    round++;
+    for (const url of ready) {
+      const got = await turn(() => ask(url, at, get));
+      if (got === "busy" || got === "failed") {
+        s.restUntil[url] = Date.now() + (got === "busy" ? rest : rest / 4);
+        continue;
+      }
+      return matchOsm(got.elements, address, at);
+    }
+  }
+  return "failed";
 }

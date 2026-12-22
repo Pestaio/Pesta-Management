@@ -269,17 +269,25 @@ export async function realShapes(
   }
   const read = opts.read ?? bestShape;
   let next = 0;
+  // How the run went, for the service log: counts only, never an address.
+  const tally = { found: 0, none: 0, later: 0 };
   const work = async () => {
     while (next < todo.length) {
       const k = todo[next++]!;
       const a = asks.get(k)!;
       const got = await read(a.address, a.at);
-      if (got === "failed") continue;
+      if (got === "failed") {
+        tally.later++;
+        continue;
+      }
       await keepShape(s, k, got);
       if (got) for (const id of a.ids) out[id] = got;
+      tally[got ? "found" : "none"]++;
     }
   };
   const all = Promise.all(Array.from({ length: Math.min(AT_ONCE, todo.length) }, work));
+  if (todo.length > 0 && !opts.read)
+    void all.then(() => console.info(`[real shapes] looked up ${todo.length}: ${tally.found} found, ${tally.none} with no outline, ${tally.later} to try again later`));
   await Promise.race([all, new Promise((r) => setTimeout(r, opts.waitMs ?? 2500))]);
   return { ...out };
 }
