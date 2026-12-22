@@ -192,7 +192,23 @@ export interface RealShape {
   osm?: true;
   /** A tapped building that OpenStreetMap's own data was asked about and did not have. */
   osmTried?: true;
+  /** The middle of the outline, [lng, lat]: where the satellite photo is read for the roof's color. */
+  at?: [number, number];
+  /** Wall color as the map records it ("#rrggbb"). Absent: not recorded, drawn plain. */
+  wall?: string;
+  /** Roof color ("#rrggbb"), from the map's record or read from the satellite photo (roofFrom). */
+  roof?: string;
+  roofFrom?: "map" | "photo";
+  /** The roof's form when the map records one that is not flat. */
+  roofShape?: RoofShape;
+  /** Height of a sloped roof in meters, when the map records it. */
+  roofHeight?: number;
+  /** The satellite photo was read for this roof (found or not), so it is not read again. */
+  looked?: true;
 }
+
+/** Roof forms drawn on the board. Everything else is drawn flat. */
+export type RoofShape = "pitched" | "sawtooth";
 
 /** OpenStreetMap heights from a floor count are floors times 3.66 m; 5 m means the map does not know. */
 const LEVEL = 3.66;
@@ -255,7 +271,7 @@ export function shapeOf(pick: Poly, height: number, parts: { poly: Poly; height:
   };
   const holesOf = (poly: Poly) => poly.slice(1).map(loc).filter((h) => h.length >= 3);
   const h = r1(Math.max(3, height || 0));
-  const shape: RealShape = { v: 2, ring: loc(pick[0]!), height: h };
+  const shape: RealShape = { v: 2, ring: loc(pick[0]!), height: h, at: [Math.round(cx * 1e6) / 1e6, Math.round(cy * 1e6) / 1e6] };
   const holes = holesOf(pick);
   if (holes.length) shape.holes = holes;
   const f = floorsOf(height);
@@ -315,5 +331,42 @@ export function withFloors(shape: RealShape, floors: number): RealShape {
     const f = Math.round(out.height / LEVEL);
     out.floors = f >= 1 ? f : floors;
   }
+  return out;
+}
+
+/** Color names OpenStreetMap mappers use most, as hex. Anything else that is not hex is left unread. */
+const NAMED: Record<string, string> = {
+  white: "#ffffff", black: "#222222", grey: "#8a8a8a", gray: "#8a8a8a", silver: "#c0c0c0", lightgrey: "#d3d3d3",
+  lightgray: "#d3d3d3", darkgrey: "#5a5a5a", darkgray: "#5a5a5a", red: "#b5432f", darkred: "#7f2a1f", brown: "#7b5236",
+  maroon: "#6e2b24", beige: "#e6dcc3", tan: "#d2b48c", cream: "#f3ead2", ivory: "#f6f1e1", yellow: "#e9c85b",
+  orange: "#d98a3d", green: "#5f8a52", darkgreen: "#3c5a34", blue: "#4f6fa8", lightblue: "#a9c3de", navy: "#26365c",
+  terracotta: "#c0643f", sand: "#d9c59a", sandybrown: "#d9a066",
+};
+
+/** A map color ("#abc", "#aabbcc" or a common name) as "#rrggbb"; null when it cannot be read. */
+export function colorOf(v: string | undefined): string | null {
+  const t = (v ?? "").trim().toLowerCase().replace(/[\s_-]/g, "");
+  if (/^#[0-9a-f]{6}$/.test(t)) return t;
+  if (/^#[0-9a-f]{3}$/.test(t)) return "#" + [...t.slice(1)].map((c) => c + c).join("");
+  return NAMED[t] ?? null;
+}
+
+const PITCHED = new Set(["gabled", "hipped", "pyramidal", "half-hipped", "side_hipped", "gambrel", "mansard", "saltbox", "cross_gabled", "side_half-hipped", "round", "dome", "onion", "cone"]);
+
+/** A building's look from its map tags: wall and roof colors, and the roof's form. Only what the tags say. */
+export function lookOf(tags: Record<string, string> = {}): Pick<RealShape, "wall" | "roof" | "roofFrom" | "roofShape" | "roofHeight"> {
+  const out: Pick<RealShape, "wall" | "roof" | "roofFrom" | "roofShape" | "roofHeight"> = {};
+  const wall = colorOf(tags["building:colour"] ?? tags["building:color"]);
+  if (wall) out.wall = wall;
+  const roof = colorOf(tags["roof:colour"] ?? tags["roof:color"]);
+  if (roof) {
+    out.roof = roof;
+    out.roofFrom = "map";
+  }
+  const form = (tags["roof:shape"] ?? "").trim().toLowerCase();
+  if (form === "sawtooth") out.roofShape = "sawtooth";
+  else if (PITCHED.has(form) || form === "skillion") out.roofShape = "pitched";
+  const rh = Number.parseFloat(tags["roof:height"] ?? "");
+  if (out.roofShape && rh > 0 && rh < 30) out.roofHeight = Math.round(rh * 10) / 10;
   return out;
 }

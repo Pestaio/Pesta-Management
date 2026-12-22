@@ -1261,7 +1261,7 @@ const Building = memo(function Building({ i, b, data, near, named, selected, s, 
   return (
     <g data-b={i} tabIndex={0} role="button" aria-label={`${buildingLabel(data)}: ${homesIn(b.counts)}${b.counts.unsure ? "" : `, ${fmt(b.counts.occupied)} occupied`}.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
       {real ? (
-        <>
+        <g className="wb-real" style={realLook(data.realShape)}>
           <path d={real.ground} className="wb-shadow" fillRule="evenodd" transform={`translate(${(0.8 + real.height / 60).toFixed(1)} ${(0.4 + real.height / 120).toFixed(1)})`} />
           {real.blocks.map((k, j) => (
             <g key={j}>
@@ -1272,11 +1272,14 @@ const Building = memo(function Building({ i, b, data, near, named, selected, s, 
               {near && k.winL && <path d={k.winL} className="wb-real-win-l" />}
               {near && k.winR && <path d={k.winR} className="wb-real-win-r" />}
               {k.rim && <path d={k.rim} className="wb-roof-rim" />}
-              <path d={k.top} className="wb-roof" fillRule="evenodd" />
+              {k.slopes?.map((f, q) => (
+                <polygon key={`s${q}`} points={f.pts} className={`wb-slope-${f.side}`} />
+              ))}
+              {k.top && <path d={k.top} className="wb-roof" fillRule="evenodd" />}
             </g>
           ))}
           {selected && <path d={real.ground} fill="none" stroke="var(--w-gold)" strokeWidth={3 * s} />}
-        </>
+        </g>
       ) : (
       <>
       <polygon points={shadow} className="wb-shadow" />
@@ -1354,4 +1357,13 @@ function signWidth(name: string) {
 
 function trim(s: string, n: number) {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
+}
+
+/** A real building's own colors, where the map records them or the satellite photo shows its roof. */
+function realLook(shape: { wall?: string; roof?: string } | null | undefined): React.CSSProperties | undefined {
+  const hex = /^#[0-9a-f]{6}$/i;
+  const out: Record<string, string> = {};
+  if (shape?.wall && hex.test(shape.wall)) out["--rw"] = shape.wall;
+  if (shape?.roof && hex.test(shape.roof)) out["--rr"] = shape.roof;
+  return Object.keys(out).length ? (out as React.CSSProperties) : undefined;
 }

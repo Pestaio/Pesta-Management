@@ -6,6 +6,7 @@ import { censusGeocode } from "./census";
 import { AT_THE_DOOR, centerOf, MAX_FLOORS, meters, shapeOf, withFloors, type Poly } from "./find-building";
 import { realShape, tilesShapeAt, type RealShape } from "./footprint";
 import { osmShape, osmShapeAt, streetKey, streetOf } from "./overpass";
+import { photoRoof } from "./roof-photo";
 import { overturePoint } from "./overture";
 import { geocodeAddress, geocodingToken, type AddressQuery, type GeocodeResult } from "./geocode";
 
@@ -286,7 +287,7 @@ async function keepShape(s: ReturnType<typeof store>, key: string, shape: RealSh
 export async function realShapes(
   orgId: string,
   buildings: (Pick<WorldBuilding, "id" | "address" | "place"> & { name?: string | null })[],
-  opts: { env?: NodeJS.ProcessEnv; waitMs?: number; read?: typeof bestShape; readAt?: typeof osmShapeAt } = {},
+  opts: { env?: NodeJS.ProcessEnv; waitMs?: number; read?: typeof bestShape; readAt?: typeof osmShapeAt; look?: typeof photoRoof | null } = {},
 ): Promise<Record<string, RealShape>> {
   const out: Record<string, RealShape> = {};
   const env = opts.env ?? process.env;
@@ -307,6 +308,8 @@ export async function realShapes(
   const todo: string[] = [];
   // Tapped buildings kept from the map tiles, which drop small corners: asked once for every corner OpenStreetMap has.
   const finer: { k: string; spot: { lat: number; lng: number }; was: RealShape }[] = [];
+  // Shapes whose roof color was not yet read from the satellite photo.
+  const looks: { k: string; at: [number, number]; was: RealShape }[] = [];
   for (const [k, a] of asks) {
     const r = rows.get(k);
     // A building someone picked on the map stays picked: the map is never read again over it.
@@ -314,12 +317,30 @@ export async function realShapes(
     const at = r?.shaped_at ? new Date(r.shaped_at).getTime() : 0;
     // A building not found is looked for again after 30 days, or now when OpenStreetMap was not yet asked.
     const fresh = r?.shaped_at && (r.shape ? Date.now() - at < RESHAPE_MS && r.shape.v === 2 : Date.now() - at < RETRY_MISS_MS && at >= OSM_SINCE);
-    if (r?.shaped_at && (r.shape_by === "picked" || fresh)) {
+    // A picked building's position is the middle of its outline; a found one keeps its middle in the shape (at).
+    const middle: [number, number] | null = r?.shape?.at ?? (r?.shape_by === "picked" && r.lat != null && r.lng != null ? [r.lng, r.lat] : null);
+    if (r?.shaped_at && (r.shape_by === "picked" || (fresh && (!r.shape || middle || r.shape.looked)))) {
       if (r.shape) for (const id of a.ids) out[id] = r.shape;
-      if (r.shape_by === "picked" && r.shape && !r.shape.osm && !r.shape.osmTried && r.lat != null && r.lng != null) finer.push({ k, spot: { lat: r.lat, lng: r.lng }, was: r.shape });
-    } else todo.push(k);
+      const refining = r.shape_by === "picked" && r.shape && !r.shape.osm && !r.shape.osmTried && r.lat != null && r.lng != null;
+      if (refining) finer.push({ k, spot: { lat: r.lat!, lng: r.lng! }, was: r.shape! });
+      else if (r.shape && !r.shape.looked && middle) looks.push({ k, at: middle, was: r.shape });
+    } else {
+      // Read again (older shapes did not keep their middle): the shape already known stays on the board meanwhile.
+      if (r?.shape) for (const id of a.ids) out[id] = r.shape;
+      todo.push(k);
+    }
   }
   const read = opts.read ?? bestShape;
+  const look = opts.look === undefined ? (opts.read ? null : photoRoof) : opts.look;
+  // The roof's color from the satellite photo, unless the map already records it. Kept as it was when the photo could
+  // not be read just now, so it is read on a later visit.
+  const looked = async (shape: RealShape, at: [number, number] | undefined): Promise<RealShape> => {
+    if (!look || shape.looked) return shape;
+    if (shape.roofFrom === "map" || !at) return { ...shape, looked: true };
+    const roof = await look(shape, at);
+    if (roof === "failed") return shape;
+    return roof ? { ...shape, roof, roofFrom: "photo", looked: true } : { ...shape, looked: true };
+  };
   let next = 0;
   // How the run went, for the service log: counts only, never an address.
   const tally = { found: 0, none: 0, later: 0 };
@@ -327,11 +348,14 @@ export async function realShapes(
     while (next < todo.length) {
       const k = todo[next++]!;
       const a = asks.get(k)!;
-      const got = await read(a.address, a.at);
-      if (got === "failed") {
+      const read1 = await read(a.address, a.at);
+      if (read1 === "failed") {
         tally.later++;
         continue;
       }
+      // A shape read before is never lost to a later miss: it stays, only without a photo color.
+      const old = rows.get(k)?.shape;
+      const got = read1 ? await looked(read1, read1.at) : old ? { ...old, looked: true as const } : null;
       await keepShape(s, k, got);
       if (got) for (const id of a.ids) out[id] = got;
       tally[got ? "found" : "none"]++;
@@ -343,9 +367,15 @@ export async function realShapes(
       const got = await readAt(f.spot);
       if (got === "failed") continue;
       // The office's floor count stays: it was a person's choice.
-      const shape: RealShape = got ? (f.was.floors ? withFloors(got, f.was.floors) : got) : { ...f.was, osmTried: true };
+      const shape: RealShape = await looked(got ? (f.was.floors ? withFloors(got, f.was.floors) : got) : { ...f.was, osmTried: true }, got ? got.at : [f.spot.lng, f.spot.lat]);
       await keepShape(s, f.k, shape);
       for (const id of asks.get(f.k)!.ids) out[id] = shape;
+    }
+    for (const l of looks) {
+      const shape = await looked(l.was, l.at);
+      if (shape === l.was) continue;
+      await keepShape(s, l.k, shape);
+      for (const id of asks.get(l.k)!.ids) out[id] = shape;
     }
   };
   const all = Promise.all([...Array.from({ length: Math.min(AT_ONCE, todo.length) }, work), refine()]);

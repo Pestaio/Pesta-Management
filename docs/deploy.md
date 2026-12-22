@@ -83,6 +83,10 @@ are drawn twice as tall as true so they read well beside the board's own houses.
   address files (about 45 MB, a few seconds), kept as a small index in the table `world_overture_index`; then about
   250 KB for each address, one at a time. Set `WORLD_OVERTURE=off` to skip this step.
 - A letter is part of a house number only when it touches it ("12B"): in "1500 S Maple Way" the S is South.
+- Each real building's look: wall and roof colors and a sloped or sawtooth roof where OpenStreetMap records them;
+  otherwise the roof's color is read once from the USGS satellite photo the real map shows (basemap.nationalmap.gov,
+  one 256 pixel tile, about 30 KB, per block), the middle color of the roof's own pixels. Walls the map has no color
+  for stay plain. The landlord's color moves to the roof's edge.
 - Addresses are cleaned before a lookup: notes such as "(New)" or "- Garage" after the street are dropped. An address
   with no house number takes it from the building's name when the name is a full address on the same street. A
   lettered number ("331A") that finds nothing is tried once without its letter, on the same street.

@@ -337,6 +337,21 @@
 .wb-real-win-l { fill: color-mix(in oklab, var(--wb-glass-l) 70%, var(--wb-wall-r)); }
 .wb-real-win-r { fill: color-mix(in oklab, var(--wb-glass-r) 75%, #1d2a44); }
 .wb-roof-rim { fill: color-mix(in oklab, var(--wb-wall-r) 70%, #8a93a6); }
+/* Real buildings in their own colors: walls where the map records them, the roof as the satellite photo shows it.
+   The landlord's color then moves to the roof's edge, so whose building it is still shows. */
+.world { --wb-real-light: #ffffff; --wb-real-dark: #1d2a44; --wb-real-lift: 14%; }
+.world[data-theme="dark"] { --wb-real-light: #2c3c62; --wb-real-lift: 30%; }
+@media (prefers-color-scheme: dark) { .world[data-theme="auto"] { --wb-real-light: #2c3c62; --wb-real-lift: 30%; } }
+.wb-real[style*="--rw"] .wb-wall-l { fill: color-mix(in oklab, var(--rw), var(--wb-real-light) var(--wb-real-lift)); }
+.wb-real[style*="--rw"] .wb-wall-r { fill: color-mix(in oklab, var(--rw) 76%, var(--wb-real-dark)); }
+.wb-real[style*="--rr"] .wb-roof { fill: color-mix(in oklab, var(--rr), var(--wb-real-light) var(--wb-real-lift)); }
+.wb-real[style*="--rr"] .wb-roof-rim { fill: var(--dr); }
+.wb-real { --rr-base: color-mix(in oklab, var(--dr) 72%, var(--wb-roof-flat)); }
+.wb-real[style*="--rr"] { --rr-base: color-mix(in oklab, var(--rr), var(--wb-real-light) var(--wb-real-lift)); }
+.wb-slope-t { fill: var(--rr-base); }
+.wb-slope-l { fill: color-mix(in oklab, var(--rr-base) 90%, var(--wb-real-dark)); }
+.wb-slope-r { fill: color-mix(in oklab, var(--rr-base) 74%, var(--wb-real-dark)); }
+.wb-slope-g { fill: color-mix(in oklab, var(--wb-glass-r) 80%, var(--wb-real-dark)); }
 .wb-shadow { fill: var(--wb-shadow); }
 .wb-tile-l { fill: color-mix(in oklch, var(--df) 82%, #6b7a99); }
 .wb-tile-r { fill: color-mix(in oklch, var(--df) 70%, #6b7a99); }

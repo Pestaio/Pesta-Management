@@ -185,6 +185,8 @@ export interface RealBlock {
   /** The roof edge all round, and the roof inside it, a little lower. Paths, so courtyards stay open. */
   rim: string;
   top: string;
+  /** A sloped or sawtooth roof's faces, back to front: l and r lit like the walls, t facing up, g the sawtooth's glass. */
+  slopes?: { pts: string; side: "l" | "r" | "t" | "g" }[];
 }
 
 /** A building drawn from its real outline, courtyards, parts and heights (geo/footprint.ts), in place of the generic shape. */
@@ -272,6 +274,9 @@ export function realShell(b: LaidBuilding, shape: Shape, town = METERS_PER_TILE)
   // and still keeps its real proportions: a wide, low block stays wide and low.
   const lift = meter * LIFT;
 
+  // The roof form the map records sits on top of the walls; without its height recorded, a quarter of the building's
+  // narrow side, at most 4 meters, as most pitched roofs are.
+  const form = shape.roofShape;
   const volumes: { ring: XY[]; holes: XY[][]; height: number; base: number; floors?: number }[] = [];
   if (!(shape.partsOnly && shape.parts?.length)) volumes.push({ ring: shape.ring, holes: shape.holes ?? [], height: shape.height, base: 0, floors: shape.floors });
   for (const p of shape.parts ?? []) volumes.push({ ring: p.ring, holes: p.holes ?? [], height: p.height, base: p.base, floors: p.floors });
@@ -338,11 +343,76 @@ export function realShell(b: LaidBuilding, shape: Shape, town = METERS_PER_TILE)
       const k = Math.max(0.7, 1 - 1 / per / Math.max(rad, 1e-6));
       roof = ringPath(outer.map(([x, y]) => [ox + (x - ox) * k, oy + (y - oy) * k] as Pt), z1 - Math.min(2, (z1 - z0) * 0.04));
     } else rim = "";
+    const slopes = form && !holes.length ? roofForm(form, outer, z1, meter * LIFT, shape.roofHeight) : null;
+    if (slopes) {
+      rim = "";
+      roof = slopes.cap;
+    }
     const mid = outer.reduce((t, p) => t + p[0] + p[1], 0) / outer.length;
-    return { block: { walls: walls.map(({ pts: p, side }) => ({ pts: p, side })), lines: lines.join(""), winL: win.l.join(""), winR: win.r.join(""), rim, top: roof }, depth: mid, z0 };
+    const block: RealBlock = { walls: walls.map(({ pts: p, side }) => ({ pts: p, side })), lines: lines.join(""), winL: win.l.join(""), winR: win.r.join(""), rim, top: roof };
+    if (slopes) block.slopes = slopes.faces;
+    return { block, depth: mid, z0 };
   });
   // Back to front; at the same place, the lower block first, so a tower stands on its podium.
   blocks.sort((p, q) => p.depth - q.depth || p.z0 - q.z0);
   const ground = ringPath(at(shape.ring), 0) + (shape.holes ?? []).map((h) => ringPath(at(h), 0)).join("");
   return { blocks: blocks.map((x) => x.block), height: top * lift, ground };
+}
+
+/**
+ * A sloped or sawtooth roof over an outline (board points), from the top of its walls (z1). lift: board pixels in a
+ * meter of height. A sloped roof rises from every wall to a ridge in the middle, so it fits any outline. Sawtooth
+ * teeth are drawn only on a nearly square cornered outline, along its longer side; on any other it stays flat (null).
+ */
+export function roofForm(form: "pitched" | "sawtooth", outer: Pt[], z1: number, lift: number, metersTall?: number): { faces: { pts: string; side: "l" | "r" | "t" | "g" }[]; cap: string } | null {
+  let w = Infinity, n = Infinity, e = -Infinity, s = -Infinity;
+  for (const [x, y] of outer) {
+    w = Math.min(w, x);
+    e = Math.max(e, x);
+    n = Math.min(n, y);
+    s = Math.max(s, y);
+  }
+  const short = Math.min(e - w, s - n);
+  // Board units to meters: lift is pixels a meter tall, and a tile edge is TILE_EDGE pixels long.
+  const mPerUnit = TILE_EDGE / Math.max(lift / LIFT, 1e-6);
+  const tall = (metersTall ?? Math.min(4, (short * mPerUnit) / 4)) * lift;
+  if (!(tall > 0.5)) return null;
+  if (form === "pitched") {
+    const cx = outer.reduce((t, p) => t + p[0], 0) / outer.length;
+    const cy = outer.reduce((t, p) => t + p[1], 0) / outer.length;
+    const k = 0.3;
+    const inner = outer.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k] as Pt);
+    const zt = z1 + tall;
+    const turn = signedArea(outer) > 0 ? 1 : -1;
+    const faces = outer.map((a, i) => {
+      const c = outer[(i + 1) % outer.length]!;
+      const nx = turn * (c[1] - a[1]);
+      const ny = -turn * (c[0] - a[0]);
+      const side: "l" | "r" | "t" = nx + ny <= 0 ? "t" : nx > ny ? "r" : "l";
+      const ia = inner[i]!;
+      const ic = inner[(i + 1) % outer.length]!;
+      return { pts: poly(iso(a[0], a[1], z1), iso(c[0], c[1], z1), iso(ic[0], ic[1], zt), iso(ia[0], ia[1], zt)), side, depth: a[0] + a[1] + c[0] + c[1] };
+    });
+    faces.sort((p, q) => p.depth - q.depth);
+    return { faces: faces.map(({ pts, side }) => ({ pts, side })), cap: ringPath(inner, zt) };
+  }
+  // Sawtooth: only where the outline fills its box, so the teeth stay inside the walls.
+  if (Math.abs(signedArea(outer)) / 2 < 0.85 * (e - w) * (s - n)) return null;
+  const alongX = e - w >= s - n;
+  const len = alongX ? e - w : s - n;
+  const teeth = Math.max(2, Math.round((len * mPerUnit) / 8));
+  const step = len / teeth;
+  const zt = z1 + Math.min(tall, 3 * lift);
+  const P = (u: number, v: number, z: number) => (alongX ? iso(w + u, n + v, z) : iso(w + v, n + u, z));
+  const across = alongX ? s - n : e - w;
+  const faces: { pts: string; side: "l" | "r" | "t" | "g" }[] = [];
+  for (let t = 0; t < teeth; t++) {
+    const u0 = t * step;
+    const u1 = u0 + step;
+    // The slope rises toward the viewer; the glass stands at its high end, facing the viewer.
+    faces.push({ pts: poly(P(u0, 0, z1), P(u1, 0, zt), P(u1, across, zt), P(u0, across, z1)), side: "t" });
+    faces.push({ pts: poly(P(u0, across, z1), P(u1, across, z1), P(u1, across, zt)), side: alongX ? "l" : "r" });
+    faces.push({ pts: poly(P(u1, 0, z1), P(u1, across, z1), P(u1, across, zt), P(u1, 0, zt)), side: "g" });
+  }
+  return { faces, cap: "" };
 }

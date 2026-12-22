@@ -1,5 +1,5 @@
 import "server-only";
-import { centerOf, inPoly, meters, outlineAt, partsOf, shapeOf, type LngLat, type MapOutline, type Poly, type RealShape, type Ring } from "./find-building";
+import { centerOf, inPoly, lookOf, meters, outlineAt, partsOf, shapeOf, type LngLat, type MapOutline, type Poly, type RealShape, type Ring } from "./find-building";
 import { houseNumber, numberMatches } from "./house-number";
 import type { RealPosition } from "./positions";
 
@@ -169,7 +169,7 @@ function shapeFrom(best: { poly: Poly; tags: Record<string, string> }, elements:
     .filter((p): p is { e: OsmElement; poly: Poly } => !!p.poly)
     .map(({ e, poly }) => ({ polys: [poly], ...heightOf(e.tags) }));
   const shape = shapeOf(best.poly, height, partsOf(best.poly, outlines));
-  return shape.ring.length >= 3 ? { ...shape, osm: true } : null;
+  return shape.ring.length >= 3 ? { ...shape, ...lookOf(best.tags), osm: true } : null;
 }
 
 /**
