@@ -201,12 +201,14 @@ type Shape = RealShape;
 
 /** Meters in one tile, at least: a house keeps a house's size beside an apartment block. */
 const METERS_PER_TILE = 12;
+/** The most meters per tile one town scale may use. */
+const TOWN_SCALE_MOST = 20;
+/** Heights are drawn this much taller than true, so a five floor building stands well above the board's houses. */
+const LIFT = 2;
 /** Meters in one floor, when the map gives no floor count. */
 const METERS_PER_FLOOR = 3.3;
 /** Board pixels along one tile's edge, to keep height and ground at the same scale. */
 const TILE_EDGE = Math.hypot(16, 8);
-/** A little taller than true, so low buildings still read as buildings from above. */
-const LIFT = 1.35;
 
 function spans(r: XY[]) {
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
@@ -222,18 +224,24 @@ function spans(r: XY[]) {
 /** Every corner of the building, parts included, for its size on the ground. */
 const allCorners = (shape: Shape): XY[] => [...shape.ring, ...(shape.parts ?? []).flatMap((p) => p.ring)];
 
-/**
- * Meters per tile for a whole town: the one that fits its biggest real building on its lot. Every real building uses
- * it, so they keep their true size against each other.
- */
+/** Meters per tile that fit these real buildings on their lots, never less than a house's. */
 export function realScale(items: { b: LaidBuilding; shape: Shape }[]): number {
   let per = METERS_PER_TILE;
   for (const { b, shape } of items) {
     const { w, s, e, n } = spans(allCorners(shape));
-    const room = (b.lots === 2 ? LOT * 2 : LOT) - 0.2;
-    per = Math.max(per, (e - w) / (LOT - 0.2), (n - s) / room);
+    const across = (b.lots === 4 ? LOT * 2 : LOT) - 0.2;
+    const along = (b.lots === 1 ? LOT : LOT * 2) - 0.2;
+    per = Math.max(per, (e - w) / across, (n - s) / along);
   }
   return per;
+}
+
+/**
+ * One scale for a whole town's real buildings, so they keep their true size against each other, but never so small
+ * that one huge complex shrinks every other building: past that, a building is fitted on its own lots.
+ */
+export function townScale(items: { b: LaidBuilding; shape: Shape }[]): number {
+  return Math.min(realScale(items), TOWN_SCALE_MOST);
 }
 
 const signedArea = (pts: Pt[]) => {
@@ -248,17 +256,21 @@ const signedArea = (pts: Pt[]) => {
 
 const ringPath = (pts: Pt[], z: number) => sub(...pts.map(([x, y]) => iso(x, y, z)));
 
-export function realShell(b: LaidBuilding, shape: Shape, per = realScale([{ b, shape }])): RealShell {
+export function realShell(b: LaidBuilding, shape: Shape, town = METERS_PER_TILE): RealShell {
+  const per = Math.max(town, realScale([{ b, shape }]));
   const { w, s, e, n } = spans(allCorners(shape));
   const cx = b.x + b.w / 2;
   const cy = b.y + b.d / 2;
   const mx = (w + e) / 2;
   const my = (s + n) / 2;
-  const at = (r: XY[]): Pt[] => r.map(([x, y]) => [cx + (x - mx) / per, cy + (y - my) / per]);
+  // Outlines are in meters east (x) and north (y). On the board, north runs away from the viewer (toward -y), so the
+  // building is turned, never mirrored: an L shape keeps its hand, as on the street.
+  const at = (r: XY[]): Pt[] => r.map(([x, y]) => [cx + (x - mx) / per, cy - (y - my) / per]);
   const top = topOf(shape);
-  // True scale, a little taller; never so low that a house is a flat slab.
-  const lift = Math.max((TILE_EDGE / per) * LIFT, 10 / Math.max(top, 1));
   const meter = TILE_EDGE / per;
+  // Twice as tall as true, so a five floor building stands well above a two floor house, as it does on the street,
+  // and still keeps its real proportions: a wide, low block stays wide and low.
+  const lift = meter * LIFT;
 
   const volumes: { ring: XY[]; holes: XY[][]; height: number; base: number; floors?: number }[] = [];
   if (!(shape.partsOnly && shape.parts?.length)) volumes.push({ ring: shape.ring, holes: shape.holes ?? [], height: shape.height, base: 0, floors: shape.floors });

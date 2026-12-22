@@ -99,7 +99,10 @@ export function turnLayout(t: TownLayout, k: Turn): TownLayout {
 /** A real building's shape turned with the town, so it stays the right way round on its lot. */
 export function turnShape(s: RealShape, k: Turn): RealShape {
   if (k === 0) return s;
-  const ring = (r: XY[]): XY[] => r.map(([x, y]) => turnPoint(x, y, k));
+  // Outlines are in meters east and north, and north is the board's -y: the same turn on the board is the opposite
+  // turn in meters.
+  const back = turnOf(4 - k);
+  const ring = (r: XY[]): XY[] => r.map(([x, y]) => turnPoint(x, y, back));
   const part = (p: ShapePart): ShapePart => ({ ...p, ring: ring(p.ring), ...(p.holes ? { holes: p.holes.map(ring) } : {}) });
   return { ...s, ring: ring(s.ring), ...(s.holes ? { holes: s.holes.map(ring) } : {}), ...(s.parts ? { parts: s.parts.map(part) } : {}) };
 }

@@ -50,6 +50,18 @@ describe("turning the board", () => {
     }
   });
 
+  it("gives a big real outline a square of four lots of its own", () => {
+    const one = testTown("test-pm-3", 20, 2);
+    const id = one.buildings[0]!.id;
+    const shaped = { ...one, buildings: one.buildings.map((b) => (b.id === id ? { ...b, realShape: { ring: [[-20, -20], [20, -20], [20, 20], [-20, 20]] as [number, number][], height: 18 } } : b)) };
+    const S = layoutTown(shaped);
+    const big = S.buildings.find((b) => b.id === id)!;
+    expect(big.lots).toBe(4);
+    expect(big.w).toBeCloseTo(3.8);
+    for (const o of S.buildings)
+      if (o.id !== id) expect(o.x + o.w <= big.x + 1e-6 || o.x >= big.x + big.w - 1e-6 || o.y + o.d <= big.y + 1e-6 || o.y >= big.y + big.d - 1e-6).toBe(true);
+  });
+
   it("finds the ground spot under a screen point", () => {
     const [sx, sy] = iso(12.5, 4.25);
     const [x, y] = unIso(sx, sy);
@@ -59,8 +71,9 @@ describe("turning the board", () => {
 
   it("turns a real shape with the town", () => {
     const t = turnShape({ v: 2, ring: [[0, 0], [10, 0], [10, 4], [0, 4]], height: 10 }, 1);
+    // East on the board turns toward the viewer's right; in meters that is a quarter turn the other way.
     expect(t.ring[1]![0]).toBeCloseTo(0);
-    expect(t.ring[1]![1]).toBe(10);
+    expect(t.ring[1]![1]).toBe(-10);
     expect(t.height).toBe(10);
   });
 });

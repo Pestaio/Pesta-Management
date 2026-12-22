@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { floorsOf, matchBuilding, partsOf, shapeOf, topOf, withFloors, type MapOutline, type Poly } from "@/lib/world/geo/find-building";
-import { realScale, realShell } from "@/components/world/board/geometry";
+import { realShell, townScale } from "@/components/world/board/geometry";
 import type { LaidBuilding } from "@/lib/world/layout";
 
 // A made-up block: two buildings side by side, about 20 m square each.
@@ -93,14 +93,29 @@ describe("drawing the real shape on the board", () => {
     expect(one.winR.length).toBeGreaterThan(0);
   });
 
-  it("keeps buildings' true size against each other with one town scale", () => {
-    const small = { ring: [[-5, -5], [5, -5], [5, 5], [-5, 5]] as [number, number][], height: 12 };
-    const big = { ring: [[-15, -8], [15, -8], [15, 8], [-15, 8]] as [number, number][], height: 24 };
-    const per = realScale([{ b, shape: small }, { b, shape: big }]);
-    expect(per).toBeGreaterThan(12);
-    const tall = realShell(b, big, per);
-    const low = realShell(b, small, per);
-    expect(tall.height / low.height).toBeCloseTo(2, 1);
+  it("draws a big real building on a square of four lots, well above the board's houses, keeping its proportions", () => {
+    const sq = (m: number): [number, number][] => [[-m, -m], [m, -m], [m, m], [-m, m]];
+    const big = { ...b, w: 3.8, d: 3.8, lots: 4 as const };
+    const fiveFloors = { ring: sq(18.5), height: 18.3, floors: 5 };
+    const sixFloors = { ring: sq(27.5), height: 22, floors: 6 };
+    const per = townScale([{ b: big, shape: fiveFloors }, { b: big, shape: sixFloors }]);
+    const five = realShell(big, fiveFloors, per);
+    const six = realShell(big, sixFloors, per);
+    // A two floor house on the board is about 36 pixels with its roof.
+    expect(five.height).toBeGreaterThan(40);
+    expect(six.height).toBeGreaterThan(five.height);
+    // Wider than tall, as the real block is.
+    const width = (37 / per) * Math.hypot(16, 8);
+    expect(five.height).toBeLessThan(width);
+  });
+
+  it("never lets one huge complex shrink the rest of the town", () => {
+    const sq = (m: number): [number, number][] => [[-m, -m], [m, -m], [m, m], [-m, m]];
+    const big = { ...b, w: 3.8, d: 3.8, lots: 4 as const };
+    const per = townScale([{ b: big, shape: { ring: sq(150), height: 30 } }, { b: big, shape: { ring: sq(15), height: 15 } }]);
+    expect(per).toBeLessThanOrEqual(20);
+    const small = realShell(big, { ring: sq(15), height: 15 }, per);
+    expect(small.height).toBeGreaterThan(25);
   });
 
   it("draws the same walls whichever way the outline runs", () => {
@@ -109,9 +124,14 @@ describe("drawing the real shape on the board", () => {
     expect(two.blocks[0]!.walls.map((w) => w.side).sort()).toEqual(one.blocks[0]!.walls.map((w) => w.side).sort());
   });
 
-  it("keeps an L shape's inside corner", () => {
-    const shell = realShell(b, { ring: [[0, 0], [20, 0], [20, 8], [8, 8], [8, 20], [0, 20]], height: 3 });
+  it("keeps an L shape's inside corner, and its hand: north is away from the viewer, never mirrored", () => {
+    // Its inside corner faces south east, toward the viewer.
+    const shell = realShell(b, { ring: [[0, 0], [20, 0], [20, -8], [8, -8], [8, -20], [0, -20]], height: 3 });
     expect(shell.blocks[0]!.walls.length).toBe(4);
+    // A wall on the north side faces away and is hidden; one on the south side shows.
+    const north = realShell(b, { ring: [[0, 0], [20, 0], [20, 1], [0, 1]], height: 3 });
+    const southEdge = north.blocks[0]!.walls.map((w) => w.side);
+    expect(southEdge).toContain("l");
   });
 
   it("shows the courtyard's far walls, and a tower above its podium", () => {

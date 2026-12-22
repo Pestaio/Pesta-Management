@@ -24,8 +24,8 @@ export interface LaidBuilding {
   y: number;
   w: number;
   d: number;
-  /** Lots used on the block: 1, or 2 for the biggest buildings. */
-  lots: 1 | 2;
+  /** Lots used on the block: 1, 2 in a row for the biggest buildings, or 4 (a square of 2 by 2) for a big real outline. */
+  lots: 1 | 2 | 4;
   /** Window columns on the left face and on the right face, per floor. */
   colsL: number;
   colsR: number;
@@ -134,7 +134,7 @@ export interface Shape {
   arch: Archetype;
   w: number;
   d: number;
-  lots: 1 | 2;
+  lots: 1 | 2 | 4;
   colsL: number;
   colsR: number;
   floors: number;
@@ -179,6 +179,24 @@ export function shapeFor(doors: number, kind: PropertyKind | null = null): Shape
   return { arch, w: side, d: side, lots, colsL, colsR: perFloor - colsL, floors, height: wall(floors), roof: 0, shown, overflow: n - shown };
 }
 
+/** A real outline wider than this, in meters, gets a square of four lots, so it keeps its real proportions. */
+export const BIG_OUTLINE_M = 24;
+
+/** The widest a building's real outline is, parts included, in meters. 0 with no real outline. */
+export function outlineSpan(shape: WorldTown["buildings"][number]["realShape"]): number {
+  if (!shape) return 0;
+  const pts = [...shape.ring, ...(shape.parts ?? []).flatMap((p) => p.ring)];
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+}
+
+/** A building with a big real outline takes a square of four lots. Its real shape is drawn there in place of the box. */
+function roomFor(b: WorldTown["buildings"][number], s: Shape): Shape {
+  if (outlineSpan(b.realShape) <= BIG_OUTLINE_M) return s;
+  return { ...s, lots: 4, w: TWO, d: TWO };
+}
+
 // The city grid. Blocks are long, like a Manhattan grid: 2 lots across, LOTS_Y lots along the avenue.
 export const LOTS_X = 2;
 export const LOTS_Y = 5;
@@ -217,7 +235,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">, at:
   const plans = districts.map((d) => {
     const items: Item[] = d.buildingIds
       .filter((id) => byId.has(id))
-      .map((id) => ({ id, b: byId.get(id)!, s: shapeFor(byId.get(id)!.windows.length, byId.get(id)!.kind) }));
+      .map((id) => ({ id, b: byId.get(id)!, s: roomFor(byId.get(id)!, shapeFor(byId.get(id)!.windows.length, byId.get(id)!.kind)) }));
     // Big buildings first, so they take the back of each block and hide less of the street.
     items.sort((a, b) => b.s.lots - a.s.lots || b.s.height - a.s.height || b.b.windows.length - a.b.windows.length || a.id.localeCompare(b.id));
     return { d, items };
@@ -252,10 +270,13 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">, at:
         h.used.push(Array.from({ length: PER_BLOCK }, () => false));
       };
       newBlock();
-      const find = (lots: 1 | 2): [number, number, number] | null => {
+      // The lots a building takes from (c, r): one, two in a row along the avenue, or a square of four.
+      const takes = (lots: 1 | 2 | 4, c: number, r: number) =>
+        lots === 1 ? [lotAt(c, r)] : lots === 2 ? [lotAt(c, r), lotAt(c, r + 1)] : [lotAt(0, r), lotAt(1, r), lotAt(0, r + 1), lotAt(1, r + 1)];
+      const find = (lots: 1 | 2 | 4): [number, number, number] | null => {
         for (let k = from; k < h.used.length; k++)
-          for (let r = 0; r + lots <= LOTS_Y; r++)
-            for (let c = 0; c < LOTS_X; c++) if (!h.used[k][lotAt(c, r)] && (lots === 1 || !h.used[k][lotAt(c, r + 1)])) return [k, c, r];
+          for (let r = 0; r + (lots === 1 ? 1 : 2) <= LOTS_Y; r++)
+            for (let c = 0; c < (lots === 4 ? 1 : LOTS_X); c++) if (takes(lots, c, r).every((l) => !h.used[k][l])) return [k, c, r];
         return null;
       };
       // Known places: buildings near each other on the map share blocks. Each group fills fresh blocks, biggest first.
@@ -289,8 +310,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">, at:
             spot = find(it.s.lots)!;
           }
           const [k, c, r] = spot;
-          h.used[k][lotAt(c, r)] = true;
-          if (it.s.lots === 2) h.used[k][lotAt(c, r + 1)] = true;
+          for (const l of takes(it.s.lots, c, r)) h.used[k][l] = true;
           h.placed.push({ it, k, c, r });
         }
         // The group's blocks aim at the middle of its buildings on the map.
@@ -431,8 +451,8 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">, at:
       for (const { it, k, c, r } of h.placed) {
         const blk = mine[k];
         const s = it.s;
-        const lx = blk.x + SIDEWALK + c * LOT + (LOT - s.w) / 2;
-        const ly = blk.y + SIDEWALK + r * LOT + (LOT * s.lots - s.d) / 2;
+        const lx = blk.x + SIDEWALK + c * LOT + (LOT * (s.lots === 4 ? 2 : 1) - s.w) / 2;
+        const ly = blk.y + SIDEWALK + r * LOT + (LOT * (s.lots === 1 ? 1 : 2) - s.d) / 2;
         const cnt = countWindows(it.b.windows);
         a.counts = addCounts(a.counts, cnt);
         a.own.push(buildings.length);
@@ -454,7 +474,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">, at:
           shown: s.shown,
           overflow: s.overflow,
           counts: cnt,
-          box: footBox(lx, ly, s.w, s.d, s.height + s.roof + 12),
+          box: footBox(lx, ly, s.w, s.d, (it.b.realShape ? Math.max(s.height + s.roof, 160) : s.height + s.roof) + 12),
         });
       }
       const plaza = new Set<string>();

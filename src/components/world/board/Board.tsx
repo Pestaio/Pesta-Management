@@ -8,7 +8,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { layoutTown, SpatialIndex, iso, TILE, SIDEWALK, type Box, type CityBlock, type LaidBuilding, type TownLayout } from "@/lib/world/layout";
 import { KIND_LABEL, type WindowCounts, type WorldBuilding, type WorldDistrict } from "@/lib/world/model";
-import { realScale, realShell, boxFaces, poly, shell, windowPaths } from "./geometry";
+import { realShell, townScale, boxFaces, poly, shell, windowPaths } from "./geometry";
 import { useSearchParams } from "next/navigation";
 import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../card/url";
 import { Traffic } from "./Traffic";
@@ -132,13 +132,13 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
   }, [live, layout]);
   // Real shapes turn with the town, so each stays the right way round on its lot.
   const byId = useMemo(() => new Map(town.buildings.map((b) => [b.id, turn && b.realShape ? { ...b, realShape: turnShape(b.realShape, turn) } : b])), [town, turn]);
-  // One scale for every real building in the town, so they keep their true size against each other.
-  const realPer = useMemo(() => {
+  // One scale for the town's real buildings, so they keep their true size against each other.
+  const realTown = useMemo(() => {
     const items = layout.buildings.flatMap((b) => {
       const shape = byId.get(b.id)?.realShape;
       return shape ? [{ b, shape }] : [];
     });
-    return items.length ? realScale(items) : 12;
+    return items.length ? townScale(items) : undefined;
   }, [layout, byId]);
   // Buildings and trees share one back to front paint list, so a tree never draws over a building in front of it.
   const items = useMemo(() => {
@@ -641,7 +641,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
               ) : it.t === "f" ? (
                 <Fountain key={`f${it.x},${it.y}`} x={it.x} y={it.y} />
               ) : (
-                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} named={named.has(it.i)} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} alert={live?.alerts.get(layout.buildings[it.i].id)?.first ?? null} health={live ? health[it.i] : null} per={realPer} />
+                <Building key={layout.buildings[it.i].id} i={it.i} b={layout.buildings[it.i]} data={byId.get(layout.buildings[it.i].id)!} near={lod === "near"} named={named.has(it.i)} selected={layout.buildings[it.i].id === openId} s={s} color={layout.districts[layout.buildings[it.i].district].color} dim={focusIdx >= 0 && layout.buildings[it.i].district !== focusIdx} alert={live?.alerts.get(layout.buildings[it.i].id)?.first ?? null} health={live ? health[it.i] : null} town={realTown} />
               ),
             )}
             {lod !== "far" &&
@@ -1246,9 +1246,9 @@ const NAMED_MAX = 40;
 /** A building name sign's width in screen pixels. */
 const nameWidth = (n: string) => n.length * 6.8 + 20;
 
-const Building = memo(function Building({ i, b, data, near, named, selected, s, color, dim, alert, health, per }: { per: number; color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; named: boolean; selected: boolean; s: number; dim: boolean; alert: string | null; health: BuildingHealth | null }) {
+const Building = memo(function Building({ i, b, data, near, named, selected, s, color, dim, alert, health, town: townPer }: { town?: number; color: number; i: number; b: LaidBuilding; data: WorldBuilding; near: boolean; named: boolean; selected: boolean; s: number; dim: boolean; alert: string | null; health: BuildingHealth | null }) {
   const sh = useMemo(() => shell(b), [b]);
-  const real = useMemo(() => (data.realShape ? realShell(b, data.realShape, per) : null), [b, data.realShape, per]);
+  const real = useMemo(() => (data.realShape ? realShell(b, data.realShape, townPer) : null), [b, data.realShape, townPer]);
   const w = useMemo(() => (near ? windowPaths(b, data.windows) : null), [near, b, data.windows]);
   const X = b.x + b.w;
   const Y = b.y + b.d;

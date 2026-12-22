@@ -58,7 +58,9 @@ Save, and Render restarts the service with them.
 
 A real client's Town board has a **Real map** tab: a globe with satellite photos, each building standing at its
 address in its real outline and height. The game board then draws those buildings in the same shape and height in
-place of the generic houses. It works with nothing set:
+place of the generic houses. On the board, a real outline wider than 24 meters takes a square of four lots, so it keeps its real proportions;
+real buildings share one town scale (at most 20 meters a tile), turned as they stand (north away from the viewer), and
+are drawn twice as tall as true so they read well beside the board's own houses. It works with nothing set:
 - Addresses are found with the US Census geocoder (geocoding.geo.census.gov, free, no key). With
   `MAPBOX_GEOCODING_TOKEN` set, Mapbox is used instead. A Census answer in another state or ZIP area is not used.
 - Each building is first looked for in OpenStreetMap's own data through its free Overpass service
