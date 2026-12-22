@@ -134,10 +134,10 @@ describe("a building someone tapped", () => {
 describe("the best shape", () => {
   const shape = matchOsm([west], "1500 Maple Way", at)!;
   it("takes OpenStreetMap first, the tiles when it has nothing", async () => {
-    expect(await bestShape("1500 Maple Way", at, { osm: async () => shape, tiles: async () => null })).toBe(shape);
-    expect(await bestShape("1500 Maple Way", at, { osm: async () => null, tiles: async () => shape })).toBe(shape);
-    expect(await bestShape("1500 Maple Way", at, { osm: async () => null, tiles: async () => null })).toBeNull();
-    expect(await bestShape("1500 Maple Way", at, { osm: async () => "failed", tiles: async () => null })).toBe("failed");
+    expect(await bestShape("1500 Maple Way", at, { osm: async () => shape, point: async () => null, tiles: async () => null })).toBe(shape);
+    expect(await bestShape("1500 Maple Way", at, { osm: async () => null, point: async () => null, tiles: async () => shape })).toBe(shape);
+    expect(await bestShape("1500 Maple Way", at, { osm: async () => null, point: async () => null, tiles: async () => null })).toBeNull();
+    expect(await bestShape("1500 Maple Way", at, { osm: async () => "failed", point: async () => null, tiles: async () => null })).toBe("failed");
   });
 });
 

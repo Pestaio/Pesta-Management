@@ -74,6 +74,15 @@ are drawn twice as tall as true so they read well beside the board's own houses.
 - A building the office tapped on the map was kept from the map tiles, which drop small corners. It is asked about
   once in OpenStreetMap's own data: the building standing on the tapped spot, every corner kept, with the office's
   floor count. If OpenStreetMap has no building there, the tapped outline stays.
+- When OpenStreetMap has no building tagged with the address, World looks the address up in Overture Maps' open address
+  points (taken from county and state records, most often at the front door). The point must have the same house number
+  and street, within 400 meters of where the address geocoded; then the building standing on it is taken (holding it, or
+  its wall at most 5 meters away), from OpenStreetMap's own data or else the map tiles. Nothing is taken when two
+  buildings are equally near, or one address stands in two places. World reads the public files on
+  `overturemaps-us-west-2.s3.us-west-2.amazonaws.com` by byte ranges: once per Overture release, the footers of the
+  address files (about 45 MB, a few seconds), kept as a small index in the table `world_overture_index`; then about
+  250 KB for each address, one at a time. Set `WORLD_OVERTURE=off` to skip this step.
+- A letter is part of a house number only when it touches it ("12B"): in "1500 S Maple Way" the S is South.
 - When Overpass has nothing, the map tiles are used (below), matched by the house number near the address.
 - Outlines and heights come from OpenStreetMap through OpenFreeMap, matched by the house number on the map. Every
   corner is kept, with courtyards, and parts with their own heights (a tower on a podium, a lower wing). Floors come

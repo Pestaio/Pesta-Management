@@ -1,7 +1,7 @@
 import "server-only";
 import { VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
-import { covers, matchBuilding, partsOf, shapeOf, type LngLat, type MapNumber, type MapOutline, type Poly, type RealShape } from "./find-building";
+import { covers, matchBuilding, outlineAt, partsOf, shapeOf, type LngLat, type MapNumber, type MapOutline, type Poly, type RealShape } from "./find-building";
 import type { RealPosition } from "./positions";
 
 // A building's real outline and height, for the game board: read on the server from the same OpenStreetMap tiles the
@@ -67,11 +67,36 @@ export function readTile(buf: ArrayBuffer | Uint8Array, x: number, y: number, z 
  * "failed": the tiles could not be read just now.
  */
 export async function realShape(address: string, at: RealPosition, opts: { fetch?: Fetch } = {}): Promise<RealShape | null | "failed"> {
-  const get = opts.fetch ?? fetch;
+  const got = await readAround(at, opts.fetch ?? fetch);
+  if (got === "failed") return "failed";
+  const { outlines, numbers } = got;
+  if (!covers([at.lng, at.lat], outlines)) return null;
+  const m = matchBuilding({ ...at, address }, numbers, outlines);
+  if (!m.poly) return null;
+  const shape = shapeOf(m.poly, m.height, partsOf(m.poly, outlines));
+  return shape.ring.length >= 3 ? shape : null;
+}
+
+/**
+ * The building standing on a spot (an address point), from the map tiles: the outline holding it, else the one whose
+ * wall is within reach. null: none is. "failed": the tiles could not be read just now.
+ */
+export async function tilesShapeAt(spot: { lat: number; lng: number }, reach: number, opts: { fetch?: Fetch } = {}): Promise<RealShape | null | "failed"> {
+  const got = await readAround({ ...spot, on: "roof" }, opts.fetch ?? fetch);
+  if (got === "failed") return "failed";
+  const polys = got.outlines.flatMap((o) => o.polys.map((poly) => ({ poly, o })));
+  const i = outlineAt([spot.lng, spot.lat], polys.map((p) => p.poly), reach);
+  if (i === null) return null;
+  const { poly, o } = polys[i]!;
+  const shape = shapeOf(poly, o.height > 0 ? o.height : 6, partsOf(poly, got.outlines));
+  return shape.ring.length >= 3 ? shape : null;
+}
+
+/** The outlines and house numbers on the address's tile, and on a neighbor tile when the address is near its edge. */
+async function readAround(at: RealPosition, get: Fetch): Promise<{ outlines: MapOutline[]; numbers: MapNumber[] } | "failed"> {
   const url = await tileTemplate(get);
   if (!url) return "failed";
   const { x, y } = tileOf(at.lng, at.lat);
-  // The address's tile and its neighbors, so a building on a tile's edge is found whole.
   const outlines: MapOutline[] = [];
   const numbers: MapNumber[] = [];
   try {
@@ -94,11 +119,7 @@ export async function realShape(address: string, at: RealPosition, opts: { fetch
   } catch {
     return "failed";
   }
-  if (!covers([at.lng, at.lat], outlines)) return null;
-  const m = matchBuilding({ ...at, address }, numbers, outlines);
-  if (!m.poly) return null;
-  const shape = shapeOf(m.poly, m.height, partsOf(m.poly, outlines));
-  return shape.ring.length >= 3 ? shape : null;
+  return { outlines, numbers };
 }
 
 /** A neighbor tile is read only when the address is within 150 meters of the edge it shares. */

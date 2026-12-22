@@ -64,6 +64,46 @@ export function nearOutline(p: LngLat, poly: Poly): number {
   return best;
 }
 
+/** Meters from a position to an outline's nearest wall (0 inside it). */
+export function toWall(p: LngLat, poly: Poly): number {
+  if (inPoly(p, poly)) return 0;
+  const k = Math.cos(p[1] * (Math.PI / 180)) * 111_320;
+  let best = Infinity;
+  for (const ring of poly) {
+    for (let i = 0; i < ring.length - 1; i++) {
+      const ax = (ring[i]![0] - p[0]) * k, ay = (ring[i]![1] - p[1]) * 110_540;
+      const bx = (ring[i + 1]![0] - p[0]) * k, by = (ring[i + 1]![1] - p[1]) * 110_540;
+      const dx = bx - ax, dy = by - ay;
+      const t = dx || dy ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy))) : 0;
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+  }
+  return best;
+}
+
+/** How far an address point may stand from its building's wall: address points sit at the front door (meters). */
+export const AT_THE_DOOR = 5;
+
+/**
+ * Which outline stands on a spot: the smallest one holding it, else the one whose wall is within reach (an address
+ * point at the front door). null when none is, or when two walls are equally near, so nothing is guessed.
+ */
+export function outlineAt(spot: LngLat, polys: Poly[], reach = 0): number | null {
+  const area = (poly: Poly) => {
+    const r = poly[0]!;
+    let a = 0;
+    for (let i = 0; i < r.length - 1; i++) a += r[i]![0] * r[i + 1]![1] - r[i + 1]![0] * r[i]![1];
+    return Math.abs(a);
+  };
+  const holding = polys.map((poly, i) => ({ i, poly })).filter((x) => inPoly(spot, x.poly)).sort((a, b) => area(a.poly) - area(b.poly));
+  if (holding.length) return holding[0]!.i;
+  if (reach <= 0) return null;
+  const near = polys.map((poly, i) => ({ i, d: toWall(spot, poly) })).filter((x) => x.d <= reach).sort((a, b) => a.d - b.d);
+  if (!near.length) return null;
+  if (near.length > 1 && near[1]!.d - near[0]!.d < 1.5) return null;
+  return near[0]!.i;
+}
+
 export function centerOf(poly: Poly): LngLat {
   let r = poly[0]!;
   // A closed ring repeats its first corner at the end: count it once.

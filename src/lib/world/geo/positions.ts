@@ -3,9 +3,10 @@ import type { Pool } from "pg";
 import { worldPool } from "../db";
 import type { WorldBuilding } from "../model";
 import { censusGeocode } from "./census";
-import { centerOf, MAX_FLOORS, meters, shapeOf, withFloors, type Poly } from "./find-building";
-import { realShape, type RealShape } from "./footprint";
+import { AT_THE_DOOR, centerOf, MAX_FLOORS, meters, shapeOf, withFloors, type Poly } from "./find-building";
+import { realShape, tilesShapeAt, type RealShape } from "./footprint";
 import { osmShape, osmShapeAt } from "./overpass";
+import { overturePoint } from "./overture";
 import { geocodeAddress, geocodingToken, type AddressQuery, type GeocodeResult } from "./geocode";
 
 // Where each real client building is, for the real map: from its address, looked up once and kept in World's
@@ -201,19 +202,37 @@ export async function realPositions(
 
 /** The outline is read again after this long: OpenStreetMap grows, and a missing outline may be drawn by then. */
 const RESHAPE_MS = 90 * 86_400_000;
-/** When World began to look in OpenStreetMap's own data: a building not found before then is looked for again. */
-const OSM_SINCE = Date.parse("2026-12-22T00:00:00Z");
+/** When World last learned a new way to find a building (OpenStreetMap's own data, then Overture's address points and
+ * directions after the house number): a building not found before then is looked for again. */
+const OSM_SINCE = Date.parse("2026-12-22T21:23:00Z");
 
 /**
- * A building's shape: from OpenStreetMap's own data first (house number and street), else from the map tiles (house
- * number near the address). "failed" only when neither could be read, so it is tried again on the next load.
+ * A building's shape, by the address only, never by the nearest building:
+ * 1. OpenStreetMap's own data: a building tagged with the same house number and street.
+ * 2. Overture's open address points (from county and state records): the address's own point, same number and street,
+ *    then the building standing on it (holding it, or its wall at most a few meters away: the front door).
+ * 3. The map tiles: a house number near the address.
+ * "failed" only when a step that could have found it could not be read, so it is tried again on the next load.
  */
-export async function bestShape(address: string, at: RealPosition, opts: { osm?: typeof osmShape; tiles?: typeof realShape } = {}): Promise<RealShape | null | "failed"> {
+export async function bestShape(
+  address: string,
+  at: RealPosition,
+  opts: { osm?: typeof osmShape; point?: typeof overturePoint; osmAt?: typeof osmShapeAt; tilesAt?: typeof tilesShapeAt; tiles?: typeof realShape } = {},
+): Promise<RealShape | null | "failed"> {
   const osm = await (opts.osm ?? osmShape)(address, at);
   if (osm && osm !== "failed") return osm;
+  const point = await (opts.point ?? overturePoint)(address, at);
+  let onPoint: RealShape | null | "failed" = null;
+  if (point && point !== "failed") {
+    onPoint = await (opts.osmAt ?? osmShapeAt)(point, { reach: AT_THE_DOOR });
+    if (onPoint && onPoint !== "failed") return onPoint;
+    const fromTiles = await (opts.tilesAt ?? tilesShapeAt)(point, AT_THE_DOOR);
+    if (fromTiles && fromTiles !== "failed") return fromTiles;
+    if (fromTiles === "failed") onPoint = "failed";
+  }
   const tiles = await (opts.tiles ?? realShape)(address, at);
   if (tiles && tiles !== "failed") return tiles;
-  return osm === "failed" || tiles === "failed" ? "failed" : null;
+  return osm === "failed" || point === "failed" || onPoint === "failed" || tiles === "failed" ? "failed" : null;
 }
 
 async function keepShape(s: ReturnType<typeof store>, key: string, shape: RealShape | null) {

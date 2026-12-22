@@ -1,5 +1,5 @@
 import "server-only";
-import { centerOf, inPoly, meters, partsOf, shapeOf, type LngLat, type MapOutline, type Poly, type RealShape, type Ring } from "./find-building";
+import { centerOf, inPoly, meters, outlineAt, partsOf, shapeOf, type LngLat, type MapOutline, type Poly, type RealShape, type Ring } from "./find-building";
 import { houseNumber, numberMatches } from "./house-number";
 import type { RealPosition } from "./positions";
 
@@ -173,17 +173,14 @@ function shapeFrom(best: { poly: Poly; tags: Record<string, string> }, elements:
 }
 
 /**
- * The building standing on this spot (a spot a person tapped), from OpenStreetMap's own data: the smallest building
- * whose outline holds the spot. null when no building there holds it. Nothing nearby is guessed.
+ * The building standing on this spot (a spot a person tapped, or an address point), from OpenStreetMap's own data: the
+ * smallest building whose outline holds the spot, else, given a reach, the one whose wall is that close. null when none
+ * is, or two are equally close. Nothing farther is guessed.
  */
-export function matchOsmAt(elements: OsmElement[], spot: { lat: number; lng: number }): RealShape | null {
-  const p: LngLat = [spot.lng, spot.lat];
-  const around = elements
-    .filter(isBuilding)
-    .map((e) => ({ e, poly: polyOf(e) }))
-    .filter((b): b is { e: OsmElement; poly: Poly } => !!b.poly && inPoly(p, b.poly))
-    .sort((x, y) => meters(...span(x.poly)) - meters(...span(y.poly)));
-  const best = around[0];
+export function matchOsmAt(elements: OsmElement[], spot: { lat: number; lng: number }, reach = 0): RealShape | null {
+  const buildings = elements.filter(isBuilding).map((e) => ({ e, poly: polyOf(e) })).filter((b): b is { e: OsmElement; poly: Poly } => !!b.poly);
+  const i = outlineAt([spot.lng, spot.lat], buildings.map((b) => b.poly), reach);
+  const best = i === null ? null : buildings[i]!;
   return best ? shapeFrom({ poly: best.poly, tags: best.e.tags ?? {} }, elements) : null;
 }
 
@@ -274,7 +271,7 @@ export async function osmShape(address: string, at: RealPosition, opts: { fetch?
 }
 
 /** The building on a spot a person tapped, every corner kept. null: OpenStreetMap has no building there. */
-export async function osmShapeAt(spot: { lat: number; lng: number }, opts: { fetch?: Fetch; env?: NodeJS.ProcessEnv; restMs?: number } = {}): Promise<RealShape | null | "failed"> {
+export async function osmShapeAt(spot: { lat: number; lng: number }, opts: { fetch?: Fetch; env?: NodeJS.ProcessEnv; restMs?: number; reach?: number } = {}): Promise<RealShape | null | "failed"> {
   const got = await osmElements(spot, opts);
-  return got === "failed" ? "failed" : matchOsmAt(got, spot);
+  return got === "failed" ? "failed" : matchOsmAt(got, spot, opts.reach ?? 0);
 }
