@@ -73,6 +73,9 @@ describe("real map: house numbers and photos", () => {
   it("reads the house number and matches the map's numbers", () => {
     expect(houseNumber("1500 Maple Way")).toBe("1500");
     expect(houseNumber("12b Oak St")).toBe("12B");
+    // A direction after the number is part of the street, not of the number.
+    expect(houseNumber("1500 S Maple Way")).toBe("1500");
+    expect(houseNumber("1500 N. Maple Way")).toBe("1500");
     expect(houseNumber("Maple Court")).toBeNull();
     expect(numberMatches("1500", "1500")).toBe(true);
     expect(numberMatches("1498-1502", "1500")).toBe(true);

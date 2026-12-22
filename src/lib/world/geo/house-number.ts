@@ -1,8 +1,11 @@
 // House numbers, to find a building on the real map by the number on its door (RealMap.tsx).
 
-/** The first house number of an address: "1500 Maple Way" is 1500, "12-14 Bay St" is 12. */
+/**
+ * The first house number of an address: "1500 Maple Way" is 1500, "12-14 Bay St" is 12, "12B Oak St" is 12B.
+ * A letter is part of the number only when it touches it: in "1500 S Maple Way" the S is South.
+ */
 export function houseNumber(address: string): string | null {
-  const m = /^\s*(\d+)\s*([a-z])?\b/i.exec(address);
+  const m = /^\s*(\d+)([a-z])?\b/i.exec(address);
   return m ? `${m[1]}${m[2] ? m[2].toUpperCase() : ""}` : null;
 }
 
