@@ -148,6 +148,10 @@ export interface RealShape {
   partsOnly?: boolean;
   /** 2: read with courtyards and parts. Older shapes from the map are read again. */
   v?: 2;
+  /** From OpenStreetMap's own data, every corner kept (the map tiles drop small corners). */
+  osm?: true;
+  /** A tapped building that OpenStreetMap's own data was asked about and did not have. */
+  osmTried?: true;
 }
 
 /** OpenStreetMap heights from a floor count are floors times 3.66 m; 5 m means the map does not know. */

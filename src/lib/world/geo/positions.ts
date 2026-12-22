@@ -5,7 +5,7 @@ import type { WorldBuilding } from "../model";
 import { censusGeocode } from "./census";
 import { centerOf, MAX_FLOORS, meters, shapeOf, withFloors, type Poly } from "./find-building";
 import { realShape, type RealShape } from "./footprint";
-import { osmShape } from "./overpass";
+import { osmShape, osmShapeAt } from "./overpass";
 import { geocodeAddress, geocodingToken, type AddressQuery, type GeocodeResult } from "./geocode";
 
 // Where each real client building is, for the real map: from its address, looked up once and kept in World's
@@ -237,7 +237,7 @@ async function keepShape(s: ReturnType<typeof store>, key: string, shape: RealSh
 export async function realShapes(
   orgId: string,
   buildings: Pick<WorldBuilding, "id" | "address" | "place">[],
-  opts: { env?: NodeJS.ProcessEnv; waitMs?: number; read?: typeof bestShape } = {},
+  opts: { env?: NodeJS.ProcessEnv; waitMs?: number; read?: typeof bestShape; readAt?: typeof osmShapeAt } = {},
 ): Promise<Record<string, RealShape>> {
   const out: Record<string, RealShape> = {};
   const env = opts.env ?? process.env;
@@ -256,6 +256,8 @@ export async function realShapes(
   if (asks.size === 0) return out;
   const rows = await readRows(s, [...asks.keys()]);
   const todo: string[] = [];
+  // Tapped buildings kept from the map tiles, which drop small corners: asked once for every corner OpenStreetMap has.
+  const finer: { k: string; spot: { lat: number; lng: number }; was: RealShape }[] = [];
   for (const [k, a] of asks) {
     const r = rows.get(k);
     // A building someone picked on the map stays picked: the map is never read again over it.
@@ -265,6 +267,7 @@ export async function realShapes(
     const fresh = r?.shaped_at && (r.shape ? Date.now() - at < RESHAPE_MS && r.shape.v === 2 : Date.now() - at < RETRY_MISS_MS && at >= OSM_SINCE);
     if (r?.shaped_at && (r.shape_by === "picked" || fresh)) {
       if (r.shape) for (const id of a.ids) out[id] = r.shape;
+      if (r.shape_by === "picked" && r.shape && !r.shape.osm && !r.shape.osmTried && r.lat != null && r.lng != null) finer.push({ k, spot: { lat: r.lat, lng: r.lng }, was: r.shape });
     } else todo.push(k);
   }
   const read = opts.read ?? bestShape;
@@ -285,7 +288,18 @@ export async function realShapes(
       tally[got ? "found" : "none"]++;
     }
   };
-  const all = Promise.all(Array.from({ length: Math.min(AT_ONCE, todo.length) }, work));
+  const readAt = opts.readAt ?? osmShapeAt;
+  const refine = async () => {
+    for (const f of finer) {
+      const got = await readAt(f.spot);
+      if (got === "failed") continue;
+      // The office's floor count stays: it was a person's choice.
+      const shape: RealShape = got ? (f.was.floors ? withFloors(got, f.was.floors) : got) : { ...f.was, osmTried: true };
+      await keepShape(s, f.k, shape);
+      for (const id of asks.get(f.k)!.ids) out[id] = shape;
+    }
+  };
+  const all = Promise.all([...Array.from({ length: Math.min(AT_ONCE, todo.length) }, work), refine()]);
   if (todo.length > 0 && !opts.read)
     void all.then(() => console.info(`[real shapes] looked up ${todo.length}: ${tally.found} found, ${tally.none} with no outline, ${tally.later} to try again later`));
   await Promise.race([all, new Promise((r) => setTimeout(r, opts.waitMs ?? 2500))]);

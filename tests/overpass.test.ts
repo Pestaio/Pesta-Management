@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heightOf, matchOsm, osmShape, overpassQuery, overpassUrl, streetKey, streetOf, type OsmElement } from "@/lib/world/geo/overpass";
+import { heightOf, matchOsm, matchOsmAt, osmShape, overpassQuery, overpassUrl, streetKey, streetOf, type OsmElement } from "@/lib/world/geo/overpass";
 import { bestShape } from "@/lib/world/geo/positions";
 
 // A made-up block on Maple Way, Springfield: two buildings side by side, about 20 m square each.
@@ -106,6 +106,31 @@ describe("finding a building in OpenStreetMap", () => {
   });
 });
 
+describe("a building someone tapped", () => {
+  it("takes the building standing on the spot, every corner kept, and never the one next to it", () => {
+    const lShape: OsmElement = {
+      type: "way",
+      id: 20,
+      tags: { building: "apartments", "building:levels": "5" },
+      geometry: [
+        { lat: 34.0, lon: -118.0 },
+        { lat: 34.0, lon: -118.0 + D },
+        { lat: 34.0 + D / 3, lon: -118.0 + D },
+        { lat: 34.0 + D / 3, lon: -118.0 + D / 3 },
+        { lat: 34.0 + D, lon: -118.0 + D / 3 },
+        { lat: 34.0 + D, lon: -118.0 },
+        { lat: 34.0, lon: -118.0 },
+      ],
+    };
+    const s = matchOsmAt([lShape, east], { lat: 34.0 + D / 6, lng: -118.0 + D / 6 });
+    expect(s?.ring.length).toBe(6);
+    expect(s?.osm).toBe(true);
+    expect(s?.floors).toBe(5);
+    // The L's open corner holds no building: nothing there is taken.
+    expect(matchOsmAt([lShape, east], { lat: 34.0 + D * 0.8, lng: -118.0 + D * 0.8 })).toBeNull();
+  });
+});
+
 describe("the best shape", () => {
   const shape = matchOsm([west], "1500 Maple Way", at)!;
   it("takes OpenStreetMap first, the tiles when it has nothing", async () => {
@@ -113,5 +138,16 @@ describe("the best shape", () => {
     expect(await bestShape("1500 Maple Way", at, { osm: async () => null, tiles: async () => shape })).toBe(shape);
     expect(await bestShape("1500 Maple Way", at, { osm: async () => null, tiles: async () => null })).toBeNull();
     expect(await bestShape("1500 Maple Way", at, { osm: async () => "failed", tiles: async () => null })).toBe("failed");
+  });
+});
+
+describe("refining tapped buildings", () => {
+  it("keeps the office's floor count on the shape with every corner", async () => {
+    const { withFloors } = await import("@/lib/world/geo/find-building");
+    const full = matchOsm([west], "1500 Maple Way", at)!;
+    const kept = withFloors(full, 6);
+    expect(kept.floors).toBe(6);
+    expect(kept.osm).toBe(true);
+    expect(kept.ring).toEqual(full.ring);
   });
 });

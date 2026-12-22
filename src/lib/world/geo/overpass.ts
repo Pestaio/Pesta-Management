@@ -157,6 +157,11 @@ export function matchOsm(elements: OsmElement[], address: string, at: { lat: num
     if (!best || far < best.far) best = { ...hit, far };
   }
   if (!best) return null;
+  return shapeFrom(best, elements);
+}
+
+/** The building's whole shape: its outline, courtyards, height and the parts inside it, every corner kept. */
+function shapeFrom(best: { poly: Poly; tags: Record<string, string> }, elements: OsmElement[]): RealShape | null {
   const { height } = heightOf(best.tags);
   const outlines: MapOutline[] = elements
     .filter((e) => e.tags?.["building:part"] && e.tags["building:part"] !== "no")
@@ -164,7 +169,22 @@ export function matchOsm(elements: OsmElement[], address: string, at: { lat: num
     .filter((p): p is { e: OsmElement; poly: Poly } => !!p.poly)
     .map(({ e, poly }) => ({ polys: [poly], ...heightOf(e.tags) }));
   const shape = shapeOf(best.poly, height, partsOf(best.poly, outlines));
-  return shape.ring.length >= 3 ? shape : null;
+  return shape.ring.length >= 3 ? { ...shape, osm: true } : null;
+}
+
+/**
+ * The building standing on this spot (a spot a person tapped), from OpenStreetMap's own data: the smallest building
+ * whose outline holds the spot. null when no building there holds it. Nothing nearby is guessed.
+ */
+export function matchOsmAt(elements: OsmElement[], spot: { lat: number; lng: number }): RealShape | null {
+  const p: LngLat = [spot.lng, spot.lat];
+  const around = elements
+    .filter(isBuilding)
+    .map((e) => ({ e, poly: polyOf(e) }))
+    .filter((b): b is { e: OsmElement; poly: Poly } => !!b.poly && inPoly(p, b.poly))
+    .sort((x, y) => meters(...span(x.poly)) - meters(...span(y.poly)));
+  const best = around[0];
+  return best ? shapeFrom({ poly: best.poly, tags: best.e.tags ?? {} }, elements) : null;
 }
 
 function span(poly: Poly): [LngLat, LngLat] {
@@ -196,7 +216,7 @@ async function turn<T>(work: () => Promise<T>): Promise<T> {
 
 type Asked = { elements: OsmElement[] } | "busy" | "failed";
 
-async function ask(url: string, at: RealPosition, get: Fetch): Promise<Asked> {
+async function ask(url: string, at: { lat: number; lng: number }, get: Fetch): Promise<Asked> {
   try {
     const res = await get(url, {
       method: "POST",
@@ -216,12 +236,8 @@ async function ask(url: string, at: RealPosition, get: Fetch): Promise<Asked> {
   }
 }
 
-/**
- * The building at this address from OpenStreetMap. null: OpenStreetMap has no building with this address.
- * "failed": no Overpass service could answer just now (busy or away), so it is asked again later.
- * A busy service is left alone for a minute and the next one is asked; when all are resting, the building waits.
- */
-export async function osmShape(address: string, at: RealPosition, opts: { fetch?: Fetch; env?: NodeJS.ProcessEnv; restMs?: number } = {}): Promise<RealShape | null | "failed"> {
+/** Everything OpenStreetMap has around a spot. "failed": no Overpass service could answer just now. */
+async function osmElements(at: { lat: number; lng: number }, opts: { fetch?: Fetch; env?: NodeJS.ProcessEnv; restMs?: number }): Promise<OsmElement[] | "failed"> {
   const s = state();
   const get = opts.fetch ?? fetch;
   const urls = overpassUrls(opts.env);
@@ -241,8 +257,24 @@ export async function osmShape(address: string, at: RealPosition, opts: { fetch?
         s.restUntil[url] = Date.now() + (got === "busy" ? rest : rest / 4);
         continue;
       }
-      return matchOsm(got.elements, address, at);
+      return got.elements;
     }
   }
   return "failed";
+}
+
+/**
+ * The building at this address from OpenStreetMap. null: OpenStreetMap has no building with this address.
+ * "failed": no Overpass service could answer just now (busy or away), so it is asked again later.
+ * A busy service is left alone for a minute and the next one is asked; when all are resting, the building waits.
+ */
+export async function osmShape(address: string, at: RealPosition, opts: { fetch?: Fetch; env?: NodeJS.ProcessEnv; restMs?: number } = {}): Promise<RealShape | null | "failed"> {
+  const got = await osmElements(at, opts);
+  return got === "failed" ? "failed" : matchOsm(got, address, at);
+}
+
+/** The building on a spot a person tapped, every corner kept. null: OpenStreetMap has no building there. */
+export async function osmShapeAt(spot: { lat: number; lng: number }, opts: { fetch?: Fetch; env?: NodeJS.ProcessEnv; restMs?: number } = {}): Promise<RealShape | null | "failed"> {
+  const got = await osmElements(spot, opts);
+  return got === "failed" ? "failed" : matchOsmAt(got, spot);
 }

@@ -71,6 +71,9 @@ are drawn twice as tall as true so they read well beside the board's own houses.
   line to the service log, "[real shapes] looked up N: ...", with counts only. `OVERPASS_URL` points World at another Overpass
   service (https only) when Pesta runs its own for many clients. A building OpenStreetMap does not have is looked for
   again after 30 days, since people add buildings to it every day.
+- A building the office tapped on the map was kept from the map tiles, which drop small corners. It is asked about
+  once in OpenStreetMap's own data: the building standing on the tapped spot, every corner kept, with the office's
+  floor count. If OpenStreetMap has no building there, the tapped outline stays.
 - When Overpass has nothing, the map tiles are used (below), matched by the house number near the address.
 - Outlines and heights come from OpenStreetMap through OpenFreeMap, matched by the house number on the map. Every
   corner is kept, with courtyards, and parts with their own heights (a tower on a podium, a lower wing). Floors come
