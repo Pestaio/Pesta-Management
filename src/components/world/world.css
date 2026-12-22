@@ -2504,6 +2504,9 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wr-pick span { color: var(--w-ink-soft); font-size: 0.86rem; flex: 1 1 220px; }
 .wr-pick button { min-height: 44px; margin-left: auto; padding: 0 16px; border-radius: 99px; border: 1px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink); font: 700 0.88rem var(--w-font-text), sans-serif; cursor: pointer; }
 .wr-pick-go { background: var(--w-gold); color: #111a2e; }
+.wr-floors { align-self: center; flex: 1 1 auto; display: inline-flex; align-items: center; gap: 8px; color: var(--w-ink-soft); font: 700 0.9rem var(--w-font-text), sans-serif; }
+.wr-floors select { min-height: 44px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink); font: 700 0.95rem var(--w-font-mono), monospace; cursor: pointer; }
+.wr-floors select:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wr-said { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--w-panel-2); color: var(--w-ink); font-size: 0.9rem; }
 .wr-said.is-bad { color: var(--w-crit); }
 div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }

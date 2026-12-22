@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { worldPool } from "../db";
 import type { WorldBuilding } from "../model";
 import { censusGeocode } from "./census";
-import { centerOf, meters, shapeOf, type Poly } from "./find-building";
+import { centerOf, MAX_FLOORS, meters, shapeOf, withFloors, type Poly } from "./find-building";
 import { realShape, type RealShape } from "./footprint";
 import { geocodeAddress, geocodingToken, type AddressQuery, type GeocodeResult } from "./geocode";
 
@@ -318,6 +318,34 @@ export async function keepPicked(
        ON CONFLICT (key) DO UPDATE SET lat = EXCLUDED.lat, lng = EXCLUDED.lng, on_what = 'roof', by_whom = 'picked', checked_at = now(), shape = EXCLUDED.shape, shaped_at = now(), shape_by = 'picked'`,
       [key, row.lat, row.lng, JSON.stringify(shape)],
     );
+    return { ok: true, shape };
+  } catch {
+    return { ok: false, problem: "World could not keep that just now. Try again in a minute." };
+  }
+}
+
+/**
+ * The office says how many floors its building has: kept with the building's shape, as a person's choice, so the map
+ * never reads over it. The building needs its shape first, from the map or a tap.
+ */
+export async function keepFloors(
+  b: Pick<WorldBuilding, "address" | "place">,
+  floors: number,
+  opts: { env?: NodeJS.ProcessEnv } = {},
+): Promise<{ ok: true; shape: RealShape } | { ok: false; problem: string }> {
+  const q = queryOf(b);
+  if (!q) return { ok: false, problem: "This building has no street address to keep it under." };
+  if (!Number.isInteger(floors) || floors < 1 || floors > MAX_FLOORS) return { ok: false, problem: `Pick between 1 and ${MAX_FLOORS} floors.` };
+  const s = store(opts.env ?? process.env);
+  const key = addressKey(q);
+  const row = (await readRows(s, [key])).get(key);
+  if (!row?.shape) return { ok: false, problem: "Tap the building on the map first, then set its floors." };
+  const shape = withFloors(row.shape, floors);
+  s.mem.set(key, { ...row, shape, shaped_at: new Date(), shape_by: "picked" });
+  if (!s.pool) return { ok: true, shape };
+  try {
+    await table(s);
+    await s.pool.query(`UPDATE world_addresses SET shape = $2, shaped_at = now(), shape_by = 'picked' WHERE key = $1`, [key, JSON.stringify(shape)]);
     return { ok: true, shape };
   } catch {
     return { ok: false, problem: "World could not keep that just now. Try again in a minute." };

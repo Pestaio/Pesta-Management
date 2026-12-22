@@ -5,8 +5,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openBuilding } from "../card/url";
 import { useRouter } from "next/navigation";
-import { pickRealBuilding } from "@/lib/world/actions";
-import { centerOf, covers, inPoly, matchBuilding, meters, partsCover, partsOf, type LngLat, type MapNumber, type MapOutline, type Match, type Poly } from "@/lib/world/geo/find-building";
+import { pickRealBuilding, setRealFloors } from "@/lib/world/actions";
+import { centerOf, covers, MAX_FLOORS, inPoly, matchBuilding, meters, partsCover, partsOf, type LngLat, type MapNumber, type MapOutline, type Match, type Poly } from "@/lib/world/geo/find-building";
 
 // The real map: each building at its real address, as its real shape and height, on satellite photos or on the
 // street map, on a globe that you can turn. Loaded only when someone opens it, so the board never pays for it.
@@ -23,6 +23,11 @@ export interface RealPoint {
   lng: number;
   /** "street": the position is on the street in front of the number. "roof": it is on the building. */
   on: "street" | "roof";
+  /** Floors, when World knows them (from the map or from the office), and the roof that gives, in meters. */
+  floors?: number;
+  top?: number;
+  /** World keeps this building's shape, so its floors can be set before the map is zoomed in. */
+  shaped?: boolean;
 }
 
 export interface RealSettings {
@@ -137,6 +142,9 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
   const [pickSay, setPickSay] = useState<{ text: string; bad: boolean } | null>(null);
   const pickingRef = useRef<(Unplaced & { at: boolean }) | null>(null);
   const redraw = useRef<() => void>(() => undefined);
+  // Floors the office set: the gold building is drawn this tall, whatever height the map tiles give.
+  const [floors, setFloors] = useState<Record<string, number>>(() => Object.fromEntries(points.flatMap((p) => (p.floors ? [[p.id, p.floors]] : []))));
+  const tops = useRef<Record<string, number>>(Object.fromEntries(points.flatMap((p) => (p.top ? [[p.id, p.top]] : []))));
 
   const home = useCallback((map: GlMap, animate: boolean) => {
     const move = animate && !still() ? "flyTo" : "jumpTo";
@@ -282,7 +290,10 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
             if (!f?.poly) continue;
             // The whole building, then each part at its own height: a tower stands up out of its podium.
             const blocks = f.partsOnly ? f.parts : [{ poly: f.poly, height: f.height, base: f.base }, ...f.parts];
-            for (const k of blocks) shapes.features.push({ type: "Feature", id: shapes.features.length + 1, geometry: { type: "Polygon", coordinates: widen(k.poly, 0.4) }, properties: { id: p.id, h: k.height + 0.6, b: k.base } });
+            const top = Math.max(...blocks.map((k) => k.height));
+            const want = tops.current[p.id];
+            const k0 = want && top > 0 ? want / top : 1;
+            for (const k of blocks) shapes.features.push({ type: "Feature", id: shapes.features.length + 1, geometry: { type: "Polygon", coordinates: widen(k.poly, 0.4) }, properties: { id: p.id, h: k.height * k0 + 0.6, b: k.base * k0 } });
           }
           (map.getSource("wr-pins") as GeoJSONSource | undefined)?.setData(pins);
           (map.getSource("wr-shapes") as GeoJSONSource | undefined)?.setData(shapes);
@@ -419,6 +430,20 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
     setPickSay(null);
   };
 
+  const changeFloors = async (p: RealPoint, n: number) => {
+    setPickSay({ text: "Keeping it", bad: false });
+    const r = await setRealFloors(p.id, n);
+    if (!r.ok) {
+      setPickSay({ text: r.problem, bad: true });
+      return;
+    }
+    setFloors((was) => ({ ...was, [p.id]: n }));
+    tops.current[p.id] = n * 3.66;
+    setPickSay({ text: `${label(p)}: ${r.value.done}`, bad: false });
+    redraw.current();
+    router.refresh();
+  };
+
   const toggleEarth = () => {
     const map = mapRef.current;
     if (!map) return;
@@ -472,6 +497,19 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
                 <button type="button" className={shown[p.id] === "outline" ? "wr-open" : "wr-open wr-pick-go"} onClick={() => startPick(p)} aria-pressed={picking?.id === p.id}>
                   {shown[p.id] === "outline" ? "Wrong building?" : "Tap it on the map"}
                 </button>
+              )}
+              {canPick && (p.shaped || shown[p.id] === "outline") && (
+                <label className="wr-floors">
+                  <span>Floors</span>
+                  <select value={floors[p.id] ?? ""} onChange={(e) => changeFloors(p, Number(e.target.value))}>
+                    {!floors[p.id] && <option value="">Not known</option>}
+                    {Array.from({ length: MAX_FLOORS }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
               <button type="button" className="wr-open" onClick={() => openBuilding(p.id)}>
                 Open

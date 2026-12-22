@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { floorsOf, matchBuilding, partsOf, shapeOf, topOf, type MapOutline, type Poly } from "@/lib/world/geo/find-building";
+import { floorsOf, matchBuilding, partsOf, shapeOf, topOf, withFloors, type MapOutline, type Poly } from "@/lib/world/geo/find-building";
 import { realScale, realShell } from "@/components/world/board/geometry";
 import type { LaidBuilding } from "@/lib/world/layout";
 
@@ -131,5 +131,31 @@ describe("a Census match in the wrong place", () => {
     expect(sameArea("1500 MAPLE WAY, SPRINGFIELD, FL, 34000", q)).toBe(false);
     expect(sameArea("1500 MAPLE WAY, SPRINGFIELD, CA, 90001", q)).toBe(true);
     expect(sameArea("1500 MAPLE WAY, SPRINGFIELD, OR, 97000", { ...q, zip: null, state: "CA" })).toBe(false);
+  });
+});
+
+describe("floors the office sets", () => {
+  it("makes a building with an unknown height stand that many floors tall", () => {
+    const s = withFloors(shapeOf(west, 5), 6);
+    expect(s.floors).toBe(6);
+    expect(s.height).toBe(22);
+    expect(topOf(s)).toBe(22);
+  });
+
+  it("keeps a tower taller than its podium", () => {
+    const x = -118.0 + D * 0.3, y = 34.0 + D * 0.3, d = D / 3;
+    const tower: Poly = [[[x, y], [x + d, y], [x + d, y + d], [x, y + d], [x, y]]];
+    const s = shapeOf(west, 3 * 3.66, [{ poly: tower, height: 6 * 3.66, base: 0 }]);
+    const t = withFloors(s, 12);
+    expect(topOf(t)).toBeCloseTo(12 * 3.66, 0);
+    expect(t.parts![0]!.height).toBeGreaterThan(t.height);
+    expect(t.height).toBeCloseTo(6 * 3.66, 0);
+  });
+
+  it("keeps the outline and courtyards as they were", () => {
+    const s = shapeOf(west, 9);
+    const t = withFloors(s, 2);
+    expect(t.ring).toEqual(s.ring);
+    expect(t.holes).toEqual(s.holes);
   });
 });

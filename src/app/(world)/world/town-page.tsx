@@ -13,6 +13,7 @@ import { clientsSetting } from "@/lib/world/console/clients";
 import { hqViewer } from "@/lib/world/viewer";
 import { officeCompany } from "@/lib/world/office-company";
 import { realPositions, realShapes } from "@/lib/world/geo/positions";
+import { topOf } from "@/lib/world/geo/find-building";
 import { OPEN_STYLES, satelliteConfig, streetMapConfig } from "@/lib/world/geo/street-map";
 import type { RealPoint } from "@/components/world/map/RealMap";
 
@@ -64,7 +65,7 @@ export async function TownPage({ pm, view, want }: { pm: string | undefined; vie
 
 /** What the real map needs: where each building is, from its address, and a plain word for those not on it. */
 async function realMap(orgId: string, town: WorldTown) {
-  const found = await realPositions(orgId, town.buildings);
+  const [found, shapes] = await Promise.all([realPositions(orgId, town.buildings), realShapes(orgId, town.buildings, { waitMs: 1500 })]);
   const points: RealPoint[] = [];
   // Real buildings whose address the map could not find: the office can still tap them on the map.
   const unplaced: { id: string; name: string | null; address: string }[] = [];
@@ -73,7 +74,10 @@ async function realMap(orgId: string, town: WorldTown) {
   let made = 0;
   for (const b of town.buildings) {
     const a = found[b.id];
-    if (a?.at) points.push({ id: b.id, name: b.name ?? null, address: b.address, lat: a.at.lat, lng: a.at.lng, on: a.at.on });
+    const shape = shapes[b.id];
+    // The floors World knows, from the map or from the office: the gold building stands that tall.
+    const tall = shape ? { shaped: true, ...(shape.floors ? { floors: shape.floors, top: topOf(shape) } : {}) } : {};
+    if (a?.at) points.push({ id: b.id, name: b.name ?? null, address: b.address, lat: a.at.lat, lng: a.at.lng, on: a.at.on, ...tall });
     else if (a?.why === "later") later++;
     else if (orgId === "demo-org") made++;
     else {

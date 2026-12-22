@@ -70,6 +70,8 @@ place of the generic houses. It works with nothing set:
 - When the map has no house number for a building, or its address is not found, the office taps the building once on
   the Real map ("Tap it on the map", or "Find it on the map"). World keeps that outline and height. Only World's map
   changes, nothing in the voice console.
+- When the map has no height for a building, or an old one, the office picks its "Floors" on the Real map, next to the
+  building in the list. World keeps it with the shape, as the office's choice, so the map never reads over it.
 - What was found is kept in World's database, in the `world_addresses` table (made on first use): position, how it was
   found, and the kept shape. Misses are tried again after 30 days, shapes from the map after 90 days. Tapped shapes are
   kept until tapped again. The demo company's made-up addresses are never looked up.

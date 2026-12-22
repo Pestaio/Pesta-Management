@@ -16,7 +16,7 @@ import { PORTAL_KINDS, fixProblem, whose, type CallWords, type ConsolePull, type
 import { getSource, type Loaded, type Saved } from "./source";
 import type { SheetFile } from "./import/sheet-link";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
-import { keepPicked, realPositions, type PickedPart } from "./geo/positions";
+import { keepFloors, keepPicked, realPositions, type PickedPart } from "./geo/positions";
 import type { Poly } from "./geo/find-building";
 
 // Server functions the screens call. Each one finds the person's organization itself: the browser never says which
@@ -448,6 +448,27 @@ export async function readImportSheet(link: string): Promise<Loaded<SheetFile>> 
  * The company's own office, or the Pesta team setting up the client World it has open. Only World's map changes: the
  * company's data in the voice console is never touched.
  */
+/** The office sets how many floors one of its buildings has, for its shape on the map and the board. */
+export async function setRealFloors(buildingId: string, floors: number): Promise<Saved<{ done: string }>> {
+  const client = await clientViewer();
+  const user = client ? null : await getCurrentUser();
+  const hq = !!user && !user.portal && isConsoleOrg(user.orgId);
+  const me = client ?? (hq ? { orgId: user!.orgId } : null);
+  if (!me) return { ok: false, problem: "Only the company's own office can change this." };
+  if (typeof buildingId !== "string" || buildingId.length === 0 || buildingId.length > 200 || typeof floors !== "number") return { ok: false, problem: "Pick a number of floors." };
+  const source = await getSource();
+  const managers = await source.managers(me.orgId);
+  if (!managers.ok) return { ok: false, problem: managers.missing };
+  for (const m of managers.value) {
+    const town = await source.town(me.orgId, m.id);
+    const b = town.ok ? town.value.buildings.find((x) => x.id === buildingId) : undefined;
+    if (!b) continue;
+    const kept = await keepFloors(b, floors);
+    return kept.ok ? { ok: true, value: { done: `Kept: ${floors} ${floors === 1 ? "floor" : "floors"}.` } } : kept;
+  }
+  return { ok: false, problem: "That building is not in this company's data." };
+}
+
 export async function pickRealBuilding(buildingId: string, outline: Poly, height: number, parts: PickedPart[] = []): Promise<Saved<{ done: string }>> {
   const client = await clientViewer();
   const user = client ? null : await getCurrentUser();

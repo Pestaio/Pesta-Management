@@ -241,3 +241,35 @@ export function topOf(shape: Pick<RealShape, "height" | "parts" | "partsOnly">):
   const parts = shape.parts?.map((p) => p.height) ?? [];
   return Math.max(shape.partsOnly && parts.length ? 0 : shape.height, ...parts);
 }
+
+/** At most this many floors: taller than any building World manages. */
+export const MAX_FLOORS = 150;
+
+/**
+ * The same shape with the floor count a person gave it. Parts keep their heights relative to the whole building when
+ * the map knew them; when it did not, every part stands as tall as the building.
+ */
+export function withFloors(shape: RealShape, floors: number): RealShape {
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const h = r1(floors * LEVEL);
+  const top = topOf(shape);
+  const known = top > 0 && floorsOf(top) !== undefined;
+  const k = known ? h / top : 1;
+  const out: RealShape = { ...shape, height: known && !(shape.partsOnly && shape.parts?.length) ? r1(shape.height * k) : h, floors };
+  if (shape.parts?.length) {
+    out.parts = shape.parts.map((p) => {
+      const height = known ? r1(p.height * k) : h;
+      const base = known ? r1(p.base * k) : 0;
+      const part: ShapePart = { ...p, height, base };
+      const f = Math.round(height / LEVEL);
+      if (known && f >= 1) part.floors = f;
+      else delete part.floors;
+      return part;
+    });
+  }
+  if (known) {
+    const f = Math.round(out.height / LEVEL);
+    out.floors = f >= 1 ? f : floors;
+  }
+  return out;
+}
