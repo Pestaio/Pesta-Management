@@ -54,7 +54,7 @@ export function factSheets(text: unknown): FactSheet[] {
   return out;
 }
 
-// "The Linden, 1503 Venice Blvd, Venice 90291. ..." or "1503 Venice Blvd, Venice, CA 90291. ...": a name is optional.
+// "The Linden, 1500 Maple Way, Springfield 62701. ..." or "1500 Maple Way, Springfield, IL 62701. ...": a name is optional.
 const HEAD = /^(?:([^,\d][^,]{1,58}),\s*)?(\d{1,6}\s[^,]{2,60}),\s*([A-Za-z .'-]{2,40}?)(?:,?\s+[A-Z]{2})?\s+(\d{5})(?:-\d{4})?\b/;
 
 /** The buildings in the sheets about buildings or properties: one per paragraph that opens with an address. Pure. */
