@@ -135,6 +135,8 @@
   box-shadow: var(--w-shadow); font: 600 1.15rem var(--w-font-head), sans-serif; cursor: pointer;
 }
 .wb-tools .wb-fit { font-size: 0.75rem; padding: 0 10px; }
+.wb-turn { display: flex; gap: 6px; }
+.wb-turn button { flex: 1 1 0; font-size: 1.15rem; }
 
 /* The town overview while zoomed in: where you are, and a tap to go anywhere. */
 .wb-mini { position: absolute; left: 12px; top: 12px; width: 190px; padding: 6px; border-radius: 14px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); }

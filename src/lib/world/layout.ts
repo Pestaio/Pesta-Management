@@ -122,7 +122,7 @@ export function iso(x: number, y: number, z = 0): [number, number] {
   return [(x - y) * TILE, ((x + y) * TILE) / 2 - z];
 }
 
-function footBox(x: number, y: number, w: number, d: number, top: number): Box {
+export function footBox(x: number, y: number, w: number, d: number, top: number): Box {
   const a = iso(x, y, top);
   const b = iso(x + w, y, 0);
   const c = iso(x + w, y + d, 0);

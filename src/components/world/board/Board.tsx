@@ -18,6 +18,7 @@ import { alertsByBuilding, alertTotals, freshEmergencies, hazards, HAZARD_WORD, 
 import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
 import { fmt, homeCls, homeCount, homesIn } from "./words";
 import { buildingLabel, buildingName } from "@/lib/world/building-name";
+import { turnLayout, turnOf, turnPoint, turnShape, unIso, type Turn } from "@/lib/world/turn";
 
 export interface BoardTown {
   districts: WorldDistrict[];
@@ -111,7 +112,10 @@ function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
 /** rentKnown false: this World has no rent data yet, so the board never says "All rent paid". */
 /** at: each building's spot on the US map, from its address or ZIP code, so its block stands in the right part of its state. */
 export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = null }: { town: BoardTown; label: string; managerId?: string; hqOrg?: string; rentKnown?: boolean; at?: Record<string, [number, number]> | null }) {
-  const layout = useMemo(() => layoutTown(town, at), [town, at]);
+  const laid = useMemo(() => layoutTown(town, at), [town, at]);
+  // The board turns a quarter at a time (Shift and drag, Shift and the arrow keys, or the turn buttons).
+  const [turn, setTurn] = useState<Turn>(0);
+  const layout = useMemo(() => turnLayout(laid, turn), [laid, turn]);
   const live = useAlerts(managerId, hqOrg);
   const [show, setShow] = useState<Record<AlertKind, boolean>>({ emergency: true, needsYou: false, rent: false });
   const onBoard = useMemo(() => new Set(town.buildings.map((b) => b.id)), [town]);
@@ -126,7 +130,8 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     if (!live) return null;
     return layout.districts.map((d) => alertTotals(live.alerts, new Set(d.buildings.map((i) => layout.buildings[i].id))));
   }, [live, layout]);
-  const byId = useMemo(() => new Map(town.buildings.map((b) => [b.id, b])), [town]);
+  // Real shapes turn with the town, so each stays the right way round on its lot.
+  const byId = useMemo(() => new Map(town.buildings.map((b) => [b.id, turn && b.realShape ? { ...b, realShape: turnShape(b.realShape, turn) } : b])), [town, turn]);
   // One scale for every real building in the town, so they keep their true size against each other.
   const realPer = useMemo(() => {
     const items = layout.buildings.flatMap((b) => {
@@ -344,6 +349,30 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     animateTo({ k, x: free / 2 - bx * k, y: (size.w > 640 ? size.h / 2 : size.h * 0.25) - by * k });
   }, [openId, layout, size, animateTo]);
 
+  // Turn the town a quarter, keeping the spot in the middle of the screen in the middle.
+  const turnBy = useCallback(
+    (dir: 1 | -1) => {
+      const z = sizeRef.current;
+      const v = viewRef.current;
+      const was = turn;
+      const next = turnOf(was + dir);
+      if (z) {
+        const [tx, ty] = unIso((z.w / 2 - v.x) / v.k, (z.h / 2 - v.y) / v.k);
+        // Back to the unturned town, then to the new turn.
+        const back = turnPoint(tx, ty, turnOf(4 - was));
+        const [nx, ny] = turnPoint(back[0], back[1], next);
+        const [sx, sy] = iso(nx, ny);
+        const nv = { k: v.k, x: z.w / 2 - sx * v.k, y: z.h / 2 - sy * v.k };
+        viewRef.current = nv;
+        drawnRef.current = nv;
+        setView(nv);
+      }
+      setTurn(next);
+    },
+    [turn],
+  );
+  const turnDrag = useRef(0);
+
   // Wheel zoom needs a non-passive listener to stop the page from scrolling.
   useEffect(() => {
     const el = wrapRef.current;
@@ -365,7 +394,10 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     if (e.button !== 0) return;
     const r = wrapRef.current!.getBoundingClientRect();
     pointers.current.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
-    if (pointers.current.size === 1) gesture.current = { moved: 0, target: e.target as Element, pinch: null };
+    if (pointers.current.size === 1) {
+      gesture.current = { moved: 0, target: e.target as Element, pinch: null };
+      turnDrag.current = 0;
+    }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -387,6 +419,15 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     const dx = n.x - p.x;
     const dy = n.y - p.y;
     gesture.current.moved += Math.abs(dx) + Math.abs(dy);
+    // Shift and drag turns the board: a quarter for each stretch of the drag.
+    if (e.shiftKey) {
+      turnDrag.current += dx;
+      if (Math.abs(turnDrag.current) >= 90) {
+        turnBy(turnDrag.current > 0 ? 1 : -1);
+        turnDrag.current = 0;
+      }
+      return;
+    }
     const v = viewRef.current;
     applyCamera({ ...v, x: v.x + dx, y: v.y + dy });
   };
@@ -420,7 +461,10 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
       return;
     }
     const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
-    if (moves[key]) {
+    if (e.shiftKey && (key === "ArrowLeft" || key === "ArrowRight")) {
+      turnBy(key === "ArrowRight" ? 1 : -1);
+      e.preventDefault();
+    } else if (moves[key]) {
       applyCamera({ ...v, x: v.x + moves[key][0], y: v.y + moves[key][1] });
       e.preventDefault();
     } else if (key === "+" || key === "=") {
@@ -550,7 +594,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
         tabIndex={0}
         role="application"
         aria-roledescription="town board"
-        aria-label={`${label}. Arrow keys move, plus and minus zoom, 0 shows the whole town. Tab to a landlord sign or a building.`}
+        aria-label={`${label}. Arrow keys move, Shift and the left or right arrow turn the board, plus and minus zoom, 0 shows the whole town. Tab to a landlord sign or a building.`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -641,6 +685,10 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
       <div className="wb-tools" role="toolbar" aria-label="Board view">
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1.4)} aria-label="Zoom in">+</button>
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1 / 1.4)} aria-label="Zoom out">−</button>
+        <div className="wb-turn" role="group" aria-label="Turn the board">
+          <button type="button" onClick={() => turnBy(-1)} aria-label="Turn the board left" title="Turn left (Shift and drag, or Shift and the arrow keys)">↺</button>
+          <button type="button" onClick={() => turnBy(1)} aria-label="Turn the board right" title="Turn right (Shift and drag, or Shift and the arrow keys)">↻</button>
+        </div>
         <button type="button" onClick={fitAll} aria-label="Show the whole town" className="wb-fit">Whole town</button>
         <button type="button" onClick={toggleTraffic} aria-pressed={!moving} className="wb-fit" title={moving ? "Pause the cars" : "Let the cars drive"}>
           {moving ? "Pause cars" : "Play cars"}
