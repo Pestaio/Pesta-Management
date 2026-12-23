@@ -365,7 +365,11 @@ export async function realShapes(
   const refine = async () => {
     for (const f of finer) {
       const got = await readAt(f.spot);
-      if (got === "failed") continue;
+      // OpenStreetMap busy: its corners are asked for on a later visit, the roof's color is read now all the same.
+      if (got === "failed") {
+        if (!f.was.looked) looks.push({ k: f.k, at: f.was.at ?? [f.spot.lng, f.spot.lat], was: f.was });
+        continue;
+      }
       // The office's floor count stays: it was a person's choice.
       const shape: RealShape = await looked(got ? (f.was.floors ? withFloors(got, f.was.floors) : got) : { ...f.was, osmTried: true }, got ? got.at : [f.spot.lng, f.spot.lat]);
       await keepShape(s, f.k, shape);
