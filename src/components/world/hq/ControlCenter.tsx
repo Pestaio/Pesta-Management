@@ -5,6 +5,7 @@ import { managersOf } from "@/lib/world/company-managers";
 import { movesStore } from "@/lib/world/moves-store";
 import { getSource } from "@/lib/world/source";
 import { fmt } from "../board/words";
+import { Chip, type Tone } from "../kit/Kit";
 
 // Pesta HQ's control center (console/hub.ts). Two spaces, kept apart like a demo project and your own projects:
 // the Demo example World, made up, for showing and testing; and Your clients, real, read live from the voice console.
@@ -47,35 +48,42 @@ export function DemoWorldCard({ managers }: { managers: WorldManager[] }) {
           </ul>
         )}
       </div>
-      <a className="wof-btn whb-demo-go" href="/world/hq/open?org=demo-org">Open the demo</a>
+      <a className="wpk-btn whb-demo-go" href="/world/hq/open?org=demo-org">Open the demo</a>
     </section>
   );
 }
 
 export function HubWaiting() {
   return (
-    <section className="wo-sec" aria-labelledby="whb-h">
-      <h2 id="whb-h" className="w-head">Your clients</h2>
+    <section className="wpk-panel" aria-labelledby="whb-h">
+      <h2 id="whb-h" className="wpk-h2 w-head">Your clients</h2>
       <p className="wre-s" role="status">Reading your clients from the voice console…</p>
     </section>
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: number | null; sub?: string }) {
+function Stat({ label, value, sub, tone }: { label: string; value: number | null; sub?: string; tone?: "hot" | "crit" }) {
   return (
-    <div className="wo-tile">
-      <span className="wo-label">{label}</span>
-      {value === null ? <span className="wo-big wh-ghost-n" aria-label="Not read yet" /> : <span className="wo-big w-num">{fmt(value)}</span>}
-      {sub && <span className="wo-sub">{sub}</span>}
-    </div>
+    <li className={`wpk-stat is-static${tone && value ? ` is-${tone}` : ""}`}>
+      {value === null ? <span className="wpk-stat-n wh-ghost-n" aria-label="Not read yet" /> : <span className="wpk-stat-n w-num">{fmt(value)}</span>}
+      <span className="wpk-stat-k">{label}</span>
+      {sub && <span className="wpk-stat-sub">{sub}</span>}
+    </li>
   );
+}
+
+/** A client's status as a soft label: green when live, quiet otherwise. */
+function StatusChip({ word }: { word: string | null }) {
+  if (!word) return <span className="whb-unknown">Not known</span>;
+  const tone: Tone = word === "Live" ? "good" : word === "Paused" ? "hot" : "wait";
+  return <Chip tone={tone}>{word}</Chip>;
 }
 
 export function HubBoard({ hub, on, canSave }: { hub: HqHub | null; on: boolean; canSave: boolean }) {
   if (!on || !hub) {
     return (
-      <section className="wo-sec" aria-labelledby="whb-h">
-        <h2 id="whb-h" className="w-head">Your clients</h2>
+      <section className="wpk-panel" aria-labelledby="whb-h">
+        <h2 id="whb-h" className="wpk-h2 w-head">Your clients</h2>
         <p className="wre-s">
           Turned off. Pesta turns it on in World&apos;s settings, with the team sign-in and a read only key for the console. Then every client shows here, live from the
           console.
@@ -96,18 +104,20 @@ export function HubBoard({ hub, on, canSave }: { hub: HqHub | null; on: boolean;
   const reasonChip = hub.attention.find((a) => a.key === hub.filter);
   return (
     <>
-      <section className="wo-sec" aria-labelledby="whb-h">
-        <h2 id="whb-h" className="w-head">
-          Your clients <span className="wls-count w-num">{fmt(hub.total)}</span>
-        </h2>
-        <div className="wo-tiles whb-stats">
+      <section className="wpk-panel" aria-labelledby="whb-h">
+        <div className="wpk-panel-top">
+          <h2 id="whb-h" className="wpk-h2 w-head">
+            Your clients <span className="wpk-count w-num">{fmt(hub.total)}</span>
+          </h2>
+        </div>
+        <ul className="wpk-stats whb-stats" aria-label="All your clients">
           <Stat label="Clients" value={hub.total} sub={hub.byStatus.map((s) => `${fmt(s.count)} ${s.word.toLowerCase()}`).join(", ") || undefined} />
           <Stat label="Live" value={status("Live")} />
           <Stat label="Calls, last 7 days" value={hub.week?.calls ?? null} />
           <Stat label="Messages waiting" value={hub.week?.waiting ?? null} />
           <Stat label="Agents answering" value={hub.week?.agentsLive ?? null} sub={hub.week ? `of ${fmt(hub.week.agents)} agents` : undefined} />
-          <Stat label="Need someone" value={hub.read > 0 ? hub.needy : null} />
-        </div>
+          <Stat label="Need someone" value={hub.read > 0 ? hub.needy : null} tone="hot" />
+        </ul>
         <p className="wre-s whb-read" role="status">
           {hub.read === 0
             ? "Reading every client from the voice console now, a few at a time. Calls and messages show as they come in."
@@ -118,32 +128,35 @@ export function HubBoard({ hub, on, canSave }: { hub: HqHub | null; on: boolean;
       </section>
 
       {hub.read > 0 && (
-        <section className="wo-sec" aria-labelledby="whb-att-h">
-          <h2 id="whb-att-h" className="w-head">Needs someone</h2>
-          <ul className="wh-needs">
-            {hub.attention.map((a) => (
-              <li key={a.key} className={`wh-need whb-why-${a.key}${a.count === 0 ? " is-zero" : ""}`}>
-                {a.count > 0 ? (
-                  <Link className="whb-why" href={hubHref({ ...q, filter: a.key, page: 1 })}>
-                    <span className="wh-n w-num">{fmt(a.count)}</span>
-                    <span>{a.word}</span>
-                  </Link>
-                ) : (
-                  <>
-                    <span className="wh-n w-num">0</span>
-                    <span>{a.word}</span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
+        <section className="wpk-panel" aria-labelledby="whb-att-h">
+          <div className="wpk-panel-top">
+            <h2 id="whb-att-h" className="wpk-h2 w-head">Needs someone</h2>
+            <p className="wpk-hint">Tap one to see only those clients.</p>
+          </div>
+          <nav className="wpk-stats is-small" aria-label="Needs someone">
+            {hub.attention.map((a) =>
+              a.count > 0 ? (
+                <Link key={a.key} className={`wpk-stat ${a.key === "failed" || a.key === "noAgent" ? "is-crit" : "is-hot"}`} aria-current={hub.filter === a.key ? "page" : undefined} href={hubHref({ ...q, filter: a.key, page: 1 })}>
+                  <span className="wpk-stat-n w-num">{fmt(a.count)}</span>
+                  <span className="wpk-stat-k">{a.word}</span>
+                </Link>
+              ) : (
+                <span key={a.key} className="wpk-stat is-static is-zero">
+                  <span className="wpk-stat-n w-num">0</span>
+                  <span className="wpk-stat-k">{a.word}</span>
+                </span>
+              ),
+            )}
+          </nav>
         </section>
       )}
 
-      <section className="wo-sec whb-list" id="whb-list" aria-labelledby="whb-list-h">
-        <h2 id="whb-list-h" className="w-head">
-          {reasonChip ? reasonChip.word : "Every client"} <span className="wls-count w-num">{fmt(hub.found)}</span>
-        </h2>
+      <section className="wpk-panel whb-list" id="whb-list" aria-labelledby="whb-list-h">
+        <div className="wpk-panel-top">
+          <h2 id="whb-list-h" className="wpk-h2 w-head">
+            {reasonChip ? reasonChip.word : "Every client"} <span className="wpk-count w-num">{fmt(hub.found)}</span>
+          </h2>
+        </div>
         <form className="whc-find" action="/world/hq" role="search">
           <label htmlFor="whb-q">Find a client</label>
           <input id="whb-q" name="q" className="wls-in" defaultValue={hub.query} maxLength={80} autoComplete="off" placeholder="A name" />
@@ -152,20 +165,21 @@ export function HubBoard({ hub, on, canSave }: { hub: HqHub | null; on: boolean;
           <button type="submit" className="wls-save">Find</button>
           {hub.query && <Link className="whc-clear" href={hubHref({ ...q, query: "", page: 1 })}>Show all</Link>}
         </form>
-        <nav className="whb-chips" aria-label="Show">
+        <div className="wpk-tools whb-tools">
+        <nav className="wpk-seg" aria-label="Show">
           {chips.map((c) => (
-            <Link key={c.f} className={`whb-chip${hub.filter === c.f ? " is-on" : ""}`} aria-current={hub.filter === c.f ? "true" : undefined} href={hubHref({ ...q, filter: c.f, page: 1 })}>
+            <Link key={c.f} aria-current={hub.filter === c.f ? "true" : undefined} href={hubHref({ ...q, filter: c.f, page: 1 })}>
               {c.word} {c.n !== null && <span className="w-num">{fmt(c.n)}</span>}
             </Link>
           ))}
           {reasonChip && (
-            <span className="whb-chip is-on" aria-current="true">
+            <span aria-current="true">
               {reasonChip.word} <span className="w-num">{fmt(reasonChip.count)}</span>
             </span>
           )}
         </nav>
-        <nav className="whb-chips whb-sort" aria-label="Sort">
-          <span className="wo-label">Sort</span>
+        <nav className="wpk-seg whb-sort" aria-label="Sort">
+          <span className="whb-sort-k">Sort</span>
           {(
             [
               ["name", "By name"],
@@ -173,11 +187,12 @@ export function HubBoard({ hub, on, canSave }: { hub: HqHub | null; on: boolean;
               ["waiting", "Most messages waiting"],
             ] as [HqHubSort, string][]
           ).map(([s, word]) => (
-            <Link key={s} className={`whb-chip${hub.sort === s ? " is-on" : ""}`} aria-current={hub.sort === s ? "true" : undefined} href={hubHref({ ...q, sort: s, page: 1 })}>
+            <Link key={s} aria-current={hub.sort === s ? "true" : undefined} href={hubHref({ ...q, sort: s, page: 1 })}>
               {word}
             </Link>
           ))}
         </nav>
+        </div>
 
         {hub.rows.length === 0 ? (
           <p className="wre-s">{hub.query ? `No client matches “${hub.query}”.` : hub.filter === "all" ? "No clients yet." : "No client here right now."}</p>
@@ -226,7 +241,7 @@ function RowWaiting({ name, status }: { name: string | null; status: string | nu
   return (
     <tr className="whb-row is-waiting">
       <th scope="row" data-label="Company">{name ?? "A client"}</th>
-      <td data-label="Status">{status ?? ""}</td>
+      <td data-label="Status">{status ? <StatusChip word={status} /> : ""}</td>
       <td colSpan={5} className="whb-reading" role="status">Reading…</td>
     </tr>
   );
@@ -246,7 +261,9 @@ async function HubRow({ slug, name, status }: { slug: string; name: string | nul
         <Link className="whb-name" href={`/world/hq/client/${encodeURIComponent(slug)}`}>{shown}</Link>
         {managers.length > 0 && <span className="whb-mgrs">{managers.map((m) => (m.title ? `${m.name}, ${m.title}` : m.name)).join(" · ")}</span>}
       </th>
-      <td data-label="Status">{card.problem ? (status ?? "Not known") : card.status}</td>
+      <td data-label="Status">
+        <StatusChip word={card.problem ? status : card.status} />
+      </td>
       <td data-label="Agents answering" className={`is-num${!card.problem && card.status === "Live" && card.agentsLive === 0 ? " is-bad" : ""}`}>
         {card.problem ? cell(null) : card.agentsLive === null ? cell(null) : `${fmt(card.agentsLive)}${card.agents !== null ? ` of ${fmt(card.agents)}` : ""}`}
       </td>
@@ -254,7 +271,7 @@ async function HubRow({ slug, name, status }: { slug: string; name: string | nul
       <td data-label="Messages waiting" className={`is-num${(card.messagesWaiting ?? 0) > 0 ? " is-warn" : ""}`}>{card.problem ? cell(null) : cell(card.messagesWaiting)}</td>
       <td data-label="Needs someone">{reasons.length ? reasons.map((w) => REASON_WORD[w]).join(", ") : <span className="whb-ok">Nothing</span>}</td>
       <td className="whb-open">
-        <a className="whb-go" href={openHref(slug)} aria-label={`Open ${shown}'s World`}>Open World</a>
+        <a className="wpk-btn is-quiet whb-go" href={openHref(slug)} aria-label={`Open ${shown}'s World`}>Open World</a>
       </td>
     </tr>
   );

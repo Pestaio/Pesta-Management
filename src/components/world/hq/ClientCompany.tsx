@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ConsoleClientCard, HqClientCompany, NeedKind } from "@/lib/world/model";
 import { getSource } from "@/lib/world/source";
 import { fmt } from "../board/words";
@@ -19,7 +18,6 @@ const NEEDS: { kind: NeedKind; word: string }[] = [
 /** What a full portfolio counts and a client's World does not have yet: ghosts. */
 const GHOST_NEEDS = ["Waiting for a landlord", "Bills to OK", "Bills to pay", "Buildings owing rent"];
 
-const openHref = (slug: string) => `/world/hq/open?org=${encodeURIComponent(`console-${slug}`)}`;
 const pct = (a: number, b: number) => `${Math.round((a / b) * 100)}%`;
 
 /** While the company is read from the console: its name and a quiet line. */
@@ -89,10 +87,6 @@ export function ClientCompanyView({ c, canSave }: { c: HqClientCompany; canSave:
             <Stat label="Occupied" value={c.homes && c.occupied !== null ? pct(c.occupied, c.homes) : null} />
             <Stat label="Landlords" value={null} />
           </dl>
-        </div>
-        <div className="wh-acts">
-          <a className="wn-give wh-go" href={openHref(card.slug)}>Open {card.name}</a>
-          <Link className="whc-more" href={`/world/hq/client/${encodeURIComponent(card.slug)}`}>Agents and details</Link>
         </div>
       </div>
 

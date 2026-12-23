@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHead } from "../kit/Kit";
 import type { ConsoleClientProfile } from "@/lib/world/model";
 import { fmt } from "../board/words";
 
@@ -22,28 +23,32 @@ export function ClientProfile({ c, children }: { c: ConsoleClientProfile; childr
   const live = c.agents.filter((a) => a.state === "live" || a.state === "answering").length;
   return (
     <>
-      <section className="wo-hero">
-        <p className="wo-kicker">Client in the voice console · read live</p>
-        <h1 className="w-play">{c.name}</h1>
-        <p className="wh-lede">
-          {c.status}
-          {c.industry ? `, ${c.industry}` : ""}. <span className="w-num">{fmt(live)}</span> of <span className="w-num">{fmt(c.agents.length)}</span>{" "}
-          {c.agents.length === 1 ? "agent" : "agents"} answering calls.
-        </p>
-        <p className="wcp-go">
-          <Link className="wof-go" href={`/world/hq/look?org=${encodeURIComponent(`console-${c.slug}`)}`}>
-            Open their World
-          </Link>
-          <Link className="wof-btn" href={`/world/hq/client/${encodeURIComponent(c.slug)}/import`}>
-            Bring in their portfolio
-          </Link>
-          {c.consoleHref && (
-            <a className="wre-link" href={c.consoleHref} target="_blank" rel="noopener noreferrer">
-              Open in the voice console
+      <PageHead
+        kicker="Client in the voice console · read live"
+        title={c.name}
+        lede={
+          <>
+            {c.status}
+            {c.industry ? `, ${c.industry}` : ""}. <span className="w-num">{fmt(live)}</span> of <span className="w-num">{fmt(c.agents.length)}</span>{" "}
+            {c.agents.length === 1 ? "agent" : "agents"} answering calls.
+          </>
+        }
+        tools={
+          <>
+            <a className="wpk-btn is-main" href={`/world/hq/open?org=${encodeURIComponent(`console-${c.slug}`)}`}>
+              Open their World
             </a>
-          )}
-        </p>
-      </section>
+            <Link className="wpk-btn" href={`/world/hq/client/${encodeURIComponent(c.slug)}/import`}>
+              Bring in their portfolio
+            </Link>
+            {c.consoleHref && (
+              <a className="wpk-btn is-quiet" href={c.consoleHref} target="_blank" rel="noopener noreferrer">
+                Open in the voice console
+              </a>
+            )}
+          </>
+        }
+      />
 
       {children}
 

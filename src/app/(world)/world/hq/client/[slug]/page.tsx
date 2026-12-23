@@ -26,7 +26,7 @@ export default async function HqClientPage({ params }: { params: Promise<{ slug:
   return (
     <div className="wo">
       <PortalHead role="Pesta HQ" theme={theme} />
-      <main className="wo-main wh-main">
+      <main className="wo-main wh-main wpk">
         <ClientProfile c={c.value}>
           {/* The whole company: who manages it, its buildings, what needs someone, the agents' week. */}
           <Suspense fallback={<ClientCompanyWaiting card={{ slug: c.value.slug, name: c.value.name }} />}>
