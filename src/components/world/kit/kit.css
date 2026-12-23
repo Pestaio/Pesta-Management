@@ -280,3 +280,11 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
   .wpk .whb-go { width: 100%; justify-content: center; }
 }
 @media (max-width: 640px) { .wpk .wh-top .wh-sea { display: none; } }
+
+/* Rows that open (fact sheets, how a calendar works): a small arrow says they open. */
+.wls-fact summary { justify-content: space-between; gap: 12px; list-style: none; }
+.wls-fact summary::-webkit-details-marker { display: none; }
+.wls-fact summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 6px; border-right: 2px solid var(--w-ink-soft); border-bottom: 2px solid var(--w-ink-soft); transform: rotate(45deg) translateY(-2px); }
+.wls-fact[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+@media (prefers-reduced-motion: no-preference) { .wls-fact summary::after { transition: transform 0.15s ease; } }
+.wlr-noready { display: inline-block; margin-top: 4px; font-size: 0.76rem; color: var(--w-ink-soft); }

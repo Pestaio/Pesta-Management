@@ -99,7 +99,7 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
           { key: "call", label: "To call back", n: toDo, tone: "hot" },
           { key: "tours", label: "Tours booked", n: d.bookings.length },
           { key: "people", label: "People looking", n: d.prospects.length },
-          { key: "homes", label: "Homes for rent", n: free, sub: "Not linked" },
+          { key: "homes", label: "Homes for rent", n: free, sub: d.forRentProblem ? "Could not be read" : "Not linked" },
           { key: "team", label: "Agents answering", n: d.team.filter((a) => a.live).length, tone: "good" },
         ]}
       />
@@ -473,10 +473,10 @@ function RentHome({ h, twoPrices }: { h: RentalHome; twoPrices: boolean }) {
   return (
     <li className="wlr-home">
       <div className="wlr-what">
-        <b>{h.unit ? `Unit ${h.unit}` : "A home"}</b>
+        <b>{h.unit ? `Unit ${h.unit}` : "No unit number"}</b>
         <span>{bedWords(h.beds, h.baths, h.sqft) || "Size not on the sheet"}</span>
         <span className="wlr-tags">
-          {h.ready && <Chip tone={h.ready === "Now" ? "good" : "wait"}>{h.ready === "Now" ? "Ready now" : `Ready ${h.ready}`}</Chip>}
+          {h.ready ? <Chip tone={h.ready === "Now" ? "good" : "wait"}>{h.ready === "Now" ? "Ready now" : `Ready ${h.ready}`}</Chip> : <small className="wlr-noready">Ready date not on the sheet</small>}
           {h.special && (
             <Chip tone="hot" title={h.special}>
               Special: {h.special.length > 48 ? `${h.special.slice(0, 46)}...` : h.special}
