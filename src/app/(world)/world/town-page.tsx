@@ -76,7 +76,7 @@ async function realMap(orgId: string, town: WorldTown) {
     const a = found[b.id];
     const shape = shapes[b.id];
     // The floors World knows, from the map or from the office: the gold building stands that tall.
-    const tall = shape ? { shaped: true, ...(shape.floors ? { floors: shape.floors, top: topOf(shape) } : {}) } : {};
+    const tall = shape ? { shaped: true, roof: shape.roofShape ?? ("flat" as const), ...(shape.floors ? { floors: shape.floors, top: topOf(shape) } : {}) } : {};
     if (a?.at) points.push({ id: b.id, name: b.name ?? null, address: b.address, lat: a.at.lat, lng: a.at.lng, on: a.at.on, ...tall });
     else if (a?.why === "later") later++;
     else if (orgId === "demo-org") made++;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colorOf, lookOf, shapeOf, type Poly } from "@/lib/world/geo/find-building";
+import { colorOf, lookOf, shapeOf, withRoof, type Poly } from "@/lib/world/geo/find-building";
 import { realShell, roofForm } from "@/components/world/board/geometry";
 import { roofFromPixels } from "@/lib/world/geo/roof-photo";
 import type { LaidBuilding } from "@/lib/world/layout";
@@ -62,6 +62,22 @@ describe("drawing the roof the map records", () => {
     const teeth = roofForm("sawtooth", [[0, 0], [4, 0], [4, 2], [0, 2]], 50, 3);
     expect(teeth?.faces.length).toBeGreaterThanOrEqual(6);
     expect(roofForm("sawtooth", [[0, 0], [4, 0], [0, 2]], 50, 3)).toBeNull();
+  });
+
+  it("runs sawtooth teeth along a building that stands at an angle to the street grid", () => {
+    const c = Math.cos(0.35);
+    const n = Math.sin(0.35);
+    const turned = ([[0, 0], [4, 0], [4, 2], [0, 2]] as [number, number][]).map(([x, y]) => [x * c - y * n, x * n + y * c] as [number, number]);
+    expect(roofForm("sawtooth", turned, 50, 3)?.faces.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it("keeps the roof the office chose, and flat takes the map's form away", () => {
+    const sloped = withRoof({ ...square, roofShape: "pitched", roofHeight: 3 }, "sawtooth");
+    expect(sloped).toMatchObject({ roofShape: "sawtooth", roofBy: "office" });
+    expect(sloped.roofHeight).toBeUndefined();
+    const flat = withRoof(sloped, "flat");
+    expect(flat.roofShape).toBeUndefined();
+    expect(flat.roofBy).toBe("office");
   });
 
   it("keeps a flat roof when the map records none", () => {

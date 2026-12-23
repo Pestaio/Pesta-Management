@@ -396,23 +396,51 @@ export function roofForm(form: "pitched" | "sawtooth", outer: Pt[], z1: number, 
     faces.sort((p, q) => p.depth - q.depth);
     return { faces: faces.map(({ pts, side }) => ({ pts, side })), cap: ringPath(inner, zt) };
   }
-  // Sawtooth: only where the outline fills its box, so the teeth stay inside the walls.
-  if (Math.abs(signedArea(outer)) / 2 < 0.85 * (e - w) * (s - n)) return null;
-  const alongX = e - w >= s - n;
-  const len = alongX ? e - w : s - n;
+  // Sawtooth: teeth run along the building's own longest wall, only where the outline fills its box along those walls,
+  // so the teeth stay inside them.
+  let best = 0;
+  let ang = 0;
+  for (let i = 0; i < outer.length; i++) {
+    const a = outer[i]!;
+    const c = outer[(i + 1) % outer.length]!;
+    const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (l > best) {
+      best = l;
+      ang = Math.atan2(c[1] - a[1], c[0] - a[0]);
+    }
+  }
+  let U: Pt = [Math.cos(ang), Math.sin(ang)];
+  let V: Pt = [-U[1], U[0]];
+  const span = (d: Pt) => {
+    const t = outer.map(([x, y]) => x * d[0] + y * d[1]);
+    return [Math.min(...t), Math.max(...t)] as const;
+  };
+  if (span(U)[1] - span(U)[0] < span(V)[1] - span(V)[0]) [U, V] = [V, U];
+  // The glass faces the viewer, who looks from +x and +y, and so does the side the teeth show.
+  if (U[0] + U[1] < 0) U = [-U[0], -U[1]];
+  if (V[0] + V[1] < 0) V = [-V[0], -V[1]];
+  const [u0s, u1s] = span(U);
+  const [v0s, v1s] = span(V);
+  const len = u1s - u0s;
+  const across = v1s - v0s;
+  if (Math.abs(signedArea(outer)) / 2 < 0.85 * len * across) return null;
   const teeth = Math.max(2, Math.round((len * mPerUnit) / 8));
   const step = len / teeth;
   const zt = z1 + Math.min(tall, 3 * lift);
-  const P = (u: number, v: number, z: number) => (alongX ? iso(w + u, n + v, z) : iso(w + v, n + u, z));
-  const across = alongX ? s - n : e - w;
+  const P = (u: number, v: number, z: number) => {
+    const uu = u0s + u;
+    const vv = v0s + v;
+    return iso(uu * U[0] + vv * V[0], uu * U[1] + vv * V[1], z);
+  };
+  const end: "l" | "r" = V[0] > V[1] ? "r" : "l";
   const faces: { pts: string; side: "l" | "r" | "t" | "g" }[] = [];
   for (let t = 0; t < teeth; t++) {
-    const u0 = t * step;
-    const u1 = u0 + step;
-    // The slope rises toward the viewer; the glass stands at its high end, facing the viewer.
-    faces.push({ pts: poly(P(u0, 0, z1), P(u1, 0, zt), P(u1, across, zt), P(u0, across, z1)), side: "t" });
-    faces.push({ pts: poly(P(u0, across, z1), P(u1, across, z1), P(u1, across, zt)), side: alongX ? "l" : "r" });
-    faces.push({ pts: poly(P(u1, 0, z1), P(u1, across, z1), P(u1, across, zt), P(u1, 0, zt)), side: "g" });
+    const a = t * step;
+    const c = a + step;
+    // The slope rises toward the viewer; the glass stands at its high end.
+    faces.push({ pts: poly(P(a, 0, z1), P(c, 0, zt), P(c, across, zt), P(a, across, z1)), side: "t" });
+    faces.push({ pts: poly(P(a, across, z1), P(c, across, z1), P(c, across, zt)), side: end });
+    faces.push({ pts: poly(P(c, 0, z1), P(c, across, z1), P(c, across, zt), P(c, 0, zt)), side: "g" });
   }
   return { faces, cap: "" };
 }

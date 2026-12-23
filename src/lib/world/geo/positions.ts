@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { worldPool } from "../db";
 import type { WorldBuilding } from "../model";
 import { censusGeocode } from "./census";
-import { AT_THE_DOOR, centerOf, MAX_FLOORS, meters, shapeOf, withFloors, type Poly } from "./find-building";
+import { AT_THE_DOOR, centerOf, MAX_FLOORS, meters, ROOF_FORMS, roofFormOf, shapeOf, withFloors, withRoof, type Poly, type RoofForm } from "./find-building";
 import { realShape, tilesShapeAt, type RealShape } from "./footprint";
 import { osmShape, osmShapeAt, streetKey, streetOf } from "./overpass";
 import { photoRoof } from "./roof-photo";
@@ -371,7 +371,10 @@ export async function realShapes(
         continue;
       }
       // The office's floor count stays: it was a person's choice.
-      const shape: RealShape = await looked(got ? (f.was.floors ? withFloors(got, f.was.floors) : got) : { ...f.was, osmTried: true }, got ? got.at : [f.spot.lng, f.spot.lat]);
+      // The office's roof form stays too.
+      const kept = got && f.was.floors ? withFloors(got, f.was.floors) : got;
+      const mine = kept && f.was.roofBy ? withRoof(kept, roofFormOf(f.was)) : kept;
+      const shape: RealShape = await looked(mine ?? { ...f.was, osmTried: true }, got ? got.at : [f.spot.lng, f.spot.lat]);
       await keepShape(s, f.k, shape);
       for (const id of asks.get(f.k)!.ids) out[id] = shape;
     }
@@ -463,6 +466,31 @@ export async function keepFloors(
   const row = (await readRows(s, [key])).get(key);
   if (!row?.shape) return { ok: false, problem: "Tap the building on the map first, then set its floors." };
   const shape = withFloors(row.shape, floors);
+  s.mem.set(key, { ...row, shape, shaped_at: new Date(), shape_by: "picked" });
+  if (!s.pool) return { ok: true, shape };
+  try {
+    await table(s);
+    await s.pool.query(`UPDATE world_addresses SET shape = $2, shaped_at = now(), shape_by = 'picked' WHERE key = $1`, [key, JSON.stringify(shape)]);
+    return { ok: true, shape };
+  } catch {
+    return { ok: false, problem: "World could not keep that just now. Try again in a minute." };
+  }
+}
+
+/** The office sets the form of one of its building's roofs: flat, sloped or sawtooth. Kept like the floors. */
+export async function keepRoof(
+  b: Pick<WorldBuilding, "address" | "place"> & { name?: string | null },
+  form: RoofForm,
+  opts: { env?: NodeJS.ProcessEnv } = {},
+): Promise<{ ok: true; shape: RealShape } | { ok: false; problem: string }> {
+  const q = queryOf(b);
+  if (!q) return { ok: false, problem: "This building has no street address to keep it under." };
+  if (!(ROOF_FORMS as readonly string[]).includes(form)) return { ok: false, problem: "Pick flat, sloped or sawtooth." };
+  const s = store(opts.env ?? process.env);
+  const key = addressKey(q);
+  const row = (await readRows(s, [key])).get(key);
+  if (!row?.shape) return { ok: false, problem: "Tap the building on the map first, then set its roof." };
+  const shape = withRoof(row.shape, form);
   s.mem.set(key, { ...row, shape, shaped_at: new Date(), shape_by: "picked" });
   if (!s.pool) return { ok: true, shape };
   try {

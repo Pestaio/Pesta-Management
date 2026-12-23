@@ -16,7 +16,8 @@ import { PORTAL_KINDS, fixProblem, whose, type CallWords, type ConsolePull, type
 import { getSource, type Loaded, type Saved } from "./source";
 import type { SheetFile } from "./import/sheet-link";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
-import { keepFloors, keepPicked, realPositions, type PickedPart } from "./geo/positions";
+import { keepFloors, keepPicked, keepRoof, realPositions, type PickedPart } from "./geo/positions";
+import type { RoofForm } from "./geo/find-building";
 import type { Poly } from "./geo/find-building";
 
 // Server functions the screens call. Each one finds the person's organization itself: the browser never says which
@@ -468,6 +469,29 @@ export async function setRealFloors(buildingId: string, floors: number): Promise
   }
   return { ok: false, problem: "That building is not in this company's data." };
 }
+
+/** The office sets the form of one of its building's roofs, for its shape on the board. */
+export async function setRealRoof(buildingId: string, form: RoofForm): Promise<Saved<{ done: string }>> {
+  const client = await clientViewer();
+  const user = client ? null : await getCurrentUser();
+  const hq = !!user && !user.portal && isConsoleOrg(user.orgId);
+  const me = client ?? (hq ? { orgId: user!.orgId } : null);
+  if (!me) return { ok: false, problem: "Only the company's own office can change this." };
+  if (typeof buildingId !== "string" || buildingId.length === 0 || buildingId.length > 200 || typeof form !== "string") return { ok: false, problem: "Pick a roof." };
+  const source = await getSource();
+  const managers = await source.managers(me.orgId);
+  if (!managers.ok) return { ok: false, problem: managers.missing };
+  for (const m of managers.value) {
+    const town = await source.town(me.orgId, m.id);
+    const b = town.ok ? town.value.buildings.find((x) => x.id === buildingId) : undefined;
+    if (!b) continue;
+    const kept = await keepRoof(b, form);
+    return kept.ok ? { ok: true, value: { done: `Kept: ${ROOF_WORD[form]} roof.` } } : kept;
+  }
+  return { ok: false, problem: "That building is not in this company's data." };
+}
+
+const ROOF_WORD: Record<RoofForm, string> = { flat: "flat", pitched: "sloped", sawtooth: "sawtooth" };
 
 export async function pickRealBuilding(buildingId: string, outline: Poly, height: number, parts: PickedPart[] = []): Promise<Saved<{ done: string }>> {
   const client = await clientViewer();

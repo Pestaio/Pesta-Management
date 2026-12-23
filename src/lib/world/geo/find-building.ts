@@ -205,6 +205,8 @@ export interface RealShape {
   roofHeight?: number;
   /** The satellite photo was read for this roof (found or not), so it is not read again. */
   looked?: true;
+  /** The office chose the roof's form: the map's record never replaces it. */
+  roofBy?: "office";
 }
 
 /** Roof forms drawn on the board. Everything else is drawn flat. */
@@ -369,4 +371,21 @@ export function lookOf(tags: Record<string, string> = {}): Pick<RealShape, "wall
   const rh = Number.parseFloat(tags["roof:height"] ?? "");
   if (out.roofShape && rh > 0 && rh < 30) out.roofHeight = Math.round(rh * 10) / 10;
   return out;
+}
+
+/** Roof forms the office can choose. */
+export const ROOF_FORMS = ["flat", "pitched", "sawtooth"] as const;
+export type RoofForm = (typeof ROOF_FORMS)[number];
+
+/** The same shape with the roof form the office chose. */
+export function withRoof(shape: RealShape, form: RoofForm): RealShape {
+  const { roofShape: _was, roofHeight: _tall, ...rest } = shape;
+  void _was;
+  void _tall;
+  return form === "flat" ? { ...rest, roofBy: "office" } : { ...rest, roofShape: form, roofBy: "office" };
+}
+
+/** The roof form a shape is drawn with. */
+export function roofFormOf(shape: Pick<RealShape, "roofShape">): RoofForm {
+  return shape.roofShape ?? "flat";
 }

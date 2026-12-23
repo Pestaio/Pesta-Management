@@ -5,7 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openBuilding } from "../card/url";
 import { useRouter } from "next/navigation";
-import { pickRealBuilding, setRealFloors } from "@/lib/world/actions";
+import { pickRealBuilding, setRealFloors, setRealRoof } from "@/lib/world/actions";
 import { centerOf, covers, MAX_FLOORS, inPoly, matchBuilding, meters, partsCover, partsOf, type LngLat, type MapNumber, type MapOutline, type Match, type Poly } from "@/lib/world/geo/find-building";
 
 // The real map: each building at its real address, as its real shape and height, on satellite photos or on the
@@ -28,6 +28,8 @@ export interface RealPoint {
   top?: number;
   /** World keeps this building's shape, so its floors can be set before the map is zoomed in. */
   shaped?: boolean;
+  /** The roof's form as World draws it on the board. */
+  roof?: "flat" | "pitched" | "sawtooth";
 }
 
 export interface RealSettings {
@@ -144,6 +146,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
   const redraw = useRef<() => void>(() => undefined);
   // Floors the office set: the gold building is drawn this tall, whatever height the map tiles give.
   const [floors, setFloors] = useState<Record<string, number>>(() => Object.fromEntries(points.flatMap((p) => (p.floors ? [[p.id, p.floors]] : []))));
+  const [roofs, setRoofs] = useState<Record<string, "flat" | "pitched" | "sawtooth">>(() => Object.fromEntries(points.flatMap((p) => (p.roof ? [[p.id, p.roof]] : []))));
   const tops = useRef<Record<string, number>>(Object.fromEntries(points.flatMap((p) => (p.top ? [[p.id, p.top]] : []))));
 
   const home = useCallback((map: GlMap, animate: boolean) => {
@@ -444,6 +447,18 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
     router.refresh();
   };
 
+  const changeRoof = async (p: RealPoint, form: "flat" | "pitched" | "sawtooth") => {
+    setPickSay({ text: "Keeping it", bad: false });
+    const r = await setRealRoof(p.id, form);
+    if (!r.ok) {
+      setPickSay({ text: r.problem, bad: true });
+      return;
+    }
+    setRoofs((was) => ({ ...was, [p.id]: form }));
+    setPickSay({ text: `${label(p)}: ${r.value.done}`, bad: false });
+    router.refresh();
+  };
+
   const toggleEarth = () => {
     const map = mapRef.current;
     if (!map) return;
@@ -508,6 +523,16 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
                         {n}
                       </option>
                     ))}
+                  </select>
+                </label>
+              )}
+              {canPick && (p.shaped || shown[p.id] === "outline") && (
+                <label className="wr-floors">
+                  <span>Roof</span>
+                  <select value={roofs[p.id] ?? "flat"} onChange={(e) => changeRoof(p, e.target.value as "flat" | "pitched" | "sawtooth")}>
+                    <option value="flat">Flat</option>
+                    <option value="pitched">Sloped</option>
+                    <option value="sawtooth">Sawtooth</option>
                   </select>
                 </label>
               )}
