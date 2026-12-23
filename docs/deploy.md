@@ -87,6 +87,9 @@ are drawn twice as tall as true so they read well beside the board's own houses.
   otherwise the roof's color is read once from the USGS satellite photo the real map shows (basemap.nationalmap.gov,
   one 256 pixel tile, about 30 KB, per block), the middle color of the roof's own pixels. Walls the map has no color
   for stay plain. The landlord's color moves to the roof's edge.
+- The office can set a roof's form on the Real map, next to Floors: flat, sloped or sawtooth. Like floors, the
+  office's choice is kept with the building and the map's record never replaces it. Sawtooth teeth run along the
+  building's longest wall and are drawn on outlines that fill their box; any other stays flat.
 - Addresses are cleaned before a lookup: notes such as "(New)" or "- Garage" after the street are dropped. An address
   with no house number takes it from the building's name when the name is a full address on the same street. A
   lettered number ("331A") that finds nothing is tried once without its letter, on the same street.
