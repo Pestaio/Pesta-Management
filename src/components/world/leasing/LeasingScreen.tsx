@@ -7,12 +7,16 @@ import { money } from "@/lib/world/dates";
 import { CALENDAR_WORD, CHANNEL_LABEL, RULE_WORDS, type LeadView, type LeasingRules, type LeasingView, type ShowingAgent, type ShowingView } from "@/lib/world/model";
 import { fmt } from "../board/words";
 import { openBuilding } from "../card/url";
+import { Chip, Empty, Face, PageHead, Panel, TimeFace } from "../kit/Kit";
+import { Row, Rows } from "../kit/Row";
+import { Search, Seg, StatTabs, TabPane, useTab } from "../kit/Tabs";
 
 // Leasing: people looking for a home reach Sarah from outside (the website chat, the phone line, email, text). Sarah
-// answers and books each showing in the calendar of whoever shows the home. This screen puts first the few things only a
-// person can do, then the day, then everything else, so a big portfolio still reads in one look.
+// answers and books each showing in the calendar of whoever shows the home. Built from the page kit
+// (src/components/world/kit): the numbers at the top are its parts, one part shows at a time, and what only a person
+// can do comes first.
 
-const PAGE = 6;
+const PAGE = 10;
 const failed = () => ({ ok: false as const, problem: "That did not go through. Try again in a moment." });
 
 /** After any action here or in Needs you now, both read the data again. */
@@ -28,65 +32,61 @@ function useActed(onOther: () => void) {
   }, []);
 }
 
+const TABS = ["needs", "today", "week", "asked", "homes", "team"] as const;
+
 export function LeasingScreen({ data: d, canAct }: { data: LeasingView; canAct: boolean }) {
   const router = useRouter();
   const [said, setSaid] = useState("");
   const saidRef = useRef<HTMLParagraphElement>(null);
   useActed(() => router.refresh());
+  const [tab, setTab] = useTab(TABS, d.needs.length > 0 ? "needs" : "today");
   const done = (words: string) => {
     setSaid(words);
     router.refresh();
     window.dispatchEvent(new CustomEvent("w-acted", { detail: "leasing" }));
     requestAnimationFrame(() => saidRef.current?.focus());
   };
-  const homesIn = d.available.length;
+  const noCalendar = d.agents.filter((a) => a.calendar.state !== "connected").length;
 
   return (
-    <div className="wls">
-      <section className="wls-hero">
-        <p className="wo-kicker">{d.manager}</p>
-        <h1 className="w-play">Leasing</h1>
-        <p className="wh-lede">
-          Sarah answers everyone looking for a home, day and night: what is open, the rent, and what it takes to rent here. She books each showing in the
-          calendar of whoever shows the home.
-        </p>
-        <ul className="wls-stats" aria-label="Leasing at a glance">
-          <Stat n={d.forRent} label="Homes for rent" />
-          <Stat n={d.today.length} label="Showings today" />
-          <Stat n={d.week.leads} label="Asked this week" />
-          <Stat n={d.week.applied} label="Applied this week" />
-        </ul>
-      </section>
-
+    <div className="wpk">
+      <PageHead
+        kicker={d.manager}
+        title="Leasing"
+        lede="Sarah answers everyone looking for a home, day and night: what is open, the rent, and what it takes to rent here. She books each showing in the calendar of whoever shows the home."
+      />
+      <StatTabs
+        label="Leasing"
+        open={tab}
+        onOpen={setTab}
+        tabs={[
+          { key: "needs", label: "Nobody to show", n: d.needs.length, tone: "hot" },
+          { key: "today", label: "Showings today", n: d.today.length },
+          { key: "week", label: "Next six days", n: d.later.length },
+          { key: "asked", label: "Asked, no showing", n: d.leads.length },
+          { key: "homes", label: "Homes for rent", n: d.forRent },
+          { key: "team", label: "Need a calendar", n: noCalendar, tone: "hot" },
+        ]}
+      />
       {said && (
-        <p ref={saidRef} tabIndex={-1} className="wn-done wls-said" role="status">
+        <p ref={saidRef} tabIndex={-1} className="wpk-said" role="status">
           {said}
         </p>
       )}
-
-      <div className="wls-cols">
-        <div className="wls-col">
-          {d.needs.length > 0 && <NeedsBox list={d.needs} managerId={d.managerId} canAct={canAct} onDone={done} />}
-          <TodayBox list={d.today} managerId={d.managerId} canAct={canAct} onDone={done} />
-          <LaterBox list={d.later} />
-          <LeadsBox list={d.leads} />
-        </div>
-        <div className="wls-col">
-          <AgentsBox list={d.agents} managerId={d.managerId} canAct={canAct} onDone={done} />
-          <RulesBox rules={d.rules} managerId={d.managerId} canAct={canAct} onDone={done} />
-          <HomesBox list={d.available} homes={d.forRent} buildings={homesIn} movingIn={d.movingIn} />
-        </div>
-      </div>
+      <TabPane k={tab}>
+        {tab === "needs" && <NeedsBox list={d.needs} managerId={d.managerId} canAct={canAct} onDone={done} />}
+        {tab === "today" && <TodayBox list={d.today} managerId={d.managerId} canAct={canAct} onDone={done} />}
+        {tab === "week" && <LaterBox list={d.later} />}
+        {tab === "asked" && <LeadsBox list={d.leads} />}
+        {tab === "homes" && <HomesBox list={d.available} homes={d.forRent} buildings={d.available.length} movingIn={d.movingIn} />}
+        {tab === "team" && (
+          <div className="wpk-cols">
+            <AgentsBox list={d.agents} managerId={d.managerId} canAct={canAct} onDone={done} />
+            <RulesBox rules={d.rules} managerId={d.managerId} canAct={canAct} onDone={done} />
+          </div>
+        )}
+      </TabPane>
     </div>
-  );
-}
-
-function Stat({ n, label }: { n: number; label: string }) {
-  return (
-    <li>
-      <b className="w-num">{fmt(n)}</b>
-      <span>{label}</span>
-    </li>
   );
 }
 
@@ -96,37 +96,40 @@ function where(s: Pick<ShowingView, "home" | "address">) {
 
 function OpenButton({ id, address }: { id: string; address: string }) {
   return (
-    <button type="button" className="wn-open" aria-label={`Open ${address}`} onClick={() => openBuilding(id)}>
-      Open
+    <button type="button" className="wpk-btn" aria-label={`Open ${address}`} onClick={() => openBuilding(id)}>
+      Open the building
     </button>
   );
 }
 
-/** Showings Sarah could not book. Each one gets its best choice as one big button. */
+function More({ left, onMore }: { left: number; onMore: () => void }) {
+  return left > 0 ? (
+    <button type="button" className="wpk-btn wpk-more" onClick={onMore}>
+      Show more ({fmt(left)} left)
+    </button>
+  ) : null;
+}
+
+/** Showings Sarah could not book. Each one gets its best choice as one button on the row. */
 function NeedsBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
   const [shown, setShown] = useState(PAGE);
   return (
-    <section className="wls-box is-alert" aria-labelledby="wls-needs">
-      <h2 id="wls-needs" className="w-head">
-        Showings nobody can do <span className="wls-count w-num">{fmt(list.length)}</span>
-      </h2>
-      <p className="wls-hint">Sarah could not book these. Pick who shows each home, and Sarah books it in their calendar and tells the visitor.</p>
-      <ul className="wls-list">
-        {list.slice(0, shown).map((s) => (
-          <NeedRow key={s.key} s={s} managerId={managerId} canAct={canAct} onDone={onDone} />
-        ))}
-      </ul>
-      {list.length > shown && (
-        <button type="button" className="wk-more" onClick={() => setShown(shown + PAGE * 2)}>
-          Show more ({fmt(list.length - shown)} left)
-        </button>
+    <Panel id="wls-needs" title="Showings nobody can do" count={list.length} tone={list.length ? "hot" : undefined} hint="Sarah could not book these. Pick who shows each home, and Sarah books it in their calendar and tells the visitor.">
+      {list.length === 0 ? (
+        <Empty>Every showing has someone to do it.</Empty>
+      ) : (
+        <Rows label="Showings nobody can do">
+          {list.slice(0, shown).map((s) => (
+            <NeedRow key={s.key} s={s} managerId={managerId} canAct={canAct} onDone={onDone} />
+          ))}
+        </Rows>
       )}
-    </section>
+      <More left={list.length - shown} onMore={() => setShown(shown + PAGE * 2)} />
+    </Panel>
   );
 }
 
 function NeedRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
-  const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const choices = canAct ? (s.choices ?? []) : [];
@@ -138,48 +141,51 @@ function NeedRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: 
     if (r.ok) onDone(r.value.done);
     else setProblem(r.problem);
   };
+  const first = choices[0];
   return (
-    <li className="wls-item">
-      <div className="wls-row">
-        <div className="wls-when">
-          <b>{s.dayWord}</b>
-          <span className="w-num">{s.time}</span>
-        </div>
-        <div className="wls-what">
-          <b>{where(s)}</b>
-          <span>
-            For {s.prospect}. {s.why}
-          </span>
-        </div>
-        <OpenButton id={s.buildingId} address={s.address} />
-      </div>
-      {choices.length > 0 && (
-        <div className="wn-pick">
-          <button type="button" className="wn-give" disabled={busy} onClick={() => give(choices[0].name)}>
-            {choices[0].label ?? `Give it to ${choices[0].name}`}
-            <small>{choices[0].note}</small>
+    <Row
+      face={<TimeFace time={s.time} />}
+      title={where(s)}
+      chips={<Chip tone="hot">{s.dayWord}</Chip>}
+      meta={`For ${s.prospect}`}
+      snippet={s.why}
+      side={
+        first ? (
+          <button type="button" className="wpk-btn is-main" disabled={busy} onClick={() => give(first.name)}>
+            {first.label ?? `Give it to ${first.name}`}
           </button>
-          {choices.length > 1 && (
-            <button type="button" className="wn-other" aria-expanded={more} disabled={busy} onClick={() => setMore(!more)}>
-              {more ? "Fewer choices" : "Someone else"}
-            </button>
-          )}
-          {more &&
-            choices.slice(1).map((c) => (
-              <button key={c.name} type="button" className="wn-give is-second" disabled={busy} onClick={() => give(c.name)}>
+        ) : undefined
+      }
+    >
+      <p>{s.why}</p>
+      {first?.note && (
+        <p className="wpk-hint">
+          {first.name}: {first.note}
+        </p>
+      )}
+      {choices.length > 1 && (
+        <>
+          <h3 className="wpk-h3">Or someone else</h3>
+          <div className="wpk-btns">
+            {choices.slice(1).map((c) => (
+              <button key={c.name} type="button" className="wpk-btn" disabled={busy} title={c.note} onClick={() => give(c.name)}>
                 {c.label ?? `Give it to ${c.name}`}
-                <small>{c.note}</small>
               </button>
             ))}
-        </div>
+          </div>
+        </>
       )}
-      {canAct && choices.length === 0 && <p className="wls-hint">Nobody in this town has a calendar Sarah can book. Ask a showing agent to connect one.</p>}
-      {problem && <p className="wa-problem">{problem}</p>}
-    </li>
+      {canAct && choices.length === 0 && <p className="wpk-hint">Nobody in this town has a calendar Sarah can book. Ask a showing agent to connect one.</p>}
+      <div className="wpk-btns">
+        <OpenButton id={s.buildingId} address={s.address} />
+      </div>
+      {problem && <p className="wpk-problem">{problem}</p>}
+    </Row>
   );
 }
 
 const STATE_WORD = { booked: "Booked", came: "Came", noShow: "Did not come", cancelled: "Cancelled", needsAgent: "Nobody yet" } as const;
+const STATE_TONE = { booked: "navy", came: "good", noShow: "crit", cancelled: "wait", needsAgent: "hot" } as const;
 
 /** Today, by who shows the homes, so each showing agent sees their own day. */
 function TodayBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
@@ -190,33 +196,29 @@ function TodayBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; ma
   }
   const toAsk = list.filter((s) => s.past && s.state === "booked").length;
   return (
-    <section className="wls-box" aria-labelledby="wls-today">
-      <h2 id="wls-today" className="w-head">
-        Today <span className="wls-count w-num">{fmt(list.length)}</span>
-      </h2>
-      {list.length === 0 ? (
-        <p className="wls-empty">No showings today.</p>
-      ) : (
-        <p className="wls-hint">
-          {toAsk > 0 ? `${fmt(toAsk)} ${toAsk === 1 ? "showing has" : "showings have"} gone by with no word yet. Tap whether the visitor came, and Sarah follows up.` : "Each showing agent's day, by time."}
-        </p>
-      )}
-      {[...byAgent.entries()].map(([agent, rows], i) => (
-        <details key={agent} className="wls-group" open={i < 3 || byAgent.size <= 4}>
-          <summary>
-            <b>{agent}</b>
+    <Panel
+      id="wls-today"
+      title="Showings today"
+      count={list.length}
+      hint={list.length ? (toAsk > 0 ? `${fmt(toAsk)} ${toAsk === 1 ? "showing has" : "showings have"} gone by with no word yet. Tap whether the visitor came, and Sarah follows up.` : "Each showing agent's day, by time.") : undefined}
+    >
+      {list.length === 0 && <Empty>No showings today.</Empty>}
+      {[...byAgent.entries()].map(([agent, rows]) => (
+        <div key={agent} className="wpk-group">
+          <h3 className="wpk-h3">
+            {agent}
             <span className="w-num">
               {fmt(rows.length)} {rows.length === 1 ? "showing" : "showings"}
             </span>
-          </summary>
-          <ul className="wls-list">
+          </h3>
+          <Rows>
             {rows.map((s) => (
               <TodayRow key={s.key} s={s} managerId={managerId} canAct={canAct} onDone={onDone} />
             ))}
-          </ul>
-        </details>
+          </Rows>
+        </div>
       ))}
-    </section>
+    </Panel>
   );
 }
 
@@ -233,39 +235,36 @@ function TodayRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId:
     else setProblem(r.problem);
   };
   return (
-    <li className={`wls-item${s.past ? " is-past" : ""}`}>
-      <div className="wls-row">
-        <div className="wls-when">
-          <span className="w-num">{s.time}</span>
-        </div>
-        <div className="wls-what">
-          <b>{where(s)}</b>
-          <span>
-            {s.prospect}
-            {s.beds !== null && s.rent !== null && (
-              <>
-                {" "}
-                · {s.beds} bed · <span className="w-num">{money(s.rent)}</span>
-              </>
-            )}
+    <Row
+      face={<TimeFace time={s.time} />}
+      title={where(s)}
+      chips={ask ? <Chip tone="hot">No word yet</Chip> : <Chip tone={s.applied ? "good" : STATE_TONE[s.state]}>{s.applied ? "Applied" : STATE_WORD[s.state]}</Chip>}
+      meta={
+        <>
+          {s.prospect}
+          {s.beds !== null && s.rent !== null && (
+            <>
+              {" "}
+              · {s.beds} bed · <span className="w-num">{money(s.rent)}</span>
+            </>
+          )}
+        </>
+      }
+      side={
+        ask && canAct ? (
+          <span className="wpk-btns" role="group" aria-label={`Did ${s.prospect} come?`}>
+            <button type="button" className="wpk-btn is-main" disabled={busy} onClick={() => act("came")}>
+              Came
+            </button>
+            <button type="button" className="wpk-btn" disabled={busy} onClick={() => act("noShow")}>
+              Did not come
+            </button>
           </span>
-        </div>
-        {!ask && <span className={`wls-chip is-${s.state}`}>{s.applied ? "Applied" : STATE_WORD[s.state]}</span>}
-      </div>
-      {ask && canAct && (
-        <div className="wls-ask" role="group" aria-label={`Did ${s.prospect} come?`}>
-          <span>Did {s.prospect.split(" ")[0]} come?</span>
-          <button type="button" className="wls-yes" disabled={busy} onClick={() => act("came")}>
-            Came
-          </button>
-          <button type="button" className="wls-no" disabled={busy} onClick={() => act("noShow")}>
-            Did not come
-          </button>
-        </div>
-      )}
-      {ask && !canAct && <span className="wls-chip">No word yet</span>}
-      {problem && <p className="wa-problem">{problem}</p>}
-    </li>
+        ) : undefined
+      }
+    >
+      {problem ? <p className="wpk-problem">{problem}</p> : null}
+    </Row>
   );
 }
 
@@ -273,85 +272,80 @@ function TodayRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId:
 function LaterBox({ list }: { list: ShowingView[] }) {
   const days = new Map<string, ShowingView[]>();
   for (const s of list) days.set(s.dayWord, [...(days.get(s.dayWord) ?? []), s]);
+  const [day, setDay] = useState<string>([...days.keys()][0] ?? "");
+  const rows = days.get(day) ?? [];
   return (
-    <section className="wls-box" aria-labelledby="wls-later">
-      <h2 id="wls-later" className="w-head">
-        Next six days <span className="wls-count w-num">{fmt(list.length)}</span>
-      </h2>
-      {list.length === 0 && <p className="wls-empty">No showings booked yet.</p>}
-      {[...days.entries()].map(([day, rows], i) => (
-        <details key={day} className="wls-group" open={i === 0 && rows.length <= 12}>
-          <summary>
-            <b>{day}</b>
-            <span className="w-num">
-              {fmt(rows.length)} {rows.length === 1 ? "showing" : "showings"}
-            </span>
-          </summary>
-          <ul className="wls-list is-tight">
-            {rows.map((s) => (
-              <li key={s.key} className="wls-item">
-                <div className="wls-row">
-                  <div className="wls-when">
-                    <span className="w-num">{s.time}</span>
-                  </div>
-                  <div className="wls-what">
-                    <b>{where(s)}</b>
-                    <span>
-                      {s.prospect}, shown by {s.agent?.name ?? "nobody yet"}
-                    </span>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </details>
-      ))}
-    </section>
+    <Panel
+      id="wls-later"
+      title="Next six days"
+      count={list.length}
+      tools={days.size > 1 ? <Seg label="Day" value={day} onChange={setDay} options={[...days.entries()].map(([k, r]) => ({ key: k, label: k, n: r.length }))} /> : undefined}
+    >
+      {list.length === 0 ? (
+        <Empty>No showings booked yet.</Empty>
+      ) : (
+        <Rows label={day}>
+          {rows.map((s) => (
+            <Row key={s.key} face={<TimeFace time={s.time} />} title={where(s)} meta={`${s.prospect} · shown by ${s.agent?.name ?? "nobody yet"}`} />
+          ))}
+        </Rows>
+      )}
+    </Panel>
   );
 }
 
 /** People who asked and have no showing yet, with what Sarah told them. */
 function LeadsBox({ list }: { list: LeadView[] }) {
   const [shown, setShown] = useState(PAGE);
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const found = needle ? list.filter((l) => `${l.name} ${l.address ?? ""} ${l.asked}`.toLowerCase().includes(needle)) : list;
   return (
-    <section className="wls-box" aria-labelledby="wls-leads">
-      <h2 id="wls-leads" className="w-head">
-        Asked Sarah, no showing yet <span className="wls-count w-num">{fmt(list.length)}</span>
-      </h2>
-      {list.length === 0 ? <p className="wls-empty">Nobody is waiting on an answer.</p> : <p className="wls-hint">Sarah answered each one and follows up. Nothing to do unless you want to.</p>}
-      <ul className="wls-list">
-        {list.slice(0, shown).map((l) => (
-          <li key={l.key} className="wls-item">
-            <div className="wls-row">
-              <div className="wls-what">
-                <b>{l.name}</b>
-                <span>
-                  {l.channel ? CHANNEL_LABEL[l.channel] : "Reached out"}, <span className="w-num">{l.when}</span>
-                  {l.address ? `, about ${l.address}` : ""}
-                </span>
-              </div>
-              {l.buildingId && <OpenButton id={l.buildingId} address={l.address ?? "the building"} />}
-            </div>
-            <p className="wls-qa">
-              <span>{l.asked}</span>
-              <span>
+    <Panel
+      id="wls-leads"
+      title="Asked Sarah, no showing yet"
+      count={list.length}
+      hint={list.length ? "Sarah answered each one and follows up. Nothing to do unless you want to." : undefined}
+      tools={list.length > 6 ? <Search value={q} onChange={setQ} label="Find a person" placeholder="Name or building" /> : undefined}
+    >
+      {found.length === 0 ? (
+        <Empty>{list.length ? "Nobody matches that." : "Nobody is waiting on an answer."}</Empty>
+      ) : (
+        <Rows label="Asked Sarah, no showing yet">
+          {found.slice(0, shown).map((l) => (
+            <Row
+              key={l.key}
+              face={<Face name={l.name} />}
+              title={l.name}
+              chips={<Chip tone="navy">{l.channel ? CHANNEL_LABEL[l.channel] : "Reached out"}</Chip>}
+              meta={
+                <>
+                  <span className="w-num">{l.when}</span>
+                  {l.address ? ` · about ${l.address}` : ""}
+                </>
+              }
+              snippet={l.asked}
+            >
+              <p>{l.asked}</p>
+              <p>
                 <b>Sarah:</b> {l.answer.replace(/^Answered: /, "")}
-              </span>
-              <span className="wls-next">{l.next}</span>
-            </p>
-          </li>
-        ))}
-      </ul>
-      {list.length > shown && (
-        <button type="button" className="wk-more" onClick={() => setShown(shown + PAGE * 2)}>
-          Show more ({fmt(list.length - shown)} left)
-        </button>
+              </p>
+              <p className="wpk-hint">{l.next}</p>
+              {l.buildingId && (
+                <div className="wpk-btns">
+                  <OpenButton id={l.buildingId} address={l.address ?? "the building"} />
+                </div>
+              )}
+            </Row>
+          ))}
+        </Rows>
       )}
-    </section>
+      <More left={found.length - shown} onMore={() => setShown(shown + PAGE * 2)} />
+    </Panel>
   );
 }
 
-const CAL_CHIP = { connected: "is-done", linkSent: "is-wait", none: "is-late" } as const;
+const CAL_TONE = { connected: "good", linkSent: "wait", none: "hot" } as const;
 
 function calendarWords(a: ShowingAgent) {
   if (a.calendar.state === "connected") return a.calendar.kind ? CALENDAR_WORD[a.calendar.kind] : "Calendar connected";
@@ -362,18 +356,13 @@ function calendarWords(a: ShowingAgent) {
 /** Who shows homes, and whether Sarah can book them. Those she cannot come first. */
 function AgentsBox({ list, managerId, canAct, onDone }: { list: ShowingAgent[]; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
   return (
-    <section className="wls-box" aria-labelledby="wls-agents">
-      <h2 id="wls-agents" className="w-head">
-        Who shows homes
-      </h2>
-      <p className="wls-hint">Sarah books a showing agent only in a calendar they connected: Google Calendar, Outlook, Apple Calendar or Calendly.</p>
-      <ul className="wls-list">
+    <Panel id="wls-agents" title="Who shows homes" count={list.length} hint="Sarah books a showing agent only in a calendar they connected: Google Calendar, Outlook, Apple Calendar or Calendly. Calendars connect in the Pesta voice console; World never sees the sign-in.">
+      <Rows label="Who shows homes">
         {list.map((a) => (
           <AgentRow key={a.id} a={a} managerId={managerId} canAct={canAct} onDone={onDone} />
         ))}
-      </ul>
-      <p className="wls-foot">Calendars connect in the Pesta voice console. World never sees the sign-in.</p>
-    </section>
+      </Rows>
+    </Panel>
   );
 }
 
@@ -388,30 +377,32 @@ function AgentRow({ a, managerId, canAct, onDone }: { a: ShowingAgent; managerId
     if (r.ok) onDone(r.value.done);
     else setProblem(r.problem);
   };
+  const needs = a.calendar.state !== "connected" && canAct;
   return (
-    <li className="wls-item">
-      <div className="wls-row">
-        <div className="wls-what">
-          <b>{a.name}</b>
-          <span>
-            {a.role}, {a.area.join(" and ")} · <span className="w-num">{fmt(a.buildings)}</span> {a.buildings === 1 ? "building" : "buildings"}
-          </span>
-          <span>
-            <span className="w-num">{fmt(a.today)}</span> today, <span className="w-num">{fmt(a.later)}</span> in the next six days
-          </span>
-        </div>
-        <span className={`wls-chip ${CAL_CHIP[a.calendar.state]}`}>{calendarWords(a)}</span>
-      </div>
-      {a.calendar.state !== "connected" && canAct && (
-        <div className="wn-pick">
-          <button type="button" className={`wn-give${a.calendar.state === "linkSent" ? " is-second" : ""}`} disabled={busy} onClick={ask}>
-            {a.calendar.state === "linkSent" ? "Ask again" : "Ask them to connect a calendar"}
-            <small>The console sends {a.name} a link. Sarah cannot book them until they do.</small>
+    <Row
+      face={<Face name={a.name} />}
+      title={a.name}
+      chips={<Chip tone={CAL_TONE[a.calendar.state]}>{calendarWords(a)}</Chip>}
+      meta={
+        <>
+          {a.role}, {a.area.join(" and ")} · <span className="w-num">{fmt(a.buildings)}</span> {a.buildings === 1 ? "building" : "buildings"}
+        </>
+      }
+      snippet={
+        <>
+          <span className="w-num">{fmt(a.today)}</span> today, <span className="w-num">{fmt(a.later)}</span> in the next six days
+        </>
+      }
+      side={
+        needs ? (
+          <button type="button" className={`wpk-btn${a.calendar.state === "linkSent" ? "" : " is-main"}`} disabled={busy} title={`The console sends ${a.name} a link. Sarah cannot book them until they do.`} onClick={ask}>
+            {a.calendar.state === "linkSent" ? "Ask again" : "Ask for a calendar"}
           </button>
-        </div>
-      )}
-      {problem && <p className="wa-problem">{problem}</p>}
-    </li>
+        ) : undefined
+      }
+    >
+      {problem ? <p className="wpk-problem">{problem}</p> : null}
+    </Row>
   );
 }
 
@@ -437,22 +428,19 @@ function RulesBox({ rules, managerId, canAct, onDone }: { rules: LeasingRules; m
     onDone(r.value.done);
   };
   return (
-    <section className="wls-box" aria-labelledby="wls-rules">
-      <h2 id="wls-rules" className="w-head">
-        What Sarah says it takes to rent
-      </h2>
+    <Panel id="wls-rules" title="What Sarah says it takes to rent" hint="Sarah tells every caller this. Change it in one tap.">
       {!editing ? (
         <>
-          <ul className="wls-rules">
+          <ul className="wpk-list">
             <li>{RULE_WORDS.income(rules.income)}.</li>
             <li>{RULE_WORDS.deposit(rules.deposit)}.</li>
             <li>{RULE_WORDS.pets(rules.pets)}.</li>
           </ul>
-          {rules.changed && <p className="wls-foot">{rules.changed}.</p>}
+          {rules.changed && <p className="wpk-hint">{rules.changed}.</p>}
           {canAct && (
             <button
               type="button"
-              className="wt-btn"
+              className="wpk-btn"
               onClick={() => {
                 setDraft({ income: rules.income, deposit: rules.deposit, pets: rules.pets });
                 setEditing(true);
@@ -476,10 +464,10 @@ function RulesBox({ rules, managerId, canAct, onDone }: { rules: LeasingRules; m
               Cancel
             </button>
           </div>
-          {problem && <p className="wa-problem">{problem}</p>}
+          {problem && <p className="wpk-problem">{problem}</p>}
         </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -501,53 +489,71 @@ function Choice<T extends string | number>({ legend, value, options, word, onPic
 /** The homes Sarah can offer, building by building, biggest first. */
 function HomesBox({ list, homes, buildings, movingIn }: { list: LeasingView["available"]; homes: number; buildings: number; movingIn: number }) {
   const [shown, setShown] = useState(PAGE);
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const found = needle ? list.filter((b) => `${b.address} ${b.city ?? ""} ${b.landlord}`.toLowerCase().includes(needle)) : list;
   return (
-    <section className="wls-box" aria-labelledby="wls-homes">
-      <h2 id="wls-homes" className="w-head">
-        Homes Sarah offers
-      </h2>
-      <p className="wls-hint">
-        <span className="w-num">{fmt(homes)}</span> {homes === 1 ? "home" : "homes"} for rent in <span className="w-num">{fmt(buildings)}</span> {buildings === 1 ? "building" : "buildings"}.{" "}
-        {movingIn > 0 && (
-          <>
-            <span className="w-num">{fmt(movingIn)}</span> more {movingIn === 1 ? "has" : "have"} someone moving in.
-          </>
-        )}
-      </p>
-      <ul className="wls-list">
-        {list.slice(0, shown).map((b) => (
-          <li key={b.buildingId} className="wls-item">
-            <div className="wls-row">
-              <div className="wls-what">
-                <b>{b.address}</b>
-                <span>
-                  {b.city ?? "City missing"} · {b.landlord}
-                </span>
+    <Panel
+      id="wls-homes"
+      title="Homes Sarah offers"
+      count={homes}
+      hint={
+        <>
+          In <span className="w-num">{fmt(buildings)}</span> {buildings === 1 ? "building" : "buildings"}.{" "}
+          {movingIn > 0 && (
+            <>
+              <span className="w-num">{fmt(movingIn)}</span> more {movingIn === 1 ? "has" : "have"} someone moving in.
+            </>
+          )}
+        </>
+      }
+      tools={list.length > 6 ? <Search value={q} onChange={setQ} label="Find a building" placeholder="Address, city or landlord" /> : undefined}
+    >
+      {found.length === 0 ? (
+        <Empty>{list.length ? "No building matches that." : "No home is for rent right now."}</Empty>
+      ) : (
+        <div className="wlr-grid">
+          {found.slice(0, shown).map((b) => (
+            <div key={b.buildingId} className="wlr">
+              <div className="wlr-top">
+                <div>
+                  <h3 className="wlr-name">{b.address}</h3>
+                  <p className="wlr-sub">
+                    {b.city ?? "City missing"} · {b.landlord}
+                  </p>
+                </div>
+                <button type="button" className="wpk-btn" aria-label={`Open ${b.address}`} onClick={() => openBuilding(b.buildingId)}>
+                  Open
+                </button>
               </div>
-              <OpenButton id={b.buildingId} address={b.address} />
+              <ul className="wlr-list">
+                {b.homes.slice(0, 6).map((h, i) => (
+                  <li key={i} className="wlr-home">
+                    <div className="wlr-what">
+                      <b>{h.label ?? "The home"}</b>
+                      <span>
+                        {h.beds} bed
+                        {h.showings > 0 && (
+                          <>
+                            {" "}
+                            · <span className="w-num">{h.showings}</span> {h.showings === 1 ? "showing" : "showings"}
+                          </>
+                        )}
+                      </span>
+                    </div>
+                    <div className="wlr-price">
+                      <b className="w-num">{money(h.rent)}</b>
+                      <span>a month</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {b.homes.length > 6 && <p className="wpk-hint">And {fmt(b.homes.length - 6)} more</p>}
             </div>
-            <ul className="wls-homes">
-              {b.homes.slice(0, 8).map((h, i) => (
-                <li key={i}>
-                  <b>{h.label ?? "The home"}</b> {h.beds} bed · <span className="w-num">{money(h.rent)}</span>
-                  {h.showings > 0 && (
-                    <>
-                      {" "}
-                      · <span className="w-num">{h.showings}</span> {h.showings === 1 ? "showing" : "showings"}
-                    </>
-                  )}
-                </li>
-              ))}
-              {b.homes.length > 8 && <li>And {fmt(b.homes.length - 8)} more</li>}
-            </ul>
-          </li>
-        ))}
-      </ul>
-      {list.length > shown && (
-        <button type="button" className="wk-more" onClick={() => setShown(shown + PAGE * 2)}>
-          Show more ({fmt(list.length - shown)} left)
-        </button>
+          ))}
+        </div>
       )}
-    </section>
+      <More left={found.length - shown} onMore={() => setShown(shown + PAGE)} />
+    </Panel>
   );
 }

@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Archivo, Baloo_2, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { districtCss } from "@/lib/world/palette";
 import "@/components/world/world.css";
+import "@/components/world/kit/kit.css";
 
 const baloo = Baloo_2({ variable: "--w-font-play", subsets: ["latin"], weight: ["600", "800"] });
 const archivo = Archivo({ variable: "--w-font-head", subsets: ["latin"], weight: ["600", "700"] });
