@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { fmt, homeCls, homeCount } from "./board/words";
+import { Empty, Face, PageHead } from "./kit/Kit";
+import { Search } from "./kit/Tabs";
+import { Occupancy } from "./TownList";
 
 export interface LandlordRow {
   id: string;
@@ -19,61 +22,86 @@ export interface LandlordRow {
   town: number | null;
 }
 
-// Every landlord on one page, in name order, with what they own. Find one by typing part of the name.
+// Every landlord on one page, in name order, with what they own. Built from the page kit: one search box and one clean
+// table. Tap a name to see their buildings on the board.
 export function LandlordsTable({ rows, pm }: { rows: LandlordRow[]; pm: string }) {
   const [find, setFind] = useState("");
   const q = find.trim().toLowerCase();
   const shown = q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
   const p = encodeURIComponent(pm);
+  const buildings = rows.reduce((n, r) => n + r.buildings, 0);
   return (
-    <div className="wl wll">
-      <div className="wll-top">
-        <h1 className="w-head wll-h">Landlords</h1>
-        <label className="wll-find">
-          <span className="w-sr">Find a landlord</span>
-          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a landlord by name" autoComplete="off" />
-        </label>
-      </div>
-      <p className="wll-count" role="status">
-        {q ? `${fmt(shown.length)} of ${fmt(rows.length)} landlords` : `${fmt(rows.length)} landlords`}
-      </p>
-      <div className="wl-scroll">
-        <table className="wl-table wll-table">
-          <thead>
-            <tr>
-              <th scope="col">Landlord</th>
-              <th scope="col">Buildings</th>
-              <th scope="col">Homes</th>
-              <th scope="col">Occupied</th>
-              <th scope="col">For rent</th>
-              <th scope="col">Down</th>
-              <th scope="col">No status</th>
-              <th scope="col"><span className="w-sr">Open</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r) => (
-              <tr key={r.id}>
-                <th scope="row">
-                  <Link className="wll-name" href={`/world?pm=${p}&landlord=${encodeURIComponent(r.id)}`}>{r.name}</Link>
-                  {r.town !== null && <span className="wll-town">Town {r.town}</span>}
-                </th>
-                <td className="w-num">{fmt(r.buildings)}</td>
-                <td className={homeCls(r)}>{homeCount(r, r.homes)}</td>
-                <td className={homeCls(r)}>{homeCount(r, r.occupied)}</td>
-                <td className={homeCls(r)}>{homeCount(r, r.forRent)}</td>
-                <td className={homeCls(r)}>{homeCount(r, r.down)}</td>
-                <td className={homeCls(r)}>{homeCount(r, r.unknown)}</td>
-                <td className="wll-go">
-                  <Link className="wt-btn" href={`/world?pm=${p}&landlord=${encodeURIComponent(r.id)}`}>See on the board</Link>
-                  <Link className="wt-btn" href={`/world/list?pm=${p}#landlord-${encodeURIComponent(r.id)}`}>Properties</Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {shown.length === 0 && <p className="wll-none">No landlord has that in their name.</p>}
-      </div>
+    <div className="wpk">
+      <PageHead
+        title="Landlords"
+        lede={
+          <>
+            <span className="w-num">{fmt(rows.length)}</span> {rows.length === 1 ? "landlord owns" : "landlords own"} <span className="w-num">{fmt(buildings)}</span>{" "}
+            {buildings === 1 ? "building" : "buildings"} in your town. Tap a name to see their buildings on the board.
+          </>
+        }
+      />
+      <section className="wpk-panel" aria-label="Landlords">
+        <div className="wpk-tools">
+          <Search value={find} onChange={setFind} label="Find a landlord" placeholder="Find a landlord by name" />
+          <p className="wpk-hint" role="status">
+            {q ? `${fmt(shown.length)} of ${fmt(rows.length)} landlords` : `${fmt(rows.length)} landlords`}
+          </p>
+        </div>
+        {shown.length === 0 ? (
+          <Empty>No landlord has that in their name.</Empty>
+        ) : (
+          <div className="wpk-scroll">
+            <table className="wpk-table">
+              <thead>
+                <tr>
+                  <th scope="col">Landlord</th>
+                  <th scope="col" className="is-n">Buildings</th>
+                  <th scope="col" className="is-n">Homes</th>
+                  <th scope="col">Occupied</th>
+                  <th scope="col" className="is-n">For rent</th>
+                  <th scope="col" className="is-n">Down</th>
+                  <th scope="col" className="is-n">No status</th>
+                  <th scope="col">
+                    <span className="w-sr">Open</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.id}>
+                    <th scope="row">
+                      <span className="wpk-tname">
+                        <Face name={r.name} small />
+                        <Link className="wpk-tlink" href={`/world?pm=${p}&landlord=${encodeURIComponent(r.id)}`}>
+                          {r.name}
+                        </Link>
+                        {r.town !== null && <span className="wpk-chip is-wait">Town {r.town}</span>}
+                      </span>
+                    </th>
+                    <td className="is-n w-num">{fmt(r.buildings)}</td>
+                    <td className={`is-n ${homeCls(r) ?? ""}`}>{homeCount(r, r.homes)}</td>
+                    <td>
+                      <Occupancy c={{ occupied: r.occupied, total: r.homes, unsure: r.unsure }} />
+                    </td>
+                    <td className={`is-n ${homeCls(r) ?? ""}${!r.unsure && r.forRent ? " is-hot" : ""}`}>{homeCount(r, r.forRent)}</td>
+                    <td className={`is-n ${homeCls(r) ?? ""}${!r.unsure && r.down ? " is-crit" : ""}`}>{homeCount(r, r.down)}</td>
+                    <td className={`is-n ${homeCls(r) ?? ""}`}>{homeCount(r, r.unknown)}</td>
+                    <td className="is-acts">
+                      <Link className="wpk-btn is-quiet" href={`/world?pm=${p}&landlord=${encodeURIComponent(r.id)}`}>
+                        On the board
+                      </Link>
+                      <Link className="wpk-btn is-quiet" href={`/world/list?pm=${p}#landlord-${encodeURIComponent(r.id)}`}>
+                        Properties
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

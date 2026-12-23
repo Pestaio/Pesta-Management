@@ -62,9 +62,8 @@ function ResidentLine({ r, at, extra }: { r: ResidentRow; at: ListPlace; extra?:
 export function ResidentsScreen({ data, at }: { data: ResidentList; at: ListPlace }) {
   const c = data.counts;
   return (
-    <div className="wof">
+    <div className="wof wpk">
       <OfficeTop title="Residents" lede={`${fmt(c.all)} people live in your buildings or are about to move in. Find anyone by name, address or unit.`} />
-      <SearchBox at={at} label="Find a resident" hint="Name, address, unit or landlord" />
       <Chips
         at={at}
         label="Show only"
@@ -76,13 +75,28 @@ export function ResidentsScreen({ data, at }: { data: ResidentList; at: ListPlac
           { key: "movingIn", label: "Moving in", count: c.movingIn, tone: "good" },
         ]}
       />
+      <section className="wpk-panel wof-panel" aria-label="Residents">
+      <SearchBox at={at} label="Find a resident" hint="Name, address, unit or landlord" />
       {at.show === "ending" && <p className="wof-hint">Leases that end in the next 60 days, soonest first. Sarah asks each resident if they are staying.</p>}
       {at.show === "owing" && <p className="wof-hint">Biggest balance first. Joy reminds residents about rent when they call or write.</p>}
       <ul className="wof-list" aria-label="Residents">
         {data.rows.map((r) => <ResidentLine key={r.id} r={r} at={at} />)}
       </ul>
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["resident", "residents"]} />
+      </section>
     </div>
+  );
+}
+
+/** A round mark for a repair: an alarm for emergencies, a wrench for the rest, tinted by where the job stands. */
+function RepairFace({ group }: { group: RepairRow["group"] }) {
+  const sos = group === "emergency";
+  return (
+    <span className={`wpk-face wof-rface is-${REPAIR_TONE[group]}`} aria-hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {sos ? <path d="M12 3l9 16H3zM12 10v4M12 17h.01" /> : group === "done" ? <path d="M5 12l5 5 9-10" /> : <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z" />}
+      </svg>
+    </span>
   );
 }
 
@@ -91,9 +105,8 @@ const REPAIR_TONE: Record<RepairRow["group"], string> = { emergency: "crit", nob
 export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace }) {
   const c = data.counts;
   return (
-    <div className="wof">
+    <div className="wof wpk">
       <OfficeTop title="Repairs" lede={c.emergency ? `${fmt(c.all)} repairs are open. ${fmt(c.emergency)} ${c.emergency === 1 ? "is an emergency" : "are emergencies"}, and Mike is on ${c.emergency === 1 ? "it" : "each one"}.` : `${fmt(c.all)} repairs are open. Joy opens one for every request and sends it to the right person.`} />
-      <SearchBox at={at} label="Find a repair" hint="Problem, address, unit, landlord or vendor" />
       <Chips
         at={at}
         label="Show only"
@@ -108,12 +121,15 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
           { key: "done", label: "Done", count: c.done, tone: "good" },
         ]}
       />
+      <section className="wpk-panel wof-panel" aria-label="Repairs">
+      <SearchBox at={at} label="Find a repair" hint="Problem, address, unit, landlord or vendor" />
       {at.show === "nobody" && <p className="wof-hint">Give each one to someone with one tap in Needs you now, at the top of the page.</p>}
       {at.show === "nonews" && <p className="wof-hint">Nobody has moved these jobs in days. Ask for an update, and the agents send it by text and email.</p>}
       <ul className="wof-list" aria-label="Repairs">
         {data.rows.map((r) => (
           <li key={r.key} className={`wof-row wof-rep${r.group === "emergency" ? " is-sos" : ""}`}>
             <div className="wof-who">
+              <RepairFace group={r.group} />
               <div className="wof-who-t">
                 <p className="wof-name">{r.problem}</p>
                 <p className="wof-sub">
@@ -146,6 +162,7 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
         ))}
       </ul>
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["repair", "repairs"]} />
+      </section>
     </div>
   );
 }
@@ -242,7 +259,7 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
   const c = data.remindCounts;
   const agentName = data.agent.name ?? "the rent collection agent";
   return (
-    <div className="wof">
+    <div className="wof wpk">
       <OfficeTop title="Rent" lede={`${data.month} rent. Pesta World shows what came in. Payments happen on your own payment page, never here.`} />
       <section className="wof-rent" aria-label={`${data.month} rent`}>
         <Ring pct={share} label={share === null ? "Rent collected is missing" : `${share}% of ${data.month} rent collected`} tone="good" />
@@ -257,8 +274,8 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
         </div>
       </section>
       <RentAgentCard name={data.agent.name} />
-      <section className="wo-sec wof-sec" aria-labelledby="wof-ll">
-        <h2 id="wof-ll" className="w-head">By landlord</h2>
+      <section className="wpk-panel" aria-labelledby="wof-ll">
+        <h2 id="wof-ll" className="wpk-h2 w-head">By landlord</h2>
         <ul className="wof-ll">
           {data.landlords.map((l) => {
             const p = pct(l.paid, l.due);
@@ -282,7 +299,8 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
         </ul>
         <p className="wof-hint">Tap a landlord to see who still owes and remind them.</p>
       </section>
-      <h2 id="owe" className="w-head wof-h2">{f ? `${f.name}: still owe rent` : "Still owe rent"}</h2>
+      <section className="wpk-panel wof-panel" aria-labelledby="owe">
+      <h2 id="owe" className="wpk-h2 w-head">{f ? `${f.name}: still owe rent` : "Still owe rent"}</h2>
       {f && (
         <section className="wof-focus" aria-label={`${f.name} rent`}>
           <p className="wof-focus-t">
@@ -303,6 +321,7 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
         </section>
       )}
       <Chips
+        small
         at={at}
         label="Reminders"
         chips={[
@@ -317,6 +336,7 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
         {data.rows.map((r) => <OweLine key={r.id} r={r} at={at} reminded={data.reminded[r.id] ?? null} agent={agentName} />)}
       </ul>
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["home", "homes"]} />
+      </section>
     </div>
   );
 }
@@ -324,7 +344,7 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
 export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace }) {
   const b = data.bills;
   return (
-    <div className="wof">
+    <div className="wof wpk">
       <OfficeTop title="Vendors" lede="Each vendor covers every building in their city for their trade, whoever the landlord is. Joy sends them the jobs." />
       <ul className="wof-tiles" aria-label="Vendor bills">
         <li className="wof-tile">
@@ -343,8 +363,9 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
           <span className="wof-faint">Past the due date</span>
         </li>
       </ul>
+      <section className="wpk-panel wof-panel" aria-label="Vendors">
       <SearchBox at={at} label="Find a vendor" hint="Name, trade or city" />
-      <Chips at={at} label="Show only" chips={data.trades.map((t) => ({ key: t, label: t === "all" ? "Every trade" : t, count: data.counts[t] ?? 0, tone: t === "all" ? ("navy" as const) : undefined }))} />
+      <Chips small at={at} label="Show only" chips={data.trades.map((t) => ({ key: t, label: t === "all" ? "Every trade" : t, count: data.counts[t] ?? 0, tone: t === "all" ? ("navy" as const) : undefined }))} />
       <ul className="wof-list" aria-label="Vendors">
         {data.rows.map((v) => (
           <li key={v.id} className="wof-row">
@@ -382,6 +403,7 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
         ))}
       </ul>
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["vendor", "vendors"]} />
+      </section>
     </div>
   );
 }

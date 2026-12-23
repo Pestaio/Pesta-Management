@@ -354,3 +354,18 @@ Spam and calls with no one on the line are left out, and each call counts once. 
 hours the console keeps for the client, read the console's way (`src/lib/world/console/hours.ts`; no zone means Los
 Angeles). With no office hours on record it says so and counts nothing as after hours. Half answered within stays
 "Not in the data" until the console sends reply times. Tests: `tests/agent-week.test.ts`.
+
+## One look for every page
+
+Every menu page is built from the same small page kit (`src/components/world/kit/`), so a person who learns one page
+knows them all:
+
+- A short title with one plain sentence under it, and the page's own controls (like 7 days, 1 month, All time) on the right.
+- The numbers that matter, as tiles. On Leasing they are tabs: each tile opens its part of the page, one part at a time,
+  and the open part is kept in the address. On the office lists (Residents, Repairs, Rent, Vendors) each tile shows only those.
+- Calm white panels. A gold edge only where something waits for a person.
+- Rows that open in place with one tap: a face or a date, the name with a soft status label, one line of facts, one line
+  of what it is about. A quick action (call back, give it to someone) stays on the row; everything else is inside.
+- One strong navy button at most per row. Everything else is a quiet outlined button.
+- Plain, light tables for Properties and Landlords, numbers on the right in Plex Mono, with an occupancy bar.
+- Works in dark mode, with a keyboard (44 px targets, gold focus ring), and on phones.

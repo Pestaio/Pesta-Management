@@ -145,7 +145,7 @@
   .wpk-rows { margin: 0 -4px; }
   .wpk-row-btn { gap: 10px; padding: 10px 4px; }
   .wpk-row-btn { flex-wrap: wrap; }
-  .wpk-row-main { flex: 1 1 calc(100% - 90px); }
+  .wpk-row-main { flex: 1 1 0; }
   .wpk-chev { order: 2; }
   .wpk-row-aside { order: 3; flex-basis: 100%; justify-items: start; text-align: left; max-width: none; padding-left: 50px; }
   .wpk-row-body { margin: 0 4px 12px; padding: 12px; }
@@ -179,3 +179,70 @@
 .wpk-said:focus { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wpk-problem { margin: 0; color: var(--w-crit); font-size: 0.88rem; }
 .wpk-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.5; }
+
+/* Office lists (Residents, Repairs, Rent, Vendors) on the kit: server pages with links, same look. */
+.wpk-stat { text-decoration: none; }
+.wpk-stat[aria-current="page"] { border-color: var(--w-navy); background: var(--wpk-tint-navy); box-shadow: inset 0 -3px 0 var(--w-navy); }
+.wpk-stat[aria-current="page"] .wpk-stat-k { color: var(--w-navy); }
+.wpk-stats.is-small { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.wpk-stats.is-small .wpk-stat { min-height: 60px; padding: 8px 12px; }
+.wpk-stats.is-small .wpk-stat-n { font-size: 1.15rem; }
+.wpk .wof-panel { display: grid; gap: 12px; }
+.wpk .wof-hint { margin: 0; }
+.wpk .wof-search-box { min-height: 44px; border-width: 1px; border-radius: 12px; }
+.wpk .wof-list, .wpk .wof-owes { gap: 0; margin: 0 -8px; }
+.wpk .wof-row, .wpk .wof-owe { border: 0; border-top: 1px solid var(--w-hair); border-radius: 0; box-shadow: none; background: none; padding: 14px 8px; }
+.wpk .wof-row:first-child, .wpk .wof-owe:first-child { border-top: 0; }
+.wpk .wof-row.is-sos { border-left: 0; background: color-mix(in oklab, var(--w-crit) 5%, transparent); border-radius: 12px; }
+.wpk .wof-owe { border-left: 0; }
+.wpk .wof-name { font-weight: 650; font-size: 0.98rem; }
+.wpk .wof-sub { font-size: 0.85rem; }
+.wpk .wof-k { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.wpk .wof-btn { border-width: 1px; border-color: var(--w-hair); color: var(--w-ink); font-size: 0.88rem; }
+.wpk .wof-btn:hover { border-color: color-mix(in oklab, var(--w-navy) 40%, transparent); filter: none; }
+.wpk .wof-pill { font-size: 0.74rem; font-weight: 650; padding: 2px 9px; }
+.wpk .wof-pill.is-good { color: var(--wpk-good-ink); }
+.wpk .wof-rent, .wpk .wof-agent, .wpk .wof-tile { box-shadow: none; }
+.wpk .wof-agent { margin-top: 0; }
+.wpk .wof-ll { margin-top: 6px; }
+.wof-rface.is-crit { background: var(--wpk-tint-crit); color: var(--w-crit); }
+.wof-rface.is-gold { background: var(--wpk-tint-gold); color: var(--w-gold-ink); }
+.wof-rface.is-navy { background: var(--wpk-tint-navy); color: var(--w-navy); }
+.wof-rface.is-good { background: var(--wpk-tint-good); color: var(--wpk-good-ink); }
+.wof-stats { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.wpk .wof-row.is-sos { background: none; }
+
+/* Tables: plain, light, numbers on the right in Plex Mono */
+.wpk-scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.wpk-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.wpk-table th, .wpk-table td { padding: 10px 12px; text-align: left; border-top: 1px solid var(--w-hair); vertical-align: middle; white-space: nowrap; }
+.wpk-table thead th { border-top: 0; padding-top: 4px; padding-bottom: 8px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--w-ink-soft); }
+.wpk-table tbody tr:hover { background: var(--w-panel-2); }
+.wpk-table tbody th { font-weight: 600; white-space: normal; min-width: 200px; }
+.wpk-table .is-n { text-align: right; }
+.wpk-table td.is-hot { color: var(--w-gold-ink); font-weight: 600; }
+.wpk-table td.is-crit { color: var(--w-crit); font-weight: 600; }
+.wpk-table td.is-acts { text-align: right; }
+.wpk-table td.is-acts .wpk-btn { min-height: 40px; }
+.wpk-tlink { display: inline; padding: 6px 0; border: 0; background: none; color: var(--w-navy); font: inherit; font-weight: 650; text-align: left; text-decoration: none; cursor: pointer; }
+.wpk-tlink:hover { text-decoration: underline; }
+.wpk-tlink:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; border-radius: 4px; }
+.wpk-tname { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wpk-occ { display: inline-flex; align-items: center; gap: 8px; }
+.wpk-occ.is-none { color: var(--w-ink-soft); }
+.wpk-occ-bar { width: 72px; height: 6px; border-radius: 99px; background: var(--wpk-tint-wait); overflow: hidden; }
+.wpk-occ-bar span { display: block; height: 100%; border-radius: 99px; background: var(--w-good); }
+.wpk-occ-p { color: var(--w-ink-soft); font-size: 0.8rem; }
+.wpk-stat.is-static { cursor: default; }
+.wpk-stat.is-static:hover { border-color: var(--w-hair); }
+ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
+.wpk-tools .wpk-hint { margin: 0; }
+.wpk-gh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 22px 0 4px; font: 650 1rem var(--w-font-head), sans-serif; color: var(--w-ink); }
+.wpk-gh > span { font: 500 0.84rem var(--w-font-text), sans-serif; color: var(--w-ink-soft); }
+.wpk-group:first-of-type .wpk-gh { margin-top: 6px; }
+.wpk section[id] { scroll-margin-top: 90px; }
+@media (max-width: 700px) {
+  .wpk-table tbody th { position: sticky; left: 0; z-index: 1; background: var(--w-panel); min-width: 150px; box-shadow: 1px 0 0 var(--w-hair); }
+  .wpk-table thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--w-panel); }
+  .wpk-table th, .wpk-table td { padding: 10px 8px; }
+}

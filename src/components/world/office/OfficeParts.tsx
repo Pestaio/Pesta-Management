@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fmt } from "../board/words";
+import { Face, PageHead } from "../kit/Kit";
 import { Busy } from "./Busy";
 
 // The pieces every office list shares: a search box, big chips that filter, a pager, and the address of each list.
@@ -38,16 +39,8 @@ export function readPage(v: string | undefined): number {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
 }
 
-export function OfficeTop({ title, lede, children }: { title: string; lede: string; children?: React.ReactNode }) {
-  return (
-    <section className="wof-top">
-      <div>
-        <h1 className="w-play wof-h1">{title}</h1>
-        <p className="wof-lede">{lede}</p>
-      </div>
-      {children}
-    </section>
-  );
+export function OfficeTop({ title, lede, kicker, children }: { title: string; lede: string; kicker?: string; children?: React.ReactNode }) {
+  return <PageHead kicker={kicker} title={title} lede={lede} tools={children} />;
 }
 
 export function SearchBox({ at, label, hint }: { at: ListPlace; label: string; hint: string }) {
@@ -81,14 +74,16 @@ export interface ChipDef {
   tone?: "crit" | "gold" | "navy" | "good";
 }
 
-/** Big chips: the label and how many, one tap to see only those. */
-export function Chips({ at, chips, label }: { at: ListPlace; chips: ChipDef[]; label: string }) {
+const CHIP_TONE = { crit: " is-crit", gold: " is-hot", good: " is-good", navy: "" } as const;
+
+/** The numbers at the top of a list, as in the page kit: the label and how many, one tap to see only those. */
+export function Chips({ at, chips, label, small }: { at: ListPlace; chips: ChipDef[]; label: string; small?: boolean }) {
   return (
-    <nav className="wof-chips" aria-label={label}>
+    <nav className={`wpk-stats wof-stats${small ? " is-small" : ""}`} aria-label={label}>
       {chips.map((c) => (
-        <Link key={c.key} href={listHref(at, { show: c.key })} className={`wof-chip${c.tone ? ` is-${c.tone}` : ""}`} aria-current={at.show === c.key ? "page" : undefined} scroll={false}>
-          <span className="w-num wof-chip-n">{fmt(c.count)}</span>
-          <span className="wof-chip-l">{c.label}</span>
+        <Link key={c.key} href={listHref(at, { show: c.key })} className={`wpk-stat${c.tone && c.count ? CHIP_TONE[c.tone] : ""}`} aria-current={at.show === c.key ? "page" : undefined} scroll={false}>
+          <span className="w-num wpk-stat-n">{fmt(c.count)}</span>
+          <span className="wpk-stat-k">{c.label}</span>
           <Busy />
         </Link>
       ))}
@@ -121,9 +116,5 @@ export function Pager({ at, page, pages, matching, noun }: { at: ListPlace; page
 export const unitOf = (home: string | null) => (home ? `, Unit ${home}` : "");
 
 export function Avatar({ name }: { name: string }) {
-  return (
-    <span className="wof-av" aria-hidden>
-      {name.trim()[0]?.toUpperCase() ?? "?"}
-    </span>
-  );
+  return <Face name={name} />;
 }
