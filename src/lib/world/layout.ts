@@ -39,6 +39,8 @@ export interface LaidBuilding {
   /** Homes that do not fit on the drawn floors. Shown as a tag, never dropped. shown + overflow = homes. */
   overflow: number;
   counts: WindowCounts;
+  /** How far the box stands above the ground, roof and tag included, in board pixels before any tilt. */
+  top: number;
   /** Screen box at zoom 1, roof and tag included. */
   box: Box;
 }
@@ -117,9 +119,74 @@ export interface TownLayout {
   paintOrder: number[];
 }
 
-/** Iso projection: tiles and height in pixels to screen pixels at zoom 1. */
+/**
+ * How the board is looked at, past its quarter turns (turn.ts): a little more turn, up to an eighth either way, and
+ * the tilt, how high above the ground the eye is. Turned no more than an eighth, the same two sides of a square
+ * building face the viewer, so every drawing that picks its faces for the plain view still holds.
+ */
+export interface Look {
+  /** Turn past the quarter turns, in degrees, from -45 to 45. */
+  spin: number;
+  /** Degrees above the ground: 30 is the plain board view, 90 straight down. */
+  tilt: number;
+}
+
+export const PLAIN_TILT = 30;
+export const TILT_MIN = 15;
+export const TILT_MAX = 75;
+
+/** The look every drawing uses right now. The board sets it before it draws (setLook); nothing else changes it. */
+const now = { c: 1, s: 0, gy: 1, hz: 1, spin: 0, tilt: PLAIN_TILT, n: 0 };
+
+/** Look at the board this way from now on. Returns true when anything changed. */
+export function setLook(l: Look): boolean {
+  const spin = Math.max(-45, Math.min(45, l.spin));
+  const tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, l.tilt));
+  if (spin === now.spin && tilt === now.tilt) return false;
+  const a = (spin * Math.PI) / 180;
+  const e = (tilt * Math.PI) / 180;
+  now.c = Math.cos(a);
+  now.s = Math.sin(a);
+  // The plain view is 30 degrees up: ground half as deep as it is wide, heights at their full size.
+  now.gy = Math.sin(e) / 0.5;
+  now.hz = Math.cos(e) / Math.cos(Math.PI / 6);
+  now.spin = spin;
+  now.tilt = tilt;
+  now.n++;
+  return true;
+}
+
+/** The look in use, and a number that changes whenever it does, for caches drawn with it. */
+export const look = (): Look & { n: number } => ({ spin: now.spin, tilt: now.tilt, n: now.n });
+
+/** Iso projection: tiles and height in pixels to screen pixels at zoom 1, as the board is looked at now. */
 export function iso(x: number, y: number, z = 0): [number, number] {
-  return [(x - y) * TILE, ((x + y) * TILE) / 2 - z];
+  const X = x * now.c - y * now.s;
+  const Y = x * now.s + y * now.c;
+  return [(X - Y) * TILE, ((X + Y) * TILE * now.gy) / 2 - z * now.hz];
+}
+
+/** How far back a ground point is, as seen now: bigger is nearer the viewer. For paint order. */
+export const nearness = (x: number, y: number) => x * (now.c + now.s) + y * (now.c - now.s);
+
+/**
+ * Whether a wall with this outward direction (in tiles) faces the viewer now, and which way it is lit: r like the
+ * right face of a square building, l like the left.
+ */
+export function facing(nx: number, ny: number): "l" | "r" | null {
+  const X = nx * now.c - ny * now.s;
+  const Y = nx * now.s + ny * now.c;
+  if (X + Y <= 0) return null;
+  return X > Y ? "r" : "l";
+}
+
+/** A screen point at zoom 1, on the ground, back to tiles, as the board is looked at now. */
+export function unIso(sx: number, sy: number): [number, number] {
+  const a = sx / TILE;
+  const b = (2 * sy) / (TILE * now.gy);
+  const X = (a + b) / 2;
+  const Y = (b - a) / 2;
+  return [X * now.c + Y * now.s, -X * now.s + Y * now.c];
 }
 
 export function footBox(x: number, y: number, w: number, d: number, top: number): Box {
@@ -474,6 +541,7 @@ export function layoutTown(town: Pick<WorldTown, "districts" | "buildings">, at:
           shown: s.shown,
           overflow: s.overflow,
           counts: cnt,
+          top: (it.b.realShape ? Math.max(s.height + s.roof, 160) : s.height + s.roof) + 12,
           box: footBox(lx, ly, s.w, s.d, (it.b.realShape ? Math.max(s.height + s.roof, 160) : s.height + s.roof) + 12),
         });
       }

@@ -1,4 +1,4 @@
-import { FLOOR, iso, LOT, type LaidBuilding } from "@/lib/world/layout";
+import { facing, FLOOR, iso, LOT, nearness, type LaidBuilding } from "@/lib/world/layout";
 import { CODE_WINDOW, type WindowState } from "@/lib/world/model";
 import { topOf, type RealShape } from "@/lib/world/geo/find-building";
 
@@ -307,10 +307,10 @@ export function realShell(b: LaidBuilding, shape: Shape, town = METERS_PER_TILE)
         if (len < 1e-4) continue;
         const nx = turn * dy;
         const ny = -turn * dx;
-        // The viewer looks from +x and +y: a wall shows when it faces them.
-        if (nx + ny <= 0) continue;
-        const side = nx > ny ? "r" : "l";
-        walls.push({ pts: poly(iso(a[0], a[1], z0), iso(c[0], c[1], z0), iso(c[0], c[1], z1), iso(a[0], a[1], z1)), side, depth: a[0] + a[1] + c[0] + c[1] });
+        // A wall shows when it faces the viewer, from wherever the board is turned.
+        const side = facing(nx, ny);
+        if (!side) continue;
+        walls.push({ pts: poly(iso(a[0], a[1], z0), iso(c[0], c[1], z0), iso(c[0], c[1], z1), iso(a[0], a[1], z1)), side, depth: nearness(a[0] + c[0], a[1] + c[1]) });
         for (let f = 1; f < levels; f++) {
           const p0 = iso(a[0], a[1], z0 + f * fh);
           const p1 = iso(c[0], c[1], z0 + f * fh);
@@ -348,7 +348,7 @@ export function realShell(b: LaidBuilding, shape: Shape, town = METERS_PER_TILE)
       rim = "";
       roof = slopes.cap;
     }
-    const mid = outer.reduce((t, p) => t + p[0] + p[1], 0) / outer.length;
+    const mid = outer.reduce((t, p) => t + nearness(p[0], p[1]), 0) / outer.length;
     const block: RealBlock = { walls: walls.map(({ pts: p, side }) => ({ pts: p, side })), lines: lines.join(""), winL: win.l.join(""), winR: win.r.join(""), rim, top: roof };
     if (slopes) block.slopes = slopes.faces;
     return { block, depth: mid, z0 };
@@ -388,10 +388,10 @@ export function roofForm(form: "pitched" | "sawtooth", outer: Pt[], z1: number, 
       const c = outer[(i + 1) % outer.length]!;
       const nx = turn * (c[1] - a[1]);
       const ny = -turn * (c[0] - a[0]);
-      const side: "l" | "r" | "t" = nx + ny <= 0 ? "t" : nx > ny ? "r" : "l";
+      const side: "l" | "r" | "t" = facing(nx, ny) ?? "t";
       const ia = inner[i]!;
       const ic = inner[(i + 1) % outer.length]!;
-      return { pts: poly(iso(a[0], a[1], z1), iso(c[0], c[1], z1), iso(ic[0], ic[1], zt), iso(ia[0], ia[1], zt)), side, depth: a[0] + a[1] + c[0] + c[1] };
+      return { pts: poly(iso(a[0], a[1], z1), iso(c[0], c[1], z1), iso(ic[0], ic[1], zt), iso(ia[0], ia[1], zt)), side, depth: nearness(a[0] + c[0], a[1] + c[1]) };
     });
     faces.sort((p, q) => p.depth - q.depth);
     return { faces: faces.map(({ pts, side }) => ({ pts, side })), cap: ringPath(inner, zt) };
@@ -416,9 +416,9 @@ export function roofForm(form: "pitched" | "sawtooth", outer: Pt[], z1: number, 
     return [Math.min(...t), Math.max(...t)] as const;
   };
   if (span(U)[1] - span(U)[0] < span(V)[1] - span(V)[0]) [U, V] = [V, U];
-  // The glass faces the viewer, who looks from +x and +y, and so does the side the teeth show.
-  if (U[0] + U[1] < 0) U = [-U[0], -U[1]];
-  if (V[0] + V[1] < 0) V = [-V[0], -V[1]];
+  // The glass faces the viewer, wherever the board is turned, and so does the side the teeth show.
+  if (nearness(U[0], U[1]) < 0) U = [-U[0], -U[1]];
+  if (nearness(V[0], V[1]) < 0) V = [-V[0], -V[1]];
   const [u0s, u1s] = span(U);
   const [v0s, v1s] = span(V);
   const len = u1s - u0s;
@@ -432,7 +432,7 @@ export function roofForm(form: "pitched" | "sawtooth", outer: Pt[], z1: number, 
     const vv = v0s + v;
     return iso(uu * U[0] + vv * V[0], uu * U[1] + vv * V[1], z);
   };
-  const end: "l" | "r" = V[0] > V[1] ? "r" : "l";
+  const end: "l" | "r" = facing(V[0], V[1]) ?? "l";
   const faces: { pts: string; side: "l" | "r" | "t" | "g" }[] = [];
   for (let t = 0; t < teeth; t++) {
     const a = t * step;

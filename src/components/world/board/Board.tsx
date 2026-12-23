@@ -6,7 +6,7 @@
 //   mid:  buildings, no windows
 //   near: windows, only for buildings near the camera
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { layoutTown, SpatialIndex, iso, TILE, SIDEWALK, type Box, type CityBlock, type LaidBuilding, type TownLayout } from "@/lib/world/layout";
+import { layoutTown, SpatialIndex, iso, nearness, setLook, unIso, PLAIN_TILT, TILT_MAX, TILT_MIN, TILE, SIDEWALK, type Box, type CityBlock, type LaidBuilding, type TownLayout } from "@/lib/world/layout";
 import { KIND_LABEL, type WindowCounts, type WorldBuilding, type WorldDistrict } from "@/lib/world/model";
 import { realShell, townScale, boxFaces, poly, shell, windowPaths } from "./geometry";
 import { useSearchParams } from "next/navigation";
@@ -18,7 +18,7 @@ import { alertsByBuilding, alertTotals, freshEmergencies, hazards, HAZARD_WORD, 
 import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
 import { fmt, homeCls, homeCount, homesIn } from "./words";
 import { buildingLabel, buildingName } from "@/lib/world/building-name";
-import { turnLayout, turnOf, turnPoint, turnShape, unIso, type Turn } from "@/lib/world/turn";
+import { splitAngle, turnLayout, turnOf, turnPoint, turnShape } from "@/lib/world/turn";
 
 export interface BoardTown {
   districts: WorldDistrict[];
@@ -38,6 +38,14 @@ const NEAR = 1.35;
  */
 const ONE_GROUP_MOST = 600;
 const COMMIT_MS = 90;
+
+/** How the board is turned (degrees, any angle) and tilted (degrees above the ground). */
+type Orbit = { yaw: number; tilt: number };
+const PLAIN: Orbit = { yaw: 0, tilt: PLAIN_TILT };
+/** Degrees of turn and tilt for each pixel of a drag. */
+const SPIN_PER_PX = 0.4;
+const TILT_PER_PX = 0.25;
+const clampTilt = (t: number) => Math.max(TILT_MIN, Math.min(TILT_MAX, t));
 /** Width of the landlord list beside the board on a wide screen. */
 const PANEL_W = 340;
 
@@ -113,9 +121,13 @@ function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
 /** at: each building's spot on the US map, from its address or ZIP code, so its block stands in the right part of its state. */
 export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = null }: { town: BoardTown; label: string; managerId?: string; hqOrg?: string; rentKnown?: boolean; at?: Record<string, [number, number]> | null }) {
   const laid = useMemo(() => layoutTown(town, at), [town, at]);
-  // The board turns a quarter at a time (Shift and drag, Shift and the arrow keys, or the turn buttons).
-  const [turn, setTurn] = useState<Turn>(0);
-  const layout = useMemo(() => turnLayout(laid, turn), [laid, turn]);
+  // The board turns to any angle and tilts, like a map: drag with the right mouse button or with Shift, twist or
+  // slide two fingers, Shift and the arrow keys, or the buttons. Whole quarter turns turn the town itself; the rest is
+  // the look every drawing uses, set here before anything is drawn.
+  const [orbit, setOrbit] = useState<Orbit>(PLAIN);
+  const { k: turn, spin } = splitAngle(orbit.yaw);
+  setLook({ spin, tilt: orbit.tilt });
+  const layout = useMemo(() => turnLayout(laid, turn), [laid, turn, spin, orbit.tilt]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useAlerts(managerId, hqOrg);
   const [show, setShow] = useState<Record<AlertKind, boolean>>({ emergency: true, needsYou: false, rent: false });
   const onBoard = useMemo(() => new Set(town.buildings.map((b) => b.id)), [town]);
@@ -142,18 +154,18 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
   }, [layout, byId]);
   // Buildings and trees share one back to front paint list, so a tree never draws over a building in front of it.
   const items = useMemo(() => {
-    const list: Item[] = layout.buildings.map((b, i) => ({ t: "b", i, depth: b.x + b.w / 2 + b.y + b.d / 2, box: b.box }));
+    const list: Item[] = layout.buildings.map((b, i) => ({ t: "b", i, depth: nearness(b.x + b.w / 2, b.y + b.d / 2), box: b.box }));
     [...layout.districts.map((d) => d.trees), ...layout.parks.map(parkTrees), layout.wild].forEach((trees) =>
       trees.forEach(([x, y]) => {
         const [sx, sy] = iso(x, y);
-        list.push({ t: "t", x, y, depth: x + y, box: { x0: sx - 10, y0: sy - 26, x1: sx + 10, y1: sy + 4 } });
+        list.push({ t: "t", x, y, depth: nearness(x, y), box: { x0: sx - 10, y0: sy - 26, x1: sx + 10, y1: sy + 4 } });
       }),
     );
     for (const d of layout.districts)
       if (d.fountain) {
         const [x, y] = d.fountain;
         const [sx, sy] = iso(x, y);
-        list.push({ t: "f", x, y, depth: x + y, box: { x0: sx - 40, y0: sy - 50, x1: sx + 40, y1: sy + 30 } });
+        list.push({ t: "f", x, y, depth: nearness(x, y), box: { x0: sx - 40, y0: sy - 50, x1: sx + 40, y1: sy + 30 } });
       }
     list.sort((a, b) => a.depth - b.depth);
     return list;
@@ -349,29 +361,76 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     animateTo({ k, x: free / 2 - bx * k, y: (size.w > 640 ? size.h / 2 : size.h * 0.25) - by * k });
   }, [openId, layout, size, animateTo]);
 
-  // Turn the town a quarter, keeping the spot in the middle of the screen in the middle.
-  const turnBy = useCallback(
-    (dir: 1 | -1) => {
+  // Turn and tilt the board, keeping the spot in the middle of the screen in the middle.
+  const orbitRef = useRef<Orbit>(PLAIN);
+  const orbitTo = useCallback(
+    (next: Orbit) => {
+      const was = orbitRef.current;
+      const to = { yaw: next.yaw, tilt: clampTilt(next.tilt) };
+      if (to.yaw === was.yaw && to.tilt === was.tilt) return;
       const z = sizeRef.current;
       const v = viewRef.current;
-      const was = turn;
-      const next = turnOf(was + dir);
       if (z) {
+        const a = splitAngle(was.yaw);
+        setLook({ spin: a.spin, tilt: was.tilt });
         const [tx, ty] = unIso((z.w / 2 - v.x) / v.k, (z.h / 2 - v.y) / v.k);
-        // Back to the unturned town, then to the new turn.
-        const back = turnPoint(tx, ty, turnOf(4 - was));
-        const [nx, ny] = turnPoint(back[0], back[1], next);
+        // Back to the unturned town, then to the new turn and look.
+        const base = turnPoint(tx, ty, turnOf(4 - a.k));
+        const b = splitAngle(to.yaw);
+        setLook({ spin: b.spin, tilt: to.tilt });
+        const [nx, ny] = turnPoint(base[0], base[1], b.k);
         const [sx, sy] = iso(nx, ny);
         const nv = { k: v.k, x: z.w / 2 - sx * v.k, y: z.h / 2 - sy * v.k };
+        cameraBusy.current = performance.now() + 180;
         viewRef.current = nv;
         drawnRef.current = nv;
         setView(nv);
       }
-      setTurn(next);
+      orbitRef.current = to;
+      setOrbit(to);
     },
-    [turn],
+    [],
   );
-  const turnDrag = useRef(0);
+  // A drag turns the board once a frame, however fast the pointer reports.
+  const pendingOrbit = useRef<{ yaw: number; tilt: number; raf: number } | null>(null);
+  const orbitBy = useCallback(
+    (dYaw: number, dTilt: number) => {
+      const p = (pendingOrbit.current ??= { yaw: 0, tilt: 0, raf: 0 });
+      p.yaw += dYaw;
+      p.tilt += dTilt;
+      if (p.raf) return;
+      p.raf = requestAnimationFrame(() => {
+        const q = pendingOrbit.current!;
+        pendingOrbit.current = null;
+        const o = orbitRef.current;
+        orbitTo({ yaw: o.yaw + q.yaw, tilt: o.tilt + q.tilt });
+      });
+    },
+    [orbitTo],
+  );
+  // The buttons and keys turn smoothly to where they point, or at once with reduced motion.
+  const glide = useRef(0);
+  const glideTo = useCallback(
+    (to: Orbit) => {
+      cancelAnimationFrame(glide.current);
+      if (reducedMotion()) return orbitTo(to);
+      const from = { ...orbitRef.current };
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const p = Math.min(1, (t - t0) / 380);
+        const e = 1 - Math.pow(1 - p, 3);
+        orbitTo({ yaw: from.yaw + (to.yaw - from.yaw) * e, tilt: from.tilt + (to.tilt - from.tilt) * e });
+        if (p < 1) glide.current = requestAnimationFrame(step);
+      };
+      glide.current = requestAnimationFrame(step);
+    },
+    [orbitTo],
+  );
+  const turnBy = useCallback((deg: number) => glideTo({ yaw: orbitRef.current.yaw + deg, tilt: orbitRef.current.tilt }), [glideTo]);
+  // Back to the plain view: north where it starts, the usual tilt, by the shorter way round.
+  const plainView = useCallback(() => {
+    glideTo({ yaw: Math.round(orbitRef.current.yaw / 360) * 360, tilt: PLAIN_TILT });
+  }, [glideTo]);
 
   // Wheel zoom needs a non-passive listener to stop the page from scrolling.
   useEffect(() => {
@@ -388,15 +447,16 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
 
   // Pointer pan, pinch zoom, and tap to pick.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef<{ moved: number; target: Element | null; pinch: number | null }>({ moved: 0, target: null, pinch: null });
+  // orbit: this drag turns and tilts the board (right or middle mouse button, or Shift with the left one).
+  const gesture = useRef<{ moved: number; target: Element | null; pinch: number | null; orbit: boolean }>({ moved: 0, target: null, pinch: null, orbit: false });
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button > 2) return;
     const r = wrapRef.current!.getBoundingClientRect();
     pointers.current.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
     if (pointers.current.size === 1) {
-      gesture.current = { moved: 0, target: e.target as Element, pinch: null };
-      turnDrag.current = 0;
+      gesture.current = { moved: 0, target: e.target as Element, pinch: null, orbit: e.button !== 0 || e.shiftKey };
+      cancelAnimationFrame(glide.current);
     }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   };
@@ -413,26 +473,30 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
       const after = Math.hypot(a2.x - b2.x, a2.y - b2.y);
       gesture.current.moved += 10;
       if (before > 0) zoomAt((a2.x + b2.x) / 2, (a2.y + b2.y) / 2, after / before);
+      // Twist two fingers to turn the board; slide both up or down together to tilt it, as on a map.
+      let twist = Math.atan2(b2.y - a2.y, b2.x - a2.x) - Math.atan2(b.y - a.y, b.x - a.x);
+      if (twist > Math.PI) twist -= 2 * Math.PI;
+      if (twist < -Math.PI) twist += 2 * Math.PI;
+      const da = { x: a2.x - a.x, y: a2.y - a.y };
+      const db = { x: b2.x - b.x, y: b2.y - b.y };
+      const together = da.y * db.y > 0 && Math.abs(da.y + db.y) > Math.abs(da.x + db.x);
+      orbitBy((twist * 180) / Math.PI, together ? ((da.y + db.y) / 2) * TILT_PER_PX : 0);
       return;
     }
     pointers.current.set(e.pointerId, n);
     const dx = n.x - p.x;
     const dy = n.y - p.y;
     gesture.current.moved += Math.abs(dx) + Math.abs(dy);
-    // Shift and drag turns the board: a quarter for each stretch of the drag.
-    if (e.shiftKey) {
-      turnDrag.current += dx;
-      if (Math.abs(turnDrag.current) >= 90) {
-        turnBy(turnDrag.current > 0 ? 1 : -1);
-        turnDrag.current = 0;
-      }
+    // Across turns the board any amount; up and down tilts it.
+    if (gesture.current.orbit) {
+      orbitBy(dx * SPIN_PER_PX, dy * TILT_PER_PX);
       return;
     }
     const v = viewRef.current;
     applyCamera({ ...v, x: v.x + dx, y: v.y + dy });
   };
   const onPointerUp = (e: React.PointerEvent) => {
-    const wasTap = pointers.current.size === 1 && gesture.current.moved < 6;
+    const wasTap = pointers.current.size === 1 && gesture.current.moved < 6 && !gesture.current.orbit;
     pointers.current.delete(e.pointerId);
     if (!wasTap) {
       if (pointers.current.size === 0) commit();
@@ -462,7 +526,13 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     }
     const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
     if (e.shiftKey && (key === "ArrowLeft" || key === "ArrowRight")) {
-      turnBy(key === "ArrowRight" ? 1 : -1);
+      turnBy(key === "ArrowRight" ? 15 : -15);
+      e.preventDefault();
+    } else if (e.shiftKey && (key === "ArrowUp" || key === "ArrowDown")) {
+      glideTo({ yaw: orbitRef.current.yaw, tilt: clampTilt(orbitRef.current.tilt + (key === "ArrowUp" ? 5 : -5)) });
+      e.preventDefault();
+    } else if (key === "n" || key === "N") {
+      plainView();
       e.preventDefault();
     } else if (moves[key]) {
       applyCamera({ ...v, x: v.x + moves[key][0], y: v.y + moves[key][1] });
@@ -481,6 +551,14 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
       else closeLandlord();
     }
   };
+
+  // Where north points on screen, for the compass button: the unturned town's north is up its y axis.
+  const northAngle = useMemo(() => {
+    const [nx, ny] = turnPoint(0, -1, turn);
+    const [sx, sy] = iso(nx, ny);
+    const [ox, oy] = iso(0, 0);
+    return Math.round((Math.atan2(sx - ox, -(sy - oy)) * 180) / Math.PI);
+  }, [turn, spin, orbit.tilt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What to draw for the committed view.
   const k = view?.k ?? 0.2;
@@ -594,7 +672,8 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
         tabIndex={0}
         role="application"
         aria-roledescription="town board"
-        aria-label={`${label}. Arrow keys move, Shift and the left or right arrow turn the board, plus and minus zoom, 0 shows the whole town. Tab to a landlord sign or a building.`}
+        aria-label={`${label}. Arrow keys move, Shift and the left or right arrow turn the board, Shift and up or down tilt it, N turns it back to the plain view, plus and minus zoom, 0 shows the whole town. Tab to a landlord sign or a building.`}
+        onContextMenu={(e) => e.preventDefault()}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -686,9 +765,16 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1.4)} aria-label="Zoom in">+</button>
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1 / 1.4)} aria-label="Zoom out">−</button>
         <div className="wb-turn" role="group" aria-label="Turn the board">
-          <button type="button" onClick={() => turnBy(-1)} aria-label="Turn the board left" title="Turn left (Shift and drag, or Shift and the arrow keys)">↺</button>
-          <button type="button" onClick={() => turnBy(1)} aria-label="Turn the board right" title="Turn right (Shift and drag, or Shift and the arrow keys)">↻</button>
+          <button type="button" onClick={() => turnBy(-45)} aria-label="Turn the board left" title="Turn left. Or drag with the right mouse button, or with Shift, to turn and tilt freely">↺</button>
+          <button type="button" onClick={() => turnBy(45)} aria-label="Turn the board right" title="Turn right. Or drag with the right mouse button, or with Shift, to turn and tilt freely">↻</button>
         </div>
+        <button type="button" onClick={plainView} className="wb-north" aria-label="Turn the board back to north and level it" title="Back to north">
+          <svg viewBox="-12 -12 24 24" width="24" height="24" aria-hidden style={{ transform: `rotate(${northAngle}deg)` }}>
+            <path d="M0 -10 L5 2 L0 0 L-5 2 Z" className="wb-north-n" />
+            <path d="M0 10 L5 2 L0 0 L-5 2 Z" className="wb-north-s" />
+          </svg>
+          <span>N</span>
+        </button>
         <button type="button" onClick={fitAll} aria-label="Show the whole town" className="wb-fit">Whole town</button>
         <button type="button" onClick={toggleTraffic} aria-pressed={!moving} className="wb-fit" title={moving ? "Pause the cars" : "Let the cars drive"}>
           {moving ? "Pause cars" : "Play cars"}

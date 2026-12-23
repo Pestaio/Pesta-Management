@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, type RefObject } from "react";
-import { iso, TILE, type TownLayout } from "@/lib/world/layout";
+import { iso, look, unIso, type TownLayout } from "@/lib/world/layout";
 import { boxFaces, poly } from "./geometry";
 import { CAR_L, CYCLE, entryPoint, stepLane, warmLane, type SimLane, type Stop } from "./traffic-sim";
 
@@ -52,7 +52,7 @@ function tileBox(v: { x0: number; y0: number; x1: number; y1: number }) {
     [v.x1, v.y0],
     [v.x0, v.y1],
     [v.x1, v.y1],
-  ].map(([sx, sy]) => [(sx / TILE + (2 * sy) / TILE) / 2, ((2 * sy) / TILE - sx / TILE) / 2]);
+  ].map(([sx, sy]) => unIso(sx, sy));
   return {
     x0: Math.min(...pts.map((p) => p[0])),
     x1: Math.max(...pts.map((p) => p[0])),
@@ -176,8 +176,15 @@ function carShape(axis: Axis, dir: 1 | -1): CarShape {
   return { shadow, body: { top: b.top, left: b.left, right: b.right }, glass, lights, beam };
 }
 
-const SHAPES: Record<string, CarShape> = {};
+// Drawn again whenever the board is turned or tilted (look().n changes).
+let SHAPES: Record<string, CarShape> = {};
+let shapesFor = -1;
 function shapeOf(axis: Axis, dir: 1 | -1) {
+  const n = look().n;
+  if (n !== shapesFor) {
+    SHAPES = {};
+    shapesFor = n;
+  }
   const k = `${axis}${dir}`;
   return (SHAPES[k] ??= carShape(axis, dir));
 }
@@ -198,9 +205,10 @@ function Car({ s, front }: { s: CarShape; front: boolean }) {
   );
 }
 
-const CarDefs = memo(function CarDefs() {
+/** look: the board's look number, so the cars are drawn again when it turns. */
+const CarDefs = memo(function CarDefs({ look: n }: { look: number }) {
   return (
-    <defs>
+    <defs data-look={n}>
       {(["x", "y"] as const).map((axis) =>
         ([1, -1] as const).map((dir) => (
           <g key={`${axis}${dir}`} id={`wc-${axis}${dir === 1 ? "f" : "b"}`}>
@@ -291,7 +299,7 @@ export const Traffic = memo(function Traffic({ layout, view, moving, busy }: { l
   // Each car is one element: a reference to one of four drawings (two directions on two axes), colored by its class.
   return (
     <g className="wc-layer" aria-hidden>
-      <CarDefs />
+      <CarDefs look={look().n} />
       {lanes.map((lane, li) =>
         Array.from({ length: lane.cap }, (_, j) => (
           <use

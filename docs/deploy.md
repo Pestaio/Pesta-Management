@@ -90,6 +90,10 @@ are drawn twice as tall as true so they read well beside the board's own houses.
 - The office can set a roof's form on the Real map, next to Floors: flat, sloped or sawtooth. Like floors, the
   office's choice is kept with the building and the map's record never replaces it. Sawtooth teeth run along the
   building's longest wall and are drawn on outlines that fill their box; any other stays flat.
+- The town board turns to any angle and tilts, like a map: drag with the right mouse button (or Shift and drag),
+  across to turn and up or down to tilt; on a phone, twist two fingers to turn and slide both up or down to tilt.
+  Shift and the arrow keys do the same from the keyboard. The turn buttons turn an eighth at a time, and the
+  compass button (or N) turns the board back to north and levels it. Nothing is saved: each visit starts plain.
 - Addresses are cleaned before a lookup: notes such as "(New)" or "- Garage" after the street are dropped. An address
   with no house number takes it from the building's name when the name is a full address on the same street. A
   lettered number ("331A") that finds nothing is tried once without its letter, on the same street.

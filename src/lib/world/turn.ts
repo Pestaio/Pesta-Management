@@ -1,13 +1,20 @@
-import { footBox, iso, TILE, type Box, type CityBlock, type LaidBuilding, type Road, type TownLayout } from "./layout";
+import { footBox, iso, nearness, type Box, type CityBlock, type LaidBuilding, type Road, type TownLayout } from "./layout";
 import type { RealShape, ShapePart, XY } from "./geo/find-building";
 
 // Turning the board: the whole town turned a quarter at a time around its corner, before it is drawn. The board is
 // always drawn from the same corner, so turning the town shows its other sides. Four turns go all the way around.
+// Any angle in between is a quarter turn here plus a little more in the look (layout.ts), at most an eighth.
 
 /** A quarter turn count, 0 to 3. */
 export type Turn = 0 | 1 | 2 | 3;
 
 export const turnOf = (n: number): Turn => ((((Math.round(n) % 4) + 4) % 4) as Turn);
+
+/** Any angle in degrees as the nearest quarter turn and what is left, from -45 to 45 degrees. */
+export function splitAngle(deg: number): { k: Turn; spin: number } {
+  const q = Math.round(deg / 90);
+  return { k: turnOf(q), spin: deg - q * 90 };
+}
 
 /** A point in tiles, turned k quarters around the origin. */
 export function turnPoint(x: number, y: number, k: Turn): [number, number] {
@@ -37,16 +44,14 @@ const screenBox = (pts: [number, number][]): Box => ({
   y1: Math.max(...pts.map((p) => p[1])),
 });
 
-/** The whole town turned k quarters: every place, road, tree and shore, with screen boxes and paint order made anew. */
+/** The whole town turned k quarters: every place, road, tree and shore, with screen boxes and paint order made anew
+ *  for the look in use, so a turn of no quarters still gives a new town to draw. */
 export function turnLayout(t: TownLayout, k: Turn): TownLayout {
-  if (k === 0) return t;
   const odd = k % 2 === 1;
   const pt = ([x, y]: [number, number]): [number, number] => turnPoint(x, y, k);
   const buildings: LaidBuilding[] = t.buildings.map((b) => {
-    // The box's top: how far the roof and its tag stand above the ground, kept as it was.
-    const top = ((b.x + b.y) * TILE) / 2 - b.box.y0;
     const r = turnRect(b, k);
-    return { ...r, colsL: odd ? b.colsR : b.colsL, colsR: odd ? b.colsL : b.colsR, box: footBox(r.x, r.y, r.w, r.d, top) };
+    return { ...r, colsL: odd ? b.colsR : b.colsL, colsR: odd ? b.colsL : b.colsR, box: footBox(r.x, r.y, r.w, r.d, b.top) };
   });
   const blocks: CityBlock[] = t.blocks.map((b) => turnRect(b, k));
   const districts = t.districts.map((d) => {
@@ -74,7 +79,7 @@ export function turnLayout(t: TownLayout, k: Turn): TownLayout {
     .sort((a, b) => {
       const A = buildings[a]!;
       const B = buildings[b]!;
-      return A.x + A.w / 2 + A.y + A.d / 2 - (B.x + B.w / 2 + B.y + B.d / 2) || A.x - B.x;
+      return nearness(A.x + A.w / 2, A.y + A.d / 2) - nearness(B.x + B.w / 2, B.y + B.d / 2) || A.x - B.x;
     });
   const boxes = [...islands.map((i) => i.box), ...buildings.map((b) => b.box)];
   const bounds = boxes.length
@@ -107,9 +112,4 @@ export function turnShape(s: RealShape, k: Turn): RealShape {
   return { ...s, ring: ring(s.ring), ...(s.holes ? { holes: s.holes.map(ring) } : {}), ...(s.parts ? { parts: s.parts.map(part) } : {}) };
 }
 
-/** A screen point at zoom 1, on the ground, back to tiles. */
-export function unIso(sx: number, sy: number): [number, number] {
-  const a = sx / TILE;
-  const b = (2 * sy) / TILE;
-  return [(a + b) / 2, (b - a) / 2];
-}
+export { unIso } from "./layout";

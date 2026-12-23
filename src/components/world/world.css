@@ -137,6 +137,12 @@
 .wb-tools .wb-fit { font-size: 0.75rem; padding: 0 10px; }
 .wb-turn { display: flex; gap: 6px; }
 .wb-turn button { flex: 1 1 0; font-size: 1.15rem; }
+/* The compass: its needle points north as the board turns; a tap turns the board back to north and levels it. */
+.wb-tools .wb-north { display: flex; align-items: center; justify-content: center; gap: 4px; font: 700 0.8rem var(--w-font-head), sans-serif; }
+.wb-north svg { transition: transform 0.12s linear; }
+.wb-north-n { fill: var(--w-navy); }
+.wb-north-s { fill: var(--w-ink-soft); opacity: 0.45; }
+@media (prefers-reduced-motion: reduce) { .wb-north svg { transition: none; } }
 
 /* The town overview while zoomed in: where you are, and a tap to go anywhere. */
 .wb-mini { position: absolute; left: 12px; top: 12px; width: 190px; padding: 6px; border-radius: 14px; background: var(--w-panel); border: 1px solid var(--w-hair); box-shadow: var(--w-shadow); }
