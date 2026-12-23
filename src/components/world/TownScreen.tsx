@@ -11,6 +11,7 @@ import { LandlordsTable, type LandlordRow } from "./LandlordsTable";
 import { menuLinks } from "./menu-links";
 import { TownHeader, type ScreenLinks } from "./TownHeader";
 import { TownList } from "./TownList";
+import { TownBar } from "./TownBar";
 import type { ThemeChoice } from "./ThemeToggle";
 import { WorldShell } from "./WorldShell";
 import { signOut } from "@/lib/world/sign-in-actions";
@@ -31,6 +32,31 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
       <Link href={links.board} aria-current={view === "board" ? "page" : undefined}>Game board</Link>
       <Link href={links.real} aria-current={view === "real" ? "page" : undefined}>Real map</Link>
     </nav>
+  );
+  // The towns of a big portfolio, in the same slim bar as the two looks.
+  const towns =
+    view === "board" && parts.length > 1 ? (
+      <nav className="wtn" aria-label="Towns" title={`${town.manager.name}'s buildings are in ${parts.length} towns, so each board stays easy to read.`}>
+        <span className="w-sr">
+          {town.manager.name}&apos;s buildings are in {parts.length} towns, so each board stays easy to read.
+        </span>
+        <ul>
+          {parts.map((p) => (
+            <li key={p.no}>
+              <Link href={`${links.board}&t=${p.no}`} aria-current={p.no === part.no ? "page" : undefined} title={p.first === p.last ? p.first : `${p.first} to ${p.last}`}>
+                <b>Town {p.no}</b>
+                <span>{p.first === p.last ? p.first : `${p.first} to ${p.last}`}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    ) : null;
+  const bar = (
+    <TownBar summary={`${view === "real" ? "Real map" : "Game board"}${towns ? ` · Town ${part.no}` : ""}`}>
+      {looks}
+      {towns}
+    </TownBar>
   );
   const screen = (
     <div className={`ws ws-${view}`}>
@@ -70,31 +96,12 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
       <main className="ws-main">
         {view === "real" && real ? (
           <>
-            {looks}
+            {bar}
             <RealView settings={real.settings} points={real.points} title={`Town of ${town.manager.name}`} missing={real.missing} unplaced={real.unplaced} canPick={real.canPick} />
           </>
         ) : view === "board" ? (
           <>
-            {looks}
-            {parts.length > 1 && (
-              <nav className="wtn" aria-label="Towns">
-                <span className="wtn-why">
-                  {town.manager.name}&apos;s buildings are in <span className="w-num">{parts.length}</span> towns, so each board stays easy to read.
-                </span>
-                <ul>
-                  {parts.map((p) => (
-                    <li key={p.no}>
-                      <Link href={`${links.board}&t=${p.no}`} aria-current={p.no === part.no ? "page" : undefined}>
-                        <b>Town {p.no}</b>
-                        <span>
-                          {p.first === p.last ? p.first : `${p.first} to ${p.last}`}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
+            {bar}
             <Board key={part.no} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} managerId={town.manager.id} hqOrg={hq?.orgId} rentKnown={!company} at={boardPoints(shown.buildings)} />
           </>
         ) : view === "landlords" ? (

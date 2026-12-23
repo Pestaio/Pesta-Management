@@ -1171,12 +1171,24 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 @media (prefers-reduced-motion: no-preference) { .wsh-menu { transition: transform 180ms ease-out; } }
 
 /* Towns: a big portfolio is more than one board. */
-.wtn { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 14px; background: var(--w-panel); border-bottom: 1px solid var(--w-hair); }
-.wtn-why { font-size: 0.8rem; color: var(--w-ink-soft); }
-.wtn ul { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; flex-wrap: wrap; }
-.wtn a { display: flex; flex-direction: column; padding: 5px 14px; border-radius: 12px; border: 1px solid var(--w-hair); color: var(--w-ink); text-decoration: none; line-height: 1.25; }
-.wtn a b { font-size: 0.86rem; }
-.wtn a span { font-size: 0.72rem; color: var(--w-ink-soft); }
+/* One slim bar over the board: the two looks, then the towns of a big portfolio, then the fold button. */
+.ws-main { position: relative; }
+.wtb { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 6px 4px 10px; background: var(--w-panel); border-bottom: 1px solid var(--w-hair); }
+.wtb .wr-looks { margin: 0; flex: none; }
+.wtb .wr-looks a { padding: 0 14px; }
+.wtb-fold { margin-left: auto; flex: none; min-width: 44px; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--w-ink-soft); font-size: 1rem; cursor: pointer; }
+.wtb-fold:hover { background: var(--w-panel-2); color: var(--w-ink); }
+.wtb-fold:focus-visible, .wtb-tab button:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+/* Folded: a small tab at the top of the board, out of the way of the Right now bar and the alerts. */
+.wtb-tab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 6; }
+/* The Right now bar sits just under the folded tab, so the tab never covers it. */
+.ws-main:has(> .wtb-tab) .wb-over { top: 52px; }
+.wtb-tab button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--w-hair); border-top: 0; border-radius: 0 0 14px 14px; background: var(--w-panel); color: var(--w-ink); box-shadow: var(--w-shadow); font: 600 0.82rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wtn { display: flex; align-items: center; min-width: 0; flex: 1 1 auto; overflow-x: auto; }
+.wtn ul { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; flex-wrap: nowrap; }
+.wtn a { display: flex; align-items: baseline; gap: 6px; min-height: 44px; box-sizing: border-box; padding: 0 12px; align-content: center; border-radius: 12px; border: 1px solid var(--w-hair); color: var(--w-ink); text-decoration: none; white-space: nowrap; line-height: 42px; }
+.wtn a b { font-size: 0.84rem; }
+.wtn a span { font-size: 0.74rem; color: var(--w-ink-soft); max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .wtn a[aria-current="page"] { border-color: var(--w-navy); box-shadow: inset 0 0 0 1px var(--w-navy); background: color-mix(in oklab, var(--w-gold) 12%, var(--w-panel)); }
 .wtn a:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 
@@ -1499,9 +1511,8 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
   .wn-button { font-size: 0.84rem; padding: 0 6px 0 12px; }
   .ws-board .wt-stats { display: none; }
   .ws-board .ws-notice { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.74rem; padding: 4px 10px; }
-  .ws-board .wtn { flex-wrap: nowrap; overflow-x: auto; padding: 6px 8px; }
-  .ws-board .wtn-why { display: none; }
-  .ws-board .wtn ul { flex-wrap: nowrap; }
+  .wtb { gap: 6px; padding: 4px 4px 4px 6px; }
+  .wtb .wr-looks a { padding: 0 10px; font-size: 0.84rem; }
   .ws-board .wtn a span { display: none; }
   .wb-over { top: 8px; left: 8px; right: 8px; gap: 6px; }
   .wb-now { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; padding: 4px 6px; }
