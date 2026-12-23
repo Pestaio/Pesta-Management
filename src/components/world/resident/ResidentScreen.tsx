@@ -10,6 +10,8 @@ import { QuickActions } from "./QuickActions";
 import { TalkNow, type TalkAgent } from "./TalkNow";
 import { agentNames, namesOf } from "./names";
 import { LeavePortal } from "../join/LeavePortal";
+import { BuildingPicture, MyBuilding } from "./MyBuilding";
+import type { ResidentLook } from "@/lib/world/geo/resident-look";
 
 // The resident portal. Made for a resident on their phone: talk to an agent right now, pay the rent, then send a
 // message or an emergency, their requests with every step, and their home and lease. Only their own; the server builds it
@@ -29,7 +31,7 @@ function leaseDone(start: string, end: string, daysLeft: number): number | null 
   return Math.max(0, Math.min(100, ((total - daysLeft) / total) * 100));
 }
 
-export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: ResidentPortal; theme: ThemeChoice; demo: { notice?: string; asResident: string } | null; agents: TalkAgent[] }) {
+export function ResidentScreen({ portal: o, theme, demo, agents, look = null }: { portal: ResidentPortal; theme: ThemeChoice; demo: { notice?: string; asResident: string } | null; agents: TalkAgent[]; look?: ResidentLook | null }) {
   const names = agentNames(agents);
   const h = o.home;
   const where = `${h.address}${h.unit ? `, Unit ${h.unit}` : ""}`;
@@ -88,7 +90,13 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
               )}
             </ul>
           </div>
-          <HomeArt />
+          {o.building ? (
+            <a href="#wr-building" className="wx-hello-art" aria-label="See my building">
+              <BuildingPicture b={o.building} shape={look?.shape ?? null} />
+            </a>
+          ) : (
+            <HomeArt />
+          )}
         </section>
 
         <QuickActions payUrl={o.payUrl} owe={owe} company={o.company} names={names} />
@@ -151,6 +159,11 @@ export function ResidentScreen({ portal: o, theme, demo, agents }: { portal: Res
               )}
             </span>
           </p>
+          {o.building && (
+            <div id="wr-building">
+              <MyBuilding b={o.building} shape={look?.shape ?? null} real={look?.real ?? null} unit={h.unit} />
+            </div>
+          )}
           {o.lease ? (
             <div className="wx-lease">
               <div className="wx-lease-ends">

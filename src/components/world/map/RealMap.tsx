@@ -129,7 +129,8 @@ function label(p: { name: string | null; address: string }) {
 
 type Unplaced = { id: string; name: string | null; address: string };
 
-export default function RealMap({ settings, points, title, missing, unplaced = [], canPick = false }: { settings: RealSettings; points: RealPoint[]; title: string; missing: string | null; unplaced?: Unplaced[]; canPick?: boolean }) {
+/** compact: one building in a small frame (the resident portal): no Earth view and no list of buildings. */
+export default function RealMap({ settings, points, title, missing, unplaced = [], canPick = false, compact = false }: { settings: RealSettings; points: RealPoint[]; title: string; missing: string | null; unplaced?: Unplaced[]; canPick?: boolean; compact?: boolean }) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GlMap | null>(null);
@@ -472,15 +473,17 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
   };
 
   return (
-    <div className="wr">
+    <div className={compact ? "wr is-compact" : "wr"}>
       <div className="wr-bar" role="group" aria-label="How the map looks">
         <div className="wr-seg">
           <button type="button" aria-pressed={photo} onClick={() => setPhoto(true)}>Satellite</button>
           <button type="button" aria-pressed={!photo} onClick={() => setPhoto(false)}>Map</button>
         </div>
-        <button type="button" className="wr-earth" onClick={toggleEarth} disabled={state !== "ready"}>
-          {earth ? "Back to my buildings" : "See the whole Earth"}
-        </button>
+        {!compact && (
+          <button type="button" className="wr-earth" onClick={toggleEarth} disabled={state !== "ready"}>
+            {earth ? "Back to my buildings" : "See the whole Earth"}
+          </button>
+        )}
       </div>
       <div className="wr-stage">
         <div ref={box} className="wr-map" />
@@ -499,7 +502,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
           {pickSay.text}
         </p>
       )}
-      {points.length > 0 && (
+      {!compact && points.length > 0 && (
         <ul className="wr-list" aria-label="Buildings on the map">
           {points.map((p) => (
             <li key={p.id}>

@@ -2571,3 +2571,39 @@ div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
   .wx-kpis .wx-ring, .wx-kpis .wx-kpi-ic { width: 48px; height: 48px; }
   .wx-kpis b { font-size: 1.05rem; }
 }
+
+/* Resident portal: their own building, drawn like the office board, turned with a finger. */
+.wx-bl { --dr: #134294; display: block; width: 100%; height: auto; overflow: visible; }
+.wx-bl-lawn { fill: #d6ebcb; stroke: #c3dfb5; stroke-width: 0.6; }
+.wx-bl-win { fill: color-mix(in oklab, var(--wb-glass-l) 75%, #ffffff); stroke: var(--wb-line); stroke-width: 0.3; }
+.wx-bl-mine { fill: #FDAC0F; stroke: #134294; stroke-width: 0.7; }
+.wx-bl-pin rect { fill: #134294; }
+.wx-bl-pin path { fill: #134294; }
+.wx-bl-pin text { fill: #ffffff; font: 600 7.5px var(--w-font-text), sans-serif; }
+.wx-hello-art { display: block; border-radius: 16px; }
+.wx-hello-art:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 3px; }
+.wx-bl-card { margin: 12px 0 16px; padding: 14px; border-radius: 20px; border: 1px solid var(--w-hair); background: linear-gradient(180deg, #eef4ff 0%, #fff7e3 100%); }
+.wx-bl-stage { max-width: 360px; margin: 0 auto; touch-action: pan-y; cursor: grab; user-select: none; }
+.wx-bl-stage:active { cursor: grabbing; }
+.wx-bl-stage .wx-bl { max-height: 300px; }
+.wx-bl-say { display: grid; gap: 2px; margin: 8px 0 10px; text-align: center; color: #111a2e; }
+.wx-bl-say b { font-size: 1.05rem; color: #134294; }
+.wx-bl-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.wx-bl-sky { margin-top: 12px; }
+.wr.is-compact .wr-stage { height: min(56vh, 440px); min-height: 300px; }
+.world[data-theme="dark"] .wx-bl-card { background: linear-gradient(180deg, #14244a 0%, #2a2412 100%); }
+.world[data-theme="dark"] .wx-bl-say { color: var(--w-ink); }
+.world[data-theme="dark"] .wx-bl-say b { color: #ffffff; }
+.world[data-theme="dark"] .wx-bl-lawn { fill: #1b3433; stroke: #24443f; }
+@media (prefers-color-scheme: dark) {
+  .world[data-theme="auto"] .wx-bl-card { background: linear-gradient(180deg, #14244a 0%, #2a2412 100%); }
+  .world[data-theme="auto"] .wx-bl-say { color: var(--w-ink); }
+  .world[data-theme="auto"] .wx-bl-say b { color: #ffffff; }
+  .world[data-theme="auto"] .wx-bl-lawn { fill: #1b3433; stroke: #24443f; }
+}
+@media (max-width: 640px) {
+  .wx-hello .wx-hello-art { position: absolute; top: 10px; right: 10px; width: 78px; }
+  .wx-hello .wx-hello-art .wx-art { position: static; width: 100%; }
+}
+.wx-bl-glow { fill: none; stroke: #FDAC0F; stroke-width: 3.2; stroke-linejoin: round; opacity: 0.55; }
+.wx-bl-pin line { stroke: #134294; stroke-width: 1.1; }

@@ -14,7 +14,7 @@ import { hqViewer } from "@/lib/world/viewer";
 import { officeCompany } from "@/lib/world/office-company";
 import { realPositions, realShapes } from "@/lib/world/geo/positions";
 import { topOf } from "@/lib/world/geo/find-building";
-import { OPEN_STYLES, satelliteConfig, streetMapConfig } from "@/lib/world/geo/street-map";
+import { realMapSettings } from "@/lib/world/geo/resident-look";
 import type { RealPoint } from "@/components/world/map/RealMap";
 
 export async function TownPage({ pm, view, want }: { pm: string | undefined; view: Exclude<WorldView, MenuView>; want?: { t?: string; landlord?: string; b?: string } }) {
@@ -90,9 +90,7 @@ async function realMap(orgId: string, town: WorldTown) {
   if (missing) words.push(`${missing === 1 ? "1 building is" : `${missing} buildings are`} not on the map: the address could not be found. Check the street, city and ZIP code in the property system, or tap the building on the map.`);
   if (later) words.push(`Still finding ${later === 1 ? "1 address" : `${later} addresses`}. Open this again in a minute.`);
   // The street map's own styles when Pesta set open ones; Mapbox styles do not open in this map, so the open ones then.
-  const street = streetMapConfig();
-  const styles = street?.kind === "open" ? street.styles : OPEN_STYLES;
-  return { settings: { styles: { light: styles.light, dark: styles.dark }, satellite: satelliteConfig() }, points, unplaced, missing: words.length ? words.join(" ") : null, canPick: orgId.startsWith("console-") };
+  return { settings: realMapSettings(), points, unplaced, missing: words.length ? words.join(" ") : null, canPick: orgId.startsWith("console-") };
 }
 
 async function withRealShapes(orgId: string, town: WorldTown): Promise<WorldTown> {

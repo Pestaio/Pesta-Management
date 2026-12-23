@@ -163,6 +163,12 @@ sign-ins (item 9): `residentViewer` in `src/lib/world/viewer.ts`.
   the PM's own payment page once the console gives its link; until then it says so. World never takes payments.
 - My home: address, bedrooms, lease start and end, rent, days left on the lease, and who helps: Joy, Mike, Sarah, the
   building's tech, the leasing agent and the property manager. Moving in shows the move in date.
+- My building (built 2026-12-23): their own building as a little 3D model, drawn the way the office board draws it
+  (its real shape and height when the map has them), turning slowly until they drag it or tap Turn. Their home glows
+  gold with a "You" tag when the drawing shows which window is theirs; a house says "This is your home". Every other
+  home is a plain window: the drawing never shows another home's state. When the address is on the real map, "See it
+  from the sky" opens the real building in 3D on satellite photos (the real map, in a small frame). Demo addresses are
+  made up, so the demo shows the model only. The same drawing stands in the greeting and jumps to it.
 - Not yet: voice notes and photos (wait for a place to keep them), requests the console took by phone or text matched
   to the resident (wait for a Resident ID on console events), the payment page link and the after-hours number.
 

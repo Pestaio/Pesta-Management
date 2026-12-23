@@ -9,6 +9,7 @@ import { themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
 import { residentTalkAgents } from "@/lib/world/console/agents";
 import { portalClosed, residentViewer, portalGone } from "@/lib/world/viewer";
+import { residentLook } from "@/lib/world/geo/resident-look";
 
 // The resident portal (docs/portals.md). A signed-in resident lands on their own home. On demo data, which has no
 // sign-ins, this page first lists a few demo residents to look at the portal as one of them.
@@ -30,7 +31,9 @@ export default async function ResidentPage({ searchParams }: { searchParams: Pro
     if (off) return <Missing title="Resident portal" detail={off} />;
     const portal = await source.residentPortal(viewer.orgId, viewer.residentId);
     if (!portal.ok) return <Missing title="Resident portal" detail={portal.missing} />;
-    return <ResidentScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asResident: viewer.residentId } : null} agents={await residentTalkAgents(viewer.orgId)} />;
+    // Their building's real shape and its place on the real map, when the map has them: drawn as the office sees it.
+    const [agents, look] = await Promise.all([residentTalkAgents(viewer.orgId), portal.value.building ? residentLook(viewer.orgId, portal.value.building) : null]);
+    return <ResidentScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asResident: viewer.residentId } : null} agents={agents} look={look} />;
   }
   const gone = await portalGone();
   if (gone) return <Missing title="Resident portal" detail={gone} />;

@@ -127,6 +127,7 @@ export function residentPortal(h: ResidentHere, now: number): ResidentPortal | n
     ],
     open: all.filter((q) => q.status !== "done"),
     done: all.filter((q) => q.status === "done"),
+    building: { id: b.id, name: b.name ?? null, kind: b.kind, address: b.address, place: b.place, homes: h.p.units.length, mine: h.index },
   };
 }
 

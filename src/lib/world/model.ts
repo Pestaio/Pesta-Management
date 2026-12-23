@@ -441,6 +441,24 @@ export interface ResidentPortal {
   contacts: { name: string; role: string }[];
   open: ResidentRequest[];
   done: ResidentRequest[];
+  /** Their building, to draw it for them as the office board does. null when the data does not say which it is. */
+  building: ResidentBuilding | null;
+}
+
+/**
+ * What a resident's portal needs to draw their own building: its size and where it is, never another home's state.
+ * The page adds its real shape and its place on the real map, when the map has them (geo/resident-look.ts).
+ */
+export interface ResidentBuilding {
+  id: string;
+  name: string | null;
+  kind: PropertyKind | null;
+  address: string;
+  place: Place;
+  /** How many homes it has, as the data gives them. */
+  homes: number;
+  /** Which of them is theirs, in the data's unit order. null when the data does not say. */
+  mine: number | null;
 }
 
 /** The portals a property management company can hand out. Pesta HQ can turn each one off for a company. */
