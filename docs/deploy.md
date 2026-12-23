@@ -77,11 +77,15 @@ are drawn twice as tall as true so they read well beside the board's own houses.
 - When OpenStreetMap has no building tagged with the address, World looks the address up in Overture Maps' open address
   points (taken from county and state records, most often at the front door). The point must have the same house number
   and street, within 400 meters of where the address geocoded; then the building standing on it is taken (holding it, or
-  its wall at most 5 meters away), from OpenStreetMap's own data or else the map tiles. Nothing is taken when two
+  its wall at most 5 meters away), from OpenStreetMap's own data, else Overture's open building outlines
+  (OpenStreetMap's and Microsoft's, with heights where known; read even while the Overpass service is away), else the
+  map tiles. Nothing is taken when two
   buildings are equally near, or one address stands in two places. World reads the public files on
   `overturemaps-us-west-2.s3.us-west-2.amazonaws.com` by byte ranges: once per Overture release, the footers of the
   address files (about 45 MB, a few seconds), kept as a small index in the table `world_overture_index`; then about
-  250 KB for each address, one at a time. Set `WORLD_OVERTURE=off` to skip this step.
+  250 KB for each address, one at a time. The building files' footers (about 330 MB, one at a time, a minute or two;
+  about 175 MB more memory while it runs) are indexed the same way once per release, under the release name marked
+  "buildings:"; then about 4 MB for each address point. Set `WORLD_OVERTURE=off` to skip this step.
 - A letter is part of a house number only when it touches it ("12B"): in "1500 S Maple Way" the S is South.
 - Each real building's look: wall and roof colors and a sloped or sawtooth roof where OpenStreetMap records them;
   otherwise the roof's color is read once from the USGS satellite photo the real map shows (basemap.nationalmap.gov,

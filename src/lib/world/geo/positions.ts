@@ -7,7 +7,7 @@ import { AT_THE_DOOR, centerOf, MAX_FLOORS, meters, ROOF_FORMS, roofFormOf, shap
 import { realShape, tilesShapeAt, type RealShape } from "./footprint";
 import { osmShape, osmShapeAt, streetKey, streetOf } from "./overpass";
 import { photoRoof } from "./roof-photo";
-import { overturePoint } from "./overture";
+import { overtureBuildingAt, overturePoint } from "./overture";
 import { geocodeAddress, geocodingToken, type AddressQuery, type GeocodeResult } from "./geocode";
 
 // Where each real client building is, for the real map: from its address, looked up once and kept in World's
@@ -223,20 +223,21 @@ export async function realPositions(
 /** The outline is read again after this long: OpenStreetMap grows, and a missing outline may be drawn by then. */
 const RESHAPE_MS = 90 * 86_400_000;
 /** When World last learned a new way to find a building (OpenStreetMap's own data, then Overture's address points,
- * directions after the house number, then numbered streets written with a leading zero): a building not found before
- * then is looked for again. */
+ * directions after the house number, numbered streets written with a leading zero, then Overture's building outlines):
+ * a building not found before then is looked for again. */
 // After the deploy that learned it went live: the version before it kept looking buildings up until then.
-const OSM_SINCE = Date.parse("2026-12-23T04:10:00Z");
+const OSM_SINCE = Date.parse("2026-12-23T16:00:00Z");
 
 /**
  * A building's shape, by the address only, never by the nearest building:
  * 1. OpenStreetMap's own data: a building tagged with the same house number and street.
  * 2. Overture's open address points (from county and state records): the address's own point, same number and street,
- *    then the building standing on it (holding it, or its wall at most a few meters away: the front door).
+ *    then the building standing on it (holding it, or its wall at most a few meters away: the front door), from
+ *    OpenStreetMap's own data, else from Overture's open building outlines (OpenStreetMap's and Microsoft's).
  * 3. The map tiles: a house number near the address.
  * "failed" only when a step that could have found it could not be read, so it is tried again on the next load.
  */
-type ShapeSteps = { osm?: typeof osmShape; point?: typeof overturePoint; osmAt?: typeof osmShapeAt; tilesAt?: typeof tilesShapeAt; tiles?: typeof realShape };
+type ShapeSteps = { osm?: typeof osmShape; point?: typeof overturePoint; osmAt?: typeof osmShapeAt; buildingAt?: typeof overtureBuildingAt; tilesAt?: typeof tilesShapeAt; tiles?: typeof realShape };
 
 /** The number without its letter: "331A Maple Way" is "331 Maple Way". null when the number has no letter. */
 export function withoutLetter(address: string): string | null {
@@ -259,9 +260,12 @@ async function shapeSteps(address: string, at: RealPosition, opts: ShapeSteps): 
   if (point && point !== "failed") {
     onPoint = await (opts.osmAt ?? osmShapeAt)(point, { reach: AT_THE_DOOR });
     if (onPoint && onPoint !== "failed") return onPoint;
+    // Overture's outlines need no busy service: found even while OpenStreetMap's own is away.
+    const outline = await (opts.buildingAt ?? overtureBuildingAt)(point, AT_THE_DOOR);
+    if (outline && outline !== "failed") return outline;
     const fromTiles = await (opts.tilesAt ?? tilesShapeAt)(point, AT_THE_DOOR);
     if (fromTiles && fromTiles !== "failed") return fromTiles;
-    if (fromTiles === "failed") onPoint = "failed";
+    if (fromTiles === "failed" || outline === "failed") onPoint = "failed";
   }
   const tiles = await (opts.tiles ?? realShape)(address, at);
   if (tiles && tiles !== "failed") return tiles;

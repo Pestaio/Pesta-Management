@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FileMetaData } from "hyparquet";
 import { AT_THE_DOOR, outlineAt, toWall, type Poly } from "@/lib/world/geo/find-building";
-import { boxAround, indexOf, matchOverture, newestRelease, overturePoint, partsIn, readListing, type AddressPoint } from "@/lib/world/geo/overture";
+import { boxAround, indexOf, matchOverture, matchOvertureBuilding, newestRelease, overturePoint, partsIn, readListing, type AddressPoint, type OvertureBuilding } from "@/lib/world/geo/overture";
 import { bestShape } from "@/lib/world/geo/positions";
 
 // A made-up block on Maple Way, Springfield.
@@ -107,13 +107,22 @@ describe("the order of the lookups", () => {
   const none = async () => null;
 
   it("uses the address point's building when OpenStreetMap has no building with the address", async () => {
-    expect(await bestShape("1500 Maple Way", at, { osm: none, point: async () => point, osmAt: async () => shape, tilesAt: none, tiles: none })).toBe(shape);
-    expect(await bestShape("1500 Maple Way", at, { osm: none, point: async () => point, osmAt: none, tilesAt: async () => shape, tiles: none })).toBe(shape);
-    expect(await bestShape("1500 Maple Way", at, { osm: none, point: none, osmAt: async () => shape, tilesAt: none, tiles: none })).toBeNull();
+    expect(await bestShape("1500 Maple Way", at, { osm: none, point: async () => point, osmAt: async () => shape, buildingAt: none, tilesAt: none, tiles: none })).toBe(shape);
+    expect(await bestShape("1500 Maple Way", at, { osm: none, point: async () => point, osmAt: none, buildingAt: none, tilesAt: async () => shape, tiles: none })).toBe(shape);
+    expect(await bestShape("1500 Maple Way", at, { osm: none, point: none, osmAt: async () => shape, buildingAt: none, tilesAt: none, tiles: none })).toBeNull();
+  });
+
+  it("uses Overture's outline on the point while OpenStreetMap's own service is away", async () => {
+    expect(await bestShape("1500 Maple Way", at, { osm: async () => "failed", point: async () => point, osmAt: async () => "failed", buildingAt: async () => shape, tilesAt: none, tiles: none })).toBe(shape);
+    expect(await bestShape("1500 Maple Way", at, { osm: none, point: async () => point, osmAt: async () => shape, buildingAt: async () => ({ ...shape, height: 3 }), tilesAt: none, tiles: none })).toBe(shape);
+  });
+
+  it("asks again later when Overture's outlines could not be read and nothing else found it", async () => {
+    expect(await bestShape("1500 Maple Way", at, { osm: none, point: async () => point, osmAt: none, buildingAt: async () => "failed", tilesAt: none, tiles: none })).toBe("failed");
   });
 
   it("asks again later when the address points could not be read", async () => {
-    expect(await bestShape("1500 Maple Way", at, { osm: none, point: async () => "failed", osmAt: none, tilesAt: none, tiles: none })).toBe("failed");
+    expect(await bestShape("1500 Maple Way", at, { osm: none, point: async () => "failed", osmAt: none, buildingAt: none, tilesAt: none, tiles: none })).toBe("failed");
   });
 });
 
@@ -150,5 +159,41 @@ describe("addresses as offices write them", () => {
     });
     expect(got).toBe(shape);
     expect(asked).toEqual(["331A Maple Way", "331 Maple Way"]);
+  });
+});
+
+describe("Overture's building outlines on an address point", () => {
+  const row = (poly: Poly, more: Partial<OvertureBuilding> = {}): OvertureBuilding => {
+    const xs = poly[0]!.map((p) => p[0]), ys = poly[0]!.map((p) => p[1]);
+    return { bbox: { xmin: Math.min(...xs), xmax: Math.max(...xs), ymin: Math.min(...ys), ymax: Math.max(...ys) }, geometry: { type: "Polygon", coordinates: poly }, ...more };
+  };
+  const door = (east: number, north: number) => ({ lat: near.lat + north * M_LAT, lng: near.lng + east * M_LNG });
+
+  it("takes the outline holding the point, with its height and look", () => {
+    const got = matchOvertureBuilding([row(square(0, 0, 20), { height: 12.4, roof_shape: "gabled", roof_color: "#aa3322" }), row(square(30, 0, 10))], door(10, 10));
+    expect(got).not.toBeNull();
+    expect(got!.height).toBe(12.4);
+    expect(got!.roofShape).toBe("pitched");
+    expect(got!.roof).toBe("#aa3322");
+    expect(got!.ring).toHaveLength(4);
+  });
+
+  it("takes the outline whose wall is at the front door, and nothing farther", () => {
+    expect(matchOvertureBuilding([row(square(0, 0, 20))], door(10, -3))).not.toBeNull();
+    expect(matchOvertureBuilding([row(square(0, 0, 20))], door(10, -12))).toBeNull();
+  });
+
+  it("guesses nothing between two buildings equally near", () => {
+    expect(matchOvertureBuilding([row(square(0, 0, 20)), row(square(24, 0, 20))], door(22, 10))).toBeNull();
+  });
+
+  it("reads floors when the height is not known, and leaves underground outlines out", () => {
+    expect(matchOvertureBuilding([row(square(0, 0, 20), { num_floors: 4 })], door(10, 10))!.floors).toBe(4);
+    expect(matchOvertureBuilding([row(square(0, 0, 20), { is_underground: true })], door(10, 10))).toBeNull();
+  });
+
+  it("finds the point in either polygon of a multipolygon", () => {
+    const multi: OvertureBuilding = { ...row(square(0, 0, 50)), geometry: { type: "MultiPolygon", coordinates: [square(0, 0, 10), square(40, 40, 10)] } };
+    expect(matchOvertureBuilding([multi], door(45, 45))).not.toBeNull();
   });
 });
