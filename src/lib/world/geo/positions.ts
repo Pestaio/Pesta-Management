@@ -222,9 +222,10 @@ export async function realPositions(
 
 /** The outline is read again after this long: OpenStreetMap grows, and a missing outline may be drawn by then. */
 const RESHAPE_MS = 90 * 86_400_000;
-/** When World last learned a new way to find a building (OpenStreetMap's own data, then Overture's address points and
- * directions after the house number): a building not found before then is looked for again. */
-const OSM_SINCE = Date.parse("2026-12-22T21:23:00Z");
+/** When World last learned a new way to find a building (OpenStreetMap's own data, then Overture's address points,
+ * directions after the house number, then numbered streets written with a leading zero): a building not found before
+ * then is looked for again. */
+const OSM_SINCE = Date.parse("2026-12-23T04:00:00Z");
 
 /**
  * A building's shape, by the address only, never by the nearest building:

@@ -70,7 +70,8 @@ const SIDES = new Set(["n", "s", "e", "w", "ne", "nw", "se", "sw"]);
 
 /** A street name folded so "W. Maple Avenue" and "West Maple Ave" are the same: its own words, without kind and side. */
 export function streetKey(name: string): string {
-  const words = name.toLowerCase().replace(/[.,#']/g, " ").split(/\s+/).filter(Boolean).map((w) => WORDS[w] ?? w);
+  // Numbered streets lose a leading zero: Overture writes "02ND ST" for 2nd Street.
+  const words = name.toLowerCase().replace(/[.,#']/g, " ").split(/\s+/).filter(Boolean).map((w) => w.replace(/^0+(?=\d)/, "")).map((w) => WORDS[w] ?? w);
   const core = words.filter((w, i) => !(KINDS.has(w) && i > 0) && !SIDES.has(w));
   return (core.length ? core : words).join(" ");
 }

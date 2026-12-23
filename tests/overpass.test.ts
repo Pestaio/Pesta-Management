@@ -22,6 +22,9 @@ describe("streets", () => {
     expect(streetKey("W. Maple Avenue")).toBe(streetKey("West Maple Ave"));
     expect(streetKey("Maple Way")).toBe(streetKey("Maple Wy"));
     expect(streetKey("North Street")).toBe("n st");
+    expect(streetKey("02ND ST")).toBe(streetKey("2nd Street"));
+    expect(streetKey("06TH AVE")).toBe(streetKey("6th Avenue"));
+    expect(streetKey("10th Avenue")).toBe(streetKey("10TH AVE"));
     expect(streetKey("Maple Way")).not.toBe(streetKey("Oak Street"));
   });
   it("reads the street of an address", () => {
