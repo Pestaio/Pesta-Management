@@ -2534,13 +2534,40 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wr-open { align-self: center; flex: 1 1 auto; white-space: nowrap; background: var(--w-panel-2); color: var(--w-ink); }
 .wr-missing { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--w-panel-2); color: var(--w-ink-soft); font-size: 0.88rem; }
 @media (max-width: 760px) { .wr-stage { height: 62vh; border-radius: 14px; } }
-.wr-pick { position: absolute; left: 12px; right: 12px; top: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--w-panel); color: var(--w-ink); border: 2px solid var(--w-gold); box-shadow: var(--w-shadow); }
-.wr-pick span { color: var(--w-ink-soft); font-size: 0.86rem; flex: 1 1 220px; }
-.wr-pick button { min-height: 44px; margin-left: auto; padding: 0 16px; border-radius: 99px; border: 1px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink); font: 700 0.88rem var(--w-font-text), sans-serif; cursor: pointer; }
-.wr-pick-go { background: var(--w-gold); color: #111a2e; }
+.wrm-pick { position: absolute; left: 12px; right: 12px; top: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--w-panel); color: var(--w-ink); border: 2px solid var(--w-gold); box-shadow: var(--w-shadow); }
+.wrm-pick span { color: var(--w-ink-soft); font-size: 0.86rem; flex: 1 1 220px; }
+.wrm-pick button { min-height: 44px; margin-left: auto; padding: 0 16px; border-radius: 99px; border: 1px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink); font: 700 0.88rem var(--w-font-text), sans-serif; cursor: pointer; }
+.wrm-pick-go { background: var(--w-gold); color: #111a2e; }
 .wr-floors { align-self: center; flex: 1 1 auto; display: inline-flex; align-items: center; gap: 8px; color: var(--w-ink-soft); font: 700 0.9rem var(--w-font-text), sans-serif; }
 .wr-floors select { min-height: 44px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--w-hair); background: var(--w-panel-2); color: var(--w-ink); font: 700 0.95rem var(--w-font-mono), monospace; cursor: pointer; }
 .wr-floors select:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
-.wr-said { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--w-panel-2); color: var(--w-ink); font-size: 0.9rem; }
-.wr-said.is-bad { color: var(--w-crit); }
+.wrm-said { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--w-panel-2); color: var(--w-ink); font-size: 0.9rem; }
+.wrm-said.is-bad { color: var(--w-crit); }
 div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
+
+/* Portals, calmer: light rows for repairs, and phone tops that get straight to the point. */
+.wx-own .wo-jobs { gap: 0; }
+.wx-own .wo-job { border: 0; border-top: 1px solid var(--w-hair); border-radius: 0; background: none; }
+.wx-own .wo-job:first-child { border-top: 0; }
+.wx-own .wo-job > summary { padding: 12px 4px; border-radius: 10px; }
+.wx-own .wo-job > summary:hover { background: var(--w-panel-2); }
+.wx-own .wo-job[open] > summary { background: var(--w-panel-2); }
+.wx-own .wx-bldg { box-shadow: none; }
+@media (max-width: 640px) {
+  .wx-hello { grid-template-columns: minmax(0, 1fr); position: relative; padding: 16px 14px 14px; }
+  .wx-hello .wx-art { position: absolute; top: 10px; right: 10px; width: 78px; opacity: 0.95; }
+  .wx-hello .wx-kicker { padding-right: 84px; }
+  .wx-hello h1 { font-size: 2rem; }
+  .wx-pills { margin-top: 10px; }
+  .wx-pills li { padding: 4px 10px; font-size: 0.76rem; }
+  .wx-q { grid-template-columns: 40px minmax(0, 1fr); column-gap: 10px; align-items: center; align-content: center; min-height: 64px; padding: 10px 12px; border-radius: 16px; }
+  .wx-q svg { grid-row: span 2; margin: 0; }
+  .wx-q b { font-size: 0.95rem; }
+  .wx-q small { font-size: 0.74rem; }
+  .wx-sky { display: none; }
+  .wx-band { padding: 18px 18px 18px; }
+  .wx-kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .wx-kpis li { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; }
+  .wx-kpis .wx-ring, .wx-kpis .wx-kpi-ic { width: 48px; height: 48px; }
+  .wx-kpis b { font-size: 1.05rem; }
+}

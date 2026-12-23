@@ -45,6 +45,26 @@ export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal;
 
         <div className="wv-col">
           <VendorJobs portal={o} asVendor={demo?.asVendor ?? ""} />
+          <VendorAlertsPicker now={o.alerts} asVendor={demo?.asVendor ?? ""} />
+
+          <section className="wo-sec" aria-labelledby="wv-papers">
+            <h2 id="wv-papers" className="w-head">My papers</h2>
+            <ul className="wv-papers">
+              <li>
+                <b>Insurance</b>
+                <span className={`wo-chip ${PAPER_CLASS[ins.state]}`}>
+                  {PAPER_WORD[ins.state]} <span className="w-num">{ins.until}</span>
+                </span>
+              </li>
+              <li>
+                <b>License</b>
+                <span className={`wo-chip ${PAPER_CLASS[o.papers.license.state]}`}>
+                  {PAPER_WORD[o.papers.license.state]} <span className="w-num">{o.papers.license.until}</span>
+                </span>
+              </li>
+            </ul>
+            <p className="wo-hint wv-papers-hint">New papers go to {o.company}. The agents add them here.</p>
+          </section>
         </div>
 
         <div className="wv-col">
@@ -77,26 +97,6 @@ export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal;
             )}
           </section>
 
-          <VendorAlertsPicker now={o.alerts} asVendor={demo?.asVendor ?? ""} />
-
-          <section className="wo-sec" aria-labelledby="wv-papers">
-            <h2 id="wv-papers" className="w-head">My papers</h2>
-            <ul className="wv-papers">
-              <li>
-                <b>Insurance</b>
-                <span className={`wo-chip ${PAPER_CLASS[ins.state]}`}>
-                  {PAPER_WORD[ins.state]} <span className="w-num">{ins.until}</span>
-                </span>
-              </li>
-              <li>
-                <b>License</b>
-                <span className={`wo-chip ${PAPER_CLASS[o.papers.license.state]}`}>
-                  {PAPER_WORD[o.papers.license.state]} <span className="w-num">{o.papers.license.until}</span>
-                </span>
-              </li>
-            </ul>
-            <p className="wo-hint wv-papers-hint">New papers go to {o.company}. The agents add them here.</p>
-          </section>
         </div>
 
         <p className="wo-foot">

@@ -487,7 +487,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
         {state === "loading" && <p className="wr-msg" role="status">Loading the real map</p>}
         {state === "failed" && <p className="wr-msg" role="alert">The real map could not load. Check the connection and try again.</p>}
         {picking && (
-          <div className="wr-pick" role="status">
+          <div className="wrm-pick" role="status">
             <b>{picking.at ? `Tap ${label(picking)} on the map.` : `Find ${label(picking)} on the map and tap it.`}</b>
             <span>{picking.at ? "Tap right on its roof." : "Move and zoom the map to it, then tap right on its roof."} World keeps its real shape and height.</span>
             <button type="button" onClick={stopPick}>Cancel</button>
@@ -495,7 +495,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
         )}
       </div>
       {pickSay && (
-        <p className={`wr-said${pickSay.bad ? " is-bad" : ""}`} role={pickSay.bad ? "alert" : "status"}>
+        <p className={`wrm-said${pickSay.bad ? " is-bad" : ""}`} role={pickSay.bad ? "alert" : "status"}>
           {pickSay.text}
         </p>
       )}
@@ -509,7 +509,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
                 <small>{shown[p.id] === "outline" ? "Real shape and height" : shown[p.id] === "pin" ? "At its address. The map has no outline for it yet." : "Zoom in to see its shape"}</small>
               </button>
               {canPick && (
-                <button type="button" className={shown[p.id] === "outline" ? "wr-open" : "wr-open wr-pick-go"} onClick={() => startPick(p)} aria-pressed={picking?.id === p.id}>
+                <button type="button" className={shown[p.id] === "outline" ? "wr-open" : "wr-open wrm-pick-go"} onClick={() => startPick(p)} aria-pressed={picking?.id === p.id}>
                   {shown[p.id] === "outline" ? "Wrong building?" : "Tap it on the map"}
                 </button>
               )}
@@ -552,7 +552,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
                 {p.name && <span>{p.address}</span>}
                 <small>Not on the map yet: the address was not found.</small>
               </div>
-              <button type="button" className="wr-open wr-pick-go" onClick={() => startPick(p)} aria-pressed={picking?.id === p.id}>
+              <button type="button" className="wr-open wrm-pick-go" onClick={() => startPick(p)} aria-pressed={picking?.id === p.id}>
                 Find it on the map
               </button>
               <button type="button" className="wr-open" onClick={() => openBuilding(p.id)}>
