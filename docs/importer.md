@@ -1,6 +1,7 @@
 # Bring your portfolio: the importer plan
 
-Written 2026-12-19. Status: step 1 built (Pesta HQ, a client's page, Bring in their portfolio). Decided 2026-12-19: the portfolio lives in the console's database (B).
+Written 2026-12-19. Status: step 1 built (Pesta HQ, a client's page, Bring in their portfolio), and the package for step 2
+(2026-12-23). Decided 2026-12-19: the portfolio lives in the console's database (B).
 
 ## The goal
 
@@ -76,7 +77,11 @@ One button: **Bring your portfolio**. In Pesta HQ on each client's row, and in t
    Sheet link is fetched by the server (team only) as the whole workbook, or the linked tab as CSV when Google will not
    hand the workbook over, and never kept. Answers to "what is this file" and "what does this column mean" are kept
    on that computer for files with the same columns.
-2. **Save it** where we decide below. Client Worlds then fill: Residents, Landlords, Vendors and People with access work
+2. **Save it** where we decide below. Built so far (2026-12-23): the importer's last step, "Bring it in", packages the
+   checked portfolio (`src/lib/world/import/send.ts`) in the shape console ask 31 describes, and offers it as two
+   downloads made on that computer: an Excel file with one tab per kind of record in the schema's columns
+   (`src/lib/world/import/xlsx.ts`, no library), and the package itself for the console. When the console's endpoint
+   exists, the one-tap send uses the same package. Client Worlds then fill: Residents, Landlords, Vendors and People with access work
    for real clients as they do in the demo.
 3. **Mike finds people.** Search by name, phone, building or home in the client's World. Requests link to the resident.
    Portal invites go out through the console, as for the demo.

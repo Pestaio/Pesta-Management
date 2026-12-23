@@ -6,8 +6,9 @@ import { build, preview, type Plan, type Problem, type ProblemKind, type Rec } f
 import { FIELD, IMPORT_TABS, TAB_WORD, norm, type FieldKey, type ImportTab } from "@/lib/world/import/fields";
 import { fieldChoices, match, type Choices } from "@/lib/world/import/match";
 import { ImportFileError, READS, readFile, sheetFromText, toTable, type Sheet, type Table } from "@/lib/world/import/read";
+import { packageWorkbook, portfolioPackage } from "@/lib/world/import/send";
 
-// Pesta HQ's importer, step 1 (docs/importer.md): the client's files are read on this computer, matched and checked.
+// Pesta HQ's importer (docs/importer.md): the client's files are read on this computer, matched, checked and packaged.
 // Nothing is sent anywhere and nothing is saved: saving opens when the console can keep a portfolio (console ask 31).
 
 interface Picked {
@@ -56,7 +57,7 @@ const READ_FAIL: Record<ImportFileError["reason"], string> = {
   empty: "This file is empty.",
 };
 
-export function Importer({ client }: { client: string }) {
+export function Importer({ client, slug }: { client: string; slug: string }) {
   const [picked, setPicked] = useState<Picked[]>([]);
   const [answers, setAnswers] = useState<Record<string, { main?: ImportTab; choices: Choices }>>({});
   const [failed, setFailed] = useState<string[]>([]);
@@ -122,7 +123,31 @@ export function Importer({ client }: { client: string }) {
     [picked, answers],
   );
   const later = useDeferredValue(plans);
-  const found = useMemo(() => (later.length ? preview(build(later)) : null), [later]);
+  const built = useMemo(() => (later.length ? build(later) : null), [later]);
+  const found = useMemo(() => (built ? preview(built) : null), [built]);
+
+  /** Hands the browser a file to save. Nothing leaves this computer. */
+  const save = (bytes: BlobPart, type: string, name: string) => {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const day = () => new Date().toISOString().slice(0, 10);
+  const fileBase = () => `${client.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Client"} portfolio ${day()}`;
+  const downloadWorkbook = () => {
+    if (!built) return;
+    save(packageWorkbook(built) as BlobPart, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `${fileBase()}.xlsx`);
+  };
+  const downloadPackage = () => {
+    if (!built) return;
+    save(JSON.stringify(portfolioPackage(built, slug, new Date()), null, 1), "application/json", `${fileBase()}.json`);
+  };
+  const total = found ? IMPORT_TABS.reduce((n, t) => n + found.counts[t], 0) : 0;
 
   return (
     <>
@@ -296,6 +321,34 @@ export function Importer({ client }: { client: string }) {
               }
             />
           ))}
+        </section>
+      )}
+
+      {found && total > 0 && (
+        <section className="wo-sec wim-go" aria-labelledby="wim-go">
+          <h2 id="wim-go" className="w-head">
+            <span className="wim-step w-num">4</span> Bring it in
+          </h2>
+          <p className="wim-ready">
+            Ready:{" "}
+            {IMPORT_TABS.filter((t) => found.counts[t] > 0)
+              .map((t) => many(found.counts[t], t))
+              .join(", ")}
+            .{found.problems.length > 0 && " What is listed under To look at comes in as it is, and can be fixed later."}
+          </p>
+          <div className="wim-go-acts">
+            <button type="button" className="wpk-btn is-main" onClick={downloadWorkbook}>
+              Download the checked portfolio
+            </button>
+            <button type="button" className="wpk-btn is-quiet" onClick={downloadPackage}>
+              Download the file for the voice console
+            </button>
+          </div>
+          <p className="wo-hint">
+            The Excel file has one tab for each kind of record, in Pesta&rsquo;s own columns, so anyone can check it. Bringing it straight into{" "}
+            {client}&rsquo;s World with one tap opens when the voice console can keep a whole portfolio. Both files are made on this computer
+            and are not sent anywhere.
+          </p>
         </section>
       )}
     </>

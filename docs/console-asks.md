@@ -440,7 +440,17 @@ Pesta World never changes the console. These are the things it needs from it.
    - **Match the caller for every client before the call is answered**, from these records, not only for Buildium.
    - The endpoint never accepts Social Security numbers, bank or card numbers, passwords, or door and gate codes, even
      if a column for them is sent.
-   Until it exists, World's importer reads, checks and previews, and saves nothing.
+   - **What World sends** (built 2026-12-23, `src/lib/world/import/send.ts`, `portfolioPackage`): one package per
+     import, `{ version: 1, schema: "Pesta Property Operations", client, made, counts, records, leftOut }`.
+     `records` has one list per tab (`Owners`, `Properties`, `Units`, `Residents`, `Leases`, `Vendors`). Each record is
+     `{ ref, values, links }`: `values` uses the schema's own column names and never fills an id column (the console
+     gives ids; "Old system ID" is kept as the file gave it). `links` says where it belongs by ref: `landlord` on a
+     building, `building` on a home, `building` and `home` on a resident or lease, `residents` on a lease. A ref
+     (`p-0k3x9a1`) only means something inside one package, is made from the record's own words, and is the same for the
+     same files; it is never a row number. `leftOut` lists the never-kept columns that were dropped. Big packages can be
+     sent in pieces of up to 1,000 records, parents first (landlords, buildings, homes, residents, leases).
+   Until it exists, World's importer reads, checks and previews, and the Pesta team can download the checked portfolio
+   (an Excel file for people, and this package as a file) to hand over; nothing is saved by World.
 32. **A resident's repair or emergency is a work order from the first moment** (asked for on 2026-12-19; World is ready
    for it). When a resident sends a repair or an emergency from the portal, most often with a photo, nobody should wait
    for a call back. World sends `resident_request` with `open_work_order: true`, and, when the resident tapped what it

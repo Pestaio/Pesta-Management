@@ -288,3 +288,8 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 .wls-fact[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
 @media (prefers-reduced-motion: no-preference) { .wls-fact summary::after { transition: transform 0.15s ease; } }
 .wlr-noready { display: inline-block; margin-top: 4px; font-size: 0.76rem; color: var(--w-ink-soft); }
+
+/* Importer, step 4: what is ready, and the two downloads. */
+.wim-ready { margin: 4px 0 12px; font-size: 1rem; line-height: 1.5; color: var(--w-ink); }
+.wim-go-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+@media (max-width: 640px) { .wim-go-acts .wpk-btn { width: 100%; justify-content: center; } }

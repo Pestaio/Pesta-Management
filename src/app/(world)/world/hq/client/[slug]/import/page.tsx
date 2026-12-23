@@ -33,7 +33,7 @@ export default async function HqImportPage({ params }: { params: Promise<{ slug:
           <h1 className="w-play">Bring in their portfolio</h1>
           <p className="wh-lede">Buildings, homes, residents, leases, landlords and vendors, from any system or sheet.</p>
         </section>
-        <Importer client={c.value.name} />
+        <Importer client={c.value.name} slug={c.value.slug} />
       </main>
     </div>
   );
