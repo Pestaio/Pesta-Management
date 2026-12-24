@@ -21,6 +21,7 @@ const I = (d: string) => (
 
 const ITEMS: Item[] = [
   { key: "board", path: "/world", label: "Town board", icon: I("M3 12l9-5 9 5-9 5-9-5zM3 12v3l9 5 9-5v-3") },
+  { key: "conversations", path: "/world/conversations", label: "Conversations", icon: I("M4 5h16v11H9l-5 4zM8 9h8M8 12h5") },
   { key: "results", path: "/world/results", label: "Performance", icon: I("M4 20V10M10 20V4M16 20v-7M21 20H3") },
   { key: "reports", path: "/world/reports", label: "Reports", icon: I("M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6M10 9h2") },
   { key: "landlords", path: "/world/landlords", label: "Landlords", icon: I("M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6") },
@@ -40,7 +41,7 @@ const ITEMS: Item[] = [
  * as faint ghosts, in their usual spot, so the client sees the whole World and where it grows. A ghost is no link and
  * says nothing: it lights up when the voice console sends what it needs.
  */
-const CLIENT_KEYS: (keyof MenuLinks)[] = ["board", "results", "reports", "list", "landlords", "emergency", "leasing", "map"];
+const CLIENT_KEYS: (keyof MenuLinks)[] = ["board", "conversations", "results", "reports", "list", "landlords", "emergency", "leasing", "map"];
 
 const SLIM_KEY = "w-menu-slim";
 

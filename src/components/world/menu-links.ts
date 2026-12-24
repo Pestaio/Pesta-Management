@@ -1,6 +1,7 @@
 /** Where the main menu goes, for one property manager. The map can also show every manager at once. */
 export interface MenuLinks {
   board: string;
+  conversations: string;
   map: string;
   landlords: string;
   list: string;
@@ -19,6 +20,7 @@ export function menuLinks(pm: string, mapPm: string = pm): MenuLinks {
   const q = `?pm=${encodeURIComponent(pm)}`;
   return {
     board: `/world${q}`,
+    conversations: `/world/conversations${q}`,
     map: `/world/map?pm=${encodeURIComponent(mapPm)}`,
     landlords: `/world/landlords${q}`,
     list: `/world/list${q}`,

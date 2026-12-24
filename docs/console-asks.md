@@ -477,6 +477,15 @@ Pesta World never changes the console. These are the things it needs from it.
 36. **Who has this conversation** (asked for on 2026-12-24). Each conversation names who is handling it: an agent or
    a person. World needs to send "a person takes over" (the agent stops replying) and "give it back to the agent",
    and to see which one holds it now.
+   **World's side is built** (2026-12-24, menu: Conversations). Everyone who talked with the agents lately, one row per
+   caller, with "I'll take it" and "Give back to Sarah". World keys a conversation by the caller's number. Each step
+   waits in the outbox as `{ "id": "uuid", "kind": "handoff", "caller": "+13105550101", "held_by": "person",
+   "person": "Dana", "changed_by": "Dana", "changed_at": "..." }` (`held_by` "agent" and `person` null when given
+   back). The newest step of every caller is also at `GET /world/api/console/handoffs` (add `?client=<console slug>`
+   for a client's own), with the outbox secret, as `{ "ok": true, "callers": [ ...the same fields... ] }`. What the
+   console needs to add: while a caller is held by a person, the agents do not answer that number's calls or texts
+   (a kind line that someone from the office will call them back is fine), and answer again once it is given back.
+   Until then the office sees who has each conversation, but the agent keeps answering.
 37. **No tour without the four facts** (asked for on 2026-12-24). Before Sarah books a tour she has the move-in date,
    the budget, pets, and which home. Each booked tour carries these four, so World can show what is missing.
 38. **Who gets the emergency call** (asked for on 2026-12-24). World keeps a short ordered list per client: first call

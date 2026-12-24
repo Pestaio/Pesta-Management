@@ -15,6 +15,7 @@ import { consoleClientSlugs } from "./console/clients";
 import { PORTAL_KINDS, fixProblem, whose, type CallWords, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorAlerts, type VendorStep, VENDOR_ALERTS } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
 import type { OnCallList, OnCallView } from "./on-call";
+import type { HandoffMove } from "./handoff";
 import type { SheetFile } from "./import/sheet-link";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 import { keepFloors, keepPicked, keepRoof, realPositions, type PickedPart } from "./geo/positions";
@@ -349,6 +350,17 @@ export async function saveLeasingRules(managerId: string, rules: Pick<LeasingRul
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   if (!rules || typeof rules !== "object") return { ok: false, problem: "Pick one of the choices for each rule." };
   return r.source.setLeasingRules(r.user.orgId, { managerId: r.managerId, rules: { income: rules.income, deposit: rules.deposit, pets: rules.pets }, by: r.user.name });
+}
+
+/** Take a caller from the agent ("I'll take it"), or give them back. The demo's office, or a real client's own office
+ *  signed in with their Pesta login. The Pesta team looking at a client's World from Pesta HQ only reads it. */
+export async function saveHandoff(managerId: string, caller: string, take: boolean): Promise<Saved<{ done: string; move: HandoffMove }>> {
+  if (typeof managerId !== "string" || managerId.length > 200) return { ok: false, problem: "Pick a property manager first." };
+  const client = await clientViewer();
+  if (client) return (await getSource()).setHandoff(client.orgId, { managerId, caller, take, by: "Your office" });
+  const r = await office(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  return r.source.setHandoff(r.user.orgId, { managerId: r.managerId, caller, take, by: r.user.name });
 }
 
 /**

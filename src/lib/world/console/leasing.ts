@@ -74,7 +74,7 @@ export function tourOf(booking: unknown): string | null {
 }
 
 /** A number as the console writes it ("+18455550100", or "8455550100" in a message) in full international form. */
-function asE164(v: unknown): string | null {
+export function asE164(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const t = v.trim();
   if (/^\+[1-9]\d{6,14}$/.test(t)) return t;
@@ -86,7 +86,7 @@ function asE164(v: unknown): string | null {
 }
 
 /** A caller's number from the console, readable and as a tel: link the office taps on its own phone. */
-function callBackOf(v: unknown): { phone: string | null; callBack: string | null } {
+export function callBackOf(v: unknown): { phone: string | null; callBack: string | null } {
   const n = asE164(v);
   return n ? { phone: readableNumber(n), callBack: `tel:${n}` } : { phone: null, callBack: null };
 }

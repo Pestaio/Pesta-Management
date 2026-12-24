@@ -7,6 +7,7 @@
 
 import { consoleMediaPath, type MediaKind } from "../media";
 import { onCallWire, type OnCallList } from "../on-call";
+import { handoffWire, type HandoffMove } from "../handoff";
 import type { AccessChange, LeasingRules, PortalKind, ResidentAskKind, ShowingAction, VendorAlerts, VendorStep } from "../model";
 
 export interface Assignment {
@@ -161,6 +162,15 @@ export interface CalendarLink {
   at: number;
 }
 
+/** A person in the office took a caller from the agent, or gave them back (handoff.ts). While a person holds them, the
+ *  agent does not answer that caller. World never answers anyone. */
+export interface HandoffChange {
+  kind: "handoff";
+  id: string;
+  move: HandoffMove;
+  at: number;
+}
+
 /** The office saved who gets the emergency call in one property manager's buildings (on-call.ts). The console calls them,
  *  in order, when a resident reports an emergency. World never calls. */
 export interface OnCallChange {
@@ -229,7 +239,7 @@ export interface VendorAlertsChange {
   at: number;
 }
 
-export type OutboxItem = VendorNudge | VendorAlertsChange | RentReminder | Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange | OnCallChange;
+export type OutboxItem = VendorNudge | VendorAlertsChange | RentReminder | Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange | OnCallChange | HandoffChange;
 
 const VENDOR_STEP_WIRE = { took: "took", cantDo: "cant_do", booked: "booked", onTheWay: "on_the_way", started: "started", needPart: "need_part", backOn: "back_on", finished: "finished", bill: "bill" } as const;
 
@@ -283,6 +293,7 @@ export function toWire(a: OutboxItem) {
   if (a.kind === "calendarLink") {
     return { id: a.id, kind: "calendar_link", agent: a.agent, asked_by: a.by, asked_at: new Date(a.at).toISOString() };
   }
+  if (a.kind === "handoff") return { id: a.id, kind: "handoff", ...handoffWire(a.move) };
   if (a.kind === "onCall") {
     return {
       id: a.id,

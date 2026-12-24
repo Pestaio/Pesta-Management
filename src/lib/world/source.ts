@@ -4,6 +4,7 @@ import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, Con
 import type { SheetFile } from "./import/sheet-link";
 import type { ReportData } from "./reports";
 import type { OnCallList, OnCallView } from "./on-call";
+import type { ConversationsView, HandoffMove } from "./handoff";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -185,6 +186,12 @@ export interface OpsSource {
   vendorAlerts(orgId: string, input: { vendorId: string; alerts: VendorAlerts }): Promise<Saved<{ done: string }>>;
   remindRent(orgId: string, input: { managerId: string; who: RemindWho; by: string }): Promise<Saved<{ done: string; asked: number }>>;
   vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>>;
+  /** Everyone who talked with the agents lately, with who holds each conversation (handoff.ts). */
+  conversations(orgId: string, managerId: string): Promise<Loaded<ConversationsView>>;
+  /** A person takes a caller from the agent (take), or gives them back. Kept, and put out for the console. */
+  setHandoff(orgId: string, input: { managerId: string; caller: string; take: boolean; by: string }): Promise<Saved<{ done: string; move: HandoffMove }>>;
+  /** The newest step of every caller of one company, for the voice console to collect. */
+  handoffs(orgId: string): Promise<Loaded<HandoffMove[]>>;
   /** Who gets the emergency call in one manager's town, in order (on-call.ts). null list: none saved yet. */
   onCall(orgId: string, managerId: string): Promise<Loaded<OnCallView>>;
   /** The newest emergency call list of every town of one company, for the voice console to collect. */

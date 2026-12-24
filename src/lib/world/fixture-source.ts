@@ -222,6 +222,20 @@ export class FixtureSource implements OpsSource {
     void managerId;
     return { ok: false, missing: NOT_LOADED };
   }
+  async conversations(orgId: string, managerId: string): Promise<Loaded<never>> {
+    void orgId;
+    void managerId;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async setHandoff(orgId: string, input: unknown): Promise<Saved<never>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
+  async handoffs(orgId: string): Promise<Loaded<never[]>> {
+    void orgId;
+    return { ok: false, missing: NOT_LOADED };
+  }
   async onCallLists(orgId: string): Promise<Loaded<never[]>> {
     void orgId;
     return { ok: false, missing: NOT_LOADED };

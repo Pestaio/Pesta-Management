@@ -312,7 +312,7 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 @media (max-width: 700px) { .wrp-table tfoot th { position: sticky; left: 0; z-index: 1; background: var(--w-panel); } }
 
 /* Emergency Calls (oncall/OnCallScreen.tsx) */
-.woc-done { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--wpk-tint-good); color: var(--wpk-good-ink); font-weight: 600; }
+.woc-done { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--wpk-tint-good); color: var(--wpk-good-ink); font-weight: 600; }
 .woc-people, .woc-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .woc-people li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--w-hair); border-radius: 14px; background: var(--w-panel-2); }
 .woc-n { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--w-gold); color: #1b1300; font-weight: 700; }
@@ -341,3 +341,8 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
   .woc-rows .woc-field { grid-column: 2; }
   .woc-move { grid-column: 1 / -1; justify-content: flex-end; }
 }
+
+/* Conversations (conversations/ConversationsScreen.tsx) */
+.wcv-note { margin: 0; }
+.wcv-asked { margin: 0 0 10px; line-height: 1.5; }
+.wcv-said { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--wpk-tint-good); color: var(--wpk-good-ink); font-weight: 600; }

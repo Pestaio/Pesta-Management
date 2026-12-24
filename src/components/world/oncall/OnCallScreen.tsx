@@ -27,7 +27,7 @@ export function OnCallScreen({ view: first, managerId, canEdit, readOnlyWhy }: {
   const agent = view.agent;
   const list = view.list;
   return (
-    <>
+    <div className="wpk">
       <PageHead
         kicker="Office"
         title="Emergency Calls"
@@ -110,7 +110,7 @@ export function OnCallScreen({ view: first, managerId, canEdit, readOnlyWhy }: {
           <li>Pesta World never calls anyone itself. Your voice console does the calling.</li>
         </ul>
       </Panel>
-    </>
+    </div>
   );
 }
 

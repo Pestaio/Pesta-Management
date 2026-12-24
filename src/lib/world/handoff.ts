@@ -1,0 +1,85 @@
+// Pure, and safe in the browser.
+//
+// Who has this conversation (docs/competitors.md, console ask 36). Every conversation with the agents is held by the
+// agent or by a person in the office. "I'll take it" pauses the agent for that caller: the person answers them from
+// their own phone, and the agent stops replying. "Give it back" hands the caller back to the agent. World keeps who
+// holds each caller and the voice console reads it; World never calls, texts or answers anyone.
+
+/** One conversation as the office sees it: a caller and their latest talk with the agents. */
+export interface Conversation {
+  /** The caller's number in full international form ("+13105550142"). The key the console knows them by. */
+  caller: string;
+  name: string;
+  /** "+1 310 555 0142", and as a tel: link the office taps on its own phone. */
+  phone: string;
+  callBack: string;
+  /** The agent who talked with them last. null: the console did not say. */
+  agent: string | null;
+  /** What they asked last, in a sentence or two. */
+  asked: string;
+  /** Their last talk: "Dec 23, 4:10 PM", and in milliseconds. */
+  when: string;
+  at: number;
+  /** How many times they called or wrote in what World read. */
+  times: number;
+  /** Their last call in the console, to read and hear it. null in the demo. */
+  callId: string | null;
+  /** A person holds it. null: the agent has it. */
+  heldBy: Held | null;
+}
+
+export interface Held {
+  name: string;
+  /** ISO time. */
+  since: string;
+}
+
+export interface ConversationsView {
+  list: Conversation[];
+  /** How far back World read: "the last 300 calls". */
+  reach: string;
+  /** False when holding cannot be saved here (no database yet). */
+  canSave: boolean;
+}
+
+/** One saved step: a person took a caller, or gave them back. */
+export interface HandoffMove {
+  caller: string;
+  take: boolean;
+  by: string;
+  at: string;
+}
+
+export const NAME_MAX = 60;
+
+/** A caller key World accepts: a full international number. */
+export function callerOk(v: unknown): v is string {
+  return typeof v === "string" && /^\+[1-9]\d{6,14}$/.test(v);
+}
+
+/** Who holds each caller now, from every saved step: the newest step wins. */
+export function heldNow(moves: HandoffMove[]): Map<string, Held> {
+  const last = new Map<string, HandoffMove>();
+  for (const m of [...moves].sort((a, b) => a.at.localeCompare(b.at))) last.set(m.caller, m);
+  const out = new Map<string, Held>();
+  for (const [caller, m] of last) if (m.take) out.set(caller, { name: m.by, since: m.at });
+  return out;
+}
+
+/** The conversations with who holds each one. The ones a person holds come first, then the newest. */
+export function withHolders(list: Omit<Conversation, "heldBy">[], held: Map<string, Held>): Conversation[] {
+  return list
+    .map((c) => ({ ...c, heldBy: held.get(c.caller) ?? null }))
+    .sort((a, b) => Number(b.heldBy !== null) - Number(a.heldBy !== null) || b.at - a.at);
+}
+
+/** "Sarah has it", "Dana has it". */
+export function holderWords(c: Pick<Conversation, "agent" | "heldBy">): string {
+  if (c.heldBy) return `${c.heldBy.name} has it`;
+  return `${c.agent ?? "The agent"} has it`;
+}
+
+/** The step as the voice console reads it: the outbox (kind handoff). */
+export function handoffWire(m: HandoffMove) {
+  return { caller: m.caller, held_by: m.take ? "person" : "agent", person: m.take ? m.by : null, changed_by: m.by, changed_at: m.at } as const;
+}
