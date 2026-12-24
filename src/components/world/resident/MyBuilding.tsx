@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { iso, layoutTown, PLAIN_TILT, setLook } from "@/lib/world/layout";
 import { splitAngle, turnLayout, turnShape } from "@/lib/world/turn";
 import { NO_PLACE, type ResidentBuilding, type WorldBuilding } from "@/lib/world/model";
+import { streetOf } from "@/lib/world/street";
 import type { RealShape } from "@/lib/world/geo/find-building";
 import { realShell, shell, windowPaths } from "../board/geometry";
 import type { RealPoint, RealSettings } from "../map/RealMap";
@@ -29,7 +30,21 @@ interface Drawn {
   lit: boolean;
 }
 
-function draw(b: ResidentBuilding, shape: RealShape | null, yaw: number): Drawn | null {
+const flat = (pts: [number, number][]) => pts.map(([a, c]) => `${a.toFixed(1)},${c.toFixed(1)}`).join(" ");
+
+/** A plain block standing on the ground: the two faces the viewer sees and its roof. Scenery, never data. */
+function block(x: number, y: number, w: number, d: number, h: number) {
+  const X = x + w;
+  const Y = y + d;
+  return {
+    left: flat([iso(x, Y, 0), iso(X, Y, 0), iso(X, Y, h), iso(x, Y, h)]),
+    right: flat([iso(X, y, 0), iso(X, Y, 0), iso(X, Y, h), iso(X, y, h)]),
+    top: flat([iso(x, y, h), iso(X, y, h), iso(X, Y, h), iso(x, Y, h)]),
+    pts: [iso(x, y, h), iso(X, Y, 0), iso(x, Y, 0), iso(X, y, 0)],
+  };
+}
+
+function draw(b: ResidentBuilding, shape: RealShape | null, yaw: number, street?: string | null): Drawn | null {
   const { k, spin } = splitAngle(yaw);
   setLook({ spin, tilt: PLAIN_TILT });
   // One plain window per home, theirs marked: the drawing never shows another home's state.
@@ -47,6 +62,70 @@ function draw(b: ResidentBuilding, shape: RealShape | null, yaw: number): Drawn 
   const m = 1.4;
   const lawn = [iso(lb.x - m, lb.y - m), iso(X + m, lb.y - m), iso(X + m, Y + m), iso(lb.x - m, Y + m)];
   const pts = [...lawn, iso(lb.x, lb.y, top), iso(X, lb.y, top), iso(X, Y, top), iso(lb.x, Y, top)];
+  // The street map: their street along the front, a plain block on each side, trees across the street. A drawing
+  // only: the blocks are scenery, the one name on it is the street from their own address.
+  let scene: { behind: React.ReactNode; front: React.ReactNode } | null = null;
+  if (street !== undefined) {
+    const r0 = Y + m + 0.4;
+    const r1 = r0 + 2.6;
+    const xa = lb.x - 6.2;
+    const xb = X + 6.2;
+    const road = [iso(xa, r0), iso(xb, r0), iso(xb, r1), iso(xa, r1)];
+    const walk = [iso(xa, r0 - 0.5), iso(xb, r0 - 0.5), iso(xb, r0), iso(xa, r0)];
+    const far = [iso(xa, r1), iso(xb, r1), iso(xb, r1 + 0.5), iso(xa, r1 + 0.5)];
+    const ground = [iso(xa, lb.y - m - 0.6), iso(xb, lb.y - m - 0.6), iso(xb, r1 + 2.4), iso(xa, r1 + 2.4)];
+    const mid = (r0 + r1) / 2;
+    const dashes = Array.from({ length: 7 }, (_, i) => {
+      const a = xa + 1 + i * ((xb - xa - 2) / 7);
+      const [p, q] = [iso(a, mid), iso(a + 0.9, mid)];
+      return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+    }).join("");
+    const low = Math.min(lb.height * 0.7, 26);
+    const left = block(lb.x - m - 3.4, lb.y + 0.2, 2.8, Math.max(1.6, lb.d - 0.4), low);
+    const right = block(X + m + 0.6, lb.y + 0.2, 2.8, Math.max(1.6, lb.d - 0.4), low * 0.85);
+    const trees = [-4.5, -1.5, 1.5, 4.5].map((dx) => iso(lb.x + lb.w / 2 + dx, r1 + 1.5));
+    pts.push(...road, ...ground, ...left.pts, ...right.pts);
+    const sign = street ? iso(xa + 0.6, r1 + 0.4) : null;
+    scene = {
+      behind: (
+        <>
+          <polygon points={flat(ground)} className="wx-st-ground" />
+          <polygon points={flat(walk)} className="wx-st-walk" />
+          <polygon points={flat(road)} className="wx-st-road" />
+          <path d={dashes} className="wx-st-dash" />
+          <polygon points={flat(far)} className="wx-st-walk" />
+          {[left].map((k, i) => (
+            <g key={i} className="wx-st-block">
+              <polygon points={k.left} className="wx-st-l" />
+              <polygon points={k.right} className="wx-st-r" />
+              <polygon points={k.top} className="wx-st-t" />
+            </g>
+          ))}
+        </>
+      ),
+      front: (
+        <>
+          <g className="wx-st-block">
+            <polygon points={right.left} className="wx-st-l" />
+            <polygon points={right.right} className="wx-st-r" />
+            <polygon points={right.top} className="wx-st-t" />
+          </g>
+          {trees.map(([tx, ty], i) => (
+            <g key={i} transform={`translate(${tx.toFixed(1)} ${ty.toFixed(1)})`}>
+              <rect x={-1.2} y={-11} width={2.4} height={11} rx={1.2} className="wx-art-trunk" />
+              <circle cy={-14} r={6} className="wx-art-leaf" />
+            </g>
+          ))}
+          {sign && street && (
+            <g transform={`translate(${sign[0].toFixed(1)} ${sign[1].toFixed(1)}) scale(${street.length > 14 ? 1.2 : 1.4})`} className="wx-st-sign">
+              <rect x={-2} y={-9} width={street.length * 4.6 + 10} height={13} rx={4} />
+              <text x={3} y={0.2}>{street}</text>
+            </g>
+          )}
+        </>
+      ),
+    };
+  }
   const x0 = Math.min(...pts.map((p) => p[0])) - 10;
   const x1 = Math.max(...pts.map((p) => p[0])) + 10;
   const y0 = Math.min(...pts.map((p) => p[1])) - 26;
@@ -120,6 +199,7 @@ function draw(b: ResidentBuilding, shape: RealShape | null, yaw: number): Drawn 
     lit,
     body: (
       <>
+        {scene?.behind}
         <polygon points={lawnPts} className="wx-bl-lawn" />
         <g transform={`translate(${tree[0].toFixed(1)} ${tree[1].toFixed(1)})`} className="wx-bl-tree">
           <rect x={-1.2} y={-12} width={2.4} height={12} rx={1.2} className="wx-art-trunk" />
@@ -127,6 +207,7 @@ function draw(b: ResidentBuilding, shape: RealShape | null, yaw: number): Drawn 
           <circle cx={-2} cy={-17} r={3} className="wx-art-leaf-hi" />
         </g>
         {body}
+        {scene?.front}
       </>
     ),
   };
@@ -210,17 +291,52 @@ export function MyBuilding({ b, shape, real, unit }: { b: ResidentBuilding; shap
         <button type="button" className="wpk-btn is-quiet" onClick={() => turnBy(45)} aria-label="Turn the building right">
           Turn ⟳
         </button>
-        {real && (
-          <button type="button" className="wpk-btn is-main" aria-expanded={sky} onClick={() => setSky((s) => !s)}>
-            {sky ? "Back to the model" : "See it from the sky"}
-          </button>
-        )}
+        <button type="button" className="wpk-btn is-main" aria-expanded={sky} aria-controls="wx-find-me" onClick={() => setSky((s) => !s)}>
+          {sky ? "Hide the map" : "Show me on the map"}
+        </button>
       </div>
-      {real && sky && (
-        <div className="wx-bl-sky">
-          <RealMap settings={real.settings} points={[real.point]} title={`${name}, from the sky`} missing={null} compact />
+      {sky && (
+        <div className="wx-bl-sky" id="wx-find-me">
+          {real ? (
+            <>
+              <p className="wx-st-say">
+                <b>You live here.</b> This is the real map. Pinch or drag to look around, then tap Back to my home.
+              </p>
+              <RealMap settings={real.settings} points={[real.point]} title={`${name} on the map`} missing={null} compact you="You live here" />
+            </>
+          ) : (
+            <StreetMap b={b} shape={shape} house={house} />
+          )}
         </div>
       )}
     </div>
+  );
+}
+
+/** Where they live, drawn on their street, when the real map does not have the address (always for the demo). */
+function StreetMap({ b, shape, house }: { b: ResidentBuilding; shape: RealShape | null; house: boolean }) {
+  const street = streetOf(b.address);
+  const d = useMemo(() => draw(b, shape, START, street), [b, shape, street]);
+  if (!d) return null;
+  const where = street ? `on ${street}` : "on your street";
+  // Tags keep the same size on screen however big the street drawing is.
+  const k = Math.max(1, Number(d.viewBox.split(" ")[2]) / 190).toFixed(2);
+  return (
+    <figure className="wx-st">
+      <svg className="wx-bl wx-st-map" viewBox={d.viewBox} role="img" aria-label={`A drawing of your street. You are here: ${b.name ?? b.address}, ${where}.`}>
+        {d.body}
+        {d.pin && (
+          <g transform={`translate(${d.pin[0].toFixed(1)} ${d.pin[1].toFixed(1)}) scale(${k})`} className="wx-bl-pin" aria-hidden>
+            <rect x={-29} y={-15} width={58} height={12} rx={6} />
+            <path d="M-3 -3.5 L0 0 L3 -3.5 Z" />
+            {!house && <line x1={0} y1={0} x2={0} y2={8} />}
+            <text y={-6.6} textAnchor="middle">You are here</text>
+          </g>
+        )}
+      </svg>
+      <figcaption className="wx-st-say">
+        <b>You are here</b>, {where}. {house ? "The gold home is yours." : "The gold window is your home."} A drawing of your street: the other buildings are just for the picture.
+      </figcaption>
+    </figure>
   );
 }

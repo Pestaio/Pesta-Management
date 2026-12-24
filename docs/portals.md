@@ -166,9 +166,12 @@ sign-ins (item 9): `residentViewer` in `src/lib/world/viewer.ts`.
 - My building (built 2026-12-23): their own building as a little 3D model, drawn the way the office board draws it
   (its real shape and height when the map has them), turning slowly until they drag it or tap Turn. Their home glows
   gold with a "You" tag when the drawing shows which window is theirs; a house says "This is your home". Every other
-  home is a plain window: the drawing never shows another home's state. When the address is on the real map, "See it
-  from the sky" opens the real building in 3D on satellite photos (the real map, in a small frame). Demo addresses are
-  made up, so the demo shows the model only. The same drawing stands in the greeting and jumps to it.
+  home is a plain window: the drawing never shows another home's state. The same drawing stands in the greeting and
+  jumps to it.
+- Show me on the map (built 2026-12-24), so a resident finds themselves: when the address is on the real map, the real
+  map opens in 3D on their building with a "You live here" pin and a Back to my home button. Otherwise (always for the
+  demo, whose addresses are made up) a drawing of their street: their building with a "You are here" tag, the street
+  sign from their own address, and plain blocks and trees on each side that the page says are only for the picture.
 - Not yet: voice notes and photos (wait for a place to keep them), requests the console took by phone or text matched
   to the resident (wait for a Resident ID on console events), the payment page link and the after-hours number.
 

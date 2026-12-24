@@ -2590,6 +2590,21 @@ div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
 .wx-bl-say b { font-size: 1.05rem; color: #134294; }
 .wx-bl-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .wx-bl-sky { margin-top: 12px; }
+.wx-st { margin: 0; }
+.wx-st-map { max-height: 340px; }
+.wx-st-say { margin: 8px 0; text-align: center; font-size: 0.92rem; color: #111a2e; }
+.wx-st-say b { color: #134294; }
+.wx-st-ground { fill: #e4efd9; }
+.wx-st-walk { fill: #e9e4d8; }
+.wx-st-road { fill: #8f97a6; }
+.wx-st-dash { stroke: #ffffff; stroke-width: 1.2; stroke-linecap: round; }
+.wx-st-l { fill: #dfe3ea; stroke: #c6ccd7; stroke-width: 0.4; }
+.wx-st-r { fill: #cbd1dc; stroke: #c6ccd7; stroke-width: 0.4; }
+.wx-st-t { fill: #f2f4f7; stroke: #c6ccd7; stroke-width: 0.4; }
+.wx-st-sign rect { fill: #134294; }
+.wx-st-sign text { fill: #ffffff; font: 600 7.5px var(--w-font-text), sans-serif; }
+.world[data-theme="dark"] .wx-st-say { color: var(--w-ink); }
+.world[data-theme="dark"] .wx-st-say b { color: #ffffff; }
 .wr.is-compact .wr-stage { height: min(56vh, 440px); min-height: 300px; }
 .world[data-theme="dark"] .wx-bl-card { background: linear-gradient(180deg, #14244a 0%, #2a2412 100%); }
 .world[data-theme="dark"] .wx-bl-say { color: var(--w-ink); }

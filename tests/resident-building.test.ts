@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_MANAGERS } from "@/lib/world/demo/portfolio";
 import { demoResidents, residentHere, residentPortal } from "@/lib/world/demo/resident";
+import { streetOf } from "@/lib/world/street";
 
 // The resident portal draws the resident's own building: its size and which home is theirs, nothing about the others.
 
@@ -24,5 +25,16 @@ describe("a resident's building", () => {
   it("carries no other home's state", () => {
     const p = residentPortal(residentHere(ids[0]!)!, now)!;
     expect(Object.keys(p.building!).sort()).toEqual(["address", "homes", "id", "kind", "mine", "name", "place"]);
+  });
+});
+
+describe("the street on a resident's street map", () => {
+  it("is the street from their own address, without the number, the unit or the city", () => {
+    expect(streetOf("3697 Highland Ct, Irvine")).toBe("Highland Ct");
+    expect(streetOf("12B Sample Street #4")).toBe("Sample Street");
+    expect(streetOf("40-42 Example Ave Unit 3, Springfield")).toBe("Example Ave");
+    expect(streetOf("Sample Road")).toBe("Sample Road");
+    expect(streetOf("123")).toBeNull();
+    expect(streetOf("")).toBeNull();
   });
 });

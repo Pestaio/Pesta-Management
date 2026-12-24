@@ -129,8 +129,9 @@ function label(p: { name: string | null; address: string }) {
 
 type Unplaced = { id: string; name: string | null; address: string };
 
-/** compact: one building in a small frame (the resident portal): no Earth view and no list of buildings. */
-export default function RealMap({ settings, points, title, missing, unplaced = [], canPick = false, compact = false }: { settings: RealSettings; points: RealPoint[]; title: string; missing: string | null; unplaced?: Unplaced[]; canPick?: boolean; compact?: boolean }) {
+/** compact: one building in a small frame (the resident portal): no Earth view and no list of buildings.
+ *  you: the words on that building's pin in place of its name ("You live here"), with a button back to it. */
+export default function RealMap({ settings, points, title, missing, unplaced = [], canPick = false, compact = false, you }: { settings: RealSettings; points: RealPoint[]; title: string; missing: string | null; unplaced?: Unplaced[]; canPick?: boolean; compact?: boolean; you?: string }) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GlMap | null>(null);
@@ -286,7 +287,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
           if (!changed) return;
           pins.features = points.map((p) => {
             const f = found.current.get(p.id);
-            return { type: "Feature", geometry: { type: "Point", coordinates: f?.at ?? [p.lng, p.lat] }, properties: { id: p.id, name: label(p), pin: f && !f.poly ? 1 : 0 } };
+            return { type: "Feature", geometry: { type: "Point", coordinates: f?.at ?? [p.lng, p.lat] }, properties: { id: p.id, name: you ?? label(p), pin: f && !f.poly ? 1 : 0 } };
           });
           shapes.features = [];
           for (const p of points) {
@@ -479,6 +480,11 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
           <button type="button" aria-pressed={photo} onClick={() => setPhoto(true)}>Satellite</button>
           <button type="button" aria-pressed={!photo} onClick={() => setPhoto(false)}>Map</button>
         </div>
+        {you && points[0] && (
+          <button type="button" className="wr-earth" onClick={() => goTo(points[0]!)} disabled={state !== "ready"}>
+            Back to my home
+          </button>
+        )}
         {!compact && (
           <button type="button" className="wr-earth" onClick={toggleEarth} disabled={state !== "ready"}>
             {earth ? "Back to my buildings" : "See the whole Earth"}
