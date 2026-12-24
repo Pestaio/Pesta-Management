@@ -1,4 +1,5 @@
 import "server-only";
+import { factsInWords, missingFacts } from "./tour-facts";
 import { consoleLeasing } from "./console/leasing";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
 import { NEED_ORDER, type BuildingDetail, type NeedItem, type WorldManager, type WorldTown } from "./model";
@@ -1066,11 +1067,20 @@ export class DemoSource implements OpsSource {
     // The showing as it stands now, so two people tapping at once cannot both act on it.
     const seed = live ? null : demoLeasingSide(p, zone, now).showings.find((x) => x.key === input.key);
     const ls = live ? showingOf(live) : null;
-    const s = seed ? { at: seed.at, state: seed.state, agent: seed.agent, visitor: seed.prospect, home: seed.home } : ls && live ? { at: ls.at, state: ls.state, agent: ls.agent, visitor: toRequestView(live, zone).from?.split(",")[0] ?? "the visitor", home: live.unit } : null;
+    const s = seed
+      ? { at: seed.at, state: seed.state, agent: seed.agent, visitor: seed.prospect, home: seed.home, facts: seed.facts, factsAsked: seed.factsAsked !== null }
+      : ls && live
+        ? { at: ls.at, state: ls.state, agent: ls.agent, visitor: toRequestView(live, zone).from?.split(",")[0] ?? "the visitor", home: live.unit, facts: { ...ls.facts, home: p.units.length === 1 ? "The house" : live.unit ? `Unit ${live.unit}` : null }, factsAsked: ls.factsAsked !== null }
+        : null;
     if (!s) return { ok: false, problem: "This showing is not in the data." };
     const first = s.visitor.split(" ")[0];
     let to: { id: string; name: string } | null = null;
-    if (input.action === "give") {
+    const missing = missingFacts(s.facts);
+    if (input.action === "askFacts") {
+      if (s.at < now || (s.state !== "booked" && s.state !== "needsAgent")) return gone;
+      if (missing.length === 0) return { ok: false, problem: `Sarah already has all four facts from ${first}.` };
+      if (s.factsAsked) return { ok: false, problem: `Sarah was already asked to get them from ${first}.` };
+    } else if (input.action === "give") {
       if (s.state !== "needsAgent" || s.at < now) return gone;
       const choices = seed ? showingChoices(input.managerId, p.building.place.city ?? "", buildingStaff(p).leasing) : showingChoices(input.managerId, p.building.place.city ?? "", "");
       const c = choices.find((x) => x.name === input.to);
@@ -1079,8 +1089,8 @@ export class DemoSource implements OpsSource {
       to = { id: a?.id ?? c.name, name: c.name };
     } else if (s.state !== "booked" || s.at > now) return gone;
 
-    const step = input.action === "give" ? "showingPicked" : input.action === "came" ? "showingCame" : "showingNoShow";
-    if (live) journal.add({ eventId: `${step}-${now}`, requestId: live.id, at: now, step, by: input.by, to: to?.name }, buildingId);
+    const step = input.action === "give" ? "showingPicked" : input.action === "came" ? "showingCame" : input.action === "askFacts" ? "showingAskFacts" : "showingNoShow";
+    if (live) journal.add({ eventId: `${step}-${now}`, requestId: live.id, at: now, step, by: input.by, to: to?.name, ...(input.action === "askFacts" ? { text: factsInWords(missing) } : {}) }, buildingId);
     else demoShared.showingMarks.set(input.key, [...(demoShared.showingMarks.get(input.key) ?? []), { action: input.action, by: input.by, at: now, to: to?.name }]);
     const pl = p.building.place;
     outbox.push({
@@ -1093,9 +1103,11 @@ export class DemoSource implements OpsSource {
       visitor: s.visitor,
       property: { address: p.building.address, city: pl.city, state: pl.state, zip: pl.zip, unit: p.units.length === 1 ? null : s.home },
       showingAt: s.at,
+      ...(input.action === "askFacts" ? { missing } : {}),
       by: input.by,
       at: now,
     });
+    if (input.action === "askFacts") return { ok: true, value: { done: `Asked. Sarah gets in touch with ${first} to find out ${factsInWords(missing)}, before the tour.` } };
     const done = input.action === "give" ? `${to!.name} will show it. Sarah books it in their calendar and tells ${first}.` : input.action === "came" ? `Noted. Sarah sends ${first} the link to apply.` : `Noted. Sarah offers ${first} a new time.`;
     return { ok: true, value: { done } };
   }
@@ -1128,7 +1140,7 @@ export class DemoSource implements OpsSource {
   }
 }
 
-const SHOWING_ACTIONS: ShowingAction[] = ["give", "came", "noShow"];
+const SHOWING_ACTIONS: ShowingAction[] = ["give", "came", "noShow", "askFacts"];
 
 /** A console request's showing, the way the Leasing screen shows it. */
 function liveShowingView(r: RequestRecord, q: RequestView, s: LiveShowing, b: WorldBuilding, choices: Assignee[], zone: string | null, now: number): ShowingView {
@@ -1144,6 +1156,8 @@ function liveShowingView(r: RequestRecord, q: RequestView, s: LiveShowing, b: Wo
     prospect: q.from?.split(",")[0] ?? "A visitor", reach: q.channel === "email" ? "by email" : q.channel === "call" ? "by phone" : "by text", channel: q.channel,
     agent: s.agent ? { id: s.agent, name: s.agent } : null, state: s.state, why: s.state === "needsAgent" ? "Nobody could be booked to show it." : null,
     ...(s.state === "needsAgent" ? { choices } : {}), applied: s.applied, log: q.log,
+    facts: { ...s.facts, home: p?.units.length === 1 ? "The house" : r.unit ? `Unit ${r.unit}` : null },
+    factsAsked: s.factsAsked ? { by: s.factsAsked.by, when: dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz })(s.factsAsked.at).replace(":00 ", " ") } : null,
   };
 }
 

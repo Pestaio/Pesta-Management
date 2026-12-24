@@ -7,6 +7,7 @@
 //
 // This file is pure: parse an event, keep events, and turn them into the card's RequestView. No I/O.
 // The contract is written out for the console team in docs/console-asks.md.
+import { moveInDay } from "../tour-facts";
 import { amount, dateFormat } from "../dates";
 import { redact } from "../redact";
 
@@ -19,7 +20,7 @@ export const STEPS = ["received", "answered", "work_order", "dispatch", "schedul
  * World's own steps, which the console cannot send: the office picked who fixes it, OKed the vendor's bill, wrote down
  * that the landlord said yes to it, or marked it paid; picked who shows a home, or wrote down whether the visitor came.
  */
-export type OfficeStep = "picked" | "billApproved" | "billLandlordYes" | "billPaid" | "showingPicked" | "showingCame" | "showingNoShow";
+export type OfficeStep = "picked" | "billApproved" | "billLandlordYes" | "billPaid" | "showingPicked" | "showingCame" | "showingNoShow" | "showingAskFacts";
 export type Step = (typeof STEPS)[number] | OfficeStep;
 
 const WIRE_CHANNEL: Record<string, RequestChannel> = {
@@ -82,6 +83,10 @@ export interface ConsoleEvent {
   showStatus?: (typeof SHOW_STATUS)[number];
   shownBy?: string;
   calendar?: (typeof CALENDARS)[number];
+  /** For "showing": the four facts Sarah has before the tour (tour-facts.ts), each only when she has it. */
+  moveIn?: string;
+  budget?: number;
+  pets?: string;
 }
 
 export type Parsed = { ok: true; event: ConsoleEvent } | { ok: false; problem: string };
@@ -199,6 +204,16 @@ export function parseEvent(body: unknown, now = Date.now()): Parsed {
         e.shownBy = text(b.shown_by, "shown_by");
         if ((e.showStatus === "booked" || e.showStatus === "moved") && !e.shownBy) throw new Error("shown_by is missing: who shows the home.");
         e.calendar = oneOf(b.calendar, CALENDARS, "calendar");
+        if (b.move_in !== undefined && b.move_in !== null) {
+          const day = typeof b.move_in === "string" ? moveInDay(b.move_in) : null;
+          if (!day) throw new Error("move_in must be a day like 2027-02-01.");
+          e.moveIn = day;
+        }
+        if (b.budget !== undefined && b.budget !== null) {
+          if (typeof b.budget !== "number" || !Number.isFinite(b.budget) || b.budget <= 0 || b.budget > 100_000) throw new Error("budget must be dollars a month, like 2400.");
+          e.budget = Math.round(b.budget);
+        }
+        e.pets = text(b.pets, "pets")?.slice(0, 80);
         break;
       }
       case "bill": {
@@ -383,6 +398,10 @@ export function toRequestView(r: RequestRecord, zone: string | null): RequestVie
         by = `${e.by}, office`;
         what = "Wrote down that the visitor did not come.";
         break;
+      case "showingAskFacts":
+        by = `${e.by}, office`;
+        what = e.text ? `Asked Sarah to find out ${e.text}.` : "Asked Sarah to find out what is missing before the tour.";
+        break;
       case "closed":
         status = "done";
         what = "Closed the request.";
@@ -475,16 +494,31 @@ export interface LiveShowing {
   state: ShowingState;
   applied: boolean;
   calendar: string | null;
+  /** The newest of each fact the console sent with the showing. */
+  facts: { moveIn: string | null; budget: number | null; pets: string | null };
+  /** The office asked Sarah to get the missing facts: who and when (milliseconds). */
+  factsAsked: { by: string; at: number } | null;
 }
 
 export function showingOf(r: RequestRecord): LiveShowing | null {
   let out = null as LiveShowing | null;
+  const facts: LiveShowing["facts"] = { moveIn: null, budget: null, pets: null };
+  let asked: LiveShowing["factsAsked"] = null;
+  for (const e of r.events) {
+    if (e.step === "showing") {
+      if (e.moveIn) facts.moveIn = e.moveIn;
+      if (e.budget !== undefined) facts.budget = e.budget;
+      if (e.pets) facts.pets = e.pets;
+    }
+    if (e.step === "showingAskFacts") asked = { by: e.by ?? "The office", at: e.at };
+  }
+  const more = { facts, factsAsked: asked };
   for (const e of r.events) {
     if (e.step === "showing") {
       const st = e.showStatus!;
       const at = e.visitAt!;
-      if (st === "wanted") out = { at, agent: null, state: "needsAgent", applied: false, calendar: null };
-      else if (st === "booked" || st === "moved") out = { at, agent: e.shownBy ?? null, state: "booked", applied: out?.applied ?? false, calendar: e.calendar ? CALENDAR_WORD[e.calendar] : null };
+      if (st === "wanted") out = { at, agent: null, state: "needsAgent", applied: false, calendar: null, ...more };
+      else if (st === "booked" || st === "moved") out = { at, agent: e.shownBy ?? null, state: "booked", applied: out?.applied ?? false, calendar: e.calendar ? CALENDAR_WORD[e.calendar] : null, ...more };
       else if (out) out = { ...out, state: st === "cancelled" ? "cancelled" : st === "came" ? "came" : "noShow", agent: e.shownBy ?? out.agent };
     } else if (out && e.step === "showingPicked") out = { ...out, agent: e.to ?? null, state: "booked" };
     else if (out && e.step === "showingCame") out = { ...out, state: "came" };

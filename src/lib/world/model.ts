@@ -599,7 +599,20 @@ export interface ShowingView {
   choices?: Assignee[];
   /** They applied after the showing. */
   applied: boolean;
+  /** The four facts Sarah needs before a tour (tour-facts.ts). A fact the console did not send is null. */
+  facts: TourFacts;
+  /** The office asked Sarah to get the missing facts: who, and when in words. */
+  factsAsked: { by: string; when: string } | null;
   log: RequestLogEntry[];
+}
+
+/** What Sarah knows about the person before a tour. moveIn: 2027-02-01. budget: dollars a month. pets: their words
+ *  ("A small dog", "No pets"). home: "Unit 1203", or "The house" for a one home building. */
+export interface TourFacts {
+  moveIn: string | null;
+  budget: number | null;
+  pets: string | null;
+  home: string | null;
 }
 
 /** Someone who asked Sarah about a home and has no showing yet. */
@@ -822,7 +835,7 @@ export interface ClientProspect {
 }
 
 /** What the office can do to a showing: pick who shows it, or write down whether the visitor came. */
-export type ShowingAction = "give" | "came" | "noShow";
+export type ShowingAction = "give" | "came" | "noShow" | "askFacts";
 
 /**
  * The office's lists, the pages every property manager expects next to the board: Residents, Repairs, Rent and Vendors.

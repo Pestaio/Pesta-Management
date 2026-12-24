@@ -320,7 +320,7 @@ async function ourOrigin(): Promise<string | null> {
 // book, writes down whether the visitor came, asks a showing agent to connect their calendar, and sets what Sarah tells
 // callers it takes to rent. Only the office.
 
-const SHOWING_ACTIONS: ShowingAction[] = ["give", "came", "noShow"];
+const SHOWING_ACTIONS: ShowingAction[] = ["give", "came", "noShow", "askFacts"];
 
 /** The office, and only the office, for this manager's town. */
 async function office(managerId: string) {

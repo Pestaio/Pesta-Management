@@ -10,12 +10,15 @@ import { mediaWords, officeMediaPath } from "../media";
 import { fixProblem } from "../model";
 import type { Assignee, OwnerJob, BuildingDetail, DetailSection, NeedItem, RequestChannel, RequestKind, RequestLogEntry, RequestStatus, RequestView } from "../model";
 import { demoShared, demoTown, demoVersion, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty, type DemoResidentAsk } from "./portfolio";
-import { CALENDAR_WORD, RULE_WORDS, type LeasingRules, type ResidentAskKind, type ShowingState, type VendorStage, type WindowState } from "../model";
+import { CALENDAR_WORD, RULE_WORDS, type LeasingRules, type ResidentAskKind, type ShowingState, type TourFacts, type VendorStage, type WindowState } from "../model";
+import { factsInWords, missingFacts, moveInWords } from "../tour-facts";
 import { amount as billAmount, dateFormat, money, startOfDayIn } from "../dates";
 import { billNeed, NET_DAYS, whose, type Bill } from "../bills";
 import { areaVendor, buildingStaff, canTakeNewJobs, demoCalendar, demoTeam, townShowingAgents, TRADE_WORD } from "./team";
 
 const DAY = 86_400_000;
+/** What a made up visitor says about pets. */
+const PET_WORDS = ["No pets", "No pets", "A cat", "A small dog", "Two cats"];
 const HOUR = 3_600_000;
 const MIN = 60_000;
 
@@ -189,6 +192,9 @@ export interface DemoShowing {
   state: ShowingState;
   why: string | null;
   applied: boolean;
+  /** Made up for the demo: what Sarah wrote down before the tour. Some showings miss a fact or two, as in real life. */
+  facts: TourFacts;
+  factsAsked: { by: string; when: string } | null;
   log: RequestLogEntry[];
 }
 
@@ -582,6 +588,19 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       [asked, `${lead}, new lead`, `${cap(ASKED[channel])} about ${home}.`],
       [asked + (channel === "call" ? 3000 : 2 * MIN), "Sarah, agent", `Answered: ${u.beds} bed, ${money(u.rent)} a month, ready now. Told ${first} what it takes to qualify.`],
     ];
+    // The four facts, from their own made up draws so the rest of the story stays the same.
+    const fr = seeded(`facts:${key}`);
+    const moveAt = new Date(now + Math.floor(20 + fr() * 60) * DAY);
+    const moveDay = moveAt.getUTCDate() <= 15 ? new Date(Date.UTC(moveAt.getUTCFullYear(), moveAt.getUTCMonth(), 15)) : new Date(Date.UTC(moveAt.getUTCFullYear(), moveAt.getUTCMonth() + 1, 1));
+    const facts: TourFacts = {
+      moveIn: fr() < 0.9 ? moveDay.toISOString().slice(0, 10) : null,
+      budget: fr() < 0.85 ? Math.round((u.rent * (0.95 + fr() * 0.2)) / 50) * 50 : null,
+      pets: fr() < 0.92 ? pick(fr, PET_WORDS) : null,
+      home: p.units.length === 1 ? "The house" : `Unit ${u.label}`,
+    };
+    let factsAsked: DemoShowing["factsAsked"] = null;
+    const known = [facts.moveIn && `moves in ${moveInWords(facts.moveIn)}`, facts.budget !== null && `budget ${money(facts.budget)} a month`, facts.pets && `pets: ${facts.pets.toLowerCase()}`].filter(Boolean);
+    if (known.length) log.push([asked + 4 * MIN, "Sarah, agent", `Wrote down: ${known.join(", ")}.`]);
     let agent: string | null = crew.leasing;
     let state: ShowingState = "booked";
     let why: string | null = null;
@@ -629,10 +648,13 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       } else if (m.action === "noShow") {
         state = "noShow";
         log.push([m.at, `${m.by}, office`, `Wrote down that ${first} did not come.`], [m.at + 1000, "Pesta World", `Waiting for Sarah to offer ${first} a new time.`]);
+      } else if (m.action === "askFacts") {
+        factsAsked = { by: m.by, when: slotAt(m.at) };
+        log.push([m.at, `${m.by}, office`, `Asked Sarah to find out ${factsInWords(missingFacts(facts))}.`], [m.at + 1000, "Pesta World", `Waiting for Sarah to ask ${first}.`]);
       }
     }
     add({ at: asked, channel, kind: "leasing", status: applied ? "done" : "open", title: `Showing of ${home}`, from: `${lead}, new lead`, home: u.label, log });
-    showings.push({ key, at, asked, home: p.units.length === 1 ? null : u.label, beds: u.beds, rent: u.rent, prospect: lead, reach, channel, agent, state, why, applied, log: requests[requests.length - 1].log });
+    showings.push({ key, at, asked, home: p.units.length === 1 ? null : u.label, beds: u.beds, rent: u.rent, prospect: lead, reach, channel, agent, state, why, applied, facts, factsAsked, log: requests[requests.length - 1].log });
   });
 
   // People who asked and have no showing yet: what it takes to qualify, pets, what is open. Sarah answers from the

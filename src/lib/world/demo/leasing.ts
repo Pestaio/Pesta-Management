@@ -46,7 +46,7 @@ export function demoLeasing(managerId: string, now = Date.now()): LeasingView | 
         buildingId: b.id, address: b.address, city: b.place.city, home: s.home ? `Unit ${s.home}` : null, beds: s.beds, rent: s.rent,
         prospect: s.prospect, reach: s.reach, channel: s.channel,
         agent: s.agent ? { id: agentId.get(s.agent) ?? s.agent, name: s.agent } : null,
-        state: s.state, why: s.why, applied: s.applied, log: s.log,
+        state: s.state, why: s.why, applied: s.applied, facts: s.facts, factsAsked: s.factsAsked, log: s.log,
         ...(s.state === "needsAgent" ? { choices: showingChoices(managerId, city, buildingStaff(p).leasing) } : {}),
       };
     };

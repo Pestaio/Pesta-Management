@@ -5,6 +5,7 @@
 // When the office marks a vendor bill paid, a notice waits here too, so the agents can tell the vendor.
 // What landlords and vendors tap in their portals waits here as well, for the agents to pass on.
 
+import type { FactKey } from "../tour-facts";
 import { consoleMediaPath, type MediaKind } from "../media";
 import { onCallWire, type OnCallList } from "../on-call";
 import { handoffWire, type HandoffMove } from "../handoff";
@@ -149,6 +150,8 @@ export interface ShowingUpdate {
   property: Assignment["property"];
   /** When the showing is (milliseconds, UTC). */
   showingAt: number;
+  /** askFacts: the facts Sarah should get from the visitor before the tour (tour-facts.ts). */
+  missing?: FactKey[];
   by: string;
   at: number;
 }
@@ -281,7 +284,8 @@ export function toWire(a: OutboxItem) {
       kind: "showing",
       request_id: a.requestId,
       showing_key: a.showingKey,
-      change: a.change === "noShow" ? "no_show" : a.change,
+      change: a.change === "noShow" ? "no_show" : a.change === "askFacts" ? "ask_facts" : a.change,
+      ...(a.missing ? { missing: a.missing.map((k) => FACT_WIRE[k]) } : {}),
       shown_by: a.agent,
       visitor: a.visitor,
       property: a.property,
@@ -406,3 +410,6 @@ export function toWire(a: OutboxItem) {
     picked_at: new Date(a.at).toISOString(),
   };
 }
+
+/** The four facts as the console names them. */
+const FACT_WIRE: Record<FactKey, string> = { moveIn: "move_in", budget: "budget", pets: "pets", home: "home" };

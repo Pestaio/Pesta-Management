@@ -488,6 +488,13 @@ Pesta World never changes the console. These are the things it needs from it.
    Until then the office sees who has each conversation, but the agent keeps answering.
 37. **No tour without the four facts** (asked for on 2026-12-24). Before Sarah books a tour she has the move-in date,
    the budget, pets, and which home. Each booked tour carries these four, so World can show what is missing.
+   **World's side is built** (2026-12-24, Leasing page). Every showing has a chip ("All 4 facts" or "1 fact missing")
+   and, opened, the four facts with "Not known yet" for a missing one. What the console adds to its `showing` event,
+   each only when Sarah has it: `"move_in": "2027-03-01"` (a day), `"budget": 2400` (dollars a month), `"pets": "A
+   small dog"` (their words). Which home is the event's `property.unit` (a one home building needs none). Until the
+   console sends them, a real showing shows the three as missing. When the office taps "Ask Sarah to find out", the
+   outbox has a `showing` item with `"change": "ask_facts"` and `"missing": ["budget", "pets"]` (from move_in, budget,
+   pets, home): Sarah gets in touch with the visitor before the tour and sends a new `showing` event with the facts.
 38. **Who gets the emergency call** (asked for on 2026-12-24). World keeps a short ordered list per client: first call
    this person, if no answer within N minutes call the next, then the office line. The console reads the list and
    does the ringing. World never places a call itself.

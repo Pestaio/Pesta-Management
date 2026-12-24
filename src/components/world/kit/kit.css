@@ -346,3 +346,7 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 .wcv-note { margin: 0; }
 .wcv-asked { margin: 0 0 10px; line-height: 1.5; }
 .wcv-said { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--wpk-tint-good); color: var(--wpk-good-ink); font-weight: 600; }
+
+/* Leasing: the four facts Sarah needs before a tour. */
+.wls-facts { display: grid; gap: 6px; }
+.wls-nofact { color: var(--w-gold-ink); font-weight: 600; }

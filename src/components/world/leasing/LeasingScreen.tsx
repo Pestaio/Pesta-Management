@@ -4,10 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { actOnShowing, askForCalendar, saveLeasingRules } from "@/lib/world/actions";
 import { money } from "@/lib/world/dates";
+import { FACT_WORDS, factsInWords, missingFacts, moveInWords } from "@/lib/world/tour-facts";
 import { CALENDAR_WORD, CHANNEL_LABEL, RULE_WORDS, type LeadView, type LeasingRules, type LeasingView, type ShowingAgent, type ShowingView } from "@/lib/world/model";
 import { fmt } from "../board/words";
 import { openBuilding } from "../card/url";
-import { Chip, Empty, Face, PageHead, Panel, TimeFace } from "../kit/Kit";
+import { Chip, Empty, Face, Facts, PageHead, Panel, TimeFace } from "../kit/Kit";
 import { Row, Rows } from "../kit/Row";
 import { Search, Seg, StatTabs, TabPane, useTab } from "../kit/Tabs";
 
@@ -76,7 +77,7 @@ export function LeasingScreen({ data: d, canAct }: { data: LeasingView; canAct: 
       <TabPane k={tab}>
         {tab === "needs" && <NeedsBox list={d.needs} managerId={d.managerId} canAct={canAct} onDone={done} />}
         {tab === "today" && <TodayBox list={d.today} managerId={d.managerId} canAct={canAct} onDone={done} />}
-        {tab === "week" && <LaterBox list={d.later} />}
+        {tab === "week" && <LaterBox list={d.later} managerId={d.managerId} canAct={canAct} onDone={done} />}
         {tab === "asked" && <LeadsBox list={d.leads} />}
         {tab === "homes" && <HomesBox list={d.available} homes={d.forRent} buildings={d.available.length} movingIn={d.movingIn} />}
         {tab === "team" && (
@@ -146,7 +147,12 @@ function NeedRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: 
     <Row
       face={<TimeFace time={s.time} />}
       title={where(s)}
-      chips={<Chip tone="hot">{s.dayWord}</Chip>}
+      chips={
+        <>
+          <Chip tone="hot">{s.dayWord}</Chip>
+          <FactsChip s={s} />
+        </>
+      }
       meta={`For ${s.prospect}`}
       snippet={s.why}
       side={
@@ -176,6 +182,7 @@ function NeedRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: 
         </>
       )}
       {canAct && choices.length === 0 && <p className="wpk-hint">Nobody in this town has a calendar Sarah can book. Ask a showing agent to connect one.</p>}
+      <TourFactsBox s={s} managerId={managerId} canAct={canAct} onDone={onDone} />
       <div className="wpk-btns">
         <OpenButton id={s.buildingId} address={s.address} />
       </div>
@@ -238,7 +245,12 @@ function TodayRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId:
     <Row
       face={<TimeFace time={s.time} />}
       title={where(s)}
-      chips={ask ? <Chip tone="hot">No word yet</Chip> : <Chip tone={s.applied ? "good" : STATE_TONE[s.state]}>{s.applied ? "Applied" : STATE_WORD[s.state]}</Chip>}
+      chips={
+        <>
+          {ask ? <Chip tone="hot">No word yet</Chip> : <Chip tone={s.applied ? "good" : STATE_TONE[s.state]}>{s.applied ? "Applied" : STATE_WORD[s.state]}</Chip>}
+          <FactsChip s={s} />
+        </>
+      }
       meta={
         <>
           {s.prospect}
@@ -263,22 +275,25 @@ function TodayRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId:
         ) : undefined
       }
     >
+      <TourFactsBox s={s} managerId={managerId} canAct={canAct} onDone={onDone} />
       {problem ? <p className="wpk-problem">{problem}</p> : null}
     </Row>
   );
 }
 
 /** The next six days, one day at a time. */
-function LaterBox({ list }: { list: ShowingView[] }) {
+function LaterBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
   const days = new Map<string, ShowingView[]>();
   for (const s of list) days.set(s.dayWord, [...(days.get(s.dayWord) ?? []), s]);
   const [day, setDay] = useState<string>([...days.keys()][0] ?? "");
   const rows = days.get(day) ?? [];
+  const short = list.filter((s) => missingFacts(s.facts).length > 0).length;
   return (
     <Panel
       id="wls-later"
       title="Next six days"
       count={list.length}
+      hint={short > 0 ? `${fmt(short)} ${short === 1 ? "showing is" : "showings are"} missing facts Sarah needs before the tour. Tap one to see what, and ask Sarah to find out.` : list.length ? "Sarah has all four facts for every showing: move in, budget, pets and which home." : undefined}
       tools={days.size > 1 ? <Seg label="Day" value={day} onChange={setDay} options={[...days.entries()].map(([k, r]) => ({ key: k, label: k, n: r.length }))} /> : undefined}
     >
       {list.length === 0 ? (
@@ -286,11 +301,71 @@ function LaterBox({ list }: { list: ShowingView[] }) {
       ) : (
         <Rows label={day}>
           {rows.map((s) => (
-            <Row key={s.key} face={<TimeFace time={s.time} />} title={where(s)} meta={`${s.prospect} · shown by ${s.agent?.name ?? "nobody yet"}`} />
+            <Row key={s.key} face={<TimeFace time={s.time} />} title={where(s)} chips={<FactsChip s={s} />} meta={`${s.prospect} · shown by ${s.agent?.name ?? "nobody yet"}`}>
+              <TourFactsBox s={s} managerId={managerId} canAct={canAct} onDone={onDone} />
+            </Row>
           ))}
         </Rows>
       )}
     </Panel>
+  );
+}
+
+/** Upcoming showings only: whether Sarah has the four facts she needs before the tour. */
+function FactsChip({ s }: { s: ShowingView }) {
+  if (s.past || (s.state !== "booked" && s.state !== "needsAgent")) return null;
+  const n = missingFacts(s.facts).length;
+  return n === 0 ? <Chip tone="good">All 4 facts</Chip> : <Chip tone="wait">{n === 1 ? "1 fact missing" : `${n} facts missing`}</Chip>;
+}
+
+/** The four facts Sarah needs before a tour, and one button to have her find out the missing ones. */
+function TourFactsBox({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const missing = missingFacts(s.facts);
+  const upcoming = !s.past && (s.state === "booked" || s.state === "needsAgent");
+  const f = s.facts;
+  const not = <span className="wls-nofact">Not known yet</span>;
+  const ask = async () => {
+    setBusy(true);
+    setProblem("");
+    const r = await actOnShowing(managerId, s.key, "askFacts").catch(failed);
+    setBusy(false);
+    if (r.ok) onDone(r.value.done);
+    else setProblem(r.problem);
+  };
+  const first = s.prospect.split(" ")[0];
+  return (
+    <div className="wls-facts">
+      <h3 className="wpk-h3">What Sarah knows before the tour</h3>
+      <Facts
+        items={[
+          { k: FACT_WORDS.moveIn.label, v: f.moveIn ? <span className="w-num">{moveInWords(f.moveIn)}</span> : not },
+          { k: FACT_WORDS.budget.label, v: f.budget !== null ? <><span className="w-num">{money(f.budget)}</span> a month</> : not },
+          { k: FACT_WORDS.pets.label, v: f.pets ?? not },
+          { k: FACT_WORDS.home.label, v: f.home ?? not },
+        ]}
+      />
+      {missing.length > 0 && upcoming && (
+        s.factsAsked ? (
+          <p className="wpk-hint">
+            {s.factsAsked.by} asked Sarah to find out on <span className="w-num">{s.factsAsked.when}</span>. Sarah gets in touch with {first} before the tour.
+          </p>
+        ) : (
+          <>
+            <p className="wpk-hint">Sarah does not know {factsInWords(missing)} yet.</p>
+            {canAct && (
+              <div className="wpk-btns">
+                <button type="button" className="wpk-btn is-main" disabled={busy} onClick={ask}>
+                  Ask Sarah to find out
+                </button>
+              </div>
+            )}
+          </>
+        )
+      )}
+      {problem && <p className="wpk-problem">{problem}</p>}
+    </div>
   );
 }
 
