@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { nudgeVendor } from "@/lib/world/actions";
-import { CHANNEL_LABEL, REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type RequestView, type TeamView } from "@/lib/world/model";
+import { CHANNEL_LABEL, REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL, type RequestKind, type RequestView, type TeamView } from "@/lib/world/model";
 import { fmt } from "../board/words";
 import { Files } from "./Files";
 
@@ -12,13 +12,37 @@ import { Files } from "./Files";
 // They come in through the Pesta voice console, where the agents answer.
 
 const FIRST = 6;
+const KINDS: RequestKind[] = ["emergency", "maintenance", "leasing", "rent", "question", "other"];
+type Show = "open" | "done" | "all";
+const SHOW_WORDS: Record<Show, string> = { open: "Still open", done: "Done", all: "All" };
+
+/** Every word of a request a person might type to find it: what, who, where, how. */
+const wordsOf = (q: RequestView) => [q.title, q.from ?? "", q.home ? `unit ${q.home}` : "", REQUEST_KIND_LABEL[q.kind], q.channel ? CHANNEL_LABEL[q.channel] : "", REQUEST_STATUS_LABEL[q.status]].join(" ").toLowerCase();
 
 export function Requests({ requests }: { requests: RequestView[] }) {
   const [all, setAll] = useState(false);
+  const open = requests.filter((q) => q.status !== "done").length;
+  const [show, setShow] = useState<Show>(open > 0 ? "open" : "all");
+  const [kind, setKind] = useState<RequestKind | null>(null);
+  const [stuck, setStuck] = useState(false);
+  const [find, setFind] = useState("");
+
+  const byStatus = requests.filter((q) => (show === "all" ? true : show === "done" ? q.status === "done" : q.status !== "done"));
+  // The kinds in what the status choice shows, for the bar and its buttons: real counts only, empty kinds left out.
+  const kinds = KINDS.map((k) => ({ k, n: byStatus.filter((q) => q.kind === k).length })).filter((x) => x.n > 0);
+  const stuckN = byStatus.filter((q) => q.nudge).length;
+  const words = find.trim().toLowerCase();
+  const picked = byStatus.filter((q) => (!kind || q.kind === kind) && (!stuck || q.nudge) && (!words || wordsOf(q).includes(words)));
   // Still open first, then the rest; newest first within each.
-  const sorted = [...requests.filter((q) => q.status !== "done"), ...requests.filter((q) => q.status === "done")];
+  const sorted = [...picked.filter((q) => q.status !== "done"), ...picked.filter((q) => q.status === "done")];
   const shown = all ? sorted : sorted.slice(0, FIRST);
-  const open = requests.length - requests.filter((q) => q.status === "done").length;
+  const counts: Record<Show, number> = { open, done: requests.length - open, all: requests.length };
+  const narrowed = kind !== null || stuck || words !== "";
+  const clear = () => {
+    setKind(null);
+    setStuck(false);
+    setFind("");
+  };
 
   return (
     <section className="wk-sec" aria-labelledby="wk-requests">
@@ -26,8 +50,67 @@ export function Requests({ requests }: { requests: RequestView[] }) {
         Requests {requests.length > 0 && <span className="w-num wk-count">{fmt(requests.length)}</span>}
         {open > 0 && <span className="wk-sub">{fmt(open)} still open</span>}
       </h3>
+      {requests.length > 0 && (
+        <div className="wqf">
+          <div className="wqf-show" role="radiogroup" aria-label="Which requests">
+            {(["open", "done", "all"] as Show[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={show === v}
+                onClick={() => {
+                  setShow(v);
+                  setKind(null);
+                  setStuck(false);
+                  setAll(false);
+                }}
+              >
+                {SHOW_WORDS[v]} <span className="w-num">{fmt(counts[v])}</span>
+              </button>
+            ))}
+          </div>
+          {kinds.length > 0 && (
+            <>
+              <div className="wqf-bar" aria-hidden>
+                {kinds.map(({ k, n }) => (
+                  <span key={k} className={`wqf-seg is-${k}${kind && kind !== k ? " is-dim" : ""}`} style={{ flexGrow: n }} />
+                ))}
+              </div>
+              <div className="wqf-kinds" role="group" aria-label="Show one kind">
+                {kinds.map(({ k, n }) => (
+                  <button key={k} type="button" className={`is-${k}`} aria-pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
+                    <i aria-hidden />
+                    {REQUEST_KIND_LABEL[k]} <span className="w-num">{fmt(n)}</span>
+                  </button>
+                ))}
+                {stuckN > 0 && (
+                  <button type="button" className="is-stuck" aria-pressed={stuck} onClick={() => setStuck(!stuck)}>
+                    <i aria-hidden />
+                    No news <span className="w-num">{fmt(stuckN)}</span>
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          <label className="wqf-find">
+            <span className="w-sr">Find a request</span>
+            <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a name, a unit or a word" />
+          </label>
+          {narrowed && (
+            <p className="wqf-said" role="status">
+              Showing <span className="w-num">{fmt(sorted.length)}</span> of <span className="w-num">{fmt(byStatus.length)}</span>.{" "}
+              <button type="button" onClick={clear}>
+                Show them all
+              </button>
+            </p>
+          )}
+        </div>
+      )}
       {requests.length === 0 ? (
         <p className="wk-empty">No requests yet. Calls, texts, emails, chats, voice notes and photos show here as the agents answer them.</p>
+      ) : sorted.length === 0 ? (
+        <p className="wk-empty">{narrowed ? "No request matches that. Try other words, or tap Show them all." : show === "open" ? "Nothing still open here. Every request is done." : "No requests done yet."}</p>
       ) : (
         <ul className="wq">
           {shown.map((q) => (
