@@ -9,9 +9,9 @@ import { MenuButton } from "./WorldShell";
 
 /** The office's lists in the main menu. */
 export type OfficeView = "residents" | "repairs" | "rent" | "vendors";
-export type WorldView = "board" | "real" | "map" | "list" | "landlords" | "leasing" | "results" | OfficeView;
+export type WorldView = "board" | "real" | "map" | "list" | "landlords" | "leasing" | "results" | "reports" | OfficeView;
 /** Views that are menu pages of their own, not a way of drawing the town. */
-export type MenuView = "leasing" | "results" | OfficeView;
+export type MenuView = "leasing" | "results" | "reports" | OfficeView;
 
 export interface ScreenLinks {
   board: string;

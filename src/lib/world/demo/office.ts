@@ -6,6 +6,7 @@ import { REPAIR_SHOWS, RESIDENT_SHOWS } from "../model";
 import { demoOfficeSide, type DemoHome } from "./detail";
 import { demoProperty, demoTown } from "./portfolio";
 import { areaVendor, TRADE_WORD, VENDOR_TRADES, vendorId } from "./team";
+import type { ReportData, ReportHome } from "../reports";
 
 const DAY = 86_400_000;
 /** Rows on one page: short enough for a phone. */
@@ -118,6 +119,17 @@ export function demoRepairList(managerId: string, q: ListQuery, now = Date.now()
   if (!all) return null;
   const show: RepairShow = (REPAIR_SHOWS as string[]).includes(q.show) ? (q.show as RepairShow) : "all";
   const hit = matcher(q.find);
+  const found = repairRows(all);
+  const mine = found.filter((r) => hit(`${r.problem} ${r.address} ${r.home ?? ""} unit ${r.home ?? ""} ${r.landlord} ${r.who}`));
+  const fits = (r: RepairRow, k: RepairShow) => (k === "all" ? r.group !== "done" : k === "nonews" ? !!r.noNews : r.group === k);
+  const counts = Object.fromEntries(REPAIR_SHOWS.map((k) => [k, mine.filter((r) => fits(r, k)).length])) as Record<RepairShow, number>;
+  const order = (r: RepairRow) => (r.group === "emergency" ? 0 : r.group === "done" ? 2 : 1);
+  const rows = mine.filter((r) => fits(r, show)).sort((a, b) => order(a) - order(b) || (show === "nonews" ? b.noNews!.days - a.noNews!.days : 0) || (a.group === "done" ? a.days - b.days : b.days - a.days));
+  return { ...paged(rows, q.page), counts };
+}
+
+/** Every work order and emergency of the town's buildings, done ones too. */
+function repairRows(all: Side[]): RepairRow[] {
   const found: RepairRow[] = [];
   for (const s of all) {
     for (const n of s.data.needs) {
@@ -130,12 +142,35 @@ export function demoRepairList(managerId: string, q: ListQuery, now = Date.now()
       found.push({ key: j.key, buildingId: s.buildingId, address: s.address, home: j.home, landlord: s.landlord, problem: j.problem, group, status: STATUS_WORD[j.status] ?? j.status, who: j.who, opened: j.opened, days: j.days, ...(j.noNews ? { noNews: j.noNews } : {}) });
     }
   }
-  const mine = found.filter((r) => hit(`${r.problem} ${r.address} ${r.home ?? ""} unit ${r.home ?? ""} ${r.landlord} ${r.who}`));
-  const fits = (r: RepairRow, k: RepairShow) => (k === "all" ? r.group !== "done" : k === "nonews" ? !!r.noNews : r.group === k);
-  const counts = Object.fromEntries(REPAIR_SHOWS.map((k) => [k, mine.filter((r) => fits(r, k)).length])) as Record<RepairShow, number>;
-  const order = (r: RepairRow) => (r.group === "emergency" ? 0 : r.group === "done" ? 2 : 1);
-  const rows = mine.filter((r) => fits(r, show)).sort((a, b) => order(a) - order(b) || (show === "nonews" ? b.noNews!.days - a.noNews!.days : 0) || (a.group === "done" ? a.days - b.days : b.days - a.days));
-  return { ...paged(rows, q.page), counts };
+  return found;
+}
+
+/** Every home and every repair of the town, for the office's reports (reports.ts). */
+export function demoReportData(managerId: string, now = Date.now()): ReportData | null {
+  const all = sides(managerId, now);
+  if (!all) return null;
+  const homes: ReportHome[] = [];
+  let month = "";
+  for (const s of all) {
+    month ||= s.data.summary.month;
+    for (const h of s.data.homes) {
+      const lives = !!h.resident;
+      homes.push({
+        landlord: s.landlord,
+        building: s.address,
+        home: s.single ? null : h.label,
+        state: h.state,
+        beds: h.beds,
+        resident: h.resident,
+        rent: h.rent,
+        leaseStart: lives ? day(h.start) : null,
+        leaseEnd: lives ? day(h.end) : null,
+        owes: lives && h.start <= now ? h.balance : null,
+        lastPaid: lives && h.lastPaid !== null ? day(h.lastPaid) : null,
+      });
+    }
+  }
+  return { month, homes, repairs: repairRows(all) };
 }
 
 /** Everyone in the town who still owes this month, biggest first, with their landlord's ID. */

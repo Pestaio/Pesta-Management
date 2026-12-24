@@ -2,6 +2,7 @@ import type { MediaKind, MediaOwner } from "./media";
 import "server-only";
 import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, FixProblem, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { SheetFile } from "./import/sheet-link";
+import type { ReportData } from "./reports";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -183,6 +184,8 @@ export interface OpsSource {
   vendorAlerts(orgId: string, input: { vendorId: string; alerts: VendorAlerts }): Promise<Saved<{ done: string }>>;
   remindRent(orgId: string, input: { managerId: string; who: RemindWho; by: string }): Promise<Saved<{ done: string; asked: number }>>;
   vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>>;
+  /** Every home and every repair of one manager's town, for the office's reports (reports.ts). All of them, not a page. */
+  reportData(orgId: string, managerId: string): Promise<Loaded<ReportData>>;
   /** What the agents did for one manager's town in the last seven days, counted from each request's own times. */
   agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>>;
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;

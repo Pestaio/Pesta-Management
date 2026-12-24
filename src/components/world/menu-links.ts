@@ -6,6 +6,7 @@ export interface MenuLinks {
   list: string;
   leasing: string;
   results: string;
+  reports: string;
   residents: string;
   repairs: string;
   rent: string;
@@ -22,6 +23,7 @@ export function menuLinks(pm: string, mapPm: string = pm): MenuLinks {
     list: `/world/list${q}`,
     leasing: `/world/leasing${q}`,
     results: `/world/results${q}`,
+    reports: `/world/reports${q}`,
     residents: `/world/residents${q}`,
     repairs: `/world/repairs${q}`,
     rent: `/world/rent${q}`,

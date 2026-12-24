@@ -40,7 +40,7 @@ never anyone's screens, words, colours or art. Pesta World stays original.
 | Does not say it is an AI | | Joy, Sarah and Mike say "I'm Pesta's AI assistant" in their first line (console ask 35) |
 | Only an add-on | World is the whole office: buildings, residents, rent, repairs, vendors, landlords, leasing, portals | Keep adding; payments stay on hold until decided |
 | Technical emergency routing | | **Who gets the emergency call**: a short list in plain words: "First call Ana. No answer in 2 minutes? Call Ben. Then the office line." Move names up and down. The console does the ringing (console ask 38) |
-| Weak reports | Performance shows hours saved, counted in the open | **Reports in one tap**: rent roll, who owes, empty homes, open repairs, hours saved. Each one opens on screen and downloads as a spreadsheet |
+| Weak reports | **Reports in one tap** (built 2026-12-24, menu: Reports): every home and its rent, who owes, empty homes, open repairs, hours saved. Each opens on screen and downloads as a spreadsheet | In a client's World the first four fill in once residents, leases, rent and repairs come over (console asks 16 and 31) |
 | Glitches, slow, old screens | A light board game look, phone first, under 2 s | Keep the speed budget; screenshot every page before each release |
 | Support takes days | | Later: help inside each page, in plain words |
 

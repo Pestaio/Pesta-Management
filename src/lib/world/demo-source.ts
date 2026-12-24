@@ -23,7 +23,8 @@ import { MEDIA_ID, MEDIA_LIMITS, mediaWords, sniffMedia, type MediaKind, type Me
 import { demoAccess, demoAccessPerson, demoPeople, type StoredAccess } from "./demo/access";
 import { linkState, linkStore } from "./portal-access";
 import { addOwner, addProperty, nextId } from "./demo/store";
-import { demoOwing, demoRent, demoRepairList, demoResidentList, demoVendorList } from "./demo/office";
+import { demoOwing, demoRent, demoRepairList, demoReportData, demoResidentList, demoVendorList } from "./demo/office";
+import type { ReportData } from "./reports";
 import { demoAgentResults } from "./demo/results";
 import type { AgentResults, CallWords, ClientLeasingView, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
@@ -41,6 +42,8 @@ import { readSheetLink, type SheetFile } from "./import/sheet-link";
 // workbook arrive. Same shapes as the real sources, so every screen works now and nothing changes when the data does.
 const WRONG_ORG = "This company has no demo data.";
 const NO_MANAGER = "This property manager is not in the demo data.";
+/** A client's World has its buildings, but not yet its residents, leases, rent or repairs (docs/console-asks.md, items 16 and 31). */
+const CLIENT_REPORTS = "This report fills in once your residents, leases, rent and repairs come over from your voice console.";
 
 /**
  * What the voice console sent while the app runs. Kept in memory, like everything added on demo data.
@@ -848,6 +851,13 @@ export class DemoSource implements OpsSource {
   async vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>> {
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoVendorList(managerId, q);
+    return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
+  }
+
+  async reportData(orgId: string, managerId: string): Promise<Loaded<ReportData>> {
+    if (isConsoleOrg(orgId)) return { ok: false, missing: CLIENT_REPORTS };
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    const v = demoReportData(managerId);
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
   }
 

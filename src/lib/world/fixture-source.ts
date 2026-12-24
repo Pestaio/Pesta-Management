@@ -9,6 +9,7 @@ import type { OutboxItem } from "./requests/outbox";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
+import type { ReportData } from "./reports";
 import { consoleCompany } from "./console/company";
 import { consoleCard, consoleHub } from "./console/hub";
 import { readSheetLink, type SheetFile } from "./import/sheet-link";
@@ -213,6 +214,11 @@ export class FixtureSource implements OpsSource {
     void orgId;
     void managerId;
     void q;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async reportData(orgId: string, managerId: string): Promise<Loaded<ReportData>> {
+    void orgId;
+    void managerId;
     return { ok: false, missing: NOT_LOADED };
   }
   async repairList(orgId: string, managerId: string, q: unknown): Promise<Loaded<RepairList>> {
