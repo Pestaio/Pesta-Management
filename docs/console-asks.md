@@ -469,3 +469,16 @@ Pesta World never changes the console. These are the things it needs from it.
      booked the visit, finished. The ops events of item 2 carry these already; the console should post one for each.
    - **The call's own type and outcome on every call**: `call_type` and `outcome` are what the report shows under "What
      it was about" and "What came of it" for each agent.
+34. **Fix a wrong answer in one tap** (asked for on 2026-12-24; see `docs/competitors.md`). Agents elsewhere keep
+   giving a wrong answer even after the office fixed it. Asked for: on each agent answer, the fact it was built from
+   (which fact sheet line), and a way for World to save a corrected fact that the agent uses from its very next call.
+35. **Short replies, and say it is an AI** (asked for on 2026-12-24). Joy, Sarah and Mike open with "I'm Pesta's AI
+   assistant", send short replies, and ask one question at a time. No walls of text to prospects.
+36. **Who has this conversation** (asked for on 2026-12-24). Each conversation names who is handling it: an agent or
+   a person. World needs to send "a person takes over" (the agent stops replying) and "give it back to the agent",
+   and to see which one holds it now.
+37. **No tour without the four facts** (asked for on 2026-12-24). Before Sarah books a tour she has the move-in date,
+   the budget, pets, and which home. Each booked tour carries these four, so World can show what is missing.
+38. **Who gets the emergency call** (asked for on 2026-12-24). World keeps a short ordered list per client: first call
+   this person, if no answer within N minutes call the next, then the office line. The console reads the list and
+   does the ringing. World never places a call itself.
