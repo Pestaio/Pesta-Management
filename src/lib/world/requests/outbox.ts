@@ -6,6 +6,7 @@
 // What landlords and vendors tap in their portals waits here as well, for the agents to pass on.
 
 import { consoleMediaPath, type MediaKind } from "../media";
+import { onCallWire, type OnCallList } from "../on-call";
 import type { AccessChange, LeasingRules, PortalKind, ResidentAskKind, ShowingAction, VendorAlerts, VendorStep } from "../model";
 
 export interface Assignment {
@@ -160,6 +161,17 @@ export interface CalendarLink {
   at: number;
 }
 
+/** The office saved who gets the emergency call in one property manager's buildings (on-call.ts). The console calls them,
+ *  in order, when a resident reports an emergency. World never calls. */
+export interface OnCallChange {
+  kind: "onCall";
+  id: string;
+  managerId: string;
+  list: OnCallList;
+  by: string;
+  at: number;
+}
+
 /** The office changed what Sarah tells callers it takes to rent in one property manager's buildings. */
 export interface LeasingRulesChange {
   kind: "leasingRules";
@@ -217,7 +229,7 @@ export interface VendorAlertsChange {
   at: number;
 }
 
-export type OutboxItem = VendorNudge | VendorAlertsChange | RentReminder | Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange;
+export type OutboxItem = VendorNudge | VendorAlertsChange | RentReminder | Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange | OnCallChange;
 
 const VENDOR_STEP_WIRE = { took: "took", cantDo: "cant_do", booked: "booked", onTheWay: "on_the_way", started: "started", needPart: "need_part", backOn: "back_on", finished: "finished", bill: "bill" } as const;
 
@@ -270,6 +282,16 @@ export function toWire(a: OutboxItem) {
   }
   if (a.kind === "calendarLink") {
     return { id: a.id, kind: "calendar_link", agent: a.agent, asked_by: a.by, asked_at: new Date(a.at).toISOString() };
+  }
+  if (a.kind === "onCall") {
+    return {
+      id: a.id,
+      kind: "on_call",
+      manager_id: a.managerId,
+      ...onCallWire(a.list),
+      changed_by: a.by,
+      changed_at: new Date(a.at).toISOString(),
+    };
   }
   if (a.kind === "leasingRules") {
     return {

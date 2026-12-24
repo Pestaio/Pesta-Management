@@ -482,3 +482,19 @@ Pesta World never changes the console. These are the things it needs from it.
 38. **Who gets the emergency call** (asked for on 2026-12-24). World keeps a short ordered list per client: first call
    this person, if no answer within N minutes call the next, then the office line. The console reads the list and
    does the ringing. World never places a call itself.
+   **World's side is built** (2026-12-24, menu: Emergency calls). Each save waits in the outbox
+   (`GET /world/api/console/outbox`) as:
+   ```json
+   { "id": "uuid", "kind": "on_call", "manager_id": "pm-1",
+     "call_in_order": [{ "name": "Ana", "phone": "+15552345678" }, { "name": "Ben", "phone": "+15553456789" }],
+     "wait_minutes": 2, "when": "always", "after_last": "start_again",
+     "changed_by": "Your office", "changed_at": "2026-12-24T01:32:00.000Z" }
+   ```
+   A client's own lists (saved in their World) are read at `GET /world/api/console/on-call?client=<console slug>`,
+   with the same secret, as `{ "ok": true, "lists": [ ...the same fields, one per manager... ] }`; without `client`
+   it gives the lists of the company the outbox serves.
+   `when` is `always` or `office_closed`. The newest one for a manager replaces the one before. Up to 5 people,
+   US numbers only. A client's own office saves its list from its World (kept in World's database); the Pesta team
+   only reads it from Pesta HQ. What the console needs to add: collect `on_call`, and when the maintenance agent takes
+   an emergency, ring the people in that order, waiting `wait_minutes` for each, and start again after the last.
+   Until then the list is saved but the agent does not use it yet.

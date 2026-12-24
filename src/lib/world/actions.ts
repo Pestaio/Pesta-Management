@@ -14,6 +14,7 @@ import { checkManagers, managersOf, MANAGERS_KEY, type CompanyManager } from "./
 import { consoleClientSlugs } from "./console/clients";
 import { PORTAL_KINDS, fixProblem, whose, type CallWords, type ConsolePull, type LeasingRules, type ShowingAction, type AccessChange, type Assignee, type BillAction, type BuildingDetail, type NeedItem, type PortalKind, type RemindWho, type ResidentAskKind, type VendorAlerts, type VendorStep, VENDOR_ALERTS } from "./model";
 import { getSource, type Loaded, type Saved } from "./source";
+import type { OnCallList, OnCallView } from "./on-call";
 import type { SheetFile } from "./import/sheet-link";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 import { keepFloors, keepPicked, keepRoof, realPositions, type PickedPart } from "./geo/positions";
@@ -348,6 +349,19 @@ export async function saveLeasingRules(managerId: string, rules: Pick<LeasingRul
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   if (!rules || typeof rules !== "object") return { ok: false, problem: "Pick one of the choices for each rule." };
   return r.source.setLeasingRules(r.user.orgId, { managerId: r.managerId, rules: { income: rules.income, deposit: rules.deposit, pets: rules.pets }, by: r.user.name });
+}
+
+/**
+ * Save who gets the emergency call in one manager's town (on-call.ts). The demo's office, or a real client's own office
+ * signed in with their Pesta login. The Pesta team looking at a client's World from Pesta HQ only reads it.
+ */
+export async function saveOnCall(managerId: string, list: OnCallList): Promise<Saved<{ done: string; view: OnCallView }>> {
+  if (typeof managerId !== "string" || managerId.length > 200) return { ok: false, problem: "Pick a property manager first." };
+  const client = await clientViewer();
+  if (client) return (await getSource()).setOnCall(client.orgId, { managerId, list, by: "Your office" });
+  const r = await office(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  return r.source.setOnCall(r.user.orgId, { managerId: r.managerId, list, by: r.user.name });
 }
 
 /** Bring the voice console's new calls into World's log. Office only; World only reads from the console. */

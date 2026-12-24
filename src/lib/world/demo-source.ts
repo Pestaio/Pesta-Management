@@ -25,6 +25,8 @@ import { linkState, linkStore } from "./portal-access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 import { demoOwing, demoRent, demoRepairList, demoReportData, demoResidentList, demoVendorList } from "./demo/office";
 import type { ReportData } from "./reports";
+import { checkOnCall, type OnCallList, type OnCallView } from "./on-call";
+import { demoOnCallStore, onCallStore, type OnCallStore, type SavedOnCall } from "./on-call-store";
 import { demoAgentResults } from "./demo/results";
 import type { AgentResults, CallWords, ClientLeasingView, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
@@ -43,6 +45,7 @@ import { readSheetLink, type SheetFile } from "./import/sheet-link";
 const WRONG_ORG = "This company has no demo data.";
 const NO_MANAGER = "This property manager is not in the demo data.";
 /** A client's World has its buildings, but not yet its residents, leases, rent or repairs (docs/console-asks.md, items 16 and 31). */
+const NO_MANAGER_HERE = "This property manager is not in this company.";
 const CLIENT_REPORTS = "This report fills in once your residents, leases, rent and repairs come over from your voice console.";
 
 /**
@@ -854,6 +857,48 @@ export class DemoSource implements OpsSource {
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
   }
 
+  async onCall(orgId: string, managerId: string): Promise<Loaded<OnCallView>> {
+    const town = await this.onCallTown(orgId, managerId);
+    if ("missing" in town) return { ok: false, missing: town.missing };
+    if (!town.store) return { ok: true, value: onCallView(null, town.agent) };
+    const got = await town.store.get(orgId, managerId);
+    return got.ok ? { ok: true, value: onCallView(got.value, town.agent) } : got;
+  }
+
+  async setOnCall(orgId: string, input: { managerId: string; list: OnCallList; by: string }): Promise<Saved<{ done: string; view: OnCallView }>> {
+    const town = await this.onCallTown(orgId, input.managerId);
+    if ("missing" in town) return { ok: false, problem: town.missing };
+    if (!town.store) return { ok: false, problem: "Saving is not switched on yet. Ask the Pesta team." };
+    const list = checkOnCall(input.list);
+    if (!list.ok) return list;
+    const saved = await town.store.set(orgId, input.managerId, list.value, input.by);
+    if (!saved.ok) return saved;
+    if (orgId === DEMO_ORG) outbox.push({ kind: "onCall", id: crypto.randomUUID(), managerId: input.managerId, list: list.value, by: input.by, at: Date.parse(saved.value.at) });
+    return { ok: true, value: { done: `Saved. ${town.agent} uses this list once the voice console picks it up.`, view: onCallView(saved.value, town.agent) } };
+  }
+
+  async onCallLists(orgId: string): Promise<Loaded<{ managerId: string; list: OnCallList; by: string; at: string }[]>> {
+    if (isConsoleOrg(orgId)) {
+      const store = onCallStore();
+      return store ? store.all(orgId) : { ok: false, missing: "Saving is not switched on yet." };
+    }
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    return demoOnCallStore().all(orgId);
+  }
+
+  /** The town's emergency call store and agent: the demo's memory, or a real client's database (null when none is set). */
+  private async onCallTown(orgId: string, managerId: string): Promise<{ store: OnCallStore | null; agent: string } | { missing: string }> {
+    if (isConsoleOrg(orgId)) {
+      const m = await consoleManagers(orgId);
+      if (!m.ok) return { missing: m.missing };
+      if (!m.value.some((x) => x.id === managerId)) return { missing: NO_MANAGER_HERE };
+      return { store: onCallStore(), agent: "The maintenance agent" };
+    }
+    if (orgId !== DEMO_ORG) return { missing: WRONG_ORG };
+    if (!demoTown(managerId)) return { missing: NO_MANAGER };
+    return { store: demoOnCallStore(), agent: "Mike" };
+  }
+
   async reportData(orgId: string, managerId: string): Promise<Loaded<ReportData>> {
     if (isConsoleOrg(orgId)) return { ok: false, missing: CLIENT_REPORTS };
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
@@ -1109,4 +1154,8 @@ async function storedAccess(orgId: string, now: number): Promise<Loaded<StoredAc
   const newest = await linkStore().newest(orgId);
   if (!newest.ok) return newest;
   return { ok: true, value: new Map([...newest.value].map(([k, link]) => [k, linkState(link, now)])) };
+}
+
+function onCallView(saved: SavedOnCall | null, agent: string): OnCallView {
+  return { list: saved?.list ?? null, saved: saved ? { at: saved.at, by: saved.by } : null, agent };
 }

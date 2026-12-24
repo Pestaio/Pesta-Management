@@ -3,6 +3,7 @@ import "server-only";
 import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, FixProblem, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { SheetFile } from "./import/sheet-link";
 import type { ReportData } from "./reports";
+import type { OnCallList, OnCallView } from "./on-call";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -184,6 +185,12 @@ export interface OpsSource {
   vendorAlerts(orgId: string, input: { vendorId: string; alerts: VendorAlerts }): Promise<Saved<{ done: string }>>;
   remindRent(orgId: string, input: { managerId: string; who: RemindWho; by: string }): Promise<Saved<{ done: string; asked: number }>>;
   vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>>;
+  /** Who gets the emergency call in one manager's town, in order (on-call.ts). null list: none saved yet. */
+  onCall(orgId: string, managerId: string): Promise<Loaded<OnCallView>>;
+  /** The newest emergency call list of every town of one company, for the voice console to collect. */
+  onCallLists(orgId: string): Promise<Loaded<{ managerId: string; list: OnCallList; by: string; at: string }[]>>;
+  /** Save the town's emergency call list. Kept, and put in the outbox for the console, which does the calling. */
+  setOnCall(orgId: string, input: { managerId: string; list: OnCallList; by: string }): Promise<Saved<{ done: string; view: OnCallView }>>;
   /** Every home and every repair of one manager's town, for the office's reports (reports.ts). All of them, not a page. */
   reportData(orgId: string, managerId: string): Promise<Loaded<ReportData>>;
   /** What the agents did for one manager's town in the last seven days, counted from each request's own times. */

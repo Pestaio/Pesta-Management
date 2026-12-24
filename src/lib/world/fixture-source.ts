@@ -10,6 +10,7 @@ import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
 import type { ReportData } from "./reports";
+import type { OnCallView } from "./on-call";
 import { consoleCompany } from "./console/company";
 import { consoleCard, consoleHub } from "./console/hub";
 import { readSheetLink, type SheetFile } from "./import/sheet-link";
@@ -215,6 +216,20 @@ export class FixtureSource implements OpsSource {
     void managerId;
     void q;
     return { ok: false, missing: NOT_LOADED };
+  }
+  async onCall(orgId: string, managerId: string): Promise<Loaded<OnCallView>> {
+    void orgId;
+    void managerId;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async onCallLists(orgId: string): Promise<Loaded<never[]>> {
+    void orgId;
+    return { ok: false, missing: NOT_LOADED };
+  }
+  async setOnCall(orgId: string, input: unknown): Promise<Saved<{ done: string; view: OnCallView }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
   }
   async reportData(orgId: string, managerId: string): Promise<Loaded<ReportData>> {
     void orgId;
