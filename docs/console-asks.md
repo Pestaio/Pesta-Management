@@ -2,6 +2,8 @@
 
 Pesta World never changes the console. These are the things it needs from it.
 
+The short checklist of what to build next (items 31 and 34 to 38) is in `docs/console-checklist.md`.
+
 1. **Push the Operations contract files.** Done (console main, 04ef4eb, 2026-12-17). World copied the schema, the
    handoff and `core.ts` into `contracts/pesta-ops/` on 2026-12-18, and `src/contracts/ops.ts` is generated from the schema.
    The workbooks and the template rows are not copied: their example rows carry management plan prices.
