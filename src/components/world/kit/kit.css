@@ -350,3 +350,10 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 /* Leasing: the four facts Sarah needs before a tour. */
 .wls-facts { display: grid; gap: 6px; }
 .wls-nofact { color: var(--w-gold-ink); font-weight: 600; }
+
+/* Conversations: fix what an agent says. */
+.wcv-fix { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--w-hair); background: var(--w-panel); }
+.wcv-fix .wpk-h3 { margin: 0; }
+.wcv-fix .wpk-hint, .wcv-fix .wpk-btns { margin: 0; }
+.wcv-fact { margin: 0; padding: 8px 12px; border-left: 4px solid var(--w-gold); border-radius: 4px 10px 10px 4px; background: var(--wpk-tint-gold); color: var(--w-ink); line-height: 1.5; }
+.wcv-label { font-weight: 700; }

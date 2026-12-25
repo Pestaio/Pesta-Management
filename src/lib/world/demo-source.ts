@@ -28,6 +28,8 @@ import { demoOwing, demoRent, demoRepairList, demoReportData, demoResidentList, 
 import type { ReportData } from "./reports";
 import { callerOk, heldNow, withHolders, type ConversationsView, type HandoffMove } from "./handoff";
 import { demoHandoffStore, handoffStore, type HandoffStore } from "./handoff-store";
+import { demoFixStore, fixStore, type FixStore } from "./fix-store";
+import { fixProblem as factFixProblem, type FactFix } from "./fact-fix";
 import { consoleConversations } from "./console/conversations";
 import { demoConversations } from "./demo/conversations";
 import { checkOnCall, type OnCallList, type OnCallView } from "./on-call";
@@ -889,7 +891,39 @@ export class DemoSource implements OpsSource {
     if (!list.ok) return list;
     const steps = town.store ? await town.store.latest(orgId) : { ok: true as const, value: [] };
     if (!steps.ok) return steps;
-    return { ok: true, value: { list: withHolders(list.value, heldNow(steps.value)), reach: isConsoleOrg(orgId) ? "the latest calls in your voice console" : "the last day or so", canSave: town.store !== null } };
+    const fixes = town.fixes ? await town.fixes.list(orgId) : { ok: true as const, value: [] };
+    if (!fixes.ok) return fixes;
+    return {
+      ok: true,
+      value: { list: withHolders(list.value, heldNow(steps.value)), reach: isConsoleOrg(orgId) ? "the latest calls in your voice console" : "the last day or so", canSave: town.store !== null, fixes: fixes.value },
+    };
+  }
+
+  async fixFact(orgId: string, input: { managerId: string; caller: string; right: string; by: string }): Promise<Saved<{ done: string; fix: FactFix }>> {
+    const town = await this.handoffTown(orgId, input.managerId);
+    if ("missing" in town) return { ok: false, problem: town.missing };
+    if (!town.fixes) return { ok: false, problem: "Saving is not switched on yet. Ask the Pesta team." };
+    const problem = factFixProblem(input.right);
+    if (problem) return { ok: false, problem };
+    const gone = "That conversation is not in the list any more. Reload the page.";
+    if (!callerOk(input.caller)) return { ok: false, problem: gone };
+    const list = isConsoleOrg(orgId) ? await consoleConversations(orgId) : { ok: true as const, value: demoConversations(input.managerId) ?? [] };
+    if (!list.ok) return { ok: false, problem: list.missing };
+    const talk = list.value.find((c) => c.caller === input.caller);
+    if (!talk) return { ok: false, problem: gone };
+    const saved = await town.fixes.add(orgId, { caller: talk.caller, agent: talk.agent, about: talk.asked.slice(0, 300), fact: talk.fact, right: input.right.replace(/\s+/g, " ").trim(), by: input.by });
+    if (!saved.ok) return saved;
+    if (orgId === DEMO_ORG) outbox.push({ kind: "factFix", id: crypto.randomUUID(), fix: saved.value, at: Date.parse(saved.value.at) });
+    return { ok: true, value: { done: `Fixed. ${talk.agent ?? "The agents"} ${talk.agent ? "answers" : "answer"} with this from the next call, once the voice console picks it up.`, fix: saved.value } };
+  }
+
+  async factFixes(orgId: string): Promise<Loaded<FactFix[]>> {
+    if (isConsoleOrg(orgId)) {
+      const store = fixStore();
+      return store ? store.list(orgId) : { ok: false, missing: "Saving is not switched on yet." };
+    }
+    if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
+    return demoFixStore().list(orgId);
   }
 
   async setHandoff(orgId: string, input: { managerId: string; caller: string; take: boolean; by: string }): Promise<Saved<{ done: string; move: HandoffMove }>> {
@@ -917,16 +951,16 @@ export class DemoSource implements OpsSource {
   }
 
   /** The store that keeps who holds each caller: the demo's memory, or a real client's database (null when none is set). */
-  private async handoffTown(orgId: string, managerId: string): Promise<{ store: HandoffStore | null } | { missing: string }> {
+  private async handoffTown(orgId: string, managerId: string): Promise<{ store: HandoffStore | null; fixes: FixStore | null } | { missing: string }> {
     if (isConsoleOrg(orgId)) {
       const m = await consoleManagers(orgId);
       if (!m.ok) return { missing: m.missing };
       if (!m.value.some((x) => x.id === managerId)) return { missing: NO_MANAGER_HERE };
-      return { store: handoffStore() };
+      return { store: handoffStore(), fixes: fixStore() };
     }
     if (orgId !== DEMO_ORG) return { missing: WRONG_ORG };
     if (!demoTown(managerId)) return { missing: NO_MANAGER };
-    return { store: demoHandoffStore() };
+    return { store: demoHandoffStore(), fixes: demoFixStore() };
   }
 
   async onCallLists(orgId: string): Promise<Loaded<{ managerId: string; list: OnCallList; by: string; at: string }[]>> {

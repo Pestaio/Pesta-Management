@@ -17,7 +17,7 @@ describe("who has each conversation", () => {
   });
 
   it("puts the ones a person holds first, then the newest", () => {
-    const base = { name: "Pat", phone: "", callBack: "", agent: "Sarah", asked: "", when: "", times: 1, callId: null };
+    const base = { name: "Pat", phone: "", callBack: "", agent: "Sarah", asked: "", when: "", times: 1, callId: null, fact: null };
     const list = withHolders([{ ...base, caller: "+13105550101", at: 3 }, { ...base, caller: "+13105550102", at: 1 }, { ...base, caller: "+13105550103", at: 2 }], new Map([["+13105550102", { name: "Dana", since: "x" }]]));
     expect(list.map((c) => c.caller)).toEqual(["+13105550102", "+13105550101", "+13105550103"]);
     expect(holderWords(list[0]!)).toBe("Dana has it");

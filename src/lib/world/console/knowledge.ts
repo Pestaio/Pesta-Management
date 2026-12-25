@@ -1,4 +1,5 @@
 import "server-only";
+import { NEVER_SAY } from "../fact-fix";
 import { callConsoleTool, type ConsoleLink } from "./mcp";
 
 // What the agents know about a client, from the console's Rules and facts page (get_rules_and_facts, read only):
@@ -25,7 +26,7 @@ export interface SheetBuilding {
   about: string[];
 }
 
-const NEVER = /\b(codes?|passcodes?|passwords?|pin|lock ?box(es)?|keypad|alarm|ssn|social security|routing|account (number|no)|bank account|card number|credit card)\b/i;
+const NEVER = NEVER_SAY;
 
 /** The sentences of a paragraph, in order. */
 export const sentencesOf = (p: string) => p.replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+(?=[A-Z0-9"(])/).filter(Boolean);

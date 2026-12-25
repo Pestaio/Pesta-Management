@@ -33,7 +33,7 @@ never anyone's screens, words, colours or art. Pesta World stays original.
 | Their failure | What World does now | What to build next |
 | --- | --- | --- |
 | Slow setup | The importer reads a Buildium, AppFolio or Yardi export by itself, matches the columns and shows a check before anything is saved | Saving waits on console ask 31. Then a "ready in 10 minutes" path: drop files, check, done |
-| Wrong answers that stay wrong | Fact sheets per building come from Rules and facts | **Fix it in one tap**: on any answer, "This was wrong" opens the fact behind it; the fix is saved and the agent uses it from the next call (console ask 34) |
+| Wrong answers that stay wrong | Fact sheets per building come from Rules and facts | **Fix it in one tap**: on any answer, "This was wrong" opens the fact behind it; the fix is saved and the agent uses it from the next call (console ask 34). World's side built 2026-12-25, menu: Conversations, "Joy got this wrong" |
 | Floods people with information | | Agents send short replies, one question at a time (console ask 35) |
 | Takes over, or never hands over | Emergencies and lockouts pop up on the board | **Who has this conversation**: every thread shows Joy, Sarah, Mike or a person. "I'll take it" pauses the agent; "Give it back" hands it back (console ask 36). World's side built 2026-12-24, menu: Conversations |
 | Tours booked without key facts | Showing calendar, leasing steps saved in World | **No tour without the four facts**: move-in date, budget, pets, which home. A showing card says what is missing, and "Ask Sarah to find out" (console ask 37 for Sarah to ask them first). World's side built 2026-12-24 |

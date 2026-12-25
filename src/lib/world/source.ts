@@ -5,6 +5,7 @@ import type { SheetFile } from "./import/sheet-link";
 import type { ReportData } from "./reports";
 import type { OnCallList, OnCallView } from "./on-call";
 import type { ConversationsView, HandoffMove } from "./handoff";
+import type { FactFix } from "./fact-fix";
 import type { OutboxItem } from "./requests/outbox";
 import type { ConsoleEvent } from "./requests/intake";
 
@@ -192,6 +193,11 @@ export interface OpsSource {
   setHandoff(orgId: string, input: { managerId: string; caller: string; take: boolean; by: string }): Promise<Saved<{ done: string; move: HandoffMove }>>;
   /** The newest step of every caller of one company, for the voice console to collect. */
   handoffs(orgId: string): Promise<Loaded<HandoffMove[]>>;
+  /** The office writes what is right after an agent got something wrong in one talk (fact-fix.ts). Kept, and put out
+   *  for the console. */
+  fixFact(orgId: string, input: { managerId: string; caller: string; right: string; by: string }): Promise<Saved<{ done: string; fix: FactFix }>>;
+  /** One company's fixes, newest first, for the voice console to collect. */
+  factFixes(orgId: string): Promise<Loaded<FactFix[]>>;
   /** Who gets the emergency call in one manager's town, in order (on-call.ts). null list: none saved yet. */
   onCall(orgId: string, managerId: string): Promise<Loaded<OnCallView>>;
   /** The newest emergency call list of every town of one company, for the voice console to collect. */

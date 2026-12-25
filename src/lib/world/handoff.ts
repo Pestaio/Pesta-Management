@@ -5,6 +5,8 @@
 // their own phone, and the agent stops replying. "Give it back" hands the caller back to the agent. World keeps who
 // holds each caller and the voice console reads it; World never calls, texts or answers anyone.
 
+import type { FactFix, FactLine } from "./fact-fix";
+
 /** One conversation as the office sees it: a caller and their latest talk with the agents. */
 export interface Conversation {
   /** The caller's number in full international form ("+13105550142"). The key the console knows them by. */
@@ -24,6 +26,8 @@ export interface Conversation {
   times: number;
   /** Their last call in the console, to read and hear it. null in the demo. */
   callId: string | null;
+  /** The fact sheet line the agent answered from (fact-fix.ts). null: the console did not say (console ask 34). */
+  fact: FactLine | null;
   /** A person holds it. null: the agent has it. */
   heldBy: Held | null;
 }
@@ -40,6 +44,8 @@ export interface ConversationsView {
   reach: string;
   /** False when holding cannot be saved here (no database yet). */
   canSave: boolean;
+  /** The fixes the office saved, newest first (fact-fix.ts). */
+  fixes: FactFix[];
 }
 
 /** One saved step: a person took a caller, or gave them back. */

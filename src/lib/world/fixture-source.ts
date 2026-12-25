@@ -236,6 +236,15 @@ export class FixtureSource implements OpsSource {
     void orgId;
     return { ok: false, missing: NOT_LOADED };
   }
+  async fixFact(orgId: string, input: unknown): Promise<Saved<never>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
+  async factFixes(orgId: string): Promise<Loaded<never[]>> {
+    void orgId;
+    return { ok: false, missing: NOT_LOADED };
+  }
   async onCallLists(orgId: string): Promise<Loaded<never[]>> {
     void orgId;
     return { ok: false, missing: NOT_LOADED };

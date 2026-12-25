@@ -9,6 +9,7 @@ import type { FactKey } from "../tour-facts";
 import { consoleMediaPath, type MediaKind } from "../media";
 import { onCallWire, type OnCallList } from "../on-call";
 import { handoffWire, type HandoffMove } from "../handoff";
+import { fixWire, type FactFix } from "../fact-fix";
 import type { AccessChange, LeasingRules, PortalKind, ResidentAskKind, ShowingAction, VendorAlerts, VendorStep } from "../model";
 
 export interface Assignment {
@@ -174,6 +175,14 @@ export interface HandoffChange {
   at: number;
 }
 
+/** The office fixed what an agent says (fact-fix.ts): the agents answer with it from the next call. */
+export interface FactFixChange {
+  kind: "factFix";
+  id: string;
+  fix: FactFix;
+  at: number;
+}
+
 /** The office saved who gets the emergency call in one property manager's buildings (on-call.ts). The console calls them,
  *  in order, when a resident reports an emergency. World never calls. */
 export interface OnCallChange {
@@ -242,7 +251,7 @@ export interface VendorAlertsChange {
   at: number;
 }
 
-export type OutboxItem = VendorNudge | VendorAlertsChange | RentReminder | Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange | OnCallChange | HandoffChange;
+export type OutboxItem = VendorNudge | VendorAlertsChange | RentReminder | Assignment | BillPaid | OwnerAnswer | VendorUpdate | ResidentAsk | PortalAccess | ShowingUpdate | CalendarLink | LeasingRulesChange | OnCallChange | HandoffChange | FactFixChange;
 
 const VENDOR_STEP_WIRE = { took: "took", cantDo: "cant_do", booked: "booked", onTheWay: "on_the_way", started: "started", needPart: "need_part", backOn: "back_on", finished: "finished", bill: "bill" } as const;
 
@@ -298,6 +307,7 @@ export function toWire(a: OutboxItem) {
     return { id: a.id, kind: "calendar_link", agent: a.agent, asked_by: a.by, asked_at: new Date(a.at).toISOString() };
   }
   if (a.kind === "handoff") return { id: a.id, kind: "handoff", ...handoffWire(a.move) };
+  if (a.kind === "factFix") return { id: a.id, kind: "fact_fix", ...fixWire(a.fix) };
   if (a.kind === "onCall") {
     return {
       id: a.id,

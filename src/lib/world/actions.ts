@@ -16,6 +16,7 @@ import { PORTAL_KINDS, fixProblem, whose, type CallWords, type ConsolePull, type
 import { getSource, type Loaded, type Saved } from "./source";
 import type { OnCallList, OnCallView } from "./on-call";
 import type { HandoffMove } from "./handoff";
+import type { FactFix } from "./fact-fix";
 import type { SheetFile } from "./import/sheet-link";
 import { checkBuilding, checkLandlordName, type BuildingForm } from "./validate";
 import { keepFloors, keepPicked, keepRoof, realPositions, type PickedPart } from "./geo/positions";
@@ -361,6 +362,18 @@ export async function saveHandoff(managerId: string, caller: string, take: boole
   const r = await office(managerId);
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   return r.source.setHandoff(r.user.orgId, { managerId: r.managerId, caller, take, by: r.user.name });
+}
+
+/** The office writes what is right after an agent got something wrong in one talk (fact-fix.ts). Same rule as
+ *  saveHandoff: the demo's office, or a real client's own office; the Pesta team from Pesta HQ only reads. */
+export async function saveFactFix(managerId: string, caller: string, right: string): Promise<Saved<{ done: string; fix: FactFix }>> {
+  if (typeof managerId !== "string" || managerId.length > 200) return { ok: false, problem: "Pick a property manager first." };
+  if (typeof caller !== "string" || typeof right !== "string" || right.length > 2000) return { ok: false, problem: "That did not go through. Reload the page." };
+  const client = await clientViewer();
+  if (client) return (await getSource()).fixFact(client.orgId, { managerId, caller, right, by: "Your office" });
+  const r = await office(managerId);
+  if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
+  return r.source.fixFact(r.user.orgId, { managerId: r.managerId, caller, right, by: r.user.name });
 }
 
 /**

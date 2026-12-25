@@ -68,6 +68,8 @@ export function conversationsFrom(w: Pick<ConsoleWorld, "zone" | "lines">, calls
       at: t,
       times: 1,
       callId: id,
+      // Which fact the agent answered from waits on console ask 34.
+      fact: null,
     });
   }
   return [...out.values()].sort((a, b) => b.at - a.at);

@@ -472,6 +472,15 @@ Pesta World never changes the console. These are the things it needs from it.
 34. **Fix a wrong answer in one tap** (asked for on 2026-12-24; see `docs/competitors.md`). Agents elsewhere keep
    giving a wrong answer even after the office fixed it. Asked for: on each agent answer, the fact it was built from
    (which fact sheet line), and a way for World to save a corrected fact that the agent uses from its very next call.
+   **World's side is built** (2026-12-25, menu: Conversations). Each talk has "Joy got this wrong": it shows the fact
+   the agent answered from, when the console says, and the office writes what is right. World refuses a fix with a
+   code, password or bank or card number. What the console sends: on each call in `list_calls`, optional
+   `"answered_from": {"sheet": "Pool and gym", "line": "..."}` (the fact sheet line behind the answer); until then World
+   says the console does not say. What the console collects: the outbox item `"kind": "fact_fix"`, or all fixes at
+   `GET /world/api/console/fixes` (`?client=<slug>` for a client, same secret as the outbox), each
+   `{fix_id, caller, agent, about, old_fact: {sheet, line} | null, right, fixed_by, fixed_at}`, newest first. The
+   console puts `right` into the agent's knowledge (or replaces `old_fact.line` with it) before the next call; for the
+   same thing, the newest fix wins.
 35. **Short replies, and say it is an AI** (asked for on 2026-12-24). Joy, Sarah and Mike open with "I'm Pesta's AI
    assistant", send short replies, and ask one question at a time. No walls of text to prospects.
 36. **Who has this conversation** (asked for on 2026-12-24). Each conversation names who is handling it: an agent or
