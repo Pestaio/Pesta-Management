@@ -13,45 +13,51 @@ import { Avatar, Chips, listHref, OfficeTop, Pager, SearchBox, unitOf, type List
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 
-function BuildingLink({ at, id, children }: { at: ListPlace; id: string; children: React.ReactNode }) {
-  return (
-    <Link className="wof-link" href={listHref(at, { b: id })} scroll={false}>
-      {children}
-    </Link>
-  );
-}
-
-function ResidentLine({ r, at, extra }: { r: ResidentRow; at: ListPlace; extra?: React.ReactNode }) {
+/**
+ * One resident as one line of the list: their name, where they live, and only what needs an eye (owes rent, moving
+ * in, lease ending within 60 days, repairs open). Paid rent, a lease far off and no repairs say nothing. Tapping the
+ * line opens their building, with their home and lease; Their portal shows what they see.
+ */
+function ResidentLine({ r, at }: { r: ResidentRow; at: ListPlace }) {
   const owes = (r.balance ?? 0) > 0;
+  const ending = !r.movesIn && r.daysLeft <= 60;
+  const notes = owes || ending || r.movesIn || r.openRequests > 0;
   return (
-    <li className="wof-row">
-      <div className="wof-who">
-        <Avatar name={r.name} />
-        <div className="wof-who-t">
-          <p className="wof-name">{r.name}</p>
-          <p className="wof-sub">
-            <BuildingLink at={at} id={r.buildingId}>{r.address}{unitOf(r.home)}</BuildingLink>
+    <li className="wrp-item">
+      <Avatar name={r.name} />
+      <div className="wrp-main">
+        <p className="wrp-top">
+          <Link className="wrp-open" href={listHref(at, { b: r.buildingId })} scroll={false}>
+            {r.name}
+          </Link>
+        </p>
+        <p className="wrp-where">
+          {r.address}
+          {unitOf(r.home)} · {r.landlord}
+        </p>
+        {notes && (
+          <p className="wrp-state">
+            {r.movesIn && <span className="wof-pill is-navy">{r.movesIn}</span>}
+            {owes && (
+              <span className="wof-pill is-crit">
+                Owes <span className="w-num">{money(r.balance ?? 0)}</span>
+              </span>
+            )}
+            {ending && (
+              <span className="wof-pill is-gold">
+                Lease ends {r.daysLeft <= 0 ? "today" : <>in <span className="w-num">{fmt(r.daysLeft)}</span> {r.daysLeft === 1 ? "day" : "days"}</>}
+              </span>
+            )}
+            {r.openRequests > 0 && (
+              <span className="wof-pill is-gold">
+                <span className="w-num">{fmt(r.openRequests)}</span> {r.openRequests === 1 ? "repair" : "repairs"} open
+              </span>
+            )}
           </p>
-          <p className="wof-sub wof-faint">{r.landlord}</p>
-        </div>
+        )}
       </div>
-      <div className="wof-cell">
-        <span className="wof-k">Rent</span>
-        <span className="w-num">{money(r.rent)}</span>
-        {r.movesIn ? <span className="wof-pill is-navy">{r.movesIn}</span> : owes ? <span className="wof-pill is-crit">Owes <span className="w-num">{money(r.balance ?? 0)}</span></span> : <span className="wof-pill is-good">Paid</span>}
-      </div>
-      <div className="wof-cell">
-        <span className="wof-k">Lease ends</span>
-        <span className="w-num">{r.leaseEnd}</span>
-        {!r.movesIn && r.daysLeft <= 60 && <span className="wof-pill is-gold">In <span className="w-num">{fmt(r.daysLeft)}</span> days</span>}
-      </div>
-      <div className="wof-cell">
-        <span className="wof-k">Repairs</span>
-        {r.openRequests > 0 ? <span className="wof-pill is-gold"><span className="w-num">{fmt(r.openRequests)}</span> open</span> : <span className="wof-faint">None open</span>}
-      </div>
-      <div className="wof-acts">
-        {extra}
-        <Link className="wof-btn" href={`/world/resident?as=${encodeURIComponent(r.id)}`}>
+      <div className="wrp-side wrn-side">
+        <Link className="wof-btn wrs-portal" href={`/world/resident?as=${encodeURIComponent(r.id)}`}>
           Their portal
         </Link>
       </div>
@@ -75,13 +81,16 @@ export function ResidentsScreen({ data, at }: { data: ResidentList; at: ListPlac
           { key: "movingIn", label: "Moving in", count: c.movingIn, tone: "good" },
         ]}
       />
-      <section className="wpk-panel wof-panel" aria-label="Residents">
+      <section className="wrn-owe" aria-label="Residents">
       <SearchBox at={at} label="Find a resident" hint="Name, address, unit or landlord" />
       {at.show === "ending" && <p className="wof-hint">Leases that end in the next 60 days, soonest first. Sarah asks each resident if they are staying.</p>}
       {at.show === "owing" && <p className="wof-hint">Biggest balance first. Joy reminds residents about rent when they call or write.</p>}
-      <ul className="wof-list" aria-label="Residents">
-        {data.rows.map((r) => <ResidentLine key={r.id} r={r} at={at} />)}
-      </ul>
+      {data.rows.length > 0 && (
+        <ul className="wrp-list wrn-list" aria-label="Residents">
+          {data.rows.map((r) => <ResidentLine key={r.id} r={r} at={at} />)}
+        </ul>
+      )}
+      {data.rows.length > 0 && <p className="wpk-hint wrp-tip">Tap a name to see their building, home and lease. Their portal shows what they see.</p>}
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["resident", "residents"]} />
       </section>
     </div>
