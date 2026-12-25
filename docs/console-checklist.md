@@ -1,7 +1,7 @@
 # What the console needs to do next (checklist)
 
 Written 2026-12-25 for whoever builds the Pesta console (app-pesta-io). Short version of `docs/console-asks.md`
-items 31 and 34 to 38. Pesta World's side of each one is built and live; each starts working for real clients when
+items 31 and 34 to 39. Pesta World's side of each one is built and live; each starts working for real clients when
 the console does its part. Pesta World never calls, texts or emails anyone: the console's agents do.
 
 Order: safety first, then what clients notice most.
@@ -27,7 +27,29 @@ Why: a resident with a flood at 2 AM must reach a person. Today Pesta World save
 Test: save a list in a client's Pesta World under Emergency calls, call in an emergency as a resident, and check that
 the first person's phone rings.
 
-## 2. Who has this conversation: stop answering a caller a person took (ask 36)
+## 2. Chat like a real person, with photos, everything logged (ask 39, joins asks 11, 21 and 26)
+
+Why: a resident wants to text Joy, Sarah or Mike the way they text a friend: type, send a photo, get an answer while
+they are still there. Today the portal can call the agents, and a photo sent to Mike opens a work order, but there is
+no live typing chat yet.
+
+- [ ] A typing mode on each agent's page, `/embed/<key>?mode=chat`, for Joy, Sarah and Mike. Answers come in
+      seconds, short and warm like a person (item 4), with the same knowledge and tools as on the phone.
+- [ ] In `list_agents`, `website_chat: true` for each agent that takes typed messages. Pesta World then shows
+      "Chat here" in the resident portal.
+- [ ] Photos and short videos in the same chat, to any of the three. The agent looks at them and answers in the chat.
+      A repair photo goes to Mike in the same conversation, without starting over.
+- [ ] The agent knows who is writing: Pesta World signs who the resident is and which home (ask 11), so the agent
+      never asks for the address.
+- [ ] Everything is logged as it happens: each message, photo and step goes to Pesta World on one request
+      (`POST /world/api/console`), and the chat shows in `list_calls` with `channel: "web_chat"`. The office sees it
+      in Conversations and on the request, and the resident under My requests.
+- [ ] Never ask for or keep a photo of an ID, a card, papers or a face.
+
+Test: in the resident portal, pick Mike, type "my kitchen sink is leaking" and send a photo. Mike answers within
+seconds in the chat, and the office sees the request in Pesta World with the photo and Mike's note on it.
+
+## 3. Who has this conversation: stop answering a caller a person took (ask 36)
 
 Why: other AI agents keep talking after a person stepped in. Pesta World's office taps "I'll take it" in Conversations.
 
@@ -40,16 +62,16 @@ Why: other AI agents keep talking after a person stepped in. Pesta World's offic
 Test: in Conversations, tap "I'll take it" on a caller, then call or text from that number: no agent answers. Tap
 "Give back" and try again: the agent answers.
 
-## 3. Short replies, and say it is an AI (ask 35)
+## 4. Short replies, and say it is an AI (ask 35)
 
 Why: other agents send walls of text and do not say they are an AI.
 
 - [ ] Joy, Sarah and Mike open every new conversation with "I'm Pesta's AI assistant".
-- [ ] Short replies: one or two sentences, and one question at a time.
+- [ ] Short replies: one or two sentences, and one question at a time. On the phone and in chat.
 
 Test: call and text each agent once and read the replies.
 
-## 4. No tour without the four facts (ask 37)
+## 5. No tour without the four facts (ask 37)
 
 Why: other agents book tours without the move-in date or budget, so the tour is wasted.
 
@@ -64,7 +86,7 @@ Test: send a `showing` event without `budget` to `POST /world/api/console`. The 
 collects console events shows "1 fact missing". A client's own Leasing page lists tours from the calls and does not
 show the four facts yet: Pesta World adds that once the console sends them.
 
-## 5. Fix a wrong answer in one tap (ask 34)
+## 6. Fix a wrong answer in one tap (ask 34)
 
 Why: other agents keep giving a wrong answer even after the office fixed it.
 
@@ -78,7 +100,7 @@ Why: other agents keep giving a wrong answer even after the office fixed it.
 
 Test: in Conversations, open a talk, tap "Joy got this wrong", save a fix, then ask Joy the same question.
 
-## 6. Bring a whole portfolio in (ask 31)
+## 7. Bring a whole portfolio in (ask 31)
 
 Why: setup takes weeks elsewhere. Pesta World already reads a Buildium, AppFolio or Yardi export, matches the
 columns and checks every row. Nothing can be saved until the console takes it.

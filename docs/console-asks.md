@@ -2,7 +2,7 @@
 
 Pesta World never changes the console. These are the things it needs from it.
 
-The short checklist of what to build next (items 31 and 34 to 38) is in `docs/console-checklist.md`.
+The short checklist of what to build next (items 31 and 34 to 39) is in `docs/console-checklist.md`.
 
 1. **Push the Operations contract files.** Done (console main, 04ef4eb, 2026-12-17). World copied the schema, the
    handoff and `core.ts` into `contracts/pesta-ops/` on 2026-12-18, and `src/contracts/ops.ts` is generated from the schema.
@@ -525,3 +525,17 @@ The short checklist of what to build next (items 31 and 34 to 38) is in `docs/co
    only reads it from Pesta HQ. What the console needs to add: collect `on_call`, and when the maintenance agent takes
    an emergency, ring the people in that order, waiting `wait_minutes` for each, and start again after the last.
    Until then the list is saved but the agent does not use it yet.
+39. **Chat with the agents like a real person, with photos, everything logged** (asked for on 2026-12-25). The user:
+   "with mike and all of the other agents i want to be able to have a live chat conversation sending the photos etc,
+   but for me as tenant to be able to talk like if i was chatting with a real human being, sending photos etc while on
+   the background everything is being logged into the system". This joins asks 11, 21 and 26 into one goal:
+   - Live typing chat with Joy, Sarah and Mike on each agent's page (`?mode=chat`), answers in seconds, short and warm
+     (ask 35), with `website_chat: true` in `list_agents` (ask 21).
+   - Photos and short videos in the chat to any of the three, read by the agent and answered in the chat. A repair
+     photo goes to Mike in the same conversation (ask 26 covered Mike only).
+   - The agent knows who is writing from a signed resident context (ask 11).
+   - Every message, photo and step is logged as it happens on one request (`POST /world/api/console`), and the chat is
+     in `list_calls` with `channel: "web_chat"`.
+   World's side today: the portal opens the agent's page and shows "Chat here" once `website_chat` is true; photos and
+   videos can be sent to Mike only and open a work order at once. When the console's chat takes photos, World opens
+   photos to Joy and Sarah too.
