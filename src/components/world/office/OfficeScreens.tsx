@@ -177,60 +177,59 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
 }
 
 /**
- * One person who owes: their name first, big, then where they live, what they owe, and where the reminder stands,
- * in plain words: not reminded yet (with the Remind button), asked and waiting for the agent, or sent and when.
+ * One person who owes, as one line of the list: their name and what they owe on top, where they live under it, and
+ * where the reminder stands only once there is one. Not reminded yet is the usual case, so it shows as the Remind
+ * button alone. Tapping the line opens their building, with their home and lease.
  */
-function OweLine({ r, at, reminded, agent }: { r: ResidentRow; at: ListPlace; reminded: RentReminded | null; agent: string }) {
+function OweLine({ r, at, reminded }: { r: ResidentRow; at: ListPlace; reminded: RentReminded | null }) {
+  const owes = r.balance ?? 0;
+  const first = r.name.split(" ")[0]!;
   return (
-    <li className={`wof-owe is-${reminded?.stage ?? "notYet"}`}>
-      <div className="wof-who">
-        <Avatar name={r.name} />
-        <div className="wof-who-t">
-          <p className="wof-name">{r.name}</p>
-          <p className="wof-sub">
-            <BuildingLink at={at} id={r.buildingId}>{r.address}{unitOf(r.home)}</BuildingLink>
+    <li className="wrp-item">
+      <Avatar name={r.name} />
+      <div className="wrp-main">
+        <p className="wrp-top">
+          <Link className="wrp-open" href={listHref(at, { b: r.buildingId })} scroll={false}>
+            {r.name}
+          </Link>
+        </p>
+        <p className="wrp-where">
+          {r.address}
+          {unitOf(r.home)} · {r.landlord}
+        </p>
+        {reminded && (
+          <p className="wrp-state">
+            {reminded.stage === "sent" ? (
+              <>
+                <span className="wof-pill is-good">
+                  Reminded <span className="w-num">{reminded.sent}</span>
+                </span>
+                <span className="wrp-who">{reminded.how ? `${cap(reminded.how)}. ` : ""}Asked by {reminded.by}.</span>
+              </>
+            ) : (
+              <>
+                <span className="wof-pill is-gold">Waiting to go out</span>
+                <span className="wrp-who">
+                  Asked <span className="w-num">{reminded.asked}</span> by {reminded.by}.
+                </span>
+              </>
+            )}
           </p>
-          <p className="wof-sub wof-faint">{r.landlord}</p>
-        </div>
-      </div>
-      <div className="wof-owe-amt">
-        <span className="wof-k">Still owes</span>
-        <span className="w-num wof-owe-n">{money(r.balance ?? 0)}</span>
-        <span className="wof-faint">
-          of <span className="w-num">{money(r.rent)}</span> rent
-        </span>
-      </div>
-      <div className="wof-owe-rem">
-        <span className="wof-k">Reminder</span>
-        {!reminded ? (
-          <>
-            <span className="wof-rem is-notYet">
-              <i aria-hidden>!</i>Not reminded yet
-            </span>
-            <RemindButton managerId={at.pm} who={{ kind: "resident", id: r.id }} label={`Remind ${r.name.split(" ")[0]}`} />
-          </>
-        ) : reminded.stage === "sent" ? (
-          <>
-            <span className="wof-rem is-sent">
-              <i aria-hidden>✓</i>Sent <span className="w-num">{reminded.sent}</span>
-            </span>
-            <span className="wof-faint">{reminded.how ? `${cap(reminded.how)}. ` : ""}Asked by {reminded.by}.</span>
-          </>
-        ) : (
-          <>
-            <span className="wof-rem is-waiting">
-              <i aria-hidden>…</i>Waiting to go out
-            </span>
-            <span className="wof-faint">
-              Asked <span className="w-num">{reminded.asked}</span> by {reminded.by}. {cap(agent)} sends it.
-            </span>
-          </>
         )}
       </div>
-      <div className="wof-acts">
-        <Link className="wof-btn" href={`/world/resident?as=${encodeURIComponent(r.id)}`}>
-          Their portal
-        </Link>
+      <div className="wrp-side wrn-side">
+        <span className="wrn-amt">
+          <span className="w-num wrn-owes">
+            <span className="w-sr">Owes </span>
+            {money(owes)}
+          </span>
+          {owes !== r.rent && (
+            <span className="wrn-of">
+              of <span className="w-num">{money(r.rent)}</span>
+            </span>
+          )}
+        </span>
+        {!reminded && <RemindButton compact managerId={at.pm} who={{ kind: "resident", id: r.id }} label="Remind" aria={`Remind ${first}`} />}
       </div>
     </li>
   );
@@ -267,6 +266,7 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
   const f = data.focus;
   const c = data.remindCounts;
   const agentName = data.agent.name ?? "the rent collection agent";
+  const allOwe = c.notYet + c.waiting + c.sent;
   return (
     <div className="wof wpk">
       <OfficeTop title="Rent" lede={`${data.month} rent. Pesta World shows what came in. Payments happen on your own payment page, never here.`} />
@@ -283,8 +283,13 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
         </div>
       </section>
       <RentAgentCard name={data.agent.name} />
-      <section className="wpk-panel" aria-labelledby="wof-ll">
-        <h2 id="wof-ll" className="wpk-h2 w-head">By landlord</h2>
+      <details className="wpk-panel wrn-ll" open={!!f}>
+        <summary className="wrn-ll-sum">
+          <span className="w-head wrn-ll-h">Each landlord</span>
+          <span className="wpk-hint">
+            <span className="w-num">{fmt(data.landlords.length)}</span> {data.landlords.length === 1 ? "landlord" : "landlords"}. See how much came in for each.
+          </span>
+        </summary>
         <ul className="wof-ll">
           {data.landlords.map((l) => {
             const p = pct(l.paid, l.due);
@@ -307,8 +312,8 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
           })}
         </ul>
         <p className="wof-hint">Tap a landlord to see who still owes and remind them.</p>
-      </section>
-      <section className="wpk-panel wof-panel" aria-labelledby="owe">
+      </details>
+      <section className="wrn-owe" aria-labelledby="owe">
       <h2 id="owe" className="wpk-h2 w-head">{f ? `${f.name}: still owe rent` : "Still owe rent"}</h2>
       {f && (
         <section className="wof-focus" aria-label={`${f.name} rent`}>
@@ -334,16 +339,20 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
         at={at}
         label="Reminders"
         chips={[
-          { key: "all", label: "Everyone who owes", count: c.notYet + c.waiting + c.sent, tone: "navy" },
+          { key: "all", label: "Everyone who owes", count: allOwe, tone: "navy" },
           { key: "notYet", label: "Not reminded yet", count: c.notYet, tone: "crit" },
-          { key: "waiting", label: "Reminder waiting to go out", count: c.waiting, tone: "gold" },
-          { key: "sent", label: "Reminder sent", count: c.sent, tone: "good" },
+          { key: "waiting", label: "Waiting to go out", count: c.waiting, tone: "gold" },
+          { key: "sent", label: "Reminded", count: c.sent, tone: "good" },
         ]}
       />
       <SearchBox at={at} label="Find someone who owes" hint="Name, address, unit or landlord" />
-      <ul className="wof-owes" aria-label="Residents who still owe rent">
-        {data.rows.map((r) => <OweLine key={r.id} r={r} at={at} reminded={data.reminded[r.id] ?? null} agent={agentName} />)}
-      </ul>
+      {at.show === "waiting" && <p className="wof-hint">{cap(agentName)} sends these once it is set up in the Pesta console.</p>}
+      {data.rows.length > 0 && (
+        <ul className="wrp-list wrn-list" aria-label="Residents who still owe rent">
+          {data.rows.map((r) => <OweLine key={r.id} r={r} at={at} reminded={data.reminded[r.id] ?? null} />)}
+        </ul>
+      )}
+      {data.rows.length > 0 && <p className="wpk-hint wrp-tip">Tap a name to see their building, home and lease.</p>}
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["home", "homes"]} />
       </section>
     </div>

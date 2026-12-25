@@ -445,3 +445,27 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 .wpk-panel.is-flat .wpk-group > .wpk-h3 { margin: 8px 2px 0; }
 .wpk-panel.is-flat .wpk-empty { margin: 0; }
 .wpk-panel.is-flat > .wpk-more { justify-self: start; }
+
+/* Rent: the same simple list as Repairs. The amount stays on the right of the name, even on a phone. */
+.wrn-owe { display: grid; gap: 12px; }
+.wrn-owe > .wpk-h2 { margin: 4px 0 0; }
+.wrn-amt { flex: none; display: grid; justify-items: end; line-height: 1.2; }
+.wrn-owes { color: var(--w-crit); font-weight: 650; font-size: 1.02rem; }
+.wrn-of { color: var(--w-ink-soft); font-size: 0.76rem; }
+.wrn-list .wrp-side { position: static; z-index: auto; align-self: center; gap: 14px; }
+.wrn-side .wof-remind { position: relative; z-index: 1; }
+.wof-go.is-compact { min-height: 44px; padding: 0 16px; font-size: 0.9rem; }
+.wrn-ll { padding: 0; }
+.wrn-ll-sum { display: grid; gap: 2px; padding: 14px 18px; min-height: 44px; cursor: pointer; list-style: none; position: relative; padding-right: 44px; }
+.wrn-ll-sum::-webkit-details-marker { display: none; }
+.wrn-ll-sum::after { content: ""; position: absolute; right: 20px; top: 50%; width: 9px; height: 9px; margin-top: -7px; border-right: 2px solid var(--w-ink-soft); border-bottom: 2px solid var(--w-ink-soft); transform: rotate(45deg); }
+.wrn-ll[open] > .wrn-ll-sum::after { transform: rotate(-135deg); margin-top: -2px; }
+.wrn-ll-sum:focus-visible { outline: 3px solid var(--w-gold); outline-offset: -3px; border-radius: inherit; }
+.wrn-ll-h { font-size: 1.05rem; color: var(--w-ink); }
+.wrn-ll > .wof-ll, .wrn-ll > .wof-hint { margin: 0 18px 14px; }
+@media (max-width: 560px) {
+  .wrn-list .wrp-item { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .wrn-list .wrp-side { grid-column: auto; flex-direction: column; align-items: flex-end; gap: 6px; align-self: start; }
+  .wof-go.is-compact { padding: 0 12px; }
+}
+@media (prefers-reduced-motion: no-preference) { .wrn-ll-sum::after { transition: transform 0.15s ease; } }
