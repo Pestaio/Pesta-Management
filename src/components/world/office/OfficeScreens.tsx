@@ -370,66 +370,92 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
 
 export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace }) {
   const b = data.bills;
+  const trades = data.trades.filter((t) => t !== "all");
   return (
     <div className="wof wpk">
       <OfficeTop title="Vendors" lede="Each vendor covers every building in their city for their trade, whoever the landlord is. Joy sends them the jobs." />
-      <ul className="wof-tiles" aria-label="Vendor bills">
-        <li className="wof-tile">
-          <span className="wof-k">Bills not paid</span>
-          <span className="w-num wof-tile-n">{fmt(b.unpaid)}</span>
-          <span className="w-num wof-faint">{money(b.amount)}</span>
-        </li>
-        <li className={`wof-tile${b.toOk ? " is-gold" : ""}`}>
-          <span className="wof-k">Waiting for your OK</span>
-          <span className="w-num wof-tile-n">{fmt(b.toOk)}</span>
-          <span className="wof-faint">OK them in Needs you now</span>
-        </li>
-        <li className={`wof-tile${b.late ? " is-crit" : ""}`}>
-          <span className="wof-k">Late</span>
-          <span className="w-num wof-tile-n">{fmt(b.late)}</span>
-          <span className="wof-faint">Past the due date</span>
-        </li>
-      </ul>
-      <section className="wpk-panel wof-panel" aria-label="Vendors">
-      <SearchBox at={at} label="Find a vendor" hint="Name, trade or city" />
-      <Chips small at={at} label="Show only" chips={data.trades.map((t) => ({ key: t, label: t === "all" ? "Every trade" : t, count: data.counts[t] ?? 0, tone: t === "all" ? ("navy" as const) : undefined }))} />
-      <ul className="wof-list" aria-label="Vendors">
-        {data.rows.map((v) => (
-          <li key={v.id} className="wof-row">
-            <div className="wof-who">
-              <Avatar name={v.name} />
-              <div className="wof-who-t">
-                <p className="wof-name">{v.name}</p>
-                <p className="wof-sub">{v.trade} in {v.city}</p>
-                <p className="wof-sub wof-faint">
-                  Covers <span className="w-num">{fmt(v.buildings)}</span> {v.buildings === 1 ? "building" : "buildings"}
-                </p>
-              </div>
-            </div>
-            <div className="wof-cell">
-              <span className="wof-k">Jobs now</span>
-              {v.openJobs > 0 ? <span className="w-num">{fmt(v.openJobs)}</span> : <span className="wof-faint">None</span>}
-            </div>
-            <div className="wof-cell">
-              <span className="wof-k">Bills not paid</span>
-              {v.unpaid > 0 ? (
-                <span>
-                  <span className="w-num">{fmt(v.unpaid)}</span>, <span className="w-num">{money(v.unpaidAmount)}</span>
-                </span>
-              ) : (
-                <span className="wof-faint">None</span>
-              )}
-              {v.late > 0 && <span className="wof-pill is-crit"><span className="w-num">{fmt(v.late)}</span> late</span>}
-            </div>
-            <div className="wof-acts">
-              <Link className="wof-btn" href={`/world/vendor?as=${encodeURIComponent(v.id)}`}>
-                Their portal
+      <section className="wrv-bills" aria-label="Vendor bills">
+        <p className="wrv-bills-t">
+          <span className="w-num">{fmt(b.unpaid)}</span> {b.unpaid === 1 ? "bill" : "bills"} not paid, <span className="w-num">{money(b.amount)}</span> in all.
+        </p>
+        <p className="wrp-state">
+          {b.toOk > 0 && (
+            <span className="wof-pill is-gold">
+              <span className="w-num">{fmt(b.toOk)}</span> wait for your OK
+            </span>
+          )}
+          {b.late > 0 ? (
+            <span className="wof-pill is-crit">
+              <span className="w-num">{fmt(b.late)}</span> late
+            </span>
+          ) : (
+            <span className="wof-pill is-good">None late</span>
+          )}
+          {b.toOk > 0 && <span className="wrp-who">OK them in Needs you now, at the top of the page.</span>}
+        </p>
+      </section>
+      <section className="wrn-owe" aria-label="Vendors">
+        <SearchBox at={at} label="Find a vendor" hint="Name, trade or city" />
+        {trades.length > 0 && (
+          <nav className="wrp-more" aria-label="Show only one trade">
+            <Link href={listHref(at, { show: "all" })} className="wrp-more-link" aria-current={!at.show || at.show === "all" ? "page" : undefined} scroll={false}>
+              Every trade <span className="w-num">{fmt(data.counts.all ?? 0)}</span>
+              <Busy />
+            </Link>
+            {trades.map((t) => (
+              <Link key={t} href={listHref(at, { show: t })} className="wrp-more-link" aria-current={at.show === t ? "page" : undefined} scroll={false}>
+                {t} <span className="w-num">{fmt(data.counts[t] ?? 0)}</span>
+                <Busy />
               </Link>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["vendor", "vendors"]} />
+            ))}
+          </nav>
+        )}
+        {data.rows.length > 0 && (
+          <ul className="wrp-list wrn-list" aria-label="Vendors">
+            {data.rows.map((v) => (
+              <li key={v.id} className="wrp-item">
+                <Avatar name={v.name} />
+                <div className="wrp-main">
+                  <p className="wrp-top">
+                    <Link className="wrp-open" href={`/world/vendor?as=${encodeURIComponent(v.id)}`}>
+                      {v.name}
+                    </Link>
+                  </p>
+                  <p className="wrp-where">
+                    {v.trade} in {v.city} · <span className="w-num">{fmt(v.buildings)}</span> {v.buildings === 1 ? "building" : "buildings"}
+                  </p>
+                  {(v.openJobs > 0 || v.unpaid > 0) && (
+                    <p className="wrp-state">
+                      {v.openJobs > 0 && (
+                        <span className="wrp-who">
+                          <span className="w-num">{fmt(v.openJobs)}</span> {v.openJobs === 1 ? "job" : "jobs"} now
+                        </span>
+                      )}
+                      {v.unpaid > 0 && (
+                        <span className="wrp-who">
+                          {v.openJobs > 0 && <span aria-hidden>· </span>}
+                          <span className="w-num">{fmt(v.unpaid)}</span> {v.unpaid === 1 ? "bill" : "bills"} not paid, <span className="w-num">{money(v.unpaidAmount)}</span>
+                        </span>
+                      )}
+                      {v.late > 0 && (
+                        <span className="wof-pill is-crit">
+                          <span className="w-num">{fmt(v.late)}</span> late
+                        </span>
+                      )}
+                    </p>
+                  )}
+                </div>
+                <div className="wrp-side wrn-side">
+                  <Link className="wof-btn wrs-portal" href={`/world/vendor?as=${encodeURIComponent(v.id)}`} tabIndex={-1} aria-hidden>
+                    Their portal
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {data.rows.length > 0 && <p className="wpk-hint wrp-tip">Tap a vendor to open their portal: their jobs, bills and photos, as they see them.</p>}
+        <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["vendor", "vendors"]} />
       </section>
     </div>
   );

@@ -471,3 +471,7 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 @media (prefers-reduced-motion: no-preference) { .wrn-ll-sum::after { transition: transform 0.15s ease; } }
 /* Residents: the same list; Their portal sits above the line's link so both can be tapped. */
 .wrn-side > .wrs-portal { position: relative; z-index: 1; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
+/* Vendors: the bills in one short card, the trades as small links. */
+.wrv-bills { display: grid; gap: 8px; padding: 14px 18px; border: 1px solid var(--w-hair); border-radius: 16px; background: var(--w-panel); }
+.wrv-bills p { margin: 0; }
+.wrv-bills-t { font-weight: 650; color: var(--w-ink); font-size: 1.02rem; }
