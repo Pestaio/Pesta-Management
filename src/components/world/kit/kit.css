@@ -344,8 +344,41 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 
 /* Conversations (conversations/ConversationsScreen.tsx) */
 .wcv-note { margin: 0; }
-.wcv-asked { margin: 0 0 10px; line-height: 1.5; }
-.wcv-said { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--wpk-tint-good); color: var(--wpk-good-ink); font-weight: 600; }
+.wcv-said { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--wpk-tint-good); color: var(--wpk-good-ink); font-weight: 600; font-size: 0.9rem; }
+/* One person per line, like a text message inbox: face, name and time, what they asked once, who is answering. */
+.wcv-reach { margin: 0 0 8px; }
+.wcv-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--w-hair); border-radius: 16px; background: var(--w-panel); overflow: hidden; }
+.wcv-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 14px; border-top: 1px solid var(--w-hair); }
+.wcv-item:first-child { border-top: 0; }
+.wcv-item.is-held { background: var(--wpk-tint-gold); }
+.wcv-item > .wpk-face { margin-top: 2px; }
+.wcv-main { min-width: 0; display: grid; }
+.wcv-main p { margin: 0; }
+.wcv-open { display: grid; gap: 2px; width: 100%; padding: 4px 6px; margin: -4px -6px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wcv-open:hover { background: var(--w-panel-2); }
+.wcv-open:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 0; }
+.wcv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.wcv-top b { font-weight: 650; color: var(--w-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wcv-time { flex: none; color: var(--w-ink-soft); font-size: 0.78rem; }
+.wcv-text { color: var(--w-ink); font-size: 0.92rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wcv-item.is-open .wcv-text { -webkit-line-clamp: unset; display: block; }
+.wcv-sub { color: var(--w-ink-soft); font-size: 0.8rem; }
+.wcv-who { font-weight: 600; color: var(--w-navy); }
+.wcv-who.is-held { color: var(--w-gold-ink); }
+.wcv-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-top: 10px; }
+.wcv-more > .wcv-fix { flex-basis: 100%; margin-top: 0; }
+.wcv-more > .wcp { flex-basis: 100%; }
+.wcv-act { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-navy); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+.wcv-act:hover { background: var(--wpk-tint-navy); }
+.wcv-act:focus-visible, .wcv-take:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wcv-side { display: flex; align-items: center; gap: 8px; }
+.wcv-take { min-height: 44px; min-width: 88px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--w-navy); background: var(--w-panel); color: var(--w-navy); font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+.wcv-take.is-main { background: var(--w-navy); color: #fff; }
+.wcv-take:disabled { opacity: 0.6; cursor: wait; }
+@media (max-width: 560px) {
+  .wcv-item { grid-template-columns: auto minmax(0, 1fr); padding: 12px; }
+  .wcv-side { grid-column: 2; justify-content: flex-start; }
+}
 
 /* Leasing: the four facts Sarah needs before a tour. */
 .wls-facts { display: grid; gap: 6px; }

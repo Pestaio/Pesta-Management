@@ -4,8 +4,8 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { saveFactFix, saveHandoff } from "@/lib/world/actions";
 import { FIX_MAX, fixProblem, wrongWords, type FactFix } from "@/lib/world/fact-fix";
 import { holderWords, type Conversation, type ConversationsView } from "@/lib/world/handoff";
-import { Chip, Empty, Face, Facts, PageHead, Panel } from "../kit/Kit";
-import { Row, Rows } from "../kit/Row";
+import { CallIcon, Empty, Face, PageHead } from "../kit/Kit";
+import { StatTabs, TabPane, useTab } from "../kit/Tabs";
 import { CallPanel } from "../leasing/CallPanel";
 
 // Conversations (handoff.ts): everyone who talked with the agents lately, and who has each conversation. One tap takes
@@ -14,12 +14,18 @@ import { CallPanel } from "../leasing/CallPanel";
 
 const failed = () => ({ ok: false as const, problem: "That did not go through. Try again in a moment." });
 
+type Tab = "agents" | "mine" | "fixes";
+const TABS: readonly Tab[] = ["agents", "mine", "fixes"];
+
 export function ConversationsScreen({ view, managerId, canChange, readOnlyWhy }: { view: ConversationsView; managerId: string; canChange: boolean; readOnlyWhy: string | null }) {
   const [list, setList] = useState(view.list);
   const [said, setSaid] = useState<{ caller: string; words: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [fixes, setFixes] = useState(view.fixes);
   const can = canChange && view.canSave;
+  const mine = list.filter((c) => c.heldBy);
+  const agents = list.filter((c) => !c.heldBy);
+  const [tab, setTab] = useTab(TABS, mine.length ? "mine" : "agents");
   const fixed = (c: Conversation, f: FactFix, done: string) => {
     setFixes((all) => [f, ...all]);
     setSaid({ caller: c.caller, words: done, bad: false });
@@ -36,8 +42,6 @@ export function ConversationsScreen({ view, managerId, canChange, readOnlyWhy }:
     setSaid({ caller: c.caller, words: r.value.done, bad: false });
   };
 
-  const mine = list.filter((c) => c.heldBy);
-  const agents = list.filter((c) => !c.heldBy);
   const one = (c: Conversation) => (
     <Talk key={c.caller} c={c} can={can} busy={busy === c.caller} said={said?.caller === c.caller ? said : null} onFlip={() => flip(c)}>
       {can && <FixBox c={c} managerId={managerId} onFixed={(f, done) => fixed(c, f, done)} />}
@@ -47,48 +51,65 @@ export function ConversationsScreen({ view, managerId, canChange, readOnlyWhy }:
 
   return (
     <div className="wpk">
-      <PageHead
-        kicker="Office"
-        title="Conversations"
-        lede="Everyone who talked with your agents lately, and who has each one. Tap I'll take it to answer someone yourself: the agent stops answering them until you give it back. Did an agent say something wrong? Open the talk and fix it."
-      />
+      <PageHead kicker="Office" title="Conversations" lede="Everyone who talked with your agents lately. Tap Take it to answer someone yourself; the agent waits until you give it back." />
       {!can && (readOnlyWhy || !view.canSave) && <p className="wpk-hint wcv-note">{readOnlyWhy ?? "Taking conversations is not switched on yet. Ask the Pesta team."}</p>}
-      <Panel id="wcv-mine" title="A person has these" count={mine.length} tone={mine.length ? "hot" : undefined} hint="The agent is not answering these people. Call them back, then give them back.">
-        {mine.length ? <Rows label="Conversations a person has">{mine.map(one)}</Rows> : <Empty>Nobody from the office has a conversation right now. The agents are answering everyone.</Empty>}
-      </Panel>
-      <Panel id="wcv-agents" title="The agents have these" count={agents.length} hint={`From ${view.reach}. Newest first.`}>
-        {agents.length ? <Rows label="Conversations the agents have">{agents.map(one)}</Rows> : <Empty>Nobody has talked with the agents in this time.</Empty>}
-      </Panel>
-      <Panel id="wcv-fixes" title="Fixes you made" count={fixes.length} hint="The agents answer with these from the next call, once the voice console picks them up. If two fixes say different things, the newest one wins.">
-        {fixes.length ? (
-          <Rows label="Fixes you made">
-            {fixes.map((f) => (
-              <Row
-                key={f.id}
-                face={<Face name={f.agent ?? "Agents"} />}
-                title={`Fix for ${f.agent ?? "the agents"}`}
-                meta={
-                  <>
-                    {f.by} · <time dateTime={f.at} suppressHydrationWarning className="w-num">{shortWhen(f.at)}</time>
-                  </>
-                }
-                snippet={f.right}
-              >
-                <Facts
-                  items={[
-                    { k: "Now they say", v: f.right },
-                    { k: "Before, the fact said", v: f.fact ? `${f.fact.line} (${f.fact.sheet})` : "The voice console did not say" },
-                    { k: "From a talk with", v: nameOf.get(f.caller) ?? "Someone who called earlier" },
-                    { k: "It was about", v: f.about },
-                  ]}
-                />
-              </Row>
-            ))}
-          </Rows>
-        ) : (
-          <Empty>No fixes yet. When an agent says something wrong, open the talk and tap the button that says they got it wrong.</Empty>
-        )}
-      </Panel>
+      <StatTabs
+        label="Conversations"
+        open={tab}
+        onOpen={setTab}
+        tabs={[
+          { key: "mine", label: "You are answering", n: mine.length, tone: "hot" },
+          { key: "agents", label: "Agents are answering", n: agents.length },
+          { key: "fixes", label: "Answers you fixed", n: fixes.length, tone: "good" },
+        ]}
+      />
+      <TabPane k={tab}>
+        {tab === "mine" &&
+          (mine.length ? (
+            <ul className="wcv-list" aria-label="Conversations you are answering">
+              {mine.map(one)}
+            </ul>
+          ) : (
+            <Empty>Nobody from the office is answering anyone right now. The agents have everyone.</Empty>
+          ))}
+        {tab === "agents" &&
+          (agents.length ? (
+            <>
+              <p className="wpk-hint wcv-reach">From {view.reach}. Newest first.</p>
+              <ul className="wcv-list" aria-label="Conversations the agents are answering">
+                {agents.map(one)}
+              </ul>
+            </>
+          ) : (
+            <Empty>Nobody has talked with the agents in this time.</Empty>
+          ))}
+        {tab === "fixes" &&
+          (fixes.length ? (
+            <>
+              <p className="wpk-hint wcv-reach">The agents answer with these from the next call, once the voice console picks them up. The newest fix wins.</p>
+              <ul className="wcv-list" aria-label="Answers you fixed">
+                {fixes.map((f) => (
+                  <li key={f.id} className="wcv-item">
+                    <Face name={f.agent ?? "Agents"} />
+                    <div className="wcv-main">
+                      <p className="wcv-top">
+                        <b>{f.agent ?? "The agents"} now says</b>
+                        <time dateTime={f.at} suppressHydrationWarning className="w-num wcv-time">{shortWhen(f.at)}</time>
+                      </p>
+                      <p className="wcv-text">{f.right}</p>
+                      <p className="wcv-sub">
+                        {f.fact ? <>Before: {f.fact.line} · </> : null}
+                        From the talk with {nameOf.get(f.caller) ?? "someone who called earlier"} · fixed by {f.by}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <Empty>No fixes yet. When an agent says something wrong, open the talk and tap Fix an answer.</Empty>
+          ))}
+      </TabPane>
     </div>
   );
 }
@@ -105,11 +126,9 @@ function FixBox({ c, managerId, onFixed }: { c: Conversation; managerId: string;
   const agent = c.agent ?? "the agent";
   if (!open)
     return (
-      <div className="wpk-btns">
-        <button type="button" className="wpk-btn" onClick={() => setOpen(true)} aria-label={`${wrongWords(c.agent)} in the talk with ${c.name}`}>
-          {wrongWords(c.agent)}
-        </button>
-      </div>
+      <button type="button" className="wcv-act" onClick={() => setOpen(true)} aria-label={`${wrongWords(c.agent)} in the talk with ${c.name}`}>
+        Fix an answer
+      </button>
     );
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -159,42 +178,49 @@ function FixBox({ c, managerId, onFixed }: { c: Conversation; managerId: string;
 }
 
 function Talk({ c, can, busy, said, onFlip, children }: { c: Conversation; can: boolean; busy: boolean; said: { words: string; bad: boolean } | null; onFlip: () => void; children?: ReactNode }) {
+  const [open, setOpen] = useState(said !== null);
+  const id = useId();
   const held = c.heldBy !== null;
-  const button = can && (
-    <button type="button" className={`wpk-btn${held ? "" : " is-main"}`} disabled={busy} onClick={onFlip} aria-label={held ? `Give ${c.name} back to ${c.agent ?? "the agent"}` : `Take the conversation with ${c.name}`}>
-      {busy ? "Saving" : held ? `Give back to ${c.agent ?? "the agent"}` : "I'll take it"}
-    </button>
-  );
+  const agent = c.agent ?? "the agent";
   return (
-    <Row
-      face={<Face name={c.name} />}
-      title={c.name}
-      chips={<Chip tone={held ? "hot" : "navy"}>{holderWords(c)}</Chip>}
-      meta={
-        <>
-          <span className="w-num">{c.when}</span>
-          {c.agent ? ` · talked to ${c.agent}` : ""}
-          {c.times > 1 ? ` · ${c.times} times` : ""}
-        </>
-      }
-      snippet={c.asked}
-      side={button || undefined}
-      startOpen={said !== null}
-    >
-      <p className="wcv-asked">{c.asked}</p>
-      <Facts items={[{ k: "Phone", v: <span className="w-num">{c.phone}</span> }, ...(c.heldBy ? [{ k: "Since", v: <time dateTime={c.heldBy.since} suppressHydrationWarning>{new Date(c.heldBy.since).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</time> }] : [])]} />
-      <div className="wpk-btns">
-        <a className="wpk-btn is-main" href={c.callBack} aria-label={`Call ${c.name} on ${c.phone}`}>
-          Call <span className="w-num">{c.phone}</span>
-        </a>
-        {c.callId && <CallPanel callId={c.callId} who={c.name} />}
+    <li className={`wcv-item${held ? " is-held" : ""}${open ? " is-open" : ""}`}>
+      <Face name={c.name} />
+      <div className="wcv-main">
+        <button type="button" className="wcv-open" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+          <span className="wcv-top">
+            <b>{c.name}</b>
+            <span className="w-num wcv-time">{c.when}</span>
+          </span>
+          <span className="wcv-text">{c.asked}</span>
+          <span className="wcv-sub">
+            {held ? (
+              <span className="wcv-who is-held">{holderWords(c)}</span>
+            ) : (
+              <span className="wcv-who">{c.agent ? `${c.agent} is answering` : holderWords(c)}</span>
+            )}
+            {c.times > 1 ? ` · talked ${c.times} times` : ""}
+          </span>
+        </button>
+        {open && (
+          <div className="wcv-more" id={id}>
+            {c.callId && <CallPanel callId={c.callId} who={c.name} />}
+            {children}
+          </div>
+        )}
+        {said && (
+          <p className={said.bad ? "wpk-problem" : "wcv-said"} role={said.bad ? "alert" : "status"}>
+            {said.words}
+          </p>
+        )}
       </div>
-      {children}
-      {said && (
-        <p className={said.bad ? "wpk-problem" : "wcv-said"} role={said.bad ? "alert" : "status"}>
-          {said.words}
-        </p>
-      )}
-    </Row>
+      <div className="wcv-side">
+        <CallIcon tel={c.callBack} label={`Call ${c.name} on ${c.phone}`} />
+        {can && (
+          <button type="button" className={`wcv-take${held ? "" : " is-main"}`} disabled={busy} onClick={onFlip} aria-label={held ? `Give ${c.name} back to ${agent}` : `Take the conversation with ${c.name}`}>
+            {busy ? "Saving" : held ? "Give back" : "Take it"}
+          </button>
+        )}
+      </div>
+    </li>
   );
 }
