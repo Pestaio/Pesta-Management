@@ -126,6 +126,31 @@ describe("A call Joy hands to Sarah", () => {
   });
 });
 
+describe("The four tour facts on a client's tours", () => {
+  const call = { id: "f1", at: "2026-12-18T18:00:00Z", agent: "Sarah", caller_type: "prospect", caller_name: "Lena P", summary: "Booked a tour.", property: "The Alder" };
+  const booked = (booking: Record<string, unknown>) => leasingFrom(world, [], [], null, now, undefined, { bookings: { calls: [{ ...call, booking }], complete: true, first: call.at } });
+
+  it("says once that the console does not send them yet, instead of calling every tour short", () => {
+    const v = booked({ what: "Tour of The Alder", when_text: "Saturday, 11am" });
+    expect(v.factsSent).toBe(false);
+    expect(v.bookings[0].facts).toEqual({ moveIn: null, budget: null, pets: null, home: null });
+  });
+
+  it("shows what the console sent, and a fact that is not right as missing", () => {
+    const v = booked({ what: "Tour", move_in: "2027-03-01", budget: 2450, pets: "A small dog", unit: "2" });
+    expect(v.factsSent).toBe(true);
+    expect(v.bookings[0].facts).toEqual({ moveIn: "2027-03-01", budget: 2450, pets: "A small dog", home: "Unit 2" });
+    const bad = booked({ what: "Tour", move_in: "March", budget: "a lot", pets: "  " });
+    expect(bad.factsSent).toBe(true);
+    expect(bad.bookings[0].facts).toEqual({ moveIn: null, budget: null, pets: null, home: null });
+  });
+
+  it("knows which home in a building with only one", () => {
+    const one = leasingFrom({ ...world, units: new Map([["b1", [unit("1", false, true, 2100)]]]) }, [], [], null, now, undefined, { bookings: { calls: [{ ...call, booking: { what: "Tour", budget: 3000 } }], complete: true, first: call.at } });
+    expect(one.bookings[0].facts.home).toBe("The house");
+  });
+});
+
 describe("A visit to schedule", () => {
   it("takes the number as the console's message writes it, and the call it came from", () => {
     const visit = { id: "m1", kind: "Visit to schedule", from: "Lena P", phone: "5550001234", at: "2026-12-18T17:05:00Z", call_id: "rt_call_abc", summary: "Wants a tour." };

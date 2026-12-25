@@ -1,4 +1,5 @@
 import "server-only";
+import { factsFrom, factsSent } from "../tour-facts";
 import { buildingLabel, buildingName } from "../building-name";
 import type { Loaded } from "../source";
 import type { ClientLeasingView, ClientProspect } from "../model";
@@ -242,6 +243,7 @@ export function leasingFrom(
   const came = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
   const { hours, usual } = hoursOrUsual(more.hours ?? null, w.zone);
   const bookings: ClientLeasingView["bookings"] = [];
+  let anyFacts = false;
   // Oldest first, so each conversation keeps its first booked leg, as the console does.
   const talks = new Map<string, Rec>();
   for (const c of [...(more.bookings?.calls ?? [])].reverse()) {
@@ -256,6 +258,7 @@ export function leasingFrom(
     const back = callBackOf(callerOf(c));
     const b = c.booking && typeof c.booking === "object" ? (c.booking as Rec) : {};
     const buildingId = w.placeOf(c.property);
+    if (factsSent(b)) anyFacts = true;
     bookings.push({
       key: `b-${id}`,
       callId: id,
@@ -269,6 +272,7 @@ export function leasingFrom(
       buildingId,
       address: buildingId ? (address.get(buildingId) ?? null) : null,
       ...back,
+      facts: factsFrom(b, !!buildingId && w.units.get(buildingId)?.length === 1),
     });
   }
 
@@ -301,6 +305,7 @@ export function leasingFrom(
     consoleUrl: typeof details?.console_url === "string" && /^https:\/\//.test(details.console_url) ? details.console_url : null,
     saving: { on: false, problem: null },
     bookings,
+    factsSent: anyFacts,
     bookingsRead: more.bookings !== null,
     now,
     bookingsComplete: more.bookings?.complete ?? true,

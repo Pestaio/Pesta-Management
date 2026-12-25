@@ -7,6 +7,7 @@ import { inPeriod, PERIODS, type Period } from "@/lib/world/periods";
 import type { LeadStatus } from "@/contracts/ops";
 import { nextSteps, NO_SHOW_NOTE, OFFICE_STAGES, type MoveKind, type OfficeView, type ShowingTeam } from "@/lib/world/leasing-moves";
 import type { ClientBooking, ClientLeasingView, ClientProspect, RentalHome } from "@/lib/world/model";
+import { FACT_WORDS, factsInWords, missingFacts, moveInWords } from "@/lib/world/tour-facts";
 import { fmt } from "../board/words";
 import { openBuilding } from "../card/url";
 import { CallIcon, Chip, DateFace, Empty, Face, Facts, PageHead, Panel, type Tone } from "../kit/Kit";
@@ -207,12 +208,25 @@ function BookingsBox({ d, words }: { d: ClientLeasingView; words: string }) {
   const [q, setQ] = useState("");
   const list = q.trim() ? d.bookings.filter((b) => `${b.who} ${b.what} ${b.address ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) : d.bookings;
   const usual = d.hoursUsual === true;
+  const agent = d.agent ?? "The leasing agent";
+  const short = d.factsSent ? d.bookings.filter((b) => missingFacts(b.facts).length > 0).length : 0;
   return (
     <Panel
       id="wls-tours"
       title="Tours booked"
       count={d.bookings.length}
-      hint={<>{words ? `Every one ${words}.` : d.bookingsSince ? `Every one since the first call, ${d.bookingsSince}.` : "Every one so far."} The person chose a day and time; your team confirms it.</>}
+      hint={
+        <>
+          {words ? `Every one ${words}.` : d.bookingsSince ? `Every one since the first call, ${d.bookingsSince}.` : "Every one so far."} The person chose a day and time; your team confirms it.{" "}
+          {!d.factsSent
+            ? "The voice console does not send the four tour facts yet (move in, budget, pets and which home). Each tour shows them once it does."
+            : short > 0
+              ? `${fmt(short)} ${short === 1 ? "tour is" : "tours are"} missing facts. Tap one to see which.`
+              : d.bookings.length > 0
+                ? `${agent} had all four facts for every tour.`
+                : ""}
+        </>
+      }
       tools={d.bookings.length > 6 ? <Search value={q} onChange={setQ} label="Find a tour" placeholder="Name or building" /> : undefined}
     >
       {!d.bookingsRead ? (
@@ -222,7 +236,7 @@ function BookingsBox({ d, words }: { d: ClientLeasingView; words: string }) {
       ) : (
         <Rows label="Tours booked">
           {list.slice(0, shown).map((b) => (
-            <Booking key={b.key} b={b} usual={usual} />
+            <Booking key={b.key} b={b} usual={usual} facts={d.factsSent} agent={agent} />
           ))}
         </Rows>
       )}
@@ -236,12 +250,20 @@ function BookingsBox({ d, words }: { d: ClientLeasingView; words: string }) {
   );
 }
 
-function Booking({ b, usual }: { b: ClientBooking; usual: boolean }) {
+function Booking({ b, usual, facts, agent }: { b: ClientBooking; usual: boolean; facts: boolean; agent: string }) {
+  const missing = missingFacts(b.facts);
   return (
     <Row
       face={dayOf(b.came) ?? <Face name={b.who} />}
       title={b.who}
-      chips={b.afterHours ? <Chip tone="hot">{usual ? "Outside 9 to 6" : "After hours"}</Chip> : undefined}
+      chips={
+        b.afterHours || facts ? (
+          <>
+            {b.afterHours && <Chip tone="hot">{usual ? "Outside 9 to 6" : "After hours"}</Chip>}
+            {facts && (missing.length === 0 ? <Chip tone="good">All 4 facts</Chip> : <Chip tone="wait">{missing.length === 1 ? "1 fact missing" : `${missing.length} facts missing`}</Chip>)}
+          </>
+        ) : undefined
+      }
       meta={b.what}
       aside={
         <>
@@ -259,12 +281,33 @@ function Booking({ b, usual }: { b: ClientBooking; usual: boolean }) {
           ...(b.phone ? [{ k: "Phone", v: <span className="w-num">{b.phone}</span> }] : []),
         ]}
       />
+      {facts && <TourFacts b={b} agent={agent} missing={missing} />}
       <div className="wpk-btns">
         <CallBack tel={b.callBack} phone={b.phone} name={b.who} />
         <CallPanel callId={b.callId} who={b.who} />
         {b.buildingId && <OpenButton id={b.buildingId} address={b.address ?? "the building"} />}
       </div>
     </Row>
+  );
+}
+
+/** The four facts the agent had before the tour: when they move in, their budget, pets, and which home. */
+function TourFacts({ b, agent, missing }: { b: ClientBooking; agent: string; missing: ReturnType<typeof missingFacts> }) {
+  const f = b.facts;
+  const not = <span className="wls-nofact">Not known yet</span>;
+  return (
+    <div className="wls-facts">
+      <h3 className="wpk-h3">What {agent === "The leasing agent" ? "the leasing agent" : agent} knew before the tour</h3>
+      <Facts
+        items={[
+          { k: FACT_WORDS.moveIn.label, v: f.moveIn ? <span className="w-num">{moveInWords(f.moveIn)}</span> : not },
+          { k: FACT_WORDS.budget.label, v: f.budget !== null ? <><span className="w-num">{money(f.budget)}</span> a month</> : not },
+          { k: FACT_WORDS.pets.label, v: f.pets ?? not },
+          { k: FACT_WORDS.home.label, v: f.home ?? not },
+        ]}
+      />
+      {missing.length > 0 && <p className="wpk-hint">Not known yet: {factsInWords(missing)}. Ask about it when your team confirms the tour.</p>}
+    </div>
   );
 }
 

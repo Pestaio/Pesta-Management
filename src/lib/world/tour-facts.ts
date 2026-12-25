@@ -41,3 +41,24 @@ export function moveInWords(day: string): string {
   const [y, mo, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y!, mo! - 1, d!)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
+
+/** The console sent at least one of the facts on this booking: until it does, none of its bookings can show them. */
+export function factsSent(b: unknown): boolean {
+  if (!b || typeof b !== "object") return false;
+  const r = b as Record<string, unknown>;
+  return ["move_in", "budget", "pets"].some((k) => r[k] !== undefined && r[k] !== null);
+}
+
+/** The four facts from a booking as the console keeps it on a call (`move_in`, `budget`, `pets`, and `unit` for which
+ *  home). Read leniently: a value that is not right is shown as missing, never guessed. oneHome: the building has a
+ *  single home, so which home is known. */
+export function factsFrom(b: unknown, oneHome: boolean): TourFacts {
+  const r = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+  const moveIn = typeof r.move_in === "string" ? moveInDay(r.move_in.trim()) : null;
+  const budget = typeof r.budget === "number" && Number.isFinite(r.budget) && r.budget > 0 && r.budget <= 100_000 ? Math.round(r.budget) : null;
+  const pets = typeof r.pets === "string" && r.pets.trim() ? r.pets.trim().replace(/\s+/g, " ").slice(0, 80) : null;
+  const unitRaw = [r.unit, r.home].find((x) => typeof x === "string" && x.trim()) as string | undefined;
+  const unit = unitRaw ? unitRaw.trim().replace(/\s+/g, " ").slice(0, 20) : null;
+  const home = oneHome ? "The house" : unit ? (/^(unit|apt|apartment|#)/i.test(unit) ? unit : `Unit ${unit}`) : null;
+  return { moveIn, budget, pets, home };
+}

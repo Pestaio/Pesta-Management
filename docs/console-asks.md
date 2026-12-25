@@ -507,6 +507,11 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    console sends them, a real showing shows the three as missing. When the office taps "Ask Sarah to find out", the
    outbox has a `showing` item with `"change": "ask_facts"` and `"missing": ["budget", "pets"]` (from move_in, budget,
    pets, home): Sarah gets in touch with the visitor before the tour and sends a new `showing` event with the facts.
+   **Client Worlds too** (built 2026-12-25): a client's own Leasing page reads the facts from each booked call's
+   `booking` in `list_calls`: `move_in`, `budget` and `pets` as above, and `unit` (or `home`) for which home; a one home
+   building needs none. Every tour under Tours booked then has the chip and, opened, the four facts. A value that is
+   not right shows as missing. Until any booking carries a fact, the page says once that the console does not send them
+   yet, instead of calling every tour short.
 38. **Who gets the emergency call** (asked for on 2026-12-24). World keeps a short ordered list per client: first call
    this person, if no answer within N minutes call the next, then the office line. The console reads the list and
    does the ringing. World never places a call itself.

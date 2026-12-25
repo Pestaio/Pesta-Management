@@ -717,6 +717,9 @@ export interface ClientLeasingView {
   saving: { on: boolean; problem: string | null };
   /** Every tour or visit the agents booked, newest first, from the client's first call on. */
   bookings: ClientBooking[];
+  /** The console sends the four tour facts on its bookings (console ask 37). False: none of them carries any yet, so
+   *  the page says so once instead of calling every tour short of facts. */
+  factsSent: boolean;
   /** The client's office hours are not in the console, so after hours means outside weekdays 9 AM to 6 PM, as the
    *  console's own reports count it. The screen says so. */
   hoursUsual?: boolean;
@@ -772,6 +775,8 @@ export interface ClientBooking {
   address: string | null;
   phone: string | null;
   callBack: string | null;
+  /** The four facts the agent had before the tour, as the console sent them on the booking (console ask 37). */
+  facts: TourFacts;
 }
 
 /** One home free to rent on the client's availability sheet. */

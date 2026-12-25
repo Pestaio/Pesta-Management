@@ -78,13 +78,15 @@ Why: other agents book tours without the move-in date or budget, so the tour is 
 - [ ] Before Sarah books a tour, she asks for: when they move in, their budget, if they have pets, and which home.
 - [ ] Send them on the `showing` event, each only when known: `move_in` (a day like `2027-03-01`), `budget`
       (dollars a month, a number), `pets` (their words). Which home is the event's `property.unit`.
+- [ ] Keep the same three on the call's `booking` in `list_calls`, with `unit` for which home:
+      `booking: { what, when_text, move_in, budget, pets, unit }`. A client's own Leasing page reads them there.
 - [ ] When the office taps "Ask Sarah to find out", an item comes out with `change: "ask_facts"` and
       `missing` (from `move_in`, `budget`, `pets`, `home`). Sarah contacts the visitor before the tour, then sends a
       new `showing` event with the facts.
 
-Test: send a `showing` event without `budget` to `POST /world/api/console`. The Leasing page of the World that
-collects console events shows "1 fact missing". A client's own Leasing page lists tours from the calls and does not
-show the four facts yet: Pesta World adds that once the console sends them.
+Test: book a tour with Sarah and leave out the budget. The client's Leasing page, under Tours booked, shows
+"1 fact missing" on that tour, and the four facts when it is opened. Until any booking carries a fact, the page says
+once that the console does not send them yet.
 
 ## 6. Fix a wrong answer in one tap (ask 34)
 
