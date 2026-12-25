@@ -1,5 +1,7 @@
 "use server";
 
+import { factAskStore } from "./fact-ask-store";
+import { askedFacts } from "./tour-facts";
 import { MEDIA_ID } from "./media";
 import { checkMove, checkTeam, officeViews, prospectKeyOk, showingTeam, TEAM_CALENDAR, TEAM_PEOPLE, type MoveKind, type OfficeView, type ShowingTeam } from "./leasing-moves";
 import { movesStore } from "./moves-store";
@@ -474,6 +476,24 @@ export async function saveLeasingMove(prospect: string, kind: MoveKind, value: s
   if (!saved.ok) return saved;
   const all = await store.list(me.orgId);
   return { ok: true, value: (all.ok ? officeViews(all.value).get(prospect) : null) ?? officeViews([saved.value]).get(prospect)! };
+}
+
+/** A client's office asks the leasing agent to find out the facts still missing before a booked tour (console ask 37).
+ *  Kept until the console collects it; the agent gets in touch with the person before the tour. */
+export async function askForTourFacts(callId: string, missing: string[]): Promise<Saved<{ at: string }>> {
+  const me = await clientViewer();
+  if (!me) return { ok: false, problem: "Only the company's own office can ask for this." };
+  const store = factAskStore();
+  if (!store) return { ok: false, problem: "Saving updates is not switched on yet. Ask the Pesta team." };
+  if (!prospectKeyOk(callId)) return { ok: false, problem: "That tour is not in the list any more. Reload the page." };
+  const keys = askedFacts(missing);
+  if (!keys) return { ok: false, problem: "Nothing is missing on this tour." };
+  const before = await store.list(me.orgId);
+  if (!before.ok) return { ok: false, problem: "World could not check this tour just now. Try again in a minute." };
+  const already = before.value.find((a) => a.callId === callId);
+  if (already) return { ok: true, value: { at: already.at } };
+  const saved = await store.add(me.orgId, { callId, missing: keys });
+  return saved.ok ? { ok: true, value: { at: saved.value.at } } : saved;
 }
 
 /** Pesta HQ's importer: a Google Sheet a client shared by link. Team only; the sheet is read, never kept. */

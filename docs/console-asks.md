@@ -511,7 +511,12 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    `booking` in `list_calls`: `move_in`, `budget` and `pets` as above, and `unit` (or `home`) for which home; a one home
    building needs none. Every tour under Tours booked then has the chip and, opened, the four facts. A value that is
    not right shows as missing. Until any booking carries a fact, the page says once that the console does not send them
-   yet, instead of calling every tour short.
+   yet, instead of calling every tour short. The client's own office can tap "Ask Sarah to find out" on a tour with
+   facts missing; World keeps it in its database and the console collects it at
+   `GET /world/api/console/fact-asks?client=<console slug>` (same secret as the outbox), as
+   `{ "ok": true, "asks": [{ "ask_id", "call_id", "missing": ["move_in", "pets", "home"], "asked_at" }] }`, newest
+   first. Only the console's call id and the missing facts are kept. Sarah gets in touch with the person on that call
+   before the tour, then keeps the facts on the call's `booking`.
 38. **Who gets the emergency call** (asked for on 2026-12-24). World keeps a short ordered list per client: first call
    this person, if no answer within N minutes call the next, then the office line. The console reads the list and
    does the ringing. World never places a call itself.

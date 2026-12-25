@@ -1,5 +1,6 @@
 import "server-only";
-import { factsFrom, factsSent } from "../tour-facts";
+import { factsFrom, factsSent, type FactAsk } from "../tour-facts";
+import { factAskStore } from "../fact-ask-store";
 import { buildingLabel, buildingName } from "../building-name";
 import type { Loaded } from "../source";
 import type { ClientLeasingView, ClientProspect } from "../model";
@@ -273,6 +274,7 @@ export function leasingFrom(
       address: buildingId ? (address.get(buildingId) ?? null) : null,
       ...back,
       facts: factsFrom(b, !!buildingId && w.units.get(buildingId)?.length === 1),
+      factsAsked: null,
     });
   }
 
@@ -316,6 +318,16 @@ export function leasingFrom(
     team: w.allAgents ?? (w.agents ?? []).map((a) => ({ ...a, live: true })),
     showing: NO_TEAM,
   };
+}
+
+/** The office's asks to find out a tour's missing facts (fact-ask-store.ts), on each booked tour. */
+export function withAsks(view: ClientLeasingView, asks: Loaded<FactAsk[]> | null): ClientLeasingView {
+  if (!asks?.ok || !asks.value.length) return view;
+  const day = dateFormat({ month: "short", day: "numeric", timeZone: view.zone });
+  const when = new Map<string, string>();
+  // Newest first: the first ask met for a call is its latest.
+  for (const a of asks.value) if (!when.has(a.callId)) when.set(a.callId, day(Date.parse(a.at)));
+  return { ...view, bookings: view.bookings.map((b) => ({ ...b, factsAsked: when.get(b.callId) ?? null })) };
 }
 
 /** The office's updates on each prospect (leasing-moves.ts). null: no database, so saving is not switched on. */
@@ -376,5 +388,7 @@ export async function consoleLeasing(orgId: string, managerId: string, env: Node
     sheet,
     hours: w.value.hours,
   });
-  return { ok: true, value: withOffice(view, store ? await store.list(orgId) : null) };
+  const asks = factAskStore();
+  const [moves, asked] = await Promise.all([store ? store.list(orgId) : null, asks ? asks.list(orgId) : null]);
+  return { ok: true, value: withAsks(withOffice(view, moves), asked) };
 }

@@ -777,6 +777,8 @@ export interface ClientBooking {
   callBack: string | null;
   /** The four facts the agent had before the tour, as the console sent them on the booking (console ask 37). */
   facts: TourFacts;
+  /** The office asked the agent to find out the missing ones: the day, in words ("Dec 25"). null: not asked. */
+  factsAsked: string | null;
 }
 
 /** One home free to rent on the client's availability sheet. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { saveLeasingMove, saveShowingTeam } from "@/lib/world/actions";
+import { askForTourFacts, saveLeasingMove, saveShowingTeam } from "@/lib/world/actions";
 import { money } from "@/lib/world/dates";
 import { inPeriod, PERIODS, type Period } from "@/lib/world/periods";
 import type { LeadStatus } from "@/contracts/ops";
@@ -106,7 +106,7 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
       />
       <TabPane k={tab}>
         {tab === "call" && <DoNow visits={d.toSchedule} wants={extra} read={d.toScheduleRead} />}
-        {tab === "tours" && <BookingsBox key={period} d={d} words={words} />}
+        {tab === "tours" && <BookingsBox key={period} d={d} words={words} canAsk={canChange && d.saving.on && !d.saving.problem} />}
         {tab === "people" && (
           <ProspectsBox key={period} list={d.prospects} span={words ? null : d.span} words={words} zone={d.zone} saving={d.saving} canChange={canChange} onSaved={(key, v) => setSaved((x) => ({ ...x, [key]: v }))} />
         )}
@@ -203,7 +203,7 @@ function DoNow({ visits, wants, read }: { visits: ClientLeasingView["toSchedule"
 }
 
 /** Every tour booked, newest first: the day of the call, who, for what, and the day they chose. */
-function BookingsBox({ d, words }: { d: ClientLeasingView; words: string }) {
+function BookingsBox({ d, words, canAsk }: { d: ClientLeasingView; words: string; canAsk: boolean }) {
   const [shown, setShown] = useState(PAGE);
   const [q, setQ] = useState("");
   const list = q.trim() ? d.bookings.filter((b) => `${b.who} ${b.what} ${b.address ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) : d.bookings;
@@ -236,7 +236,7 @@ function BookingsBox({ d, words }: { d: ClientLeasingView; words: string }) {
       ) : (
         <Rows label="Tours booked">
           {list.slice(0, shown).map((b) => (
-            <Booking key={b.key} b={b} usual={usual} facts={d.factsSent} agent={agent} />
+            <Booking key={b.key} b={b} usual={usual} facts={d.factsSent} agent={agent} canAsk={canAsk} />
           ))}
         </Rows>
       )}
@@ -250,7 +250,7 @@ function BookingsBox({ d, words }: { d: ClientLeasingView; words: string }) {
   );
 }
 
-function Booking({ b, usual, facts, agent }: { b: ClientBooking; usual: boolean; facts: boolean; agent: string }) {
+function Booking({ b, usual, facts, agent, canAsk }: { b: ClientBooking; usual: boolean; facts: boolean; agent: string; canAsk: boolean }) {
   const missing = missingFacts(b.facts);
   return (
     <Row
@@ -281,7 +281,7 @@ function Booking({ b, usual, facts, agent }: { b: ClientBooking; usual: boolean;
           ...(b.phone ? [{ k: "Phone", v: <span className="w-num">{b.phone}</span> }] : []),
         ]}
       />
-      {facts && <TourFacts b={b} agent={agent} missing={missing} />}
+      {facts && <TourFacts b={b} agent={agent} missing={missing} canAsk={canAsk} />}
       <div className="wpk-btns">
         <CallBack tel={b.callBack} phone={b.phone} name={b.who} />
         <CallPanel callId={b.callId} who={b.who} />
@@ -292,12 +292,25 @@ function Booking({ b, usual, facts, agent }: { b: ClientBooking; usual: boolean;
 }
 
 /** The four facts the agent had before the tour: when they move in, their budget, pets, and which home. */
-function TourFacts({ b, agent, missing }: { b: ClientBooking; agent: string; missing: ReturnType<typeof missingFacts> }) {
+function TourFacts({ b, agent, missing, canAsk }: { b: ClientBooking; agent: string; missing: ReturnType<typeof missingFacts>; canAsk: boolean }) {
   const f = b.facts;
   const not = <span className="wls-nofact">Not known yet</span>;
+  const who = agent === "The leasing agent" ? "the leasing agent" : agent;
+  const [asked, setAsked] = useState<string | null>(b.factsAsked);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const first = b.who.split(" ")[0] || "them";
+  const ask = async () => {
+    setBusy(true);
+    setProblem("");
+    const r = await askForTourFacts(b.callId, missing).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    setBusy(false);
+    if (r.ok) setAsked(new Date(r.value.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+    else setProblem(r.problem);
+  };
   return (
     <div className="wls-facts">
-      <h3 className="wpk-h3">What {agent === "The leasing agent" ? "the leasing agent" : agent} knew before the tour</h3>
+      <h3 className="wpk-h3">What {who} knew before the tour</h3>
       <Facts
         items={[
           { k: FACT_WORDS.moveIn.label, v: f.moveIn ? <span className="w-num">{moveInWords(f.moveIn)}</span> : not },
@@ -306,7 +319,26 @@ function TourFacts({ b, agent, missing }: { b: ClientBooking; agent: string; mis
           { k: FACT_WORDS.home.label, v: f.home ?? not },
         ]}
       />
-      {missing.length > 0 && <p className="wpk-hint">Not known yet: {factsInWords(missing)}. Ask about it when your team confirms the tour.</p>}
+      {missing.length > 0 &&
+        (asked ? (
+          <p className="wpk-hint" role="status">
+            Your office asked {who} to find out on <span className="w-num">{asked}</span>. {agent} gets in touch with {first} before the tour, once the voice console picks it up.
+          </p>
+        ) : (
+          <>
+            <p className="wpk-hint">
+              Not known yet: {factsInWords(missing)}.{canAsk ? "" : " Ask about it when your team confirms the tour."}
+            </p>
+            {canAsk && (
+              <div className="wpk-btns">
+                <button type="button" className="wpk-btn is-main" disabled={busy} onClick={ask}>
+                  {busy ? "Asking..." : `Ask ${who} to find out`}
+                </button>
+              </div>
+            )}
+            {problem && <p className="wa-problem" role="alert">{problem}</p>}
+          </>
+        ))}
     </div>
   );
 }

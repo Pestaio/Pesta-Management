@@ -62,3 +62,28 @@ export function factsFrom(b: unknown, oneHome: boolean): TourFacts {
   const home = oneHome ? "The house" : unit ? (/^(unit|apt|apartment|#)/i.test(unit) ? unit : `Unit ${unit}`) : null;
   return { moveIn, budget, pets, home };
 }
+
+/** The office asked the leasing agent to find out the missing facts before a tour (a client World's booked tour). */
+export interface FactAsk {
+  /** A new id from the store (a random UUID). */
+  id: string;
+  /** The console's call the tour was booked on. */
+  callId: string;
+  missing: FactKey[];
+  at: string;
+}
+
+/** Each fact by the name the console uses for it. */
+export const FACT_WIRE: Record<FactKey, string> = { moveIn: "move_in", budget: "budget", pets: "pets", home: "home" };
+
+/** Which facts to ask about, from what the page sent: only real ones, once each, in Sarah's order. null when none. */
+export function askedFacts(v: unknown): FactKey[] | null {
+  if (!Array.isArray(v) || v.length > FACT_KEYS.length) return null;
+  const keys = FACT_KEYS.filter((k) => v.includes(k));
+  return keys.length && keys.length === v.length ? keys : null;
+}
+
+/** An ask as the console collects it. */
+export function factAskWire(a: FactAsk): Record<string, unknown> {
+  return { ask_id: a.id, call_id: a.callId, missing: a.missing.map((k) => FACT_WIRE[k]), asked_at: a.at };
+}

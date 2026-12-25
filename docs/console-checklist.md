@@ -83,6 +83,8 @@ Why: other agents book tours without the move-in date or budget, so the tour is 
 - [ ] When the office taps "Ask Sarah to find out", an item comes out with `change: "ask_facts"` and
       `missing` (from `move_in`, `budget`, `pets`, `home`). Sarah contacts the visitor before the tour, then sends a
       new `showing` event with the facts.
+- [ ] For a client's own office, read the asks at `GET /world/api/console/fact-asks?client=<slug>`: each has
+      `call_id` and `missing`. Sarah gets in touch with the person on that call, then keeps the facts on its `booking`.
 
 Test: book a tour with Sarah and leave out the budget. The client's Leasing page, under Tours booked, shows
 "1 fact missing" on that tour, and the four facts when it is opened. Until any booking carries a fact, the page says
