@@ -102,8 +102,20 @@ function RepairFace({ group }: { group: RepairRow["group"] }) {
 
 const REPAIR_TONE: Record<RepairRow["group"], string> = { emergency: "crit", nobody: "crit", landlord: "gold", on: "navy", parts: "gold", done: "good" };
 
+/** Where the job stands, in one short line: who has it and since when. */
+const ago = (r: RepairRow) => (r.group !== "emergency" && r.group !== "done" && r.days > 0 ? `${fmt(r.days)} ${r.days === 1 ? "day" : "days"} ago` : r.opened);
+
+// The four views a manager needs most sit on top as big tiles. The rest are small links under them, so the page
+// opens with four choices, not eight.
 export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace }) {
   const c = data.counts;
+  const more: { key: string; label: string; count: number }[] = [
+    { key: "landlord", label: "Waiting for landlord", count: c.landlord },
+    { key: "on", label: "Being fixed", count: c.on },
+    { key: "parts", label: "Waiting on parts", count: c.parts },
+    { key: "done", label: "Done", count: c.done },
+  ];
+  const picked = more.find((m) => m.key === at.show);
   return (
     <div className="wof wpk">
       <OfficeTop title="Repairs" lede={c.emergency ? `${fmt(c.all)} repairs are open. ${fmt(c.emergency)} ${c.emergency === 1 ? "is an emergency" : "are emergencies"}, and Mike is on ${c.emergency === 1 ? "it" : "each one"}.` : `${fmt(c.all)} repairs are open. Joy opens one for every request and sends it to the right person.`} />
@@ -115,54 +127,51 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
           { key: "emergency", label: "Emergencies", count: c.emergency, tone: "crit" },
           { key: "nobody", label: "Nobody on it", count: c.nobody, tone: "crit" },
           { key: "nonews", label: "No news in days", count: c.nonews, tone: "gold" },
-          { key: "landlord", label: "Waiting for landlord", count: c.landlord, tone: "gold" },
-          { key: "on", label: "Being fixed", count: c.on, tone: "navy" },
-          { key: "parts", label: "Waiting on parts", count: c.parts, tone: "gold" },
-          { key: "done", label: "Done", count: c.done, tone: "good" },
         ]}
       />
-      <section className="wpk-panel wof-panel" aria-label="Repairs">
+      <nav className="wrp-more" aria-label="More ways to look">
+        {more.map((m) => (
+          <Link key={m.key} href={listHref(at, { show: m.key })} className="wrp-more-link" aria-current={at.show === m.key ? "page" : undefined} scroll={false}>
+            {m.label} <span className="w-num">{fmt(m.count)}</span>
+            <Busy />
+          </Link>
+        ))}
+      </nav>
       <SearchBox at={at} label="Find a repair" hint="Problem, address, unit, landlord or vendor" />
+      {picked && <p className="wof-hint">Showing only: {picked.label.toLowerCase()}.</p>}
       {at.show === "nobody" && <p className="wof-hint">Give each one to someone with one tap in Needs you now, at the top of the page.</p>}
       {at.show === "nonews" && <p className="wof-hint">Nobody has moved these jobs in days. Ask for an update, and the agents send it by text and email.</p>}
-      <ul className="wof-list" aria-label="Repairs">
+      <ul className="wrp-list" aria-label="Repairs">
         {data.rows.map((r) => (
-          <li key={r.key} className={`wof-row wof-rep${r.group === "emergency" ? " is-sos" : ""}`}>
-            <div className="wof-who">
-              <RepairFace group={r.group} />
-              <div className="wof-who-t">
-                <p className="wof-name">{r.problem}</p>
-                <p className="wof-sub">
-                  <BuildingLink at={at} id={r.buildingId}>{r.address}{unitOf(r.home)}</BuildingLink>
-                </p>
-                <p className="wof-sub wof-faint">{r.landlord}</p>
-              </div>
+          <li key={r.key} className={`wrp-item${r.group === "emergency" ? " is-sos" : ""}`}>
+            <RepairFace group={r.group} />
+            <div className="wrp-main">
+              <p className="wrp-top">
+                <Link className="wrp-open" href={listHref(at, { b: r.buildingId })} scroll={false}>
+                  {r.problem}
+                </Link>
+                <span className="w-num wrp-time">{ago(r)}</span>
+              </p>
+              <p className="wrp-where">
+                {r.address}
+                {unitOf(r.home)} · {r.landlord}
+              </p>
+              <p className="wrp-state">
+                <span className={`wof-pill is-${REPAIR_TONE[r.group]}`}>{r.status}</span>
+                <span className="wrp-who">{r.who}</span>
+                {r.noNews && (
+                  <span className="wq-nonews">
+                    No news <span className="w-num">{fmt(r.noNews.days)}</span> {r.noNews.days === 1 ? "day" : "days"}
+                  </span>
+                )}
+              </p>
             </div>
-            <div className="wof-cell">
-              <span className="wof-k">Status</span>
-              <span className={`wof-pill is-${REPAIR_TONE[r.group]}`}>{r.status}</span>
-              {r.noNews && <span className="wq-nonews">No news <span className="w-num">{fmt(r.noNews.days)}</span> {r.noNews.days === 1 ? "day" : "days"}</span>}
-            </div>
-            <div className="wof-cell">
-              <span className="wof-k">Who</span>
-              <span>{r.who}</span>
-            </div>
-            <div className="wof-cell">
-              <span className="wof-k">Opened</span>
-              <span className="w-num">{r.opened}</span>
-              {r.group !== "emergency" && r.group !== "done" && r.days > 0 && <span className="wof-faint"><span className="w-num">{fmt(r.days)}</span> {r.days === 1 ? "day" : "days"} ago</span>}
-            </div>
-            <div className="wof-acts">
-              {r.noNews && (r.noNews.canAsk ? <NudgeButton managerId={at.pm} jobKey={r.key} vendor={r.noNews.vendor} /> : <span className="wof-pill is-navy wof-asked">Asked {r.noNews.asked}</span>)}
-              <Link className="wof-btn" href={listHref(at, { b: r.buildingId })} scroll={false}>
-                See the building
-              </Link>
-            </div>
+            {r.noNews && <div className="wrp-side">{r.noNews.canAsk ? <NudgeButton managerId={at.pm} jobKey={r.key} vendor={r.noNews.vendor} /> : <span className="wof-pill is-navy wof-asked">Asked {r.noNews.asked}</span>}</div>}
           </li>
         ))}
       </ul>
+      {data.rows.length > 0 && <p className="wpk-hint wrp-tip">Tap a repair to see its building, with every home, lease and job.</p>}
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["repair", "repairs"]} />
-      </section>
     </div>
   );
 }
