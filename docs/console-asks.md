@@ -371,7 +371,8 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
 
 26. **Mike reads the resident's photos and videos** (asked for on 2026-12-19; World is ready for it). In the resident
    portal, when the resident picks Mike, they can take a photo, take a video (up to 20 seconds) or pick one from their
-   phone: up to 3 photos and one video per message. Only Mike gets them. World shrinks each photo on the phone first
+   phone: up to 3 photos and one video per message. Since 2026-12-25 Joy and Sarah get them too (ask 39); the
+   `resident_request` says which by `about`, and only a repair or an emergency opens a work order. World shrinks each photo on the phone first
    (which also drops where it was taken), checks every file by its bytes, keeps it, and shows it on the request to the
    office and the resident. World never looks inside a file. Asked for:
    - **Read the files.** A `resident_request` in the outbox (item 7) now has `media`: a list of `kind` (`photo` or
@@ -536,6 +537,8 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    - The agent knows who is writing from a signed resident context (ask 11).
    - Every message, photo and step is logged as it happens on one request (`POST /world/api/console`), and the chat is
      in `list_calls` with `channel: "web_chat"`.
-   World's side today: the portal opens the agent's page and shows "Chat here" once `website_chat` is true; photos and
-   videos can be sent to Mike only and open a work order at once. When the console's chat takes photos, World opens
-   photos to Joy and Sarah too.
+   World's side today: the portal opens the agent's page and shows "Chat here" once `website_chat` is true. Photos and
+   videos go to any of the three from the portal's message box (built 2026-12-25): with Mike they open a work order at
+   once; with Joy or Sarah they wait for an answer. Each comes to the console on the `resident_request` outbox item with
+   `about` (`fix`, `emergency`, `rent` or `other`) and `media`, as in ask 26. The portal asks for no card, check, bank
+   papers or ID; World never looks inside a file, so the console's agent must not keep such a photo either.

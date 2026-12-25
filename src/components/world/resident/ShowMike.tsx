@@ -5,8 +5,8 @@ import type React from "react";
 import { useRef } from "react";
 import { MEDIA_LIMITS } from "@/lib/world/media";
 
-// Show Mike: the resident takes a photo or a short video, or picks one from their phone, and it goes with their message
-// to Mike, the maintenance agent, who looks at it in the console. Only Mike gets these. Each photo is made smaller here
+// Show the agent: the resident takes a photo or a short video, or picks one from their phone, and it goes with their
+// message to the agent they picked (Joy, Sarah or Mike), who looks at it in the console. Each photo is made smaller here
 // on the phone first: it sends fast on a weak signal, and the place it was taken is left out.
 
 export interface MikeFile {
@@ -58,7 +58,8 @@ function seconds(url: string): Promise<number | null> {
   });
 }
 
-export function ShowMike({ asResident, files, setFiles, disabled }: { asResident: string; files: MikeFile[]; setFiles: React.Dispatch<React.SetStateAction<MikeFile[]>>; disabled: boolean }) {
+export function ShowMike({ asResident, files, setFiles, disabled, to, repair }: { asResident: string; files: MikeFile[]; setFiles: React.Dispatch<React.SetStateAction<MikeFile[]>>; disabled: boolean; to: string | null; repair: boolean }) {
+  const who = to ?? "us";
   const photoRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLInputElement>(null);
   const pickRef = useRef<HTMLInputElement>(null);
@@ -135,7 +136,7 @@ export function ShowMike({ asResident, files, setFiles, disabled }: { asResident
   return (
     <div className="wr-show">
       <p className="wr-show-h">
-        <b>Show Mike.</b> A photo or a short video helps him see what is wrong.
+        <b>Show {who}.</b> {repair ? `A photo or a short video helps ${to ?? "us"} see what is wrong.` : "A photo says it faster than words."}
       </p>
       <div className="wr-show-btns">
         <button type="button" className="wr-show-btn" onClick={() => photoRef.current?.click()} disabled={disabled || !morePhotos}>
@@ -155,10 +156,10 @@ export function ShowMike({ asResident, files, setFiles, disabled }: { asResident
       {input(videoRef, "video/*", true, false)}
       {input(pickRef, "image/*,video/*", false, true)}
       <p className="wr-note">
-        Up to {MEDIA_LIMITS.photos} photos and one video of {MEDIA_LIMITS.videoSeconds} seconds. No faces or papers needed, just the problem.
+        Up to {MEDIA_LIMITS.photos} photos and one video of {MEDIA_LIMITS.videoSeconds} seconds. {repair ? "No faces or papers needed, just the problem." : "Never a card, a check, bank papers or an ID."}
       </p>
       {files.length > 0 && (
-        <ul className="wr-files" aria-label="Going to Mike">
+        <ul className="wr-files" aria-label={`Going to ${who}`}>
           {files.map((f) => (
             <li key={f.tmp} className={`wr-file is-${f.state}`}>
               {f.kind === "photo" ? (

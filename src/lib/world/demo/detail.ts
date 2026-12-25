@@ -761,11 +761,12 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       // The name of the job: what they tapped, else their own first words, else what came.
       const named = picked && picked.key !== "other" ? picked.words : null;
       const said = a.text === `Sent ${sent}.` || (picked && a.text === `${picked.words}.`) ? null : askTitle(a.text);
-      const title = named ?? said ?? (sent ? "Repair, see the photo" : "Repair");
+      const agent = fix ? "Mike" : a.about === "rent" ? "Sarah" : "Joy";
+      const title = named ?? said ?? (sent ? (fix ? "Repair, see the photo" : "See the photo") : "Repair");
       const log: [number, string, string][] = [[a.at, from, sos ? `Pressed Emergency in the resident portal: "${a.text}"` : `Wrote in the resident portal chat: "${a.text}"`]];
       if (picked && a.text !== `${picked.words}.`) log.push([a.at, from, `Tapped what it is: ${midSentence(picked.words)}.`]);
       // A message with only a photo already says "Sent a photo.": no second line for it.
-      if (sent && a.text !== `Sent ${sent}.`) log.push([a.at, from, `Sent ${sent} for Mike to see.`]);
+      if (sent && a.text !== `Sent ${sent}.`) log.push([a.at, from, `Sent ${sent} for ${agent} to see.`]);
       if (!fix) {
         log.push([a.at, "Pesta World", a.about === "rent" ? "Waiting for Sarah to answer." : "Waiting for Joy to answer."]);
         add({ at: a.at, channel: "portalChat", kind: ASK_KIND[a.about], status: "open", title, from, home: u.label, log, files: files.map((f) => ({ id: f.id, kind: f.kind, url: officeMediaPath(f.id) })) });

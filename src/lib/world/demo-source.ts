@@ -578,10 +578,9 @@ export class DemoSource implements OpsSource {
     const home = here ? residentHome(here, now) : null;
     if (!here || !home) return { ok: false, problem: "This resident is not in the demo data." };
     if (!ASK_KINDS.includes(input.about)) return { ok: false, problem: "Pick what it is about." };
-    // Photos and videos go to Mike only: a repair or an emergency, each file this resident's own and not sent yet.
+    // Photos and videos go to whichever agent the resident picked: each file this resident's own and not sent yet.
     const ids = [...new Set(input.media ?? [])];
     const files = ids.map((id) => ({ id, m: mediaStore.get(id) }));
-    if (ids.length && input.about !== "fix" && input.about !== "emergency") return { ok: false, problem: "Photos and videos go to Mike. Pick Mike to send them." };
     if (files.some((f) => !f.m || f.m.owner.kind !== "resident" || f.m.owner.id !== here.id || f.m.sent)) return { ok: false, problem: "A photo or video did not come through. Take it again." };
     const kinds = files.map((f) => f.m!.kind);
     if (kinds.filter((k) => k === "photo").length > MEDIA_LIMITS.photos || kinds.filter((k) => k === "video").length > MEDIA_LIMITS.videos)
@@ -628,10 +627,11 @@ export class DemoSource implements OpsSource {
         },
       };
     }
+    const sent = kinds.length ? ` with your ${mediaWords(kinds).replace(/^an? /, "")}` : "";
     const done: Record<ResidentAskKind, string> = {
       fix: "Sent to Mike. Every step shows here, under My requests.",
-      rent: "Sent to Sarah. The answer shows here, under My requests.",
-      other: "Sent to Joy. The answer shows here, under My requests.",
+      rent: `Sent to Sarah${sent}. The answer shows here, under My requests.`,
+      other: `Sent to Joy${sent}. The answer shows here, under My requests.`,
       emergency: "Sent to Mike, who answers emergencies day or night. If anyone is in danger, call 911 now.",
     };
     return { ok: true, value: { done: done[input.about] } };

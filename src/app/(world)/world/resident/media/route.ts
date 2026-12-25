@@ -4,7 +4,7 @@ import { fromWorld } from "@/lib/world/same-site";
 import { getSource } from "@/lib/world/source";
 import { clientViewer, portalClosed, residentViewer } from "@/lib/world/viewer";
 
-// A resident's photo or short video for Mike: POST the file's bytes here (?as=<resident> on demo data only). Whose
+// A resident's photo or short video for the agent they picked (Joy, Sarah or Mike): POST the file's bytes here (?as=<resident> on demo data only). Whose
 // home it is comes from their sign-in, never from the request. The id that comes back goes with their message.
 
 export const dynamic = "force-dynamic";

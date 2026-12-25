@@ -30,8 +30,8 @@ the first person's phone rings.
 ## 2. Chat like a real person, with photos, everything logged (ask 39, joins asks 11, 21 and 26)
 
 Why: a resident wants to text Joy, Sarah or Mike the way they text a friend: type, send a photo, get an answer while
-they are still there. Today the portal can call the agents, and a photo sent to Mike opens a work order, but there is
-no live typing chat yet.
+they are still there. Today the portal can call the agents and send photos to any of the three (a photo sent to Mike
+opens a work order), but there is no live typing chat yet.
 
 - [ ] A typing mode on each agent's page, `/embed/<key>?mode=chat`, for Joy, Sarah and Mike. Answers come in
       seconds, short and warm like a person (item 4), with the same knowledge and tools as on the phone.

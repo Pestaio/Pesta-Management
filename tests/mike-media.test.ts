@@ -13,7 +13,7 @@ const residentOf = async (m: string) => {
   return r.value.find((x) => x.managerId === m)!;
 };
 
-describe("photos and videos for Mike", () => {
+describe("photos and videos for the agents", () => {
   it("knows a file by its bytes, never by its name", () => {
     expect(sniffMedia(JPEG)).toEqual({ kind: "photo", type: "image/jpeg" });
     expect(sniffMedia(MP4)).toEqual({ kind: "video", type: "video/mp4" });
@@ -39,8 +39,7 @@ describe("photos and videos for Mike", () => {
     expect(photo.value.kind).toBe("photo");
     expect(video.value.kind).toBe("video");
 
-    // Not for Sarah or Joy, and not someone else's files.
-    expect((await src.residentAsk("demo-org", { residentId: r.id, about: "rent", text: "About my rent", media: [photo.value.id] })).ok).toBe(false);
+    // Not someone else's files.
     const other = await residentOf("pm-5");
     expect((await src.residentAsk("demo-org", { residentId: other.id, about: "fix", text: "Leak", media: [photo.value.id] })).ok).toBe(false);
 
@@ -70,6 +69,23 @@ describe("photos and videos for Mike", () => {
     const res = await GET(new Request("http://x/world/api/console/outbox?since=2000-01-01T00:00:00Z", { headers: { authorization: `Bearer ${"k".repeat(40)}` } }));
     const ask = ((await res.json()).assignments as Record<string, unknown>[]).find((a) => a.kind === "resident_request" && (a.media as unknown[] | undefined)?.length);
     expect(ask).toMatchObject({ about: "fix", text: "Sent a photo and a video.", open_work_order: true, problem: null, media: [{ kind: "photo", content_type: "image/jpeg", url: `/world/api/media/${photo.value.id}` }, { kind: "video", content_type: "video/mp4" }] });
+  });
+
+  it("lets a resident show Sarah or Joy a photo too, without a work order", async () => {
+    const r = await residentOf("pm-5");
+    const photo = await src.saveResidentMedia("demo-org", { residentId: r.id, bytes: JPEG });
+    if (!photo.ok) throw new Error("not saved");
+    const sent = await src.residentAsk("demo-org", { residentId: r.id, about: "other", text: "", media: [photo.value.id] });
+    if (!sent.ok) throw new Error(sent.problem);
+    expect(sent.value.done).toBe("Sent to Joy with your photo. The answer shows here, under My requests.");
+    // What needs fixing is for Mike only.
+    expect((await src.residentAsk("demo-org", { residentId: r.id, about: "rent", text: "About rent", problem: "leak" })).ok).toBe(false);
+
+    const portal = await src.residentPortal("demo-org", r.id);
+    if (!portal.ok) throw new Error(portal.missing);
+    const mine = portal.value.open.find((q) => q.files?.some((f) => f.id === photo.value.id))!;
+    expect(mine.title).toBe("See the photo");
+    expect(mine.next).toBe("Waiting for Joy to answer.");
   });
 
   afterEach(() => vi.useRealTimers());

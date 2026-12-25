@@ -85,10 +85,10 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const cur = picks.find((p) => p.key === who) ?? picks[0]!;
   const kind: ResidentAskKind = cur.urgent && sos ? "emergency" : cur.kind;
   const to = cur.agent ? cur.name : whoAnswers(kind, names);
-  // Photos and videos are for Mike only: the repairs agent.
+  // Photos and videos go to whoever is picked. Mike, the repairs agent, also gets the one tap list of what needs fixing.
   const mike = cur.kind === "fix";
-  const ready = mike ? files.filter((f) => f.state === "ready" && f.id) : [];
-  const getting = mike && files.some((f) => f.state === "getting");
+  const ready = files.filter((f) => f.state === "ready" && f.id);
+  const getting = files.some((f) => f.state === "getting");
 
   useEffect(() => {
     if (said) saidRef.current?.focus();
@@ -269,7 +269,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
             />
           </label>
           <p className="wr-note">Never write a card or bank number, a password or a door code here.</p>
-          {mike && <ShowMike asResident={asResident} files={files} setFiles={setFiles} disabled={busy} />}
+          <ShowMike asResident={asResident} files={files} setFiles={setFiles} disabled={busy} to={to} repair={mike} />
           {problem && <p className="wa-problem">{problem}</p>}
           <div className="wr-btns">
             <button type="submit" className={sos && cur.urgent ? "wr-sos" : "wn-give wr-send"} disabled={busy || getting || (text.trim().length === 0 && ready.length === 0 && !(mike && fixWhat))}>

@@ -1,11 +1,11 @@
-// Photos and short videos a resident sends Mike, the maintenance agent, so he sees the problem. Only Mike gets them:
-// a repair or an emergency. A vendor's photo of their bill goes the same way, to the office's Vendor Bills. The phone shrinks each photo before it is sent, which also drops where it was taken.
-// World keeps the file and hands the console a link (console ask 26); Mike reads it in the console. World itself
+// Photos and short videos a resident sends an agent (Joy, Sarah or Mike) with a message, so the agent sees what they
+// mean. With Mike they make a repair or an emergency a work order at once. A vendor's photo of their bill goes the same way, to the office's Vendor Bills. The phone shrinks each photo before it is sent, which also drops where it was taken.
+// World keeps the file and hands the console a link (console asks 26 and 39); the agent reads it in the console. World itself
 // never looks inside a photo or video, and never says what one shows.
 
 export type MediaKind = "photo" | "video";
 
-/** Who sent a file: a resident for Mike, or a vendor with their bill. */
+/** Who sent a file: a resident for an agent, or a vendor with their bill. */
 export interface MediaOwner {
   kind: "resident" | "vendor";
   id: string;
