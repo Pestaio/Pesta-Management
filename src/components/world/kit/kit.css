@@ -213,7 +213,7 @@
 .wpk .wof-row.is-sos { background: none; }
 
 /* Tables: plain, light, numbers on the right in Plex Mono */
-.wpk-scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.wpk-scroll { position: relative; overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
 .wpk-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .wpk-table th, .wpk-table td { padding: 10px 12px; text-align: left; border-top: 1px solid var(--w-hair); vertical-align: middle; white-space: nowrap; }
 .wpk-table thead th { border-top: 0; padding-top: 4px; padding-bottom: 8px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--w-ink-soft); }

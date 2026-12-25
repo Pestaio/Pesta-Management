@@ -42,7 +42,7 @@ never anyone's screens, words, colours or art. Pesta World stays original.
 | Technical emergency routing | | **Who gets the emergency call**: a short list in plain words: "First call Ana. No answer in 2 minutes? Call Ben. Then the office line." Move names up and down. The console does the ringing (console ask 38). World's side built 2026-12-24, menu: Emergency calls |
 | Weak reports | **Reports in one tap** (built 2026-12-24, menu: Reports): every home and its rent, who owes, empty homes, open repairs, hours saved. Each opens on screen and downloads as a spreadsheet | In a client's World the first four fill in once residents, leases, rent and repairs come over (console asks 16 and 31) |
 | Glitches, slow, old screens | A light board game look, phone first, under 2 s | Keep the speed budget; screenshot every page before each release |
-| Support takes days | | Later: help inside each page, in plain words |
+| Support takes days | **Help inside each page** (built 2026-12-25): a "How does this work?" button in the top bar of every page opens what the page is for and 3 or 4 steps, in plain words (`src/lib/world/page-help.ts`) | Keep each page's steps true when the page changes |
 
 ## What we sell against them
 

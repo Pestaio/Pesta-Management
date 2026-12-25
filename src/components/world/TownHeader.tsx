@@ -6,6 +6,8 @@ import { PmSwitcher } from "./PmSwitcher";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
 import { fmt, homeCls, homeCount } from "./board/words";
 import { MenuButton } from "./WorldShell";
+import { PageHelpButton } from "./PageHelpButton";
+import { helpFor, type HelpKey } from "@/lib/world/page-help";
 
 /** The office's lists in the main menu. */
 export type OfficeView = "residents" | "repairs" | "rent" | "vendors";
@@ -24,7 +26,7 @@ export interface ScreenLinks {
 
 /** menu: the screen sits in the main menu shell, which holds the brand, the views, the add buttons and the theme.
  *  Without it (Pesta HQ looking at a company) the header carries the brand and the views itself. */
-export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, people, menu = false }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice; canAdd?: boolean; hqOrg?: string; people?: string; menu?: boolean }) {
+export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, people, menu = false, help }: { town: WorldTown | null; view: WorldView; links: ScreenLinks | null; theme: ThemeChoice; canAdd?: boolean; hqOrg?: string; people?: string; menu?: boolean; help?: HelpKey }) {
   const c = town ? town.buildings.reduce((a, b) => addCounts(a, countWindows(b.windows)), EMPTY_COUNTS) : null;
   return (
     <header className={`wt-head${menu ? " wt-head-menu" : ""}`}>
@@ -56,6 +58,7 @@ export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, pe
             {menu && <MenuButton />}
             <PmSwitcher options={links.managers} current={town.manager.id} />
             <NeedsNow managerId={town.manager.id} managerName={town.manager.name} boardHref={view === "map" ? links.board : undefined} hqOrg={hqOrg} />
+            <PageHelpButton help={helpFor(help ?? view)} />
             {canAdd && !menu && <AddButtons managerId={town.manager.id} landlords={[...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name }))} />}
             {people && !menu && (
               <Link className="wt-btn" href={people}>

@@ -46,7 +46,7 @@ export default async function LeasingPage({ searchParams }: { searchParams: Prom
       add={source.canWrite && !company ? { managerId: current.id, landlords: [...town.value.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name })) } : undefined}
     >
       <div className="ws ws-leasing">
-        <TownHeader town={town.value} view="leasing" links={links} theme={theme} menu />
+        <TownHeader town={town.value} view="leasing" links={links} theme={theme} menu help={clientLeasing ? "clientLeasing" : "leasing"} />
         {source.notice && !company && <p className="ws-notice">{source.notice} Nobody is called, texted or booked from here: Sarah does that in the console.</p>}
         <main className="ws-main">
           {clientLeasing ? (

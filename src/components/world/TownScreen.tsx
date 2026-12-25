@@ -60,7 +60,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
   );
   const screen = (
     <div className={`ws ws-${view}`}>
-      <TownHeader town={town} view={view === "landlords" ? "list" : view === "real" ? "board" : view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq || company ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} menu={menu} />
+      <TownHeader town={town} view={view === "landlords" ? "list" : view === "real" ? "board" : view} links={links} theme={theme} canAdd={canAdd && !hq} hqOrg={hq?.orgId} people={hq || company ? undefined : `/world/people?pm=${encodeURIComponent(town.manager.id)}`} menu={menu} help={view === "landlords" ? "landlords" : undefined} />
       {hq?.own ? (
         <div className="ws-notice wh-banner wmine-bar" role="note">
           <span>

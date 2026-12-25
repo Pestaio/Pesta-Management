@@ -33,7 +33,7 @@ export default async function HqLeasingPage({ searchParams }: { searchParams: Pr
   const theme = await themeChoice();
   return (
     <div className="ws ws-leasing">
-      <TownHeader town={town.value} view="leasing" links={links} theme={theme} hqOrg={org} menu={false} />
+      <TownHeader town={town.value} view="leasing" links={links} theme={theme} hqOrg={org} menu={false} help="clientLeasing" />
       <p className="ws-notice wh-banner" role="note">
         <b>Pesta HQ, read only.</b> You are looking at {whose(office.name)} Leasing the way they see it. Nothing here can be changed from HQ.{" "}
         <Link href={back}>Back to their World</Link> · <Link href="/world/hq">Back to Pesta HQ</Link>

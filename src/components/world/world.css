@@ -2650,3 +2650,20 @@ div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
 .wqf-said button { min-height: 32px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-navy); font: 600 0.78rem var(--w-font-text), sans-serif; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .wqf-seg { transition: none; } }
 .world[data-theme="dark"] .wqf-show button[aria-checked="true"] { color: #0b1530; }
+
+/* How does this work? (page-help.ts): one round button in the top bar of every page, and its card. */
+.wt-help { min-height: 44px; min-width: 44px; justify-content: center; }
+.wt-help-q { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--w-navy); color: #fff; font: 700 0.95rem var(--w-font-head, inherit), sans-serif; }
+.wt-help-box { margin: auto; inset: 0; width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 20px; background: var(--w-panel); color: var(--w-ink); box-shadow: 0 20px 60px rgba(11, 21, 48, 0.35); }
+.wt-help-box::backdrop { background: rgba(11, 21, 48, 0.45); }
+.wt-help-in { display: grid; gap: 10px; padding: 20px; }
+.wt-help-kick { margin: 0; font: 700 0.75rem var(--w-font-text), sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--w-muted, var(--w-ink)); }
+.wt-help-h { margin: 0; font-size: 1.35rem; }
+.wt-help-what { margin: 0; line-height: 1.5; }
+.wt-help-steps { display: grid; gap: 10px; margin: 4px 0 6px; padding: 0; list-style: none; }
+.wt-help-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; line-height: 1.45; }
+.wt-help-n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--w-gold); color: #0b1530; font-weight: 700; }
+.wt-help-ok { width: 100%; min-height: 48px; justify-content: center; }
+.wt-help-box form { margin: 0; }
+@media (prefers-reduced-motion: no-preference) { .wt-help-box[open] { animation: wt-help-in 160ms ease-out; } }
+@keyframes wt-help-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
