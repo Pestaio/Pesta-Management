@@ -19,10 +19,14 @@ export function PageHead({ kicker, title, lede, tools }: { kicker?: ReactNode; t
 }
 
 /** One box of the page: a heading with its count, a hint, its own tools, then what it holds. */
-export function Panel({ id, title, count, hint, tools, tone, children }: { id?: string; title: ReactNode; count?: number | null; hint?: ReactNode; tools?: ReactNode; tone?: "hot" | "crit"; children: ReactNode }) {
+/**
+ * A box with a title. flat: no box and no visible title, for a list under a tab that already names it. The title is
+ * still read out to screen readers.
+ */
+export function Panel({ id, title, count, hint, tools, tone, flat, children }: { id?: string; title: ReactNode; count?: number | null; hint?: ReactNode; tools?: ReactNode; tone?: "hot" | "crit"; flat?: boolean; children: ReactNode }) {
   const h = id ? `${id}-h` : undefined;
   return (
-    <section className={`wpk-panel${tone ? ` is-${tone}` : ""}`} id={id} aria-labelledby={h}>
+    <section className={`wpk-panel${tone ? ` is-${tone}` : ""}${flat ? " is-flat" : ""}`} id={id} aria-labelledby={h}>
       <div className="wpk-panel-top">
         <div className="wpk-panel-name">
           <h2 id={h} className="wpk-h2 w-head">

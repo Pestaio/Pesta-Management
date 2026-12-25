@@ -100,8 +100,8 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
           { key: "call", label: "To call back", n: toDo, tone: "hot" },
           { key: "tours", label: "Tours booked", n: d.bookings.length },
           { key: "people", label: "People looking", n: d.prospects.length },
-          { key: "homes", label: "Homes for rent", n: free, sub: d.forRentProblem ? "Could not be read" : "Not linked" },
-          { key: "team", label: "Agents answering", n: d.team.filter((a) => a.live).length, tone: "good" },
+          { key: "homes", label: "Homes for rent", n: free, sub: d.forRentProblem ? "Could not be read" : "Not linked", small: true },
+          { key: "team", label: "Agents answering", n: d.team.filter((a) => a.live).length, small: true },
         ]}
       />
       <TabPane k={tab}>
@@ -146,7 +146,7 @@ const callLabel = (name: string, phone: string | null) => `Call ${name} back on 
 function DoNow({ visits, wants, read }: { visits: ClientLeasingView["toSchedule"]; wants: ClientProspect[]; read: boolean }) {
   const n = visits.length + wants.length;
   return (
-    <Panel id="wls-do" title="Call them back" count={n} tone={n ? "hot" : undefined} hint="They want to see a home. Call them and pick a time together.">
+    <Panel id="wls-do" flat title="Call them back" count={n} hint="They want to see a home. Call them and pick a time together.">
       {!read && <p className="wpk-hint">Some could not be read from the voice console just now. Reload the page in a minute.</p>}
       {n === 0 ? (
         <Empty>Nobody is waiting for a call. Everyone who wanted a visit has a time.</Empty>
@@ -157,7 +157,6 @@ function DoNow({ visits, wants, read }: { visits: ClientLeasingView["toSchedule"
               key={v.key}
               face={<Face name={v.name} />}
               title={v.name}
-              chips={<Chip tone="hot">Wants a visit</Chip>}
               meta={
                 <>
                   Asked <span className="w-num">{v.when}</span>
@@ -180,7 +179,6 @@ function DoNow({ visits, wants, read }: { visits: ClientLeasingView["toSchedule"
               key={p.key}
               face={<Face name={p.name} />}
               title={p.name}
-              chips={<Chip tone="hot">Wants a visit</Chip>}
               meta={
                 <>
                   Called <span className="w-num">{p.when}</span>
@@ -211,7 +209,7 @@ function BookingsBox({ d, words, canAsk }: { d: ClientLeasingView; words: string
   const agent = d.agent ?? "The leasing agent";
   const short = d.factsSent ? d.bookings.filter((b) => missingFacts(b.facts).length > 0).length : 0;
   return (
-    <Panel
+    <Panel flat
       id="wls-tours"
       title="Tours booked"
       count={d.bookings.length}
@@ -260,7 +258,7 @@ function Booking({ b, usual, facts, agent, canAsk }: { b: ClientBooking; usual: 
         b.afterHours || facts ? (
           <>
             {b.afterHours && <Chip tone="hot">{usual ? "Outside 9 to 6" : "After hours"}</Chip>}
-            {facts && (missing.length === 0 ? <Chip tone="good">All 4 facts</Chip> : <Chip tone="wait">{missing.length === 1 ? "1 fact missing" : `${missing.length} facts missing`}</Chip>)}
+            {facts && missing.length > 0 && <Chip tone="wait">{missing.length === 1 ? "1 fact missing" : `${missing.length} facts missing`}</Chip>}
           </>
         ) : undefined
       }
@@ -373,7 +371,7 @@ function ProspectsBox({ list, span, words, zone, saving, canChange, onSaved }: {
       (!needle || `${p.name} ${p.address ?? ""} ${p.asked} ${p.phone ?? ""}`.toLowerCase().includes(needle)),
   );
   return (
-    <Panel
+    <Panel flat
       id="wls-people"
       title="People looking for a home"
       count={list.length}
@@ -473,7 +471,7 @@ const bedWords = (beds: number | null, baths: number | null, sqft: number | null
 /** The homes free to rent, by building, from the client's own sheet (or its property system). */
 function ForRentBox({ d }: { d: ClientLeasingView }) {
   return (
-    <Panel
+    <Panel flat
       id="wls-rent"
       title="Homes for rent"
       count={d.forRent ? d.forRent.buildings.reduce((n, b) => n + b.homes.length, 0) : d.homes ? d.homes.length : null}

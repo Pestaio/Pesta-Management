@@ -56,9 +56,6 @@ export function Row({
         {children ? (
           <button type="button" className="wpk-row-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
             {head}
-            <svg className="wpk-chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 9l6 6 6-6" />
-            </svg>
           </button>
         ) : (
           <div className="wpk-row-btn is-still">{head}</div>

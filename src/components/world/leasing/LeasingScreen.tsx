@@ -65,8 +65,8 @@ export function LeasingScreen({ data: d, canAct }: { data: LeasingView; canAct: 
           { key: "today", label: "Showings today", n: d.today.length },
           { key: "week", label: "Next six days", n: d.later.length },
           { key: "asked", label: "Asked, no showing", n: d.leads.length },
-          { key: "homes", label: "Homes for rent", n: d.forRent },
-          { key: "team", label: "Need a calendar", n: noCalendar, tone: "hot" },
+          { key: "homes", label: "Homes for rent", n: d.forRent, small: true },
+          { key: "team", label: "Who shows homes", n: noCalendar ? noCalendar : d.agents.length, tone: noCalendar ? "hot" : undefined, small: true },
         ]}
       />
       {said && (
@@ -114,14 +114,16 @@ function More({ left, onMore }: { left: number; onMore: () => void }) {
 /** Showings Sarah could not book. Each one gets its best choice as one button on the row. */
 function NeedsBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
   const [shown, setShown] = useState(PAGE);
+  // When every row has the same reason, it is said once on top instead of on every row.
+  const same = list.length > 1 && list.every((s) => s.why === list[0]!.why) ? list[0]!.why : null;
   return (
-    <Panel id="wls-needs" title="Showings nobody can do" count={list.length} tone={list.length ? "hot" : undefined} hint="Sarah could not book these. Pick who shows each home, and Sarah books it in their calendar and tells the visitor.">
+    <Panel id="wls-needs" flat title="Showings nobody can do" count={list.length} hint={`${same ? same.replace(/ it\.$/, " these.") : "Sarah could not book these."} Pick who shows each home, and Sarah books it in their calendar and tells the visitor.`}>
       {list.length === 0 ? (
         <Empty>Every showing has someone to do it.</Empty>
       ) : (
         <Rows label="Showings nobody can do">
           {list.slice(0, shown).map((s) => (
-            <NeedRow key={s.key} s={s} managerId={managerId} canAct={canAct} onDone={onDone} />
+            <NeedRow key={s.key} s={s} quiet={same !== null} managerId={managerId} canAct={canAct} onDone={onDone} />
           ))}
         </Rows>
       )}
@@ -130,7 +132,7 @@ function NeedsBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; ma
   );
 }
 
-function NeedRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
+function NeedRow({ s, quiet, managerId, canAct, onDone }: { s: ShowingView; quiet: boolean; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const choices = canAct ? (s.choices ?? []) : [];
@@ -154,7 +156,7 @@ function NeedRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: 
         </>
       }
       meta={`For ${s.prospect}`}
-      snippet={s.why}
+      snippet={quiet ? undefined : s.why}
       side={
         first ? (
           <button type="button" className="wpk-btn is-main" disabled={busy} onClick={() => give(first.name)}>
@@ -163,7 +165,7 @@ function NeedRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: 
         ) : undefined
       }
     >
-      <p>{s.why}</p>
+      {!quiet && <p>{s.why}</p>}
       {first?.note && (
         <p className="wpk-hint">
           {first.name}: {first.note}
@@ -205,6 +207,7 @@ function TodayBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; ma
   return (
     <Panel
       id="wls-today"
+      flat
       title="Showings today"
       count={list.length}
       hint={list.length ? (toAsk > 0 ? `${fmt(toAsk)} ${toAsk === 1 ? "showing has" : "showings have"} gone by with no word yet. Tap whether the visitor came, and Sarah follows up.` : "Each showing agent's day, by time.") : undefined}
@@ -247,7 +250,7 @@ function TodayRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId:
       title={where(s)}
       chips={
         <>
-          {ask ? <Chip tone="hot">No word yet</Chip> : <Chip tone={s.applied ? "good" : STATE_TONE[s.state]}>{s.applied ? "Applied" : STATE_WORD[s.state]}</Chip>}
+          {ask ? <Chip tone="hot">No word yet</Chip> : s.applied ? <Chip tone="good">Applied</Chip> : s.state !== "booked" ? <Chip tone={STATE_TONE[s.state]}>{STATE_WORD[s.state]}</Chip> : null}
           <FactsChip s={s} />
         </>
       }
@@ -291,6 +294,7 @@ function LaterBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; ma
   return (
     <Panel
       id="wls-later"
+      flat
       title="Next six days"
       count={list.length}
       hint={short > 0 ? `${fmt(short)} ${short === 1 ? "showing is" : "showings are"} missing facts Sarah needs before the tour. Tap one to see what, and ask Sarah to find out.` : list.length ? "Sarah has all four facts for every showing: move in, budget, pets and which home." : undefined}
@@ -315,7 +319,7 @@ function LaterBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; ma
 function FactsChip({ s }: { s: ShowingView }) {
   if (s.past || (s.state !== "booked" && s.state !== "needsAgent")) return null;
   const n = missingFacts(s.facts).length;
-  return n === 0 ? <Chip tone="good">All 4 facts</Chip> : <Chip tone="wait">{n === 1 ? "1 fact missing" : `${n} facts missing`}</Chip>;
+  return n === 0 ? null : <Chip tone="wait">{n === 1 ? "1 fact missing" : `${n} facts missing`}</Chip>;
 }
 
 /** The four facts Sarah needs before a tour, and one button to have her find out the missing ones. */
@@ -376,7 +380,7 @@ function LeadsBox({ list }: { list: LeadView[] }) {
   const needle = q.trim().toLowerCase();
   const found = needle ? list.filter((l) => `${l.name} ${l.address ?? ""} ${l.asked}`.toLowerCase().includes(needle)) : list;
   return (
-    <Panel
+    <Panel flat
       id="wls-leads"
       title="Asked Sarah, no showing yet"
       count={list.length}
@@ -568,7 +572,7 @@ function HomesBox({ list, homes, buildings, movingIn }: { list: LeasingView["ava
   const needle = q.trim().toLowerCase();
   const found = needle ? list.filter((b) => `${b.address} ${b.city ?? ""} ${b.landlord}`.toLowerCase().includes(needle)) : list;
   return (
-    <Panel
+    <Panel flat
       id="wls-homes"
       title="Homes Sarah offers"
       count={homes}

@@ -12,6 +12,8 @@ export interface StatTab<K extends string> {
   /** Words under the number when there is no count, such as "3 people". */
   sub?: string;
   tone?: "hot" | "crit" | "good";
+  /** A small link under the big tiles, for the parts looked at less often. */
+  small?: boolean;
 }
 
 const listen = (on: () => void) => {
@@ -31,23 +33,45 @@ export function useTab<K extends string>(keys: readonly K[], first: K): [K, (k: 
 }
 
 export function StatTabs<K extends string>({ tabs, open, onOpen, label }: { tabs: StatTab<K>[]; open: K; onOpen: (k: K) => void; label: string }) {
+  const big = tabs.filter((t) => !t.small);
+  const small = tabs.filter((t) => t.small);
   return (
-    <div className="wpk-stats" role="tablist" aria-label={label}>
-      {tabs.map((t) => (
-        <button
-          key={t.key}
-          type="button"
-          role="tab"
-          id={`wpk-tab-${t.key}`}
-          aria-selected={open === t.key}
-          aria-controls={`wpk-pane-${t.key}`}
-          className={`wpk-stat${t.tone && t.n ? ` is-${t.tone}` : ""}`}
-          onClick={() => onOpen(t.key)}
-        >
-          {t.n === undefined || t.n === null ? <span className="wpk-stat-n is-word">{t.sub ?? "Not known"}</span> : <span className="wpk-stat-n w-num">{t.n.toLocaleString("en-US")}</span>}
-          <span className="wpk-stat-k">{t.label}</span>
-        </button>
-      ))}
+    <div className="wpk-tabs" role="tablist" aria-label={label}>
+      <div className="wpk-stats">
+        {big.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            id={`wpk-tab-${t.key}`}
+            aria-selected={open === t.key}
+            aria-controls={`wpk-pane-${t.key}`}
+            className={`wpk-stat${t.tone && t.n ? ` is-${t.tone}` : ""}`}
+            onClick={() => onOpen(t.key)}
+          >
+            {t.n === undefined || t.n === null ? <span className="wpk-stat-n is-word">{t.sub ?? "Not known"}</span> : <span className="wpk-stat-n w-num">{t.n.toLocaleString("en-US")}</span>}
+            <span className="wpk-stat-k">{t.label}</span>
+          </button>
+        ))}
+      </div>
+      {small.length > 0 && (
+        <div className="wpk-stats-more">
+          {small.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              id={`wpk-tab-${t.key}`}
+              aria-selected={open === t.key}
+              aria-controls={`wpk-pane-${t.key}`}
+              className={`wpk-pill${t.tone && t.n ? ` is-${t.tone}` : ""}`}
+              onClick={() => onOpen(t.key)}
+            >
+              {t.label} {t.n === undefined || t.n === null ? <span className="wpk-pill-n">{t.sub ?? "Not known"}</span> : <span className="wpk-pill-n w-num">{t.n.toLocaleString("en-US")}</span>}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

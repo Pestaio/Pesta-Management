@@ -423,3 +423,25 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
   .wrp-side { grid-column: 2; }
   .wrp-top { display: grid; gap: 2px; }
 }
+
+/* Tabs: the big tiles, then the parts looked at less often as small links (StatTab.small). */
+.wpk-tabs { display: grid; gap: 10px; }
+.wpk-stats-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.wpk-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+.wpk-pill-n { color: var(--w-ink-soft); }
+.wpk-pill.is-hot .wpk-pill-n { color: var(--w-gold-ink); font-weight: 700; }
+.wpk-pill:hover { background: var(--wpk-tint-navy); }
+.wpk-pill[aria-selected="true"] { border-color: var(--w-navy); background: var(--wpk-tint-navy); color: var(--w-navy); }
+.wpk-pill:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+
+/* A flat panel: the list under a tab, as one inbox card. The tab already names it, so the title is for screen readers. */
+.wpk-panel.is-flat { background: none; border: 0; padding: 0; box-shadow: none; border-radius: 0; display: grid; gap: 10px; }
+.wpk-panel.is-flat > .wpk-panel-top { margin: 0; }
+.wpk-panel.is-flat .wpk-panel-name > .wpk-h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wpk-panel.is-flat .wpk-panel-name > .wpk-hint { margin: 0; }
+.wpk-panel.is-flat .wpk-rows { margin: 0; border: 1px solid var(--w-hair); border-radius: 16px; background: var(--w-panel); overflow: hidden; }
+.wpk-panel.is-flat .wpk-row-btn { border-radius: 0; padding-left: 12px; }
+.wpk-panel.is-flat .wpk-group { display: grid; gap: 6px; }
+.wpk-panel.is-flat .wpk-group > .wpk-h3 { margin: 8px 2px 0; }
+.wpk-panel.is-flat .wpk-empty { margin: 0; }
+.wpk-panel.is-flat > .wpk-more { justify-self: start; }
