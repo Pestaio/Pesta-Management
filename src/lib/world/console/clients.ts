@@ -5,6 +5,7 @@ import type { ConsoleClientCard, ConsoleClientPage, ConsoleClientProfile } from 
 import { signInOn } from "../sign-in";
 import { redact } from "../requests/intake";
 import { outcomeWord } from "./bridge";
+import { clientListStore } from "./client-list-store";
 import { callConsoleTool, consoleLink, listOf, type ConsoleLink } from "./mcp";
 
 // Pesta HQ reading the real client companies live from the voice console, with a Pesta staff key (read only). Which
@@ -32,6 +33,8 @@ export function clientsSetting(env: Env = process.env): "all" | string[] {
 const EVERY_CLIENT_MS = 5 * 60_000;
 /** After the console's list could not be read, World asks again this soon, not on every page. */
 const LIST_RETRY_MS = 30_000;
+/** When list_clients fails, World asks once more after this long: the console may be waking up. */
+const LIST_AGAIN_MS = 800;
 /** list_clients gives every client in one answer; World keeps up to this many. */
 const MAX_CLIENTS = 20_000;
 
@@ -47,20 +50,26 @@ type ListKept = { url: string; at: number; rows: ClientRow[]; failedAt: number |
 const kept = globalThis as unknown as { __pestaWorldEveryClient?: ListKept | null; __pestaWorldClientList?: Promise<ClientRow[]> | null };
 
 /** Every client in the console, read with list_clients at most every 5 minutes and once at a time. When the console
- *  cannot be reached, the last list it gave (or none, asked again after 30 seconds). */
-async function everyClientRow(link: ConsoleLink, now: number, fetcher: typeof fetch): Promise<ClientRow[]> {
+ *  cannot be reached (asked twice), the last list it gave: from memory, or after a restart from World's database
+ *  (client-list-store.ts). Only with neither is the list empty, and then it is asked again after 30 seconds. */
+async function everyClientRow(link: ConsoleLink, now: number, fetcher: typeof fetch, env: Env): Promise<ClientRow[]> {
   const hit = kept.__pestaWorldEveryClient;
   if (hit && hit.url === link.url) {
     if (now - hit.at < EVERY_CLIENT_MS) return hit.rows;
     if (hit.failedAt !== null && now - hit.failedAt < LIST_RETRY_MS) return hit.rows;
   }
-  kept.__pestaWorldClientList ??= (async () => {
+  const ask = (kept.__pestaWorldClientList ??= (async () => {
     try {
-      const answer = await callConsoleTool<unknown>({ ...link, org: null }, "list_clients", {}, fetcher);
+      let answer = await callConsoleTool<unknown>({ ...link, org: null }, "list_clients", {}, fetcher);
+      if (!answer.ok) {
+        await new Promise((r) => setTimeout(r, LIST_AGAIN_MS));
+        answer = await callConsoleTool<unknown>({ ...link, org: null }, "list_clients", {}, fetcher);
+      }
       const last = kept.__pestaWorldEveryClient?.url === link.url ? kept.__pestaWorldEveryClient : null;
       if (!answer.ok) {
-        kept.__pestaWorldEveryClient = { url: link.url, at: last?.at ?? 0, rows: last?.rows ?? [], failedAt: now };
-        return last?.rows ?? [];
+        const rows = last?.rows.length ? last.rows : ((await clientListStore(env)?.read(link.url)) ?? []);
+        kept.__pestaWorldEveryClient = { url: link.url, at: last?.at ?? 0, rows, failedAt: now };
+        return rows;
       }
       const seen = new Set<string>();
       const rows: ClientRow[] = [];
@@ -72,19 +81,29 @@ async function everyClientRow(link: ConsoleLink, now: number, fetcher: typeof fe
         if (rows.length >= MAX_CLIENTS) break;
       }
       kept.__pestaWorldEveryClient = { url: link.url, at: now, rows, failedAt: null };
+      if (rows.length > 0) void clientListStore(env)?.save(link.url, rows);
       return rows;
     } finally {
       kept.__pestaWorldClientList = null;
     }
-  })();
-  return kept.__pestaWorldClientList;
+  })());
+  // Just after a restart, nothing is in memory: the list kept in the database answers at once, and the console's
+  // newer list replaces it as soon as it comes.
+  if (!hit || hit.url !== link.url) {
+    const saved = await clientListStore(env)?.read(link.url);
+    if (saved?.length && !kept.__pestaWorldEveryClient?.rows.length) {
+      void ask.catch(() => undefined);
+      return saved;
+    }
+  }
+  return ask;
 }
 
 /** The clients HQ may show, with their names when the console's list gives them. */
 export async function consoleClientRows(env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<ClientRow[]> {
   const set = clientsSetting(env);
   if (set !== "all") return set.map((slug) => ({ slug, name: null, status: null }));
-  return everyClientRow(consoleLink(env)!, now, fetcher);
+  return everyClientRow(consoleLink(env)!, now, fetcher, env);
 }
 
 /** The clients HQ may show and who may sign in: every client in the console ("all"), or the ones set. */
