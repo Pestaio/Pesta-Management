@@ -2667,3 +2667,9 @@ div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
 .wt-help-box form { margin: 0; }
 @media (prefers-reduced-motion: no-preference) { .wt-help-box[open] { animation: wt-help-in 160ms ease-out; } }
 @keyframes wt-help-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Links inside a sentence keep the sentence's look but reach about 44 px for a finger. The fold button never shrinks. */
+.wre-link, .wre-foot a { display: inline-block; padding: 11px 0; margin: -11px 0; }
+.wb-now-fold { flex: none; min-width: 32px; }
+/* The demo notice link and the client names on Pesta HQ also reach about 44 px, keeping their look. */
+.ws-notice a, .whb-name { display: inline-block; padding: 12px 0; margin: -12px 0; }
