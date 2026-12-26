@@ -475,3 +475,11 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 .wrv-bills { display: grid; gap: 8px; padding: 14px 18px; border: 1px solid var(--w-hair); border-radius: 16px; background: var(--w-panel); }
 .wrv-bills p { margin: 0; }
 .wrv-bills-t { font-weight: 650; color: var(--w-ink); font-size: 1.02rem; }
+/* Properties: one list per landlord, buildings without a face. */
+.wrb-group { display: grid; gap: 8px; scroll-margin-top: 90px; }
+.wrb-gh { margin: 6px 0 0; font: 700 1.05rem var(--w-font-head), sans-serif; color: var(--w-ink); }
+.wrb-gh > span { margin-left: 6px; color: var(--w-ink-soft); font: 500 0.86rem var(--w-font-text), sans-serif; }
+.wrp-item.wrb-item, .wrn-list .wrp-item.wrb-item { grid-template-columns: minmax(0, 1fr); }
+button.wrp-open { padding: 0; border: 0; background: none; font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
+.wrp-more-link[aria-pressed="true"] { border-color: var(--w-navy); background: var(--wpk-tint-navy); color: var(--w-navy); }
+button.wrp-more-link { font-family: inherit; cursor: pointer; }

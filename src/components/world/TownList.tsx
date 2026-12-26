@@ -3,29 +3,44 @@
 import { useState } from "react";
 import { addCounts, countWindows, EMPTY_COUNTS, type WindowCounts, type WorldTown } from "@/lib/world/model";
 import { buildingLabel } from "@/lib/world/building-name";
-import { fmt, homeCls, homeCount } from "./board/words";
+import { fmt } from "./board/words";
 import { openBuilding } from "./card/url";
 import { Empty, PageHead } from "./kit/Kit";
-import { Search, Seg } from "./kit/Tabs";
+import { Search } from "./kit/Tabs";
 
-// Properties: the plain list of every building, by landlord, with the same numbers as the board. Built from the page
-// kit: a summary on top, one search box, and one clean table per landlord. Tapping a building opens its card. For power
-// users, screen readers and very large portfolios.
+// Properties: the plain list of every building, by landlord, with the same numbers as the board. One short summary,
+// one search box, and one simple list per landlord, the same look as the office pages: homes for rent, moving in, down
+// and with no status show only when there are some. Tapping a building opens its card.
 
 type Show = "all" | "forRent" | "down" | "unknown";
 
-/** How full a building is, as a short bar and the share. Nothing when its number of homes is not known. */
-export function Occupancy({ c }: { c: Pick<WindowCounts, "occupied" | "total" | "unsure"> }) {
-  if (c.unsure || c.total === 0) return <span className="wpk-occ is-none">Not known</span>;
-  const p = Math.round((c.occupied / c.total) * 100);
+const pct = (n: number, of: number) => Math.round((n / of) * 100);
+
+/** What needs an eye, only when there is some: homes for rent, moving in, down, and with no status. */
+function Pills({ c }: { c: WindowCounts }) {
   return (
-    <span className="wpk-occ" title={`${fmt(c.occupied)} of ${fmt(c.total)} homes occupied`}>
-      <span className="wpk-occ-bar" aria-hidden>
-        <span style={{ width: `${p}%` }} />
-      </span>
-      <span className="w-num">{fmt(c.occupied)}</span>
-      <span className="wpk-occ-p w-num">{p}%</span>
-    </span>
+    <p className="wrp-state">
+      {c.forRent > 0 && (
+        <span className="wof-pill is-gold">
+          <span className="w-num">{fmt(c.forRent)}</span> for rent
+        </span>
+      )}
+      {c.movingIn > 0 && (
+        <span className="wof-pill is-navy">
+          <span className="w-num">{fmt(c.movingIn)}</span> moving in
+        </span>
+      )}
+      {c.down > 0 && (
+        <span className="wof-pill is-crit">
+          <span className="w-num">{fmt(c.down)}</span> down
+        </span>
+      )}
+      {c.unknown > 0 && (
+        <span className="wrp-who">
+          <span className="w-num">{fmt(c.unknown)}</span> with no status
+        </span>
+      )}
+    </p>
   );
 }
 
@@ -49,12 +64,6 @@ export function TownList({ town }: { town: WorldTown }) {
     (!needle || `${r.label} ${landlord}`.toLowerCase().includes(needle)) && (show === "all" || (!r.c.unsure && r.c[show] > 0));
   const shown = groups.map((g) => ({ ...g, rows: g.rows.filter((r) => keep(r, g.d.name)) })).filter((g) => g.rows.length > 0);
   const count = (k: Exclude<Show, "all">) => all.filter((r) => !r.c.unsure && r.c[k] > 0).length;
-  const stat = (label: string, n: number, tone?: string) => (
-    <li className={`wpk-stat is-static${tone ? ` ${tone}` : ""}`}>
-      <span className={`wpk-stat-n ${homeCls(sum) ?? "is-word"}`}>{homeCount(sum, n)}</span>
-      <span className="wpk-stat-k">{label}</span>
-    </li>
-  );
   return (
     <div className="wpk">
       <PageHead
@@ -67,80 +76,82 @@ export function TownList({ town }: { town: WorldTown }) {
           </>
         }
       />
-      <ul className="wpk-stats" aria-label="All your buildings">
-        <li className="wpk-stat is-static">
-          <span className="wpk-stat-n w-num">{fmt(all.length)}</span>
-          <span className="wpk-stat-k">Buildings</span>
-        </li>
-        {stat("Homes", sum.total)}
-        {stat("Occupied", sum.occupied)}
-        {stat("For rent", sum.forRent, sum.forRent ? "is-hot" : undefined)}
-        {stat("Moving in", sum.movingIn)}
-        {stat("Down", sum.down, sum.down ? "is-crit" : undefined)}
-      </ul>
-      <section className="wpk-panel" aria-label="Buildings">
-        <div className="wpk-tools">
-          <Search value={q} onChange={setQ} label="Find a building" placeholder="Address or landlord" />
-          <Seg
-            label="Show"
-            value={show}
-            onChange={setShow}
-            options={[
-              { key: "all", label: "All", n: all.length },
-              { key: "forRent", label: "With homes for rent", n: count("forRent") },
-              { key: "down", label: "With homes down", n: count("down") },
-              { key: "unknown", label: "Status missing", n: count("unknown") },
-            ]}
-          />
+      <section className="wrv-bills" aria-label="All your buildings">
+        <p className="wrv-bills-t">
+          {sum.unsure ? (
+            <>
+              <span className="w-num">{fmt(all.length)}</span> {all.length === 1 ? "building" : "buildings"}. Some have no count of homes yet.
+            </>
+          ) : (
+            <>
+              <span className="w-num">{fmt(sum.total)}</span> {sum.total === 1 ? "home" : "homes"} in <span className="w-num">{fmt(all.length)}</span>{" "}
+              {all.length === 1 ? "building" : "buildings"}
+              {sum.total > 0 && (
+                <>
+                  , <span className="w-num">{pct(sum.occupied, sum.total)}%</span> occupied
+                </>
+              )}
+              .
+            </>
+          )}
+        </p>
+        {!sum.unsure && (sum.forRent > 0 || sum.movingIn > 0 || sum.down > 0) && <Pills c={sum} />}
+      </section>
+      <section className="wrn-owe" aria-label="Buildings">
+        <Search value={q} onChange={setQ} label="Find a building" placeholder="Address or landlord" />
+        <div className="wrp-more" role="group" aria-label="Show">
+          {(
+            [
+              ["all", "All", all.length],
+              ["forRent", "With homes for rent", count("forRent")],
+              ["down", "With homes down", count("down")],
+              ["unknown", "Status missing", count("unknown")],
+            ] as const
+          )
+            .filter(([k, , n]) => k === "all" || n > 0)
+            .map(([k, label, n]) => (
+              <button key={k} type="button" className="wrp-more-link" aria-pressed={show === k} onClick={() => setShow(k)}>
+                {label} <span className="w-num">{fmt(n)}</span>
+              </button>
+            ))}
         </div>
         {shown.length === 0 && <Empty>No building matches that.</Empty>}
-        {shown.map(({ d, rows }) => {
-          const t = rows.reduce((s, r) => addCounts(s, r.c), EMPTY_COUNTS);
-          return (
-            <section key={d.id} id={`landlord-${encodeURIComponent(d.id)}`} className="wpk-group" aria-labelledby={`h-${d.id}`}>
-              <h2 id={`h-${d.id}`} className="wpk-gh">
-                {d.name}
-                <span>
-                  <span className="w-num">{fmt(rows.length)}</span> {rows.length === 1 ? "building" : "buildings"} · {homeCount(t, t.total)} homes
-                </span>
-              </h2>
-              <div className="wpk-scroll">
-                <table className="wpk-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Building</th>
-                      <th scope="col" className="is-n">Homes</th>
-                      <th scope="col">Occupied</th>
-                      <th scope="col" className="is-n">For rent</th>
-                      <th scope="col" className="is-n">Moving in</th>
-                      <th scope="col" className="is-n">Down</th>
-                      <th scope="col" className="is-n">No status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map(({ b, label, c }) => (
-                      <tr key={b.id}>
-                        <th scope="row">
-                          <button type="button" className="wpk-tlink" onClick={() => openBuilding(b.id)}>
-                            {label}
-                          </button>
-                        </th>
-                        <td className={`is-n ${homeCls(c) ?? ""}`}>{homeCount(c, c.total)}</td>
-                        <td>
-                          <Occupancy c={c} />
-                        </td>
-                        <td className={`is-n ${homeCls(c) ?? ""}${!c.unsure && c.forRent ? " is-hot" : ""}`}>{homeCount(c, c.forRent)}</td>
-                        <td className={`is-n ${homeCls(c) ?? ""}`}>{homeCount(c, c.movingIn)}</td>
-                        <td className={`is-n ${homeCls(c) ?? ""}${!c.unsure && c.down ? " is-crit" : ""}`}>{homeCount(c, c.down)}</td>
-                        <td className={`is-n ${homeCls(c) ?? ""}`}>{homeCount(c, c.unknown)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          );
-        })}
+        {shown.map(({ d, rows }) => (
+          <section key={d.id} id={`landlord-${encodeURIComponent(d.id)}`} className="wrb-group" aria-labelledby={`h-${d.id}`}>
+            <h2 id={`h-${d.id}`} className="wrb-gh">
+              {d.name}{" "}
+              <span>
+                <span className="w-num">{fmt(rows.length)}</span> {rows.length === 1 ? "building" : "buildings"}
+              </span>
+            </h2>
+            <ul className="wrp-list" aria-label={`Buildings of ${d.name}`}>
+              {rows.map(({ b, label, c }) => {
+                const sure = !c.unsure && c.total > 0;
+                return (
+                  <li key={b.id} className="wrp-item wrb-item">
+                    <div className="wrp-main">
+                      <p className="wrp-top">
+                        <button type="button" className="wrp-open" onClick={() => openBuilding(b.id)}>
+                          {label}
+                        </button>
+                      </p>
+                      <p className="wrp-where">
+                        {sure ? (
+                          <>
+                            <span className="w-num">{fmt(c.total)}</span> {c.total === 1 ? "home" : "homes"}, <span className="w-num">{pct(c.occupied, c.total)}%</span> occupied
+                          </>
+                        ) : (
+                          "Number of homes not known"
+                        )}
+                      </p>
+                      {sure && (c.forRent > 0 || c.movingIn > 0 || c.down > 0 || c.unknown > 0) && <Pills c={c} />}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
       </section>
     </div>
   );

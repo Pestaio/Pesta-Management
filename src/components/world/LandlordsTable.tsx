@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { fmt, homeCls, homeCount } from "./board/words";
+import { fmt } from "./board/words";
 import { Empty, Face, PageHead } from "./kit/Kit";
 import { Search } from "./kit/Tabs";
-import { Occupancy } from "./TownList";
 
 export interface LandlordRow {
   id: string;
@@ -22,8 +21,9 @@ export interface LandlordRow {
   town: number | null;
 }
 
-// Every landlord on one page, in name order, with what they own. Built from the page kit: one search box and one clean
-// table. Tap a name to see their buildings on the board.
+// Every landlord on one page, in name order, with what they own: one search box and one simple list, the same as the
+// office pages. Homes for rent, homes down and homes with no status show only when there are some. Tap a name to see
+// their buildings on the board; Properties lists them.
 export function LandlordsTable({ rows, pm }: { rows: LandlordRow[]; pm: string }) {
   const [find, setFind] = useState("");
   const q = find.trim().toLowerCase();
@@ -41,7 +41,7 @@ export function LandlordsTable({ rows, pm }: { rows: LandlordRow[]; pm: string }
           </>
         }
       />
-      <section className="wpk-panel" aria-label="Landlords">
+      <section className="wrn-owe" aria-label="Landlords">
         <div className="wpk-tools">
           <Search value={find} onChange={setFind} label="Find a landlord" placeholder="Find a landlord by name" />
           <p className="wpk-hint" role="status">
@@ -51,55 +51,60 @@ export function LandlordsTable({ rows, pm }: { rows: LandlordRow[]; pm: string }
         {shown.length === 0 ? (
           <Empty>No landlord has that in their name.</Empty>
         ) : (
-          <div className="wpk-scroll">
-            <table className="wpk-table">
-              <thead>
-                <tr>
-                  <th scope="col">Landlord</th>
-                  <th scope="col" className="is-n">Buildings</th>
-                  <th scope="col" className="is-n">Homes</th>
-                  <th scope="col">Occupied</th>
-                  <th scope="col" className="is-n">For rent</th>
-                  <th scope="col" className="is-n">Down</th>
-                  <th scope="col" className="is-n">No status</th>
-                  <th scope="col">
-                    <span className="w-sr">Open</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => (
-                  <tr key={r.id}>
-                    <th scope="row">
-                      <span className="wpk-tname">
-                        <Face name={r.name} small />
-                        <Link className="wpk-tlink" href={`/world?pm=${p}&landlord=${encodeURIComponent(r.id)}`}>
-                          {r.name}
-                        </Link>
-                        {r.town !== null && <span className="wpk-chip is-wait">Town {r.town}</span>}
-                      </span>
-                    </th>
-                    <td className="is-n w-num">{fmt(r.buildings)}</td>
-                    <td className={`is-n ${homeCls(r) ?? ""}`}>{homeCount(r, r.homes)}</td>
-                    <td>
-                      <Occupancy c={{ occupied: r.occupied, total: r.homes, unsure: r.unsure }} />
-                    </td>
-                    <td className={`is-n ${homeCls(r) ?? ""}${!r.unsure && r.forRent ? " is-hot" : ""}`}>{homeCount(r, r.forRent)}</td>
-                    <td className={`is-n ${homeCls(r) ?? ""}${!r.unsure && r.down ? " is-crit" : ""}`}>{homeCount(r, r.down)}</td>
-                    <td className={`is-n ${homeCls(r) ?? ""}`}>{homeCount(r, r.unknown)}</td>
-                    <td className="is-acts">
-                      <Link className="wpk-btn is-quiet" href={`/world?pm=${p}&landlord=${encodeURIComponent(r.id)}`}>
-                        On the board
+          <ul className="wrp-list wrn-list" aria-label="Landlords">
+            {shown.map((r) => {
+              const sure = !r.unsure && r.homes > 0;
+              const occ = sure ? Math.round((r.occupied / r.homes) * 100) : null;
+              const notes = sure && (r.forRent > 0 || r.down > 0 || r.unknown > 0);
+              return (
+                <li key={r.id} className="wrp-item">
+                  <Face name={r.name} />
+                  <div className="wrp-main">
+                    <p className="wrp-top">
+                      <Link className="wrp-open" href={`/world?pm=${p}&landlord=${encodeURIComponent(r.id)}`}>
+                        {r.name}
                       </Link>
-                      <Link className="wpk-btn is-quiet" href={`/world/list?pm=${p}#landlord-${encodeURIComponent(r.id)}`}>
-                        Properties
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </p>
+                    <p className="wrp-where">
+                      <span className="w-num">{fmt(r.buildings)}</span> {r.buildings === 1 ? "building" : "buildings"} ·{" "}
+                      {sure ? (
+                        <>
+                          <span className="w-num">{fmt(r.homes)}</span> {r.homes === 1 ? "home" : "homes"}, <span className="w-num">{occ}%</span> occupied
+                        </>
+                      ) : (
+                        "number of homes not known"
+                      )}
+                      {r.town !== null && <> · Town <span className="w-num">{r.town}</span></>}
+                    </p>
+                    {notes && (
+                      <p className="wrp-state">
+                        {r.forRent > 0 && (
+                          <span className="wof-pill is-gold">
+                            <span className="w-num">{fmt(r.forRent)}</span> for rent
+                          </span>
+                        )}
+                        {r.down > 0 && (
+                          <span className="wof-pill is-crit">
+                            <span className="w-num">{fmt(r.down)}</span> down
+                          </span>
+                        )}
+                        {r.unknown > 0 && (
+                          <span className="wrp-who">
+                            <span className="w-num">{fmt(r.unknown)}</span> with no status
+                          </span>
+                        )}
+                      </p>
+                    )}
+                  </div>
+                  <div className="wrp-side wrn-side">
+                    <Link className="wof-btn wrs-portal" href={`/world/list?pm=${p}#landlord-${encodeURIComponent(r.id)}`}>
+                      Properties
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
     </div>
