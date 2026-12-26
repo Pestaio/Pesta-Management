@@ -703,7 +703,22 @@ export interface ClientLeasingView {
   /** False when the client's details (calendar, property system) could not be read just now. */
   detailsRead: boolean;
   /** Visits a person has to schedule, from the console's list of what waits for a person. Oldest first. */
-  toSchedule: { key: string; name: string; when: string; what: string; where: string | null; phone: string | null; callBack: string | null; callId: string | null }[];
+  toSchedule: {
+    key: string;
+    name: string;
+    when: string;
+    /** When the person asked, in ms: a later office update closes the visit, an earlier one does not. */
+    at: number;
+    what: string;
+    where: string | null;
+    phone: string | null;
+    callBack: string | null;
+    callId: string | null;
+    /** The key the office's update is saved under: the caller's prospect when World found their call, else this visit. */
+    saveAs: string;
+    /** What the office said last under that key. */
+    office: OfficeView;
+  }[];
   /** Homes listed for rent, from the client's property system. null: the console has no copy of it. */
   homes: { buildingId: string; address: string; home: string; beds: number | null; baths: number | null; sizeSqFt: number | null; rent: number | null }[] | null;
   /** The fact sheets about renting here, as the leasing agent answers from them. */

@@ -56,9 +56,14 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
   const words = PERIODS.find((x) => x.key === period)!.words;
   const after = d.bookings.filter((b) => b.afterHours).length;
   const free = d.forRent ? d.forRent.buildings.reduce((n, b) => n + b.homes.length, 0) : d.homes ? d.homes.length : null;
+  // A visit the office closed on this page leaves the list at once, by the same rule the server uses (withOffice).
+  const visits = d.toSchedule
+    .map((v) => (saved[v.saveAs] ? { ...v, office: saved[v.saveAs]! } : v))
+    .filter((v) => !(v.office.stage && v.office.stageAt && Date.parse(v.office.stageAt) >= v.at));
   const waiting = all.prospects.filter((p) => p.wantsVisit && !p.office.stage);
-  const extra = waiting.filter((p) => !d.toSchedule.some((v) => v.name === p.name));
-  const toDo = d.toSchedule.length + extra.length;
+  const extra = waiting.filter((p) => !d.toSchedule.some((v) => v.name === p.name || v.saveAs === p.key));
+  const toDo = visits.length + extra.length;
+  const canClose = canChange && d.saving.on && !d.saving.problem;
   const [tab, setTab] = useTab(TABS, toDo > 0 ? "call" : "tours");
   const leasingAgent = d.agent ?? "Your leasing agent";
   const since = words ? ` ${words}` : d.bookingsSince ? ` since ${d.bookingsSince}` : " so far";
@@ -105,7 +110,7 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
         ]}
       />
       <TabPane k={tab}>
-        {tab === "call" && <DoNow visits={d.toSchedule} wants={extra} read={d.toScheduleRead} />}
+        {tab === "call" && <DoNow visits={visits} wants={extra} read={d.toScheduleRead} canClose={canClose} onSaved={(key, v) => setSaved((x) => ({ ...x, [key]: v }))} />}
         {tab === "tours" && <BookingsBox key={period} d={d} words={words} canAsk={canChange && d.saving.on && !d.saving.problem} />}
         {tab === "people" && (
           <ProspectsBox key={period} list={d.prospects} span={words ? null : d.span} words={words} zone={d.zone} saving={d.saving} canChange={canChange} onSaved={(key, v) => setSaved((x) => ({ ...x, [key]: v }))} />
@@ -143,11 +148,23 @@ function CallBack({ tel, phone, name }: { tel: string | null; phone: string | nu
 const callLabel = (name: string, phone: string | null) => `Call ${name} back on ${phone ?? "their number"}`;
 
 /** What only a person can do: people who want to see a home and are waiting for a time. */
-function DoNow({ visits, wants, read }: { visits: ClientLeasingView["toSchedule"]; wants: ClientProspect[]; read: boolean }) {
+function DoNow({ visits, wants, read, canClose, onSaved }: { visits: ClientLeasingView["toSchedule"]; wants: ClientProspect[]; read: boolean; canClose: boolean; onSaved: (key: string, v: OfficeView) => void }) {
   const n = visits.length + wants.length;
+  const [said, setSaid] = useState("");
+  const done = (key: string, v: OfficeView, words: string) => {
+    setSaid(words);
+    onSaved(key, v);
+  };
   return (
-    <Panel id="wls-do" flat title="Call them back" count={n} hint="They want to see a home. Call them and pick a time together.">
+    <Panel
+      id="wls-do"
+      flat
+      title="Call them back"
+      count={n}
+      hint={canClose ? "They want to see a home. Call them and pick a time together. Then tap their name and say how it went." : "They want to see a home. Call them and pick a time together."}
+    >
       {!read && <p className="wpk-hint">Some could not be read from the voice console just now. Reload the page in a minute.</p>}
+      <p className="wls-up-said wls-do-said" role="status">{said}</p>
       {n === 0 ? (
         <Empty>Nobody is waiting for a call. Everyone who wanted a visit has a time.</Empty>
       ) : (
@@ -166,6 +183,7 @@ function DoNow({ visits, wants, read }: { visits: ClientLeasingView["toSchedule"
               snippet={v.what}
               side={<CallBack tel={v.callBack} phone={v.phone} name={v.name} />}
             >
+              {canClose && <CalledBack who={v.name} saveAs={v.saveAs} seen={v.office.stageAt} onDone={done} />}
               <Clamp text={v.what} />
               {v.callId && (
                 <div className="wpk-btns">
@@ -188,6 +206,7 @@ function DoNow({ visits, wants, read }: { visits: ClientLeasingView["toSchedule"
               snippet={p.asked}
               side={<CallBack tel={p.callBack} phone={p.phone} name={p.name} />}
             >
+              {canClose && <CalledBack who={p.name} saveAs={p.key} seen={p.office.stageAt} onDone={done} />}
               <Clamp text={p.asked} />
               <div className="wpk-btns">
                 <CallPanel callId={p.callId} who={p.name} />
@@ -197,6 +216,37 @@ function DoNow({ visits, wants, read }: { visits: ClientLeasingView["toSchedule"
         </Rows>
       )}
     </Panel>
+  );
+}
+
+/** After the office called the person back, one tap says how it went and takes them off the list: a time was picked
+ *  (the sheet's "Tour booked") or they talked and no tour is wanted (the sheet's "Contacted"). Kept in World as a
+ *  leasing move; the message in the voice console stays as it is, and World never writes to the console. */
+function CalledBack({ who, saveAs, seen, onDone }: { who: string; saveAs: string; seen: string | null; onDone: (key: string, v: OfficeView, words: string) => void }) {
+  const [busy, start] = useTransition();
+  const [said, setSaid] = useState("");
+  const key = saveAs.replace(/[^A-Za-z0-9_-]/g, "");
+  const save = (stage: "Tour booked" | "Contacted", words: string) =>
+    start(async () => {
+      setSaid("Saving…");
+      const r = await saveLeasingMove(key, "stage", stage, seen).catch(() => null);
+      if (!r) return setSaid("That did not save. Check your internet and try again.");
+      if (!r.ok) return setSaid(r.problem);
+      onDone(key, r.value, words);
+    });
+  return (
+    <div className="wls-up" role="group" aria-label={`How the call with ${who} went`}>
+      <h3 className="wls-up-h">Called them? How did it go?</h3>
+      <div className="wls-up-steps">
+        <button type="button" className="wls-step" disabled={busy} onClick={() => save("Tour booked", `Saved: ${who} has a tour time.`)}>
+          Tour set
+        </button>
+        <button type="button" className="wls-step is-quiet" disabled={busy} onClick={() => save("Contacted", `Saved: ${who} was called, no tour.`)}>
+          Done, no tour
+        </button>
+      </div>
+      <p className="wls-up-said wls-do-said" role="status">{said}</p>
+    </div>
   );
 }
 

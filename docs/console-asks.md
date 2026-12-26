@@ -552,3 +552,15 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    once; with Joy or Sarah they wait for an answer. Each comes to the console on the `resident_request` outbox item with
    `about` (`fix`, `emergency`, `rent` or `other`) and `media`, as in ask 26. The portal asks for no card, check, bank
    papers or ID; World never looks inside a file, so the console's agent must not keep such a photo either.
+
+40. **Know when the office called someone back about a visit** (asked for on 2026-12-26). In a client's World,
+   Leasing's "To call back" lists the visits waiting in `list_messages` (`waiting`, kind visit, tour or showing). Once
+   the office calls the person, it taps "Tour set" or "Done, no tour"; World keeps that as a leasing move with the
+   sheet's own words (`Tour booked` or `Contacted`) and takes the person off its list. The console's own message stays
+   open, because World never writes to the console. Asks:
+   - Read the visits World closed, from a read endpoint next to World's other console ones (`/world/api/console/...`,
+     World adds it when the console is ready to read it), and close the matching message in the console's inbox, so
+     the office never sees it twice.
+   - Or give each waiting visit a `closed_at` and `closed_by` that the console sets when its own staff closes it, so
+     World stops listing it too.
+   Until one of these is there, a visit closed in World still counts in the console's `messages_waiting`.

@@ -98,6 +98,27 @@ describe("leasing moves", () => {
     expect(done.saving).toEqual({ on: true, problem: null });
   });
 
+  it("close a visit to schedule once the office says how the call back went, but never a later ask", () => {
+    const p: ClientProspect = { key: "p-9", callId: "9", aliases: ["p-7", "p-9"], name: "Rae", when: "Dec 18", at: 0, firstAt: 0, calls: 2, phone: null, callBack: null, asked: "Wants to see a studio.", agent: "Sarah", stage: "Contacted", wantsVisit: true, tour: null, buildingId: null, address: null, office: NO_OFFICE };
+    const visit = (key: string, callId: string | null, at: string) => ({ key, name: "Rae", when: "Dec 18", at: Date.parse(at), what: "Wants a visit.", where: null, phone: null, callBack: null, callId, saveAs: key, office: NO_OFFICE });
+    const view: ClientLeasingView = {
+      client: "Maple Homes", agent: null, zone: "UTC", toScheduleRead: true, detailsRead: true, span: null, prospects: [p],
+      toSchedule: [visit("v-a", "7", "2026-12-18T10:00:00Z"), visit("v-b", null, "2026-12-18T10:00:00Z"), visit("v-c", "9", "2026-12-20T10:00:00Z")],
+      homes: null, facts: [], calendar: { connected: false, since: null }, system: null, consoleUrl: null, saving: { on: false, problem: null }, bookings: [], factsSent: false,
+      bookingsRead: true, now: 0, bookingsComplete: true, bookingsSince: null, forRent: null, forRentProblem: null, team: [], showing: { people: [], calendarOwner: null },
+    };
+    // Nothing saved yet: every visit waits, each saved under its caller's prospect when World found the call.
+    const none = withOffice(view, { ok: true, value: [] });
+    expect(none.toSchedule.map((v) => [v.key, v.saveAs])).toEqual([["v-a", "p-9"], ["v-b", "v-b"], ["v-c", "p-9"]]);
+    // "Tour set" on the caller on Dec 19 closes their Dec 18 ask, not their Dec 20 one. A visit with no call closes on its own key.
+    const after = withOffice(view, { ok: true, value: [move("p-9", "stage", "Tour booked", "2026-12-19T09:00:00Z"), move("v-b", "stage", "Contacted", "2026-12-19T09:00:00Z")] });
+    expect(after.toSchedule.map((v) => v.key)).toEqual(["v-c"]);
+    expect(after.toSchedule[0]!.office.stage).toBe("Tour booked");
+    // A note alone does not close anything.
+    expect(withOffice(view, { ok: true, value: [move("p-9", "note", "Left a voicemail", "2026-12-21T09:00:00Z")] }).toSchedule).toHaveLength(3);
+    expect(prospectKeyOk("v-b") && prospectKeyOk("p-9")).toBe(true);
+  });
+
   it("are kept only in a database, never in memory", () => {
     expect(movesStore({} as NodeJS.ProcessEnv)).toBeNull();
     expect(movesStore({ DATABASE_URL: "not a database" } as unknown as NodeJS.ProcessEnv)).toBeNull();

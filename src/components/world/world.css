@@ -2673,3 +2673,4 @@ div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
 .wb-now-fold { flex: none; min-width: 32px; }
 /* The demo notice link and the client names on Pesta HQ also reach about 44 px, keeping their look. */
 .ws-notice a, .whb-name { display: inline-block; padding: 12px 0; margin: -12px 0; }
+.wls-do-said:empty { min-height: 0; }

@@ -7,7 +7,7 @@ import { movesStore, type MovesStore } from "../moves-store";
 import { CONSOLE_ZONE, hoursOrUsual, openAt } from "./hours";
 import { hoursWords } from "./clients";
 import { kindOf, type ConsoleCall } from "./calls";
-import { isProspectCall, readCalls, tourOf } from "./leasing";
+import { isProspectCall, leasingFrom, readCalls, tourOf, withOffice } from "./leasing";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
 import { reportFromCalls } from "../report";
@@ -156,7 +156,8 @@ export async function consoleResults(orgId: string, managerId: string, env: Node
     store ? store.list(orgId) : Promise.resolve(null),
   ]);
   if (!l.ok) return { ok: false, missing: l.problem };
-  const visits = m.ok ? listOf<Rec>(m, "waiting").filter((x) => /visit|tour|showing/i.test(String(x.kind ?? ""))).length : 0;
+  // Visits still to schedule: the same as Leasing's "To call back", so a visit the office closed is not counted here.
+  const visits = m.ok ? withOffice(leasingFrom(w.value, l.calls, listOf<Rec>(m, "waiting"), null, now), mv).toSchedule.length : 0;
   const minutes = s.ok && typeof s.value?.minutes === "number" && Number.isFinite(s.value.minutes) && s.value.minutes >= 0 ? Math.round(s.value.minutes) : null;
   return {
     ok: true,

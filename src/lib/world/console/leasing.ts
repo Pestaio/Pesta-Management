@@ -211,11 +211,14 @@ export function leasingFrom(
       key: `v-${text(m.id, 100) ?? t}`,
       name: text(m.from, 60) ?? "Someone looking for a home",
       when: when(t),
+      at: t,
       what: tidy(m.summary ?? m.message) || "Wants to visit a home.",
       where: text(m.where, 120),
       // The number the message gives, unless it is one of the client's own lines; else the caller's, from the call.
       ...callBackOf((asE164(m.phone) && !owners.has(asE164(m.phone)!) ? m.phone : null) ?? (byId.has(String(m.call_id)) ? callerOf(byId.get(String(m.call_id))!) : null)),
       callId: text(m.call_id, 100),
+      saveAs: `v-${text(m.id, 100) ?? t}`,
+      office: NO_OFFICE,
     }));
 
   let homes: ClientLeasingView["homes"] = null;
@@ -338,7 +341,21 @@ export function withOffice(view: ClientLeasingView, moves: Loaded<LeasingMove[]>
   const keyOf = new Map<string, string>();
   for (const p of view.prospects) for (const a of p.aliases) keyOf.set(a, p.key);
   const office = officeViews(moves.value.map((m) => (keyOf.has(m.prospect) ? { ...m, prospect: keyOf.get(m.prospect)! } : m)));
-  return { ...view, prospects: view.prospects.map((p) => ({ ...p, office: office.get(p.key) ?? NO_OFFICE })), showing: showingTeam(moves.value), saving: { on: true, problem: null } };
+  // A visit to schedule is the caller's own when World found their call: the office's update on them closes it. A
+  // visit asked for after that update stays open, so a second ask is never hidden by the first one's answer.
+  const toSchedule = view.toSchedule
+    .map((v) => {
+      const saveAs = (v.callId && keyOf.get(`p-${v.callId}`)) || v.key;
+      return { ...v, saveAs, office: office.get(saveAs) ?? NO_OFFICE };
+    })
+    .filter((v) => !(v.office.stage && v.office.stageAt && Date.parse(v.office.stageAt) >= v.at));
+  return {
+    ...view,
+    toSchedule,
+    prospects: view.prospects.map((p) => ({ ...p, office: office.get(p.key) ?? NO_OFFICE })),
+    showing: showingTeam(moves.value),
+    saving: { on: true, problem: null },
+  };
 }
 
 /**
