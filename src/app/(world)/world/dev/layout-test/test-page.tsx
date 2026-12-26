@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { MapScreen } from "@/components/world/map/MapScreen";
 import type { MenuView, WorldView } from "@/components/world/TownHeader";
 import { TownScreen } from "@/components/world/TownScreen";
+import { devPagesOn } from "@/lib/world/dev-pages";
 import { TEST_MANAGERS, testTown } from "@/lib/world/dev/synthetic";
 import { portfolioMap } from "@/lib/world/geo/us-map";
 import { ALL_MANAGERS, companyTown, screenLinks, themeChoice } from "@/lib/world/screen";
@@ -10,7 +11,7 @@ import { ALL_MANAGERS, companyTown, screenLinks, themeChoice } from "@/lib/world
 const NOTICE = "Layout test with generated shapes. Not portfolio data.";
 
 export async function TestPage({ pm, n, view }: { pm?: string; n?: string; view: Exclude<WorldView, MenuView> }) {
-  if (process.env.NODE_ENV === "production" && process.env.WORLD_DEV_PAGES !== "1") notFound();
+  if (!devPagesOn()) notFound();
   const count = Math.min(5000, Math.max(1, Number(n) || 760));
   const theme = await themeChoice();
   const base = "/world/dev/layout-test";
