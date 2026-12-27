@@ -82,7 +82,7 @@ export function ResidentsScreen({ data, at }: { data: ResidentList; at: ListPlac
         ]}
       />
       <section className="wrn-owe" aria-label="Residents">
-      <SearchBox at={at} label="Find a resident" hint="Name, address, unit or landlord" />
+      <SearchBox at={at} label="Find a resident" hint="Name, address or unit" />
       {at.show === "ending" && <p className="wof-hint">Leases that end in the next 60 days, soonest first. Sarah asks each resident if they are staying.</p>}
       {at.show === "owing" && <p className="wof-hint">Biggest balance first. Joy reminds residents about rent when they call or write.</p>}
       {data.rows.length > 0 && (
@@ -146,7 +146,7 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
           </Link>
         ))}
       </nav>
-      <SearchBox at={at} label="Find a repair" hint="Problem, address, unit, landlord or vendor" />
+      <SearchBox at={at} label="Find a repair" hint="Problem, address or vendor" />
       {picked && <p className="wof-hint">Showing only: {picked.label.toLowerCase()}.</p>}
       {at.show === "nobody" && <p className="wof-hint">Give each one to someone with one tap in Needs you now, at the top of the page.</p>}
       {at.show === "nonews" && <p className="wof-hint">Nobody has moved these jobs in days. Ask for an update, and the agents send it by text and email.</p>}
@@ -354,7 +354,7 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
           { key: "sent", label: "Reminded", count: c.sent, tone: "good" },
         ]}
       />
-      <SearchBox at={at} label="Find someone who owes" hint="Name, address, unit or landlord" />
+      <SearchBox at={at} label="Find someone who owes" hint="Name, address or unit" />
       {at.show === "waiting" && <p className="wof-hint">{cap(agentName)} sends these once it is set up in the Pesta console.</p>}
       {data.rows.length > 0 && (
         <ul className="wrp-list wrn-list" aria-label="Residents who still owe rent">
@@ -433,7 +433,6 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
                       )}
                       {v.unpaid > 0 && (
                         <span className="wrp-who">
-                          {v.openJobs > 0 && <span aria-hidden>· </span>}
                           <span className="w-num">{fmt(v.unpaid)}</span> {v.unpaid === 1 ? "bill" : "bills"} not paid, <span className="w-num">{money(v.unpaidAmount)}</span>
                         </span>
                       )}
