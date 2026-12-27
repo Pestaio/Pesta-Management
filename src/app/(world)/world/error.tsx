@@ -15,6 +15,7 @@ export default function WorldError({ error, retry }: { error: Error & { digest?:
         <button type="button" className="wm-btn" onClick={() => retry()}>
           Try again
         </button>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- after an error, a full load starts the page fresh */}
         <a className="wm-link" href="/world">
           Go to the board
         </a>

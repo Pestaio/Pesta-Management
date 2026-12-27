@@ -48,6 +48,7 @@ export function DemoWorldCard({ managers }: { managers: WorldManager[] }) {
           </ul>
         )}
       </div>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a server route, not a page: it needs a full load */}
       <a className="wpk-btn whb-demo-go" href="/world/hq/open?org=demo-org">Open the demo</a>
     </section>
   );

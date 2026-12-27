@@ -15,7 +15,9 @@ export function HqScreen({ theme, demo, demoCard, clients, signOut }: { theme: T
       <PortalHead role="Pesta HQ" theme={theme} />
       {demo && (
         <p className="ws-notice">
-          {demo.notice} This is Pesta HQ, for Pesta&apos;s own team. On real data only a platform admin can open it. <a href="/world/hq/open?org=demo-org">Back to the property manager</a>
+          {demo.notice} This is Pesta HQ, for Pesta&apos;s own team. On real data only a platform admin can open it.{" "}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a server route, not a page: it needs a full load */}
+          <a href="/world/hq/open?org=demo-org">Back to the property manager</a>
         </p>
       )}
       <main className="wo-main wh-main wpk">

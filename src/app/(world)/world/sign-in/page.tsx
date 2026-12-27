@@ -26,6 +26,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         {clients ? (
           <>
             <p className="wsi-s">Use the same email and password as your Pesta voice console.</p>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a server route, not a page: it needs a full load */}
             <a className="wof-go wsi-go wsi-pesta" href="/world/sign-in/pesta">Sign in with Pesta</a>
             {said && <p className="wsi-said" role="alert">{said}</p>}
             <details className="wsi-team">
