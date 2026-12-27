@@ -177,11 +177,25 @@ export function zoneOf(hours: string | null): string | null {
   }
 }
 
-/** The console's office hours in plain words: "Mon-Fri 09:00-17:00 America/Los_Angeles" reads "Mon-Fri 09:00-17:00, Los Angeles time". */
+/** "09:00" reads "9 AM", "17:30" reads "5:30 PM". */
+function clockWords(hm: string): string {
+  const [h, m] = hm.split(":").map(Number);
+  const half = h >= 12 && h < 24 ? "PM" : "AM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${half}`;
+}
+
+/**
+ * The console's office hours in plain words: "Mon-Fri 09:00-17:00 America/Los_Angeles" reads
+ * "Mon to Fri, 9 AM to 5 PM, Los Angeles time". Hours written some other way are kept as written.
+ */
 export function hoursWords(hours: string | null): string | null {
+  if (!hours) return hours;
   const z = zoneOf(hours);
-  if (!hours || !z) return hours;
-  return `${hours.slice(0, hours.lastIndexOf(z)).trim()}, ${z.split("/").at(-1)!.replace(/_/g, " ")} time`;
+  let when = (z ? hours.slice(0, hours.lastIndexOf(z)) : hours).trim();
+  const m = /^([A-Za-z]{3})\s*-\s*([A-Za-z]{3})\s+(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/.exec(when);
+  if (m) when = `${m[1]} to ${m[2]}, ${clockWords(m[3])} to ${clockWords(m[4])}`;
+  return z ? `${when}, ${z.split("/").at(-1)!.replace(/_/g, " ")} time` : when;
 }
 
 const CARD_MS = 60_000;

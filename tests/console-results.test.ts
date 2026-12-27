@@ -44,7 +44,7 @@ describe("Performance in a client's World", () => {
     expect(r.leasingAsked).toBe(1);
     expect(r.medianReplySec).toBeNull();
     expect(r.talkMinutes).toBe(41);
-    expect(r.hours.words).toBe("Mon-Fri 09:00-17:00, Los Angeles time");
+    expect(r.hours.words).toBe("Mon to Fri, 9 AM to 5 PM, Los Angeles time");
     expect(r.agents.map((a) => [a.name, a.requests, a.afterHours])).toEqual([
       ["Joy", 2, 0],
       ["Mike", 2, 2],

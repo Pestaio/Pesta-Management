@@ -125,7 +125,9 @@ describe("clients in the voice console", () => {
 
   it("reads office hours in plain words", () => {
     expect(zoneOf("Mon-Fri 09:00-17:00 America/Los_Angeles")).toBe("America/Los_Angeles");
-    expect(hoursWords("Mon-Fri 09:00-17:00 America/Los_Angeles")).toBe("Mon-Fri 09:00-17:00, Los Angeles time");
+    expect(hoursWords("Mon-Fri 09:00-17:00 America/Los_Angeles")).toBe("Mon to Fri, 9 AM to 5 PM, Los Angeles time");
+    expect(hoursWords("Mon-Sat 08:30-12:00")).toBe("Mon to Sat, 8:30 AM to 12 PM");
+    expect(hoursWords("By appointment")).toBe("By appointment");
     expect(zoneOf("Mon-Fri 9-5")).toBeNull();
   });
 
@@ -151,7 +153,7 @@ describe("clients in the voice console", () => {
     const r = await consoleClientProfile("client-a", CONSOLE);
     if (!r.ok) throw new Error(r.missing);
     const c = r.value;
-    expect(c).toMatchObject({ name: "Example Homes", status: "Live", officeHours: "Mon-Fri 09:00-17:00, Los Angeles time", emergencyContact: "Sam", consoleHref: "https://console.example.com/org/client-a" });
+    expect(c).toMatchObject({ name: "Example Homes", status: "Live", officeHours: "Mon to Fri, 9 AM to 5 PM, Los Angeles time", emergencyContact: "Sam", consoleHref: "https://console.example.com/org/client-a" });
     expect(c.agents.map((a) => [a.name, a.state, a.channels])).toEqual([
       ["Joy", "live", ["Calls", "Texts"]],
       ["Sarah", "answering", ["Calls", "Website chat"]],
