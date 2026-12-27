@@ -37,7 +37,7 @@ describe("client sessions", () => {
     expect(clientMayOpen("/world/mine")).toBe(true);
     expect(clientMayOpen("/world/mine/leasing")).toBe(true);
     // Their own World, with the menu of what their data fills.
-    for (const p of ["/world", "/world/list", "/world/landlords", "/world/leasing", "/world/map"]) expect(clientMayOpen(p)).toBe(true);
+    for (const p of ["/world", "/world/real", "/world/conversations", "/world/results", "/world/reports", "/world/reports/download", "/world/list", "/world/landlords", "/world/emergency", "/world/leasing", "/world/map"]) expect(clientMayOpen(p)).toBe(true);
     for (const p of ["/world/residents", "/world/rent", "/world/people", "/world/hq", "/world/hq/open", "/world/resident", "/world/landlord"]) expect(clientMayOpen(p)).toBe(false);
     expect(clientMayOpen("/world/sign-in")).toBe(true);
     expect(clientMayOpen("/world/hq")).toBe(false);
