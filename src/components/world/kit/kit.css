@@ -119,6 +119,8 @@
 .wpk-seg button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--w-ink-soft); font: 600 0.84rem var(--w-font-text), sans-serif; cursor: pointer; }
 .wpk-seg button span { font-size: 0.76rem; opacity: 0.8; }
 .wpk-seg button[aria-pressed="true"] { background: var(--w-navy); color: #fff; }
+/* Fingers need 44 px. */
+@media (max-width: 760px) { .wpk-seg button { min-height: 44px; } }
 /* The same row of choices as links, for a page with no JavaScript. */
 .wpk-seg a { display: inline-flex; align-items: center; text-align: center; line-height: 1.15; min-height: 44px; padding: 0 14px; border-radius: 9px; color: var(--w-ink-soft); font: 600 0.88rem var(--w-font-text), sans-serif; text-decoration: none; }
 .wpk-seg a[aria-current="page"] { background: var(--w-navy); color: #fff; }
@@ -405,7 +407,7 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 /* Repairs (office/OfficeScreens.tsx): an inbox. Four big tiles, the other views as small links, then one line per
    job: what is wrong (tap it to open the building), where, and who has it. Emergencies are tinted red. */
 .wrp-more { display: flex; flex-wrap: wrap; gap: 8px; }
-.wrp-more-link { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font-size: 0.88rem; font-weight: 600; text-decoration: none; }
+.wrp-more-link { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); font-size: 0.88rem; font-weight: 600; text-decoration: none; }
 .wrp-more-link .w-num { color: var(--w-ink-soft); }
 .wrp-more-link:hover { background: var(--wpk-tint-navy); }
 .wrp-more-link[aria-current="page"] { border-color: var(--w-navy); background: var(--wpk-tint-navy); color: var(--w-navy); }

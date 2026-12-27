@@ -1084,7 +1084,7 @@ a.wt-btn { text-decoration: none; }
 a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wo-main.wp-main { grid-template-columns: minmax(0, 1fr); max-width: 920px; }
 .wp-back { margin: 10px 0 0; font-weight: 600; }
-.wp-back a { color: var(--w-navy); }
+.wp-back a { display: inline-flex; align-items: center; min-height: 44px; color: var(--w-navy); }
 .wp-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .wp-tab { display: grid; gap: 2px; padding: 12px 14px; min-height: 64px; border-radius: 14px; border: 2px solid var(--w-hair); background: var(--w-panel); color: var(--w-ink); text-decoration: none; font-size: 0.85rem; }
 .wp-tab b { font-size: 1.05rem; }
@@ -2674,7 +2674,7 @@ div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
 .wre-link, .wre-foot a { display: inline-block; padding: 11px 0; margin: -11px 0; }
 .wb-now-fold { flex: none; min-width: 32px; }
 /* The demo notice link and the client names on Pesta HQ also reach about 44 px, keeping their look. */
-.ws-notice a, .whb-name { display: inline-block; padding: 12px 0; margin: -12px 0; }
+.ws-notice a, .whb-name { display: inline-block; padding: 13px 0; margin: -13px 0; }
 .wls-do-said:empty { min-height: 0; }
 
 /* Map credits: links are underlined, so they stand out from the words around them without colour. */
