@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Empty, PageHead, Panel } from "@/components/world/kit/Kit";
 import { money } from "@/lib/world/dates";
-import { REPORT_KINDS, REPORT_WORDS, type Cell, type ColumnKind, type ReportKind, type ReportResult, type ReportTable } from "@/lib/world/reports";
+import { PERIOD_KINDS, PERIOD_WORDS, REPORT_KINDS, REPORT_PERIODS, REPORT_WORDS, type Cell, type ColumnKind, type ReportKind, type ReportPeriod, type ReportResult, type ReportTable } from "@/lib/world/reports";
 
 // Reports in one tap (docs/competitors.md): each report is one card with its one number that matters, "See it" to open
-// it right here, and "Download" for the spreadsheet. Plain links: no JavaScript on this page.
+// it right here, and "Download" for the spreadsheet. What the agents did can be seen over 1 week, 1 month or from the
+// beginning; "Download all" gives every ready report in one spreadsheet, one sheet each. Plain links: no JavaScript.
 
 /** Rows shown on screen. The download always has every row. */
 export const SHOWN_ROWS = 200;
@@ -15,9 +16,10 @@ function show(v: Cell, kind: ColumnKind): string {
   return v;
 }
 
-export function ReportsScreen({ reports, see, pm }: { reports: Record<ReportKind, ReportResult>; see: ReportKind | null; pm: string }) {
-  const q = `pm=${encodeURIComponent(pm)}`;
-  const download = (k: ReportKind) => `/world/reports/download?${q}&r=${k}`;
+export function ReportsScreen({ reports, see, pm, period, demo }: { reports: Record<ReportKind, ReportResult>; see: ReportKind | null; pm: string; period: ReportPeriod; demo: boolean }) {
+  const base = `pm=${encodeURIComponent(pm)}`;
+  const q = period === "week" ? base : `${base}&p=${period}`;
+  const download = (k: ReportKind | "all") => `/world/reports/download?${q}&r=${k}`;
   const open = see ? reports[see] : null;
   const ready = REPORT_KINDS.filter((k) => reports[k].ok);
   // The ones the data cannot fill yet, grouped by why, so the same reason is said once.
@@ -33,6 +35,25 @@ export function ReportsScreen({ reports, see, pm }: { reports: Record<ReportKind
         title="Reports"
         lede="Every report in one tap. See it here, or download it as a spreadsheet for Excel or Google Sheets."
       />
+      <div className="wrp-bar">
+        <nav className="wpk-seg wrp-period" aria-label="How far back">
+          {REPORT_PERIODS.map((p) => (
+            <Link key={p} href={`/world/reports?${base}${p === "week" ? "" : `&p=${p}`}${see ? `&see=${see}#wrp-see` : ""}`} aria-current={p === period ? "page" : undefined}>
+              {PERIOD_WORDS[p]}
+            </Link>
+          ))}
+        </nav>
+        {ready.length > 1 && (
+          <a className="wpk-btn is-main wrp-all" href={download("all")} download>
+            Download all reports
+          </a>
+        )}
+      </div>
+      <p className="wrp-period-hint">
+        {demo && period !== "week"
+          ? "The demo has one made-up week of calls, so every period shows that week."
+          : `${PERIOD_KINDS.filter((k) => reports[k].ok).length ? "The period changes what the agents did." : "The period changes what the agents did, once those reports are ready."} Homes, rent and repairs are always as of today.`}
+      </p>
       <ul className="wrp-cards">
         {ready.map((k) => {
           const r = reports[k] as Extract<ReportResult, { ok: true }>;

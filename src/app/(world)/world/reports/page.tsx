@@ -8,7 +8,7 @@ import { WorldShell } from "@/components/world/WorldShell";
 import { getCurrentUser } from "@/lib/world/current-user";
 import { officeCompany } from "@/lib/world/office-company";
 import { readReports } from "@/lib/world/report-read";
-import { REPORT_KINDS } from "@/lib/world/reports";
+import { periodOf, REPORT_KINDS } from "@/lib/world/reports";
 import { screenLinks, themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
 
@@ -18,8 +18,9 @@ import { getSource } from "@/lib/world/source";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Reports · Pesta World", robots: { index: false } };
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ pm?: string; see?: string }> }) {
-  const { pm, see } = await searchParams;
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ pm?: string; see?: string; p?: string }> }) {
+  const { pm, see, p } = await searchParams;
+  const period = periodOf(p);
   const user = await getCurrentUser();
   if (user.portal) return <Missing title="Reports" detail="This is for the office only." />;
   const source = await getSource();
@@ -28,7 +29,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const current = managers.value.find((m) => m.id === pm) ?? managers.value.find((m) => m.id === user.staffId) ?? managers.value[0];
   if (!current) return <Missing title="Reports" detail="The data has no staff with the property manager role." />;
   const company = await officeCompany(user.orgId);
-  const [town, reports] = await Promise.all([source.town(user.orgId, current.id), readReports(source, user.orgId, current.id)]);
+  const [town, reports] = await Promise.all([source.town(user.orgId, current.id), readReports(source, user.orgId, current.id, undefined, period)]);
   if (!town.ok) return <Missing title="Reports" detail={town.missing} />;
   const theme = await themeChoice();
   const links = screenLinks("/world", managers.value, current.id, "reports");
@@ -44,7 +45,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <TownHeader town={town.value} view="reports" links={links} theme={theme} menu />
         {source.notice && !company && <p className="ws-notice">{source.notice}</p>}
         <main className="ws-main">
-          <ReportsScreen reports={reports} see={open} pm={current.id} />
+          <ReportsScreen reports={reports} see={open} pm={current.id} period={period} demo={!company} />
           <Suspense fallback={null}>
             <BuildingCardHost town={{ districts: town.value.districts, buildings: town.value.buildings, manager: town.value.manager }} />
           </Suspense>
