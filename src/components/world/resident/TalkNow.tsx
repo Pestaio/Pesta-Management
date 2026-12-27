@@ -36,15 +36,17 @@ interface Pick {
   kind: Kind;
   urgent: boolean;
   talkUrl: string | null;
+  /** The agent's typing chat page, when the console says the agent takes typed messages (console asks 21 and 39). */
+  chatUrl: string | null;
   tel: string | null;
   /** False for a job in words: there is no agent's name to say. */
   agent: boolean;
 }
 
 const JOBS: Pick[] = [
-  { key: "other", name: "Questions", helps: "Pets, the pool, anything", kind: "other", urgent: false, talkUrl: null, tel: null, agent: false },
-  { key: "rent", name: "Rent and lease", helps: "Paying, renewing, moving", kind: "rent", urgent: false, talkUrl: null, tel: null, agent: false },
-  { key: "fix", name: "Repairs", helps: "Repairs, lockouts, emergencies", kind: "fix", urgent: true, talkUrl: null, tel: null, agent: false },
+  { key: "other", name: "Questions", helps: "Pets, the pool, anything", kind: "other", urgent: false, talkUrl: null, chatUrl: null, tel: null, agent: false },
+  { key: "rent", name: "Rent and lease", helps: "Paying, renewing, moving", kind: "rent", urgent: false, talkUrl: null, chatUrl: null, tel: null, agent: false },
+  { key: "fix", name: "Repairs", helps: "Repairs, lockouts, emergencies", kind: "fix", urgent: true, talkUrl: null, chatUrl: null, tel: null, agent: false },
 ];
 
 const HINT: Record<Kind, string> = {
@@ -66,10 +68,12 @@ const startNow = (url: string) => `${url}${url.includes("?") ? "&" : "?"}start=1
 export function TalkNow({ agents, company, asResident, afterHours, names }: { agents: TalkAgent[]; company: string; asResident: string; afterHours: string | null; names: AgentNames }) {
   const router = useRouter();
   const picks: Pick[] = agents.length
-    ? agents.map((a) => ({ key: a.name, name: a.name, helps: a.helps, kind: kindOf(a, names), urgent: a.urgent, talkUrl: a.talkUrl, tel: a.tel, agent: true }))
+    ? agents.map((a) => ({ key: a.name, name: a.name, helps: a.helps, kind: kindOf(a, names), urgent: a.urgent, talkUrl: a.talkUrl, chatUrl: a.chatUrl, tel: a.tel, agent: true }))
     : JOBS;
   const [who, setWho] = useState(picks[0]!.key);
   const [calling, setCalling] = useState(false);
+  // Chat is the same live page as a call, in typing mode, shown in the same place in the card.
+  const [chatting, setChatting] = useState(false);
   const [sos, setSos] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,6 +110,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
       setWho(p.key);
       setSos(k === "emergency" && p.urgent);
       setCalling(false);
+      setChatting(false);
       setProblem(null);
       setFixWhat(null);
       setSaid(null);
@@ -138,12 +143,14 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const pick = (p: Pick) => {
     setWho(p.key);
     setCalling(false);
+    setChatting(false);
     if (!p.urgent) setSos(false);
     setProblem(null);
     setFixWhat(null);
   };
   const endCall = () => {
     setCalling(false);
+    setChatting(false);
     requestAnimationFrame(() => callRef.current?.focus());
   };
   const send = async () => {
@@ -194,21 +201,21 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
         </p>
       )}
 
-      {calling && cur.talkUrl ? (
-        <div className="wr-call" role="region" aria-label={`Call with ${cur.name}`}>
+      {(calling && cur.talkUrl) || (chatting && cur.chatUrl) ? (
+        <div className="wr-call" role="region" aria-label={`${chatting ? "Chat" : "Call"} with ${cur.name}`}>
           <div className="wr-call-head">
             <span className="wr-call-dot" aria-hidden />
             <span className="wr-call-who">
-              <b>Talk with {cur.name}</b>
-              <span>Say your name and your address so {cur.name} finds your home.</span>
+              <b>{chatting ? "Chat" : "Talk"} with {cur.name}</b>
+              <span>{chatting ? "Write" : "Say"} your name and your address so {cur.name} finds your home.</span>
             </span>
             <button type="button" className="wr-call-end" onClick={endCall}>
-              End call
+              {chatting ? "End chat" : "End call"}
             </button>
           </div>
           <iframe
             className="wr-call-frame"
-            src={startNow(cur.talkUrl)}
+            src={chatting && cur.chatUrl ? cur.chatUrl : startNow(cur.talkUrl!)}
             title={`Live conversation with ${cur.name}`}
             allow="microphone; autoplay; clipboard-write"
             referrerPolicy="strict-origin-when-cross-origin"
@@ -275,6 +282,11 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
             <button type="submit" className={sos && cur.urgent ? "wr-sos" : "wn-give wr-send"} disabled={busy || getting || (text.trim().length === 0 && ready.length === 0 && !(mike && fixWhat))}>
               {busy ? "Sending..." : getting ? "Getting the photo ready..." : to ? `Send to ${to}${sos && cur.urgent ? " now" : ""}` : "Send"}
             </button>
+            {cur.chatUrl && (
+              <button type="button" className="wr-callbtn" onClick={() => setChatting(true)}>
+                {callName ? `Chat with ${callName}` : "Chat"}
+              </button>
+            )}
             {cur.talkUrl ? (
               <button ref={callRef} type="button" className="wr-callbtn" onClick={() => setCalling(true)}>
                 <PhoneIcon />

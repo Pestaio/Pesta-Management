@@ -547,11 +547,28 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    - The agent knows who is writing from a signed resident context (ask 11).
    - Every message, photo and step is logged as it happens on one request (`POST /world/api/console`), and the chat is
      in `list_calls` with `channel: "web_chat"`.
-   World's side today: the portal opens the agent's page and shows "Chat here" once `website_chat` is true. Photos and
+   World's side today: the portal shows "Chat with Joy" (and Sarah, Mike) next to Call once `website_chat` is true,
+   and opens `/embed/<key>?mode=chat` in the same card as a call (added 2026-12-27; before that World read the link
+   but never showed it). Photos and
    videos go to any of the three from the portal's message box (built 2026-12-25): with Mike they open a work order at
    once; with Joy or Sarah they wait for an answer. Each comes to the console on the `resident_request` outbox item with
    `about` (`fix`, `emergency`, `rent` or `other`) and `media`, as in ask 26. The portal asks for no card, check, bank
    papers or ID; World never looks inside a file, so the console's agent must not keep such a photo either.
+
+   **Checked against console main on 2026-12-27 (read only).** Done: `website_key` in `list_agents` (ask 20). Not
+   there yet, in the order that makes live chat work:
+   1. Open the agent's page inside World: `src/app/embed/[token]/page.tsx` only opens on hosts in the client's
+      `widgetDomains`. Allow World's host for every client (ask 20).
+   2. Typing on that page, `?mode=chat` (ask 21). `widget.tsx` is voice only today.
+   3. `website_chat: true` in `list_agents` for each agent that takes typing (ask 21).
+   4. A photo and short video button in the chat; the agent looks and answers in the chat (asks 26 and 39).
+   5. The signed resident context, so the agent knows who is writing and which home (ask 11). World adds its half
+      once the console says the format.
+   6. Each step posted to `POST /world/api/console` as it happens, `channel: "web_chat"`, and the chat in
+      `list_calls` (asks 1 and 21). Nothing in the console posts to World yet.
+   7. Read World's outbox (`GET /world/api/console/outbox`): messages and photos residents already sent from the
+      portal wait there (ask 7, ask 26). Nothing in the console reads it yet.
+   8. Optional: `start=1` starts a voice call at once (ask 23).
 
 40. **Know when the office called someone back about a visit** (asked for on 2026-12-26). In a client's World,
    Leasing's "To call back" lists the visits waiting in `list_messages` (`waiting`, kind visit, tour or showing). Once
