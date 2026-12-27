@@ -9,6 +9,7 @@ import { hoursWords } from "./clients";
 import { kindOf, type ConsoleCall } from "./calls";
 import { isProspectCall, leasingFrom, readCalls, tourOf, withOffice } from "./leasing";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
+import { callHistory } from "./history";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
 import { reportFromCalls } from "../report";
 
@@ -44,6 +45,8 @@ export interface ResultsInput {
   moves: LeasingMove[] | null;
   talkMinutes: number | null;
   now: number;
+  /** Days counted, today included: 7 unless a report asks for another period. null: from the first call given. */
+  days?: number | null;
 }
 
 /** The client's last seven days, from the console's calls. Pure. */
@@ -51,7 +54,12 @@ export function resultsFrom(x: ResultsInput): AgentResults {
   // No office hours in the console: its usual weekdays 9 to 6, as the console's own report counts them.
   const { hours: h, usual } = hoursOrUsual(x.hours, x.zone);
   const zone = h.zone;
-  const first = startOfDayIn(zone)(x.now) - (SPAN_DAYS - 1) * DAY;
+  const days = x.days === undefined ? SPAN_DAYS : x.days;
+  const oldest = x.calls.reduce((m, c) => {
+    const t = typeof c.at === "string" ? Date.parse(c.at) : NaN;
+    return Number.isFinite(t) && t < m ? t : m;
+  }, x.now);
+  const first = days === null ? startOfDayIn(zone)(oldest) : startOfDayIn(zone)(x.now) - (days - 1) * DAY;
   const closed = (t: number) => !openAt(h, t);
 
   const seen = new Set<string>();
@@ -103,7 +111,8 @@ export function resultsFrom(x: ResultsInput): AgentResults {
 
   const dayLabel = dateFormat({ weekday: "short", timeZone: zone });
   const dayDate = dateFormat({ month: "short", day: "numeric", timeZone: zone });
-  const byDay = Array.from({ length: SPAN_DAYS }, (_, i) => {
+  // One bar a day for a week or a month; none from the beginning, which only the reports ask for.
+  const byDay = Array.from({ length: days ?? 0 }, (_, i) => {
     const noon = first + i * DAY + DAY / 2; // Noon, so a daylight saving change never moves the label.
     const start = startOfDayIn(zone)(noon);
     const here = calls.filter((k) => k.t >= start && k.t < start + DAY);
@@ -138,6 +147,24 @@ export function resultsFrom(x: ResultsInput): AgentResults {
       { came, applied },
     ),
   };
+}
+
+/**
+ * What a client's agents did over a report's period, from the call history (history.ts): the last `days` days, today
+ * included, or from the first call when `days` is null. `covered` is false while older calls are still being read, so the count starts later than asked.
+ */
+export async function consolePeriodResults(orgId: string, managerId: string, days: number | null, env: NodeJS.ProcessEnv = process.env, now = Date.now(), store: MovesStore | null = movesStore(env)): Promise<Loaded<AgentResults>> {
+  const slug = await consoleSlugOf(orgId, env);
+  const base = consoleLink(env);
+  if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
+  const w = await consoleWorld(orgId, env, now);
+  if (!w.ok) return w;
+  if (!w.value.managers.some((m) => m.id === managerId)) return { ok: false, missing: "This property manager is not in this client's World." };
+  const since = days === null ? null : startOfDayIn(w.value.zone ?? CONSOLE_ZONE)(now) - (days - 1) * DAY;
+  const [h, mv] = await Promise.all([callHistory({ ...base, org: slug }, slug, since, now), store ? store.list(orgId) : Promise.resolve(null)]);
+  if (!h.ok) return { ok: false, missing: h.problem };
+  const value = resultsFrom({ calls: h.value.calls, hours: w.value.hours, zone: w.value.zone, agents: w.value.agents, toSchedule: null, moves: mv && mv.ok ? mv.value : null, talkMinutes: null, now, days });
+  return { ok: true, value: { ...value, covered: h.value.covered } };
 }
 
 /** A client's Performance, read live from the voice console. Only reads. */

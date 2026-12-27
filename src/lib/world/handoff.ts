@@ -46,6 +46,8 @@ export interface ConversationsView {
   canSave: boolean;
   /** The fixes the office saved, newest first (fact-fix.ts). */
   fixes: FactFix[];
+  /** For a report over a period: false while older calls are still being read, so the list starts later than asked. */
+  covered?: boolean;
 }
 
 /** One saved step: a person took a caller, or gave them back. */

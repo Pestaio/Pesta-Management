@@ -127,7 +127,7 @@ async function refresh(link: ConsoleLink, slug: string, now: number): Promise<Ke
  * The client's booked calls, newest first. complete: false while World is still reading back through a long history
  * (the next visits finish it). first: the client's first call, once the history is read whole.
  */
-export async function readBookings(link: ConsoleLink, slug: string, now = Date.now()): Promise<{ ok: true; calls: Rec[]; near: Rec[]; complete: boolean; first: string | null } | { ok: false; problem: string }> {
+export async function readBookings(link: ConsoleLink, slug: string, now = Date.now()): Promise<{ ok: true; calls: Rec[]; near: Rec[]; complete: boolean; first: string | null; oldest?: string | null } | { ok: false; problem: string }> {
   let k = store.get(slug);
   if (!k || now - k.at >= FRESH_MS) {
     // One read per client at a time: a second visit waits for the first one's answer.
@@ -141,7 +141,7 @@ export async function readBookings(link: ConsoleLink, slug: string, now = Date.n
     k = got;
   }
   const calls = [...k.booked.values()].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  return { ok: true, calls, near: [...k.near.values()], complete: k.complete, first: k.first };
+  return { ok: true, calls, near: [...k.near.values()], complete: k.complete, first: k.first, oldest: k.oldest };
 }
 
 /** Tests only. */

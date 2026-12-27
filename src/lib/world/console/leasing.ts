@@ -4,7 +4,7 @@ import { factAskStore } from "../fact-ask-store";
 import { buildingLabel, buildingName } from "../building-name";
 import type { Loaded } from "../source";
 import type { ClientLeasingView, ClientProspect } from "../model";
-import { dateFormat } from "../dates";
+import { dateFormat, startOfDayIn } from "../dates";
 import { consoleLink, callConsoleTool, listOf, type ConsoleLink } from "./mcp";
 import { scrub } from "./knowledge";
 import { NO_OFFICE, NO_TEAM, officeViews, showingTeam, type LeasingMove } from "../leasing-moves";
@@ -13,6 +13,7 @@ import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
 import { readableNumber } from "./agents";
 import { nameOf, spoken } from "./calls";
 import { readBookings } from "./bookings";
+import { callHistory } from "./history";
 import { hoursOrUsual, openAt } from "./hours";
 import { readAvailability, sheetLinkOf, type SheetAvailability } from "./sheet";
 import { conversationRoots, legOf, type Leg } from "./legs";
@@ -96,7 +97,7 @@ export function callBackOf(v: unknown): { phone: string | null; callBack: string
 /** The client's leasing, from the console's answers. Pure. */
 export interface LeasingMore {
   /** Every booked call (bookings.ts). null: they could not be read just now. */
-  bookings?: { calls: Rec[]; near?: Rec[]; complete: boolean; first: string | null } | null;
+  bookings?: { calls: Rec[]; near?: Rec[]; complete: boolean; first: string | null; oldest?: string | null } | null;
   /** The availability sheet, or why it could not be read. undefined: World has no sheet for this client. */
   sheet?: { ok: true; value: SheetAvailability } | { ok: false; problem: string };
   /** The console's office hours line, for which bookings came after hours. */
@@ -315,6 +316,7 @@ export function leasingFrom(
     now,
     bookingsComplete: more.bookings?.complete ?? true,
     bookingsSince: more.bookings?.first ? day(Date.parse(more.bookings.first)) : null,
+    bookingsReadFrom: more.bookings?.oldest ? Date.parse(more.bookings.oldest) : null,
     forRent,
     forRentProblem: more.sheet && !more.sheet.ok ? more.sheet.problem : null,
     hoursUsual: usual,
@@ -378,7 +380,11 @@ export async function readCalls(link: ConsoleLink, pages = PAGES, since: number 
   return { ok: true, calls };
 }
 
-export async function consoleLeasing(orgId: string, managerId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now(), store: MovesStore | null = movesStore(env)): Promise<Loaded<ClientLeasingView>> {
+/**
+ * `days`: for a report over a period, the people looking come from every call of the last `days` days (today included),
+ * or from the first call when null, read from the call history (history.ts). Left out: the newest calls, as Leasing shows.
+ */
+export async function consoleLeasing(orgId: string, managerId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now(), store: MovesStore | null = movesStore(env), days?: number | null): Promise<Loaded<ClientLeasingView>> {
   const slug = await consoleSlugOf(orgId, env);
   const base = consoleLink(env);
   if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
@@ -390,8 +396,9 @@ export async function consoleLeasing(orgId: string, managerId: string, env: Node
   // The homes for rent sheet: from World's settings now, from the console once it gives the link (console ask 27).
   const sheetLink = sheetLinkOf(slug, env);
   const zone = w.value.zone ?? "America/Los_Angeles";
+  const since = days === undefined || days === null ? null : startOfDayIn(zone)(now) - (days - 1) * 86_400_000;
   const [l, m, d, b, s] = await Promise.all([
-    readCalls(link),
+    days === undefined ? readCalls(link) : callHistory(link, slug, since, now).then((h) => (h.ok ? { ok: true as const, calls: h.value.calls, covered: h.value.covered } : h)),
     callConsoleTool<unknown>(link, "list_messages"),
     callConsoleTool<Rec>(link, "get_client_details"),
     readBookings(link, slug, now),
@@ -407,5 +414,6 @@ export async function consoleLeasing(orgId: string, managerId: string, env: Node
   });
   const asks = factAskStore();
   const [moves, asked] = await Promise.all([store ? store.list(orgId) : null, asks ? asks.list(orgId) : null]);
-  return { ok: true, value: withAsks(withOffice(view, moves), asked) };
+  const out = withAsks(withOffice(view, moves), asked);
+  return { ok: true, value: "covered" in l && typeof l.covered === "boolean" ? { ...out, callsCovered: l.covered } : out };
 }

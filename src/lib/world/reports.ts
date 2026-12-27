@@ -8,6 +8,16 @@ import { money } from "./dates";
 import type { ConversationsView } from "./handoff";
 import type { AgentResults, RepairRow, WindowState } from "./model";
 
+/** How far back the agents' reports go: the last 7 days, the last 30 days, or from the client's first call. */
+export type ReportPeriod = "week" | "month" | "all";
+export const REPORT_PERIODS: ReportPeriod[] = ["week", "month", "all"];
+export const PERIOD_WORDS: Record<ReportPeriod, string> = { week: "1 week", month: "1 month", all: "From the beginning" };
+/** Days counted, today included. null: from the first call. */
+export const PERIOD_DAYS: Record<ReportPeriod, number | null> = { week: 7, month: 30, all: null };
+/** The reports a period changes: what the agents did. The portfolio's reports are always as of today. */
+export const PERIOD_KINDS: ReportKind[] = ["saved", "talks", "tours", "people"];
+export const periodOf = (v: string | null | undefined): ReportPeriod => (v === "month" || v === "all" ? v : "week");
+
 export type ReportKind = "saved" | "talks" | "tours" | "people" | "homes" | "owing" | "empty" | "repairs";
 /** In the order the page shows them: what the agents did first, then the portfolio. */
 export const REPORT_KINDS: ReportKind[] = ["saved", "talks", "tours", "people", "homes", "owing", "empty", "repairs"];
@@ -23,7 +33,7 @@ export const REPORT_WORDS: Record<ReportKind, { title: string; what: string; fil
   owing: { title: "Who owes rent", what: "Everyone who still owes this month, biggest amount first.", file: "Who owes" },
   empty: { title: "Empty homes", what: "Homes with nobody living in them and nobody moving in.", file: "Empty homes" },
   repairs: { title: "Open repairs", what: "Every repair not done yet, emergencies first, then the oldest.", file: "Open repairs" },
-  saved: { title: "Hours the agents saved", what: "What the agents did this week, and the office hours it saved.", file: "Hours saved" },
+  saved: { title: "Hours the agents saved", what: "What the agents did, and the office hours it saved.", file: "Hours saved" },
 };
 
 /** One home, as the reports need it. Dates are already words ("Jun 20, 2027"). */
@@ -190,7 +200,7 @@ export function savedReport(r: AgentResults): ReportResult {
       ],
       rows: lines.map((l) => [l.what, l.count, l.each, hours(l.minutes)]),
       big: n(hours(rep.savedMinutes)),
-      small: `office hours saved, ${r.span}`,
+      small: `office hours saved, ${r.span}${r.covered === false ? ". Older calls are still being read" : ""}`,
       total: ["All together", lines.reduce((a, l) => a + l.count, 0), null, hours(rep.savedMinutes)],
     },
   };
@@ -213,7 +223,7 @@ export function talksReport(v: ConversationsView): ReportTable {
     ],
     rows: list.map((c) => [c.when, c.name, c.phone, c.agent, c.asked, c.times, c.heldBy ? c.heldBy.name : c.agent ?? "The agent"]),
     big: n(list.length),
-    small: `${list.length === 1 ? "person" : "people"} talked with your agents, in ${v.reach}${held ? `. ${plural(held, "person")} with your team now` : ""}`,
+    small: `${list.length === 1 ? "person" : "people"} talked with your agents, in ${v.reach}${held ? `. ${plural(held, "person")} with your team now` : ""}${v.covered === false ? ". Older calls are still being read" : ""}`,
   };
 }
 
@@ -254,6 +264,8 @@ export interface LeasingRows {
   peopleSpan: string | null;
   /** World is still reading back through older calls: there are more tours to come. */
   toursSoFar: boolean;
+  /** World is still reading back through older calls: there are more people to come. */
+  peopleSoFar?: boolean;
 }
 
 const yes = (b: boolean | null) => (b === null ? null : b ? "Yes" : "No");
@@ -293,7 +305,7 @@ export function peopleReport(d: LeasingRows): ReportTable {
     ],
     rows: d.people.map((p) => [p.last, p.name, p.phone, p.asked, p.place, p.stage, p.calls]),
     big: n(d.people.length),
-    small: `${d.people.length === 1 ? "person" : "people"} looking${d.peopleSpan ? `, ${d.peopleSpan}` : ""}${toured ? `. ${n(toured)} booked a tour` : ""}`,
+    small: `${d.people.length === 1 ? "person" : "people"} looking${d.peopleSpan ? `, ${d.peopleSpan}` : ""}${toured ? `. ${n(toured)} booked a tour` : ""}${d.peopleSoFar ? ". Older calls are still being read" : ""}`,
   };
 }
 
@@ -311,7 +323,19 @@ export function reportSheet(t: ReportTable, about: string): Cell[][] {
   return [[words.title], [`${about} ${words.what}`], [], t.columns.map((c) => c.label), ...t.rows, ...(t.total ? [t.total] : [])];
 }
 
-/** "Homes and rents 2026-12-24.xlsx". */
-export function reportFileName(kind: ReportKind, isoDay: string): string {
-  return `${REPORT_WORDS[kind].file} ${isoDay}.xlsx`;
+/** What a sheet says of its period: "Over the last 7 days." */
+export function periodAbout(p: ReportPeriod): string {
+  return p === "all" ? "From the first call on." : `Over the last ${PERIOD_DAYS[p]} days.`;
+}
+
+const PERIOD_FILE: Record<ReportPeriod, string> = { week: "1 week", month: "1 month", all: "from the beginning" };
+
+/** "Homes and rents 2026-12-24.xlsx", and for the agents' reports their period: "Conversations 1 month 2026-12-24.xlsx". */
+export function reportFileName(kind: ReportKind, isoDay: string, period: ReportPeriod = "week"): string {
+  return PERIOD_KINDS.includes(kind) ? `${REPORT_WORDS[kind].file} ${PERIOD_FILE[period]} ${isoDay}.xlsx` : `${REPORT_WORDS[kind].file} ${isoDay}.xlsx`;
+}
+
+/** "All reports 1 month 2026-12-24.xlsx". */
+export function allReportsFileName(period: ReportPeriod, isoDay: string): string {
+  return `All reports ${PERIOD_FILE[period]} ${isoDay}.xlsx`;
 }

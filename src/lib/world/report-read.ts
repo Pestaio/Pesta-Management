@@ -1,7 +1,8 @@
 import "server-only";
 import { isConsoleOrg } from "./console/world";
 import type { ClientLeasingView, LeasingView } from "./model";
-import { buildReport, peopleReport, PORTFOLIO_KINDS, REPORT_KINDS, savedReport, talksReport, toursReport, type LeasingRows, type ReportKind, type ReportResult } from "./reports";
+import { startOfDayIn } from "./dates";
+import { buildReport, PERIOD_DAYS, peopleReport, PORTFOLIO_KINDS, REPORT_KINDS, savedReport, talksReport, toursReport, type LeasingRows, type ReportKind, type ReportPeriod, type ReportResult } from "./reports";
 import type { OpsSource } from "./source";
 
 // The office's reports for one manager's town, read through the source, each source read at most once: the homes and
@@ -9,18 +10,26 @@ import type { OpsSource } from "./source";
 
 const NOT_READ: ReportResult = { ok: false, missing: "Not read." };
 
-/** A client's tours and people, as the voice console gave them to Leasing. */
-export function clientLeasingRows(v: ClientLeasingView): LeasingRows {
+/**
+ * A client's tours and people, as the voice console gave them to Leasing. With a period, only the tours booked in it;
+ * the people already come from the period's calls.
+ */
+export function clientLeasingRows(v: ClientLeasingView, period?: ReportPeriod): LeasingRows {
+  const days = period ? PERIOD_DAYS[period] : null;
+  const since = days === null ? -Infinity : startOfDayIn(v.zone)(v.now) - (days - 1) * 86_400_000;
   return {
-    tours: [...v.bookings]
+    tours: v.bookings
+      .filter((b) => b.at >= since)
       .sort((a, b) => b.at - a.at)
       .map((b) => ({ asked: b.came, who: b.who, what: b.what, when: b.when, place: b.address, phone: b.phone, by: b.agent, afterHours: b.afterHours })),
     people: [...v.prospects]
       .sort((a, b) => b.at - a.at)
       .map((p) => ({ last: p.when, name: p.name, phone: p.phone, asked: p.asked, place: p.address, stage: p.office.stage ?? p.stage, calls: p.calls })),
-    toursSince: v.bookingsSince ? `since ${v.bookingsSince}` : null,
+    toursSince: days !== null ? `in the last ${days} days` : v.bookingsSince ? `since ${v.bookingsSince}` : null,
     peopleSpan: v.span,
-    toursSoFar: !v.bookingsComplete,
+    // The newest calls are read first: tours can be missing only while the reading has not reached back to the period's start.
+    toursSoFar: !v.bookingsComplete && (v.bookingsReadFrom == null || v.bookingsReadFrom > since),
+    peopleSoFar: v.callsCovered === false,
   };
 }
 
@@ -45,22 +54,23 @@ export function demoLeasingRows(v: LeasingView): LeasingRows {
   };
 }
 
-async function leasingRows(source: OpsSource, orgId: string, managerId: string): Promise<{ ok: true; value: LeasingRows } | { ok: false; missing: string }> {
+async function leasingRows(source: OpsSource, orgId: string, managerId: string, period: ReportPeriod): Promise<{ ok: true; value: LeasingRows } | { ok: false; missing: string }> {
   if (isConsoleOrg(orgId)) {
-    const v = await source.clientLeasing(orgId, managerId);
-    return v.ok ? { ok: true, value: clientLeasingRows(v.value) } : v;
+    const v = await source.clientLeasing(orgId, managerId, period);
+    return v.ok ? { ok: true, value: clientLeasingRows(v.value, period) } : v;
   }
   const v = await source.leasing(orgId, managerId);
   return v.ok ? { ok: true, value: demoLeasingRows(v.value) } : v;
 }
 
-export async function readReports(source: OpsSource, orgId: string, managerId: string, only?: ReportKind): Promise<Record<ReportKind, ReportResult>> {
+/** Every report (or only one), the agents' ones over a period: the last 7 days, 30 days, or from the first call. */
+export async function readReports(source: OpsSource, orgId: string, managerId: string, only?: ReportKind, period: ReportPeriod = "week"): Promise<Record<ReportKind, ReportResult>> {
   const want = (k: ReportKind) => !only || only === k;
   const [data, results, talks, leasing] = await Promise.all([
     PORTFOLIO_KINDS.some(want) ? source.reportData(orgId, managerId) : null,
-    want("saved") ? source.agentResults(orgId, managerId) : null,
-    want("talks") ? source.conversations(orgId, managerId) : null,
-    want("tours") || want("people") ? leasingRows(source, orgId, managerId) : null,
+    want("saved") ? source.agentResults(orgId, managerId, period) : null,
+    want("talks") ? source.conversations(orgId, managerId, period) : null,
+    want("tours") || want("people") ? leasingRows(source, orgId, managerId, period) : null,
   ]);
   const why = (r: { ok: boolean; missing?: string } | null) => (r && !r.ok && r.missing ? r.missing : "Not read.");
   const out = {} as Record<ReportKind, ReportResult>;

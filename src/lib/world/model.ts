@@ -755,6 +755,10 @@ export interface ClientLeasingView {
   bookingsComplete: boolean;
   /** The day of the client's first call ("Jun 3, 2026"), once the history is read whole. */
   bookingsSince: string | null;
+  /** How far back the booked calls are read so far (milliseconds). null: not known. */
+  bookingsReadFrom?: number | null;
+  /** For a report over a period: false while older calls are still being read, so the people start later than asked. */
+  callsCovered?: boolean;
   /** Homes free to rent, from the client's availability sheet, by building. null: World has no sheet for this client. */
   forRent: { buildings: RentalBuilding[]; twoPrices: boolean } | null;
   /** Why the sheet could not be read just now. null when it was, or when there is none. */
@@ -1054,6 +1058,8 @@ export interface AgentResults {
   live?: boolean;
   /** Everything handled, the work hours it saved, and each agent from A to Z. */
   report?: AgentReport;
+  /** For a report over a month or from the beginning: false while older calls are still being read. */
+  covered?: boolean;
 }
 
 /** One kind of office task the agents did, as the hours saved count it: how many, times the minutes each takes a person. */

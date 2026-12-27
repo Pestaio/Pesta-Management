@@ -2,7 +2,7 @@ import type { MediaKind, MediaOwner } from "./media";
 import "server-only";
 import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, FixProblem, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { SheetFile } from "./import/sheet-link";
-import type { ReportData } from "./reports";
+import type { ReportData, ReportPeriod } from "./reports";
 import type { OnCallList, OnCallView } from "./on-call";
 import type { ConversationsView, HandoffMove } from "./handoff";
 import type { FactFix } from "./fact-fix";
@@ -162,7 +162,7 @@ export interface OpsSource {
    */
   leasing(orgId: string, managerId: string): Promise<Loaded<LeasingView>>;
   /** Leasing in a client's World, read live from the voice console. Only for a client's World (orgId console-...). */
-  clientLeasing(orgId: string, managerId: string): Promise<Loaded<ClientLeasingView>>;
+  clientLeasing(orgId: string, managerId: string, period?: ReportPeriod): Promise<Loaded<ClientLeasingView>>;
   /** One call of a client in full (what was said and the recording), read from the voice console. */
   clientCall(orgId: string, callId: string): Promise<Loaded<CallWords>>;
   /**
@@ -187,8 +187,9 @@ export interface OpsSource {
   vendorAlerts(orgId: string, input: { vendorId: string; alerts: VendorAlerts }): Promise<Saved<{ done: string }>>;
   remindRent(orgId: string, input: { managerId: string; who: RemindWho; by: string }): Promise<Saved<{ done: string; asked: number }>>;
   vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>>;
-  /** Everyone who talked with the agents lately, with who holds each conversation (handoff.ts). */
-  conversations(orgId: string, managerId: string): Promise<Loaded<ConversationsView>>;
+  /** Everyone who talked with the agents lately, with who holds each conversation (handoff.ts). With a period (the
+   *  reports), everyone in it, not only the newest. */
+  conversations(orgId: string, managerId: string, period?: ReportPeriod): Promise<Loaded<ConversationsView>>;
   /** A person takes a caller from the agent (take), or gives them back. Kept, and put out for the console. */
   setHandoff(orgId: string, input: { managerId: string; caller: string; take: boolean; by: string }): Promise<Saved<{ done: string; move: HandoffMove }>>;
   /** The newest step of every caller of one company, for the voice console to collect. */
@@ -206,8 +207,9 @@ export interface OpsSource {
   setOnCall(orgId: string, input: { managerId: string; list: OnCallList; by: string }): Promise<Saved<{ done: string; view: OnCallView }>>;
   /** Every home and every repair of one manager's town, for the office's reports (reports.ts). All of them, not a page. */
   reportData(orgId: string, managerId: string): Promise<Loaded<ReportData>>;
-  /** What the agents did for one manager's town in the last seven days, counted from each request's own times. */
-  agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>>;
+  /** What the agents did for one manager's town in the last seven days, counted from each request's own times. With a
+   *  period (the reports), over that period. */
+  agentResults(orgId: string, managerId: string, period?: ReportPeriod): Promise<Loaded<AgentResults>>;
   outbox(orgId: string, since: number): Promise<Loaded<OutboxItem[]>>;
   /** The link to the voice console's MCP server: connected or not, and the console's own week. Times in the manager's town. */
   consoleStatus(orgId: string, managerId: string): Promise<Loaded<ConsoleStatus>>;

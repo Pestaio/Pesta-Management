@@ -25,12 +25,12 @@ import { demoAccess, demoAccessPerson, demoPeople, type StoredAccess } from "./d
 import { linkState, linkStore } from "./portal-access";
 import { addOwner, addProperty, nextId } from "./demo/store";
 import { demoOwing, demoRent, demoRepairList, demoReportData, demoResidentList, demoVendorList } from "./demo/office";
-import type { ReportData } from "./reports";
+import { PERIOD_DAYS, type ReportData, type ReportPeriod } from "./reports";
 import { callerOk, heldNow, withHolders, type ConversationsView, type HandoffMove } from "./handoff";
 import { demoHandoffStore, handoffStore, type HandoffStore } from "./handoff-store";
 import { demoFixStore, fixStore, type FixStore } from "./fix-store";
 import { fixProblem as factFixProblem, type FactFix } from "./fact-fix";
-import { consoleConversations } from "./console/conversations";
+import { consoleConversations, consolePeriodConversations } from "./console/conversations";
 import { demoConversations } from "./demo/conversations";
 import { checkOnCall, type OnCallList, type OnCallView } from "./on-call";
 import { demoOnCallStore, onCallStore, type OnCallStore, type SavedOnCall } from "./on-call-store";
@@ -39,7 +39,7 @@ import type { AgentResults, CallWords, ClientLeasingView, ConsolePull, ConsoleSt
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 import { rentAgentOf } from "./console/agents";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
-import { consoleResults } from "./console/results";
+import { consolePeriodResults, consoleResults } from "./console/results";
 import { consoleCallWords } from "./console/call";
 import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
@@ -884,10 +884,13 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: { done: `Saved. ${town.agent} uses this list once the voice console picks it up.`, view: onCallView(saved.value, town.agent) } };
   }
 
-  async conversations(orgId: string, managerId: string): Promise<Loaded<ConversationsView>> {
+  async conversations(orgId: string, managerId: string, period?: ReportPeriod): Promise<Loaded<ConversationsView>> {
     const town = await this.handoffTown(orgId, managerId);
     if ("missing" in town) return { ok: false, missing: town.missing };
-    const list = isConsoleOrg(orgId) ? await consoleConversations(orgId) : { ok: true as const, value: demoConversations(managerId) ?? [] };
+    // A report's period reads every call in it; the demo has only its one made-up day or so.
+    const over = isConsoleOrg(orgId) && period ? await consolePeriodConversations(orgId, PERIOD_DAYS[period]) : null;
+    if (over && !over.ok) return over;
+    const list = over?.ok ? { ok: true as const, value: over.value.list } : isConsoleOrg(orgId) ? await consoleConversations(orgId) : { ok: true as const, value: demoConversations(managerId) ?? [] };
     if (!list.ok) return list;
     const steps = town.store ? await town.store.latest(orgId) : { ok: true as const, value: [] };
     if (!steps.ok) return steps;
@@ -895,7 +898,13 @@ export class DemoSource implements OpsSource {
     if (!fixes.ok) return fixes;
     return {
       ok: true,
-      value: { list: withHolders(list.value, heldNow(steps.value)), reach: isConsoleOrg(orgId) ? "the latest calls in your voice console" : "the last day or so", canSave: town.store !== null, fixes: fixes.value },
+      value: {
+        list: withHolders(list.value, heldNow(steps.value)),
+        reach: over?.ok ? over.value.reach : isConsoleOrg(orgId) ? "the latest calls in your voice console" : "the last day or so",
+        canSave: town.store !== null,
+        fixes: fixes.value,
+        ...(over?.ok ? { covered: over.value.covered } : {}),
+      },
     };
   }
 
@@ -992,8 +1001,8 @@ export class DemoSource implements OpsSource {
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
   }
 
-  async agentResults(orgId: string, managerId: string): Promise<Loaded<AgentResults>> {
-    if (isConsoleOrg(orgId)) return consoleResults(orgId, managerId);
+  async agentResults(orgId: string, managerId: string, period?: ReportPeriod): Promise<Loaded<AgentResults>> {
+    if (isConsoleOrg(orgId)) return period ? consolePeriodResults(orgId, managerId, PERIOD_DAYS[period]) : consoleResults(orgId, managerId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoAgentResults(managerId);
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
@@ -1044,8 +1053,8 @@ export class DemoSource implements OpsSource {
     return { ok: false, missing: WRONG_ORG };
   }
 
-  async clientLeasing(orgId: string, managerId: string): Promise<Loaded<ClientLeasingView>> {
-    if (isConsoleOrg(orgId)) return consoleLeasing(orgId, managerId);
+  async clientLeasing(orgId: string, managerId: string, period?: ReportPeriod): Promise<Loaded<ClientLeasingView>> {
+    if (isConsoleOrg(orgId)) return consoleLeasing(orgId, managerId, undefined, undefined, undefined, period ? PERIOD_DAYS[period] : undefined);
     return { ok: false, missing: WRONG_ORG };
   }
 

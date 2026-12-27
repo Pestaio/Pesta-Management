@@ -1,11 +1,13 @@
 import "server-only";
 import type { Loaded } from "../source";
-import { dateFormat } from "../dates";
+import { dateFormat, startOfDayIn } from "../dates";
+import { CONSOLE_ZONE } from "./hours";
 import type { Conversation } from "../handoff";
 import { consoleLink } from "./mcp";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
 import { nameOf, spoken } from "./calls";
 import { conversationRoots, legOf, type Leg } from "./legs";
+import { callHistory } from "./history";
 import { asE164, callBackOf, readCalls, tidy } from "./leasing";
 
 // A client's conversations with its agents (handoff.ts), read live from the voice console's calls: one per caller,
@@ -15,11 +17,12 @@ import { asE164, callBackOf, readCalls, tidy } from "./leasing";
 type Rec = Record<string, unknown>;
 
 const MOST = 60;
+const DAY = 86_400_000;
 const SOMEONE = "Someone who called";
 const text = (v: unknown, max = 60) => (typeof v === "string" && v.trim() ? v.replace(/\s+/g, " ").trim().slice(0, max) : null);
 
-/** One conversation per caller, newest first. Pure. */
-export function conversationsFrom(w: Pick<ConsoleWorld, "zone" | "lines">, calls: Rec[], now: number): Omit<Conversation, "heldBy">[] {
+/** One conversation per caller, newest first, the newest `most` of them. Pure. */
+export function conversationsFrom(w: Pick<ConsoleWorld, "zone" | "lines">, calls: Rec[], now: number, most = MOST): Omit<Conversation, "heldBy">[] {
   const when = dateFormat({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: w.zone ?? "UTC" });
   const owners = new Map(w.lines ?? []);
   const byId = new Map<string, Rec>();
@@ -55,7 +58,7 @@ export function conversationsFrom(w: Pick<ConsoleWorld, "zone" | "lines">, calls
       if (same.name === SOMEONE) same.name = text(nameOf(c.caller_name)) ?? same.name;
       continue;
     }
-    if (out.size >= MOST) continue;
+    if (out.size >= most) continue;
     const back = callBackOf(caller);
     out.set(caller, {
       caller,
@@ -85,4 +88,23 @@ export async function consoleConversations(orgId: string, env: NodeJS.ProcessEnv
   const calls = await readCalls({ ...base, org: slug });
   if (!calls.ok) return { ok: false, missing: calls.problem };
   return { ok: true, value: conversationsFrom(w.value, calls.calls, now) };
+}
+
+/**
+ * Every conversation of the last `days` days (today included), or since the first call when `days` is null, for the
+ * reports: all of them, not the newest few. `covered` is false while older calls are still being read.
+ */
+export async function consolePeriodConversations(orgId: string, days: number | null, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Loaded<{ list: Omit<Conversation, "heldBy">[]; covered: boolean; reach: string }>> {
+  const slug = await consoleSlugOf(orgId, env);
+  const base = consoleLink(env);
+  if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
+  const w = await consoleWorld(orgId, env, now);
+  if (!w.ok) return w;
+  const since = days === null ? null : startOfDayIn(w.value.zone ?? CONSOLE_ZONE)(now) - (days - 1) * DAY;
+  const h = await callHistory({ ...base, org: slug }, slug, since, now);
+  if (!h.ok) return { ok: false, missing: h.problem };
+  const day = dateFormat({ month: "short", day: "numeric", year: "numeric", timeZone: w.value.zone ?? "UTC" });
+  const first = h.value.oldest ? Date.parse(h.value.oldest) : NaN;
+  const reach = days !== null ? `the last ${days} days` : Number.isFinite(first) ? `all the calls since ${day(first)}` : "all the calls";
+  return { ok: true, value: { list: conversationsFrom(w.value, h.value.calls, now, Infinity), covered: h.value.covered, reach } };
 }
