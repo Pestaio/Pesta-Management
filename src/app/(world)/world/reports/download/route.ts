@@ -1,18 +1,30 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { getCurrentUser } from "@/lib/world/current-user";
 import { dateFormat } from "@/lib/world/dates";
 import { xlsx } from "@/lib/world/import/xlsx";
 import { officeCompany } from "@/lib/world/office-company";
 import { readReports } from "@/lib/world/report-read";
-import { allReportsFileName, PERIOD_KINDS, periodAbout, periodOf, REPORT_KINDS, REPORT_WORDS, reportFileName, reportSheet, type ReportKind } from "@/lib/world/reports";
+import { renderReportPdf } from "@/lib/world/report-pdf";
+import { allReportsFileName, PERIOD_COVER, PERIOD_KINDS, periodAbout, periodOf, REPORT_KINDS, REPORT_WORDS, reportFileName, reportSheet, type ReportKind } from "@/lib/world/reports";
 import { getSource } from "@/lib/world/source";
 
 // One report as a spreadsheet (src/lib/world/reports.ts), or every ready report in one spreadsheet, one sheet each
-// (r=all). The agents' reports over the period asked for (p). Only the office, and only its own company's towns: the
-// manager comes from the company's own list, never from the link alone.
+// (r=all). The agents' reports over the period asked for (p). As a clean PDF with f=pdf (report-pdf.ts), in the look of
+// the voice console's own call report. Only the office, and only its own company's towns: the manager comes from the
+// company's own list, never from the link alone.
 
 export const dynamic = "force-dynamic";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** The logos for the PDF, read once per server: white for the navy cover, colour for the white pages. */
+const logos = new Map<string, Promise<Uint8Array | null>>();
+const loadLogo = (file: string) => {
+  let l = logos.get(file);
+  if (!l) logos.set(file, (l = readFile(path.join(process.cwd(), "public", "brand", file)).then((b) => new Uint8Array(b), () => null)));
+  return l;
+};
 const today = dateFormat({ month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 function plain(status: number, words: string): Response {
@@ -25,6 +37,7 @@ export async function GET(request: Request): Promise<Response> {
   const kind = REPORT_KINDS.find((k) => k === url.searchParams.get("r"));
   if (!kind && !all) return plain(404, "There is no such report.");
   const period = periodOf(url.searchParams.get("p"));
+  const pdf = url.searchParams.get("f") === "pdf";
   const user = await getCurrentUser();
   if (user.portal) return plain(404, "This is for the office only.");
   const source = await getSource();
@@ -43,6 +56,23 @@ export async function GET(request: Request): Promise<Response> {
   const now = Date.now();
   const firm = company ? company.name : "Pesta Property Management";
   const whose = current.name === firm ? "" : `, ${current.name}'s buildings`;
+  const day = new Date(now).toISOString().slice(0, 10);
+  if (pdf) {
+    const bytes = await renderReportPdf({
+      company: current.name === firm ? firm : `${firm}, ${current.name}'s buildings`,
+      periodWords: PERIOD_COVER[period],
+      made: `Made ${today(now)}`,
+      note: company ? null : "Demo data: everything here is made up.",
+      reports: kinds.map((k) => {
+        const r = got[k];
+        return { kind: k, table: (r as Extract<typeof r, { ok: true }>).table, asOfToday: !PERIOD_KINDS.includes(k) };
+      }),
+      logoPng: await loadLogo("pesta-logo-reversed.png"),
+      logoLightPng: await loadLogo("pesta-logo-trimmed.png"),
+    });
+    const name = all ? allReportsFileName(period, day, "pdf") : reportFileName(kind as ReportKind, day, period, "pdf");
+    return file(bytes, "application/pdf", name);
+  }
   const about = (k: ReportKind) => `${firm}${whose}. Made ${today(now)}.${PERIOD_KINDS.includes(k) ? ` ${periodAbout(period)}` : " As of today."}${company ? "" : " Demo data: everything here is made up."}`;
   const bytes = xlsx(
     kinds.map((k) => {
@@ -50,11 +80,14 @@ export async function GET(request: Request): Promise<Response> {
       return { name: REPORT_WORDS[k].file, rows: r.ok ? reportSheet(r.table, about(k)) : [] };
     }),
   );
-  const day = new Date(now).toISOString().slice(0, 10);
   const name = all ? allReportsFileName(period, day) : reportFileName(kind as ReportKind, day, period);
+  return file(bytes, XLSX_TYPE, name);
+}
+
+function file(bytes: Uint8Array, type: string, name: string): Response {
   return new Response(bytes as BodyInit, {
     headers: {
-      "Content-Type": XLSX_TYPE,
+      "Content-Type": type,
       "Content-Disposition": `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}`,
       "Cache-Control": "no-store",
     },

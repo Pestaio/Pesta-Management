@@ -331,11 +331,14 @@ export function periodAbout(p: ReportPeriod): string {
 const PERIOD_FILE: Record<ReportPeriod, string> = { week: "1 week", month: "1 month", all: "from the beginning" };
 
 /** "Homes and rents 2026-12-24.xlsx", and for the agents' reports their period: "Conversations 1 month 2026-12-24.xlsx". */
-export function reportFileName(kind: ReportKind, isoDay: string, period: ReportPeriod = "week"): string {
-  return PERIOD_KINDS.includes(kind) ? `${REPORT_WORDS[kind].file} ${PERIOD_FILE[period]} ${isoDay}.xlsx` : `${REPORT_WORDS[kind].file} ${isoDay}.xlsx`;
+export function reportFileName(kind: ReportKind, isoDay: string, period: ReportPeriod = "week", ext: "xlsx" | "pdf" = "xlsx"): string {
+  return PERIOD_KINDS.includes(kind) ? `${REPORT_WORDS[kind].file} ${PERIOD_FILE[period]} ${isoDay}.${ext}` : `${REPORT_WORDS[kind].file} ${isoDay}.${ext}`;
 }
 
-/** "All reports 1 month 2026-12-24.xlsx". */
-export function allReportsFileName(period: ReportPeriod, isoDay: string): string {
-  return `All reports ${PERIOD_FILE[period]} ${isoDay}.xlsx`;
+/** "All reports 1 month 2026-12-24.xlsx", or the PDF: "Report 1 month 2026-12-24.pdf". */
+export function allReportsFileName(period: ReportPeriod, isoDay: string, ext: "xlsx" | "pdf" = "xlsx"): string {
+  return ext === "pdf" ? `Report ${PERIOD_FILE[period]} ${isoDay}.pdf` : `All reports ${PERIOD_FILE[period]} ${isoDay}.xlsx`;
 }
+
+/** The PDF cover's words for a period: "Last 30 days". */
+export const PERIOD_COVER: Record<ReportPeriod, string> = { week: "Last 7 days", month: "Last 30 days", all: "From the first call" };
