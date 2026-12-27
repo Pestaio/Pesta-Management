@@ -86,6 +86,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const callRef = useRef<HTMLButtonElement>(null);
   const saidRef = useRef<HTMLParagraphElement>(null);
+  const sending = useRef(false);
   const cur = picks.find((p) => p.key === who) ?? picks[0]!;
   const kind: ResidentAskKind = cur.urgent && sos ? "emergency" : cur.kind;
   const to = cur.agent ? cur.name : whoAnswers(kind, names);
@@ -154,10 +155,14 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     requestAnimationFrame(() => callRef.current?.focus());
   };
   const send = async () => {
+    // One tap sends once: a second tap while it is on its way does nothing.
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setProblem(null);
     const r = await askAsResident(asResident, kind, text, ready.map((f) => f.id!), mike ? fixWhat : null).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
     setBusy(false);
+    sending.current = false;
     if (!r.ok) {
       setProblem(r.problem);
       boxRef.current?.focus();
@@ -177,7 +182,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   return (
     <section ref={sectionRef} tabIndex={-1} id="wr-talk" className="wo-sec wr-talk" aria-labelledby="wr-talk-h">
       <h2 id="wr-talk-h" className="w-head">Talk to us now</h2>
-      <p className="wr-talk-sub">Pick who you need, then write or call. Day or night.</p>
+      <p className="wr-talk-sub">Pick who you need. We answer day or night.</p>
 
       <fieldset className="wr-pick">
         <legend className="w-sr">Who do you need?</legend>
@@ -275,8 +280,8 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
               aria-invalid={problem ? true : undefined}
             />
           </label>
-          <p className="wr-note">Never write a card or bank number, a password or a door code here.</p>
-          <ShowMike asResident={asResident} files={files} setFiles={setFiles} disabled={busy} to={to} repair={mike} />
+          <ShowMike asResident={asResident} files={files} setFiles={setFiles} disabled={busy} to={to} />
+          <p className="wr-note">Never send a card or bank number, a password, a door code or an ID.</p>
           {problem && <p className="wa-problem">{problem}</p>}
           <div className="wr-btns">
             <button type="submit" className={sos && cur.urgent ? "wr-sos" : "wn-give wr-send"} disabled={busy || getting || (text.trim().length === 0 && ready.length === 0 && !(mike && fixWhat))}>

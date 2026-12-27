@@ -58,15 +58,13 @@ function seconds(url: string): Promise<number | null> {
   });
 }
 
-export function ShowMike({ asResident, files, setFiles, disabled, to, repair }: { asResident: string; files: MikeFile[]; setFiles: React.Dispatch<React.SetStateAction<MikeFile[]>>; disabled: boolean; to: string | null; repair: boolean }) {
+export function ShowMike({ asResident, files, setFiles, disabled, to }: { asResident: string; files: MikeFile[]; setFiles: React.Dispatch<React.SetStateAction<MikeFile[]>>; disabled: boolean; to: string | null }) {
   const who = to ?? "us";
-  const photoRef = useRef<HTMLInputElement>(null);
-  const videoRef = useRef<HTMLInputElement>(null);
+  // One button: the phone itself offers "take a photo", "take a video" or "pick one", so the page asks nothing twice.
   const pickRef = useRef<HTMLInputElement>(null);
   const photos = files.filter((f) => f.kind === "photo" && f.state !== "bad").length;
   const videos = files.filter((f) => f.kind === "video" && f.state !== "bad").length;
-  const morePhotos = photos < MEDIA_LIMITS.photos;
-  const moreVideos = videos < MEDIA_LIMITS.videos;
+  const room = photos < MEDIA_LIMITS.photos || videos < MEDIA_LIMITS.videos;
 
   const change = (tmp: string, part: Partial<MikeFile>) => setFiles((all) => all.map((f) => (f.tmp === tmp ? { ...f, ...part } : f)));
 
@@ -103,7 +101,7 @@ export function ShowMike({ asResident, files, setFiles, disabled, to, repair }: 
       } else {
         const small = await shrink(file);
         if (!small) {
-          change(tmp, { state: "bad", problem: "This photo does not open here. Take a new one with Take a photo." });
+          change(tmp, { state: "bad", problem: "This photo does not open here. Try another one." });
           continue;
         }
         void send(tmp, small);
@@ -118,46 +116,24 @@ export function ShowMike({ asResident, files, setFiles, disabled, to, repair }: 
       return all.filter((x) => x.tmp !== tmp);
     });
 
-  const input = (ref: React.RefObject<HTMLInputElement | null>, accept: string, capture: boolean, multiple: boolean) => (
-    <input
-      ref={ref}
-      type="file"
-      accept={accept}
-      {...(capture ? { capture: "environment" as const } : {})}
-      multiple={multiple}
-      hidden
-      onChange={(e) => {
-        void add(e.target.files);
-        e.target.value = "";
-      }}
-    />
-  );
-
   return (
     <div className="wr-show">
-      <p className="wr-show-h">
-        <b>Show {who}.</b> {repair ? `A photo or a short video helps ${to ?? "us"} see what is wrong.` : "A photo says it faster than words."}
-      </p>
-      <div className="wr-show-btns">
-        <button type="button" className="wr-show-btn" onClick={() => photoRef.current?.click()} disabled={disabled || !morePhotos}>
-          <CameraIcon />
-          Take a photo
-        </button>
-        <button type="button" className="wr-show-btn" onClick={() => videoRef.current?.click()} disabled={disabled || !moreVideos}>
-          <VideoIcon />
-          Take a video
-        </button>
-        <button type="button" className="wr-show-btn is-plain" onClick={() => pickRef.current?.click()} disabled={disabled || (!morePhotos && !moreVideos)}>
-          <PickIcon />
-          From my phone
-        </button>
-      </div>
-      {input(photoRef, "image/*", true, false)}
-      {input(videoRef, "video/*", true, false)}
-      {input(pickRef, "image/*,video/*", false, true)}
-      <p className="wr-note">
-        Up to {MEDIA_LIMITS.photos} photos and one video of {MEDIA_LIMITS.videoSeconds} seconds. {repair ? "No faces or papers needed, just the problem." : "Never a card, a check, bank papers or an ID."}
-      </p>
+      <button type="button" className="wr-show-btn" onClick={() => pickRef.current?.click()} disabled={disabled || !room}>
+        <CameraIcon />
+        {files.length ? "Add another photo" : "Add a photo or video"}
+      </button>
+      <input
+        ref={pickRef}
+        type="file"
+        accept="image/*,video/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          void add(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {!room && <p className="wr-note">That is all the photos and video one message can take.</p>}
       {files.length > 0 && (
         <ul className="wr-files" aria-label={`Going to ${who}`}>
           {files.map((f) => (
@@ -189,23 +165,6 @@ function CameraIcon(): React.ReactElement {
     <svg {...svg}>
       <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
       <circle cx="12" cy="13" r="3.5" />
-    </svg>
-  );
-}
-function VideoIcon(): React.ReactElement {
-  return (
-    <svg {...svg}>
-      <rect x="3" y="6" width="13" height="12" rx="2" />
-      <path d="M16 10l5-3v10l-5-3z" />
-    </svg>
-  );
-}
-function PickIcon(): React.ReactElement {
-  return (
-    <svg {...svg}>
-      <rect x="4" y="4" width="16" height="16" rx="2" />
-      <circle cx="9" cy="9" r="1.6" />
-      <path d="M20 15l-5-5-9 9" />
     </svg>
   );
 }
