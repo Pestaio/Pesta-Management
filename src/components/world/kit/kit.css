@@ -309,7 +309,7 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 .wrp-small { color: var(--w-ink-soft); font-size: 0.9rem; font-weight: 600; }
 .wrp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
 .wrp-period-hint { margin: 0 0 14px; color: var(--w-ink-soft); font-size: 0.9rem; }
-@media (max-width: 520px) { .wrp-period { width: 100%; } .wrp-period a { flex: 1; justify-content: center; padding: 0 8px; } .wrp-all { width: 100%; } }
+@media (max-width: 520px) { .wrp-period { width: 100%; } .wrp-period a { flex: 1; justify-content: center; padding: 0 8px; } .wrp-all { width: 100%; } .wrp-all .wpk-btn { flex: 1; justify-content: center; } }
 .wrp-later { margin-top: 18px; padding: 16px 20px; border-radius: var(--wpk-r); border: 1px dashed var(--w-hair); background: var(--w-panel-2); }
 .wrp-later-h { margin: 0 0 6px; font-size: 1rem; color: var(--w-ink); }
 .wrp-later-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; color: var(--w-ink-soft); font-size: 0.92rem; line-height: 1.5; }
