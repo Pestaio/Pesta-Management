@@ -4,6 +4,8 @@ import { SceneMap } from "@/components/world/directions/scene-map";
 import { SceneStreet } from "@/components/world/directions/scene-street";
 import "@/components/world/directions/sketch.css";
 
+export const metadata = { title: "Directions · Pesta World", robots: { index: false } };
+
 const DIRECTIONS = [
   {
     key: "a",

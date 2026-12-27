@@ -94,6 +94,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
         </p>
       )}
       <main className="ws-main">
+        {(view === "board" || view === "real") && <h1 className="w-sr">{view === "real" ? "Real map" : "Town board"} of {town.manager.name}</h1>}
         {view === "real" && real ? (
           <>
             {bar}

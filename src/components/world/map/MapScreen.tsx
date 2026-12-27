@@ -15,6 +15,7 @@ export function MapScreen({ town, map, links, theme, notice, company, menu = fal
       <TownHeader town={town} view="map" links={links} theme={theme} menu={menu} />
       {notice && <p className="ws-notice">{notice}</p>}
       <main className="ws-main">
+        <h1 className="w-sr">{company ? "Map of the whole company" : `Map of ${town.manager.name}'s buildings`}</h1>
         <UsMap
           points={packPoints(map.points, { geo: street !== null })}
           street={street}

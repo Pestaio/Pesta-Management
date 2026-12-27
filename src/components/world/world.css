@@ -2038,6 +2038,8 @@ html.w-busy body::after { content: ""; position: fixed; z-index: 9999; top: 0; l
 .wre { width: 100%; max-width: 1180px; margin: 0 auto; padding: 20px 16px 56px; display: grid; gap: 16px; align-content: start; }
 .wre-band { padding: 26px 28px; border-radius: 22px; color: #fff; background: linear-gradient(135deg, #0e3478 0%, #134294 55%, #1f56b8 100%); box-shadow: var(--w-shadow); }
 .wre-kicker { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #fdac0f; }
+/* On the light gold card the brand gold is too faint to read: a deep gold of the same hue, 4.5:1 or better. */
+.wre-saved .wre-kicker { color: color-mix(in oklab, var(--w-gold) 45%, var(--w-ink)); }
 .wre-h1 { margin: 8px 0 0; font-size: clamp(1.5rem, 3.6vw, 2.3rem); line-height: 1.15; max-width: 28ch; }
 .wre-h1 .w-num { color: #fdac0f; }
 .wre-lede { margin: 10px 0 0; color: rgba(255, 255, 255, 0.86); max-width: 64ch; }
@@ -2674,3 +2676,6 @@ div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
 /* The demo notice link and the client names on Pesta HQ also reach about 44 px, keeping their look. */
 .ws-notice a, .whb-name { display: inline-block; padding: 12px 0; margin: -12px 0; }
 .wls-do-said:empty { min-height: 0; }
+
+/* Map credits: links are underlined, so they stand out from the words around them without colour. */
+.world .maplibregl-ctrl-attrib a { text-decoration: underline; }
