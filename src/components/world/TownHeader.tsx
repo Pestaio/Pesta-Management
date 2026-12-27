@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { addCounts, countWindows, EMPTY_COUNTS, type WorldTown } from "@/lib/world/model";
+import { addCounts, countWindows, EMPTY_COUNTS, landlordCount, type WorldTown } from "@/lib/world/model";
 import { AddButtons } from "./add/AddButtons";
 import { NeedsNow } from "./needs/NeedsNow";
 import { PmSwitcher } from "./PmSwitcher";
@@ -67,7 +67,7 @@ export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, pe
             )}
           </div>
           <dl className="wt-stats">
-            <div><dt>Landlords</dt><dd className="w-num">{fmt(town.districts.length)}</dd></div>
+            <div><dt>Landlords</dt>{landlordCount(town.districts) > 0 || town.buildings.length === 0 ? <dd className="w-num">{fmt(landlordCount(town.districts))}</dd> : <dd>Not known</dd>}</div>
             <div><dt>Buildings</dt><dd className="w-num">{fmt(town.buildings.length)}</dd></div>
             <div><dt>Homes</dt><dd className={homeCls(c)}>{homeCount(c, c.total)}</dd></div>
             <div><dt>Occupied</dt><dd className={homeCls(c)}>{homeCount(c, c.occupied)}</dd></div>

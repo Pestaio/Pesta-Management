@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { countWindows, whose, type WorldTown } from "@/lib/world/model";
+import { countWindows, NO_LANDLORD, whose, type WorldTown } from "@/lib/world/model";
 import { pickPart, splitTown, townOf } from "@/lib/world/towns";
 import { Suspense } from "react";
 import { Board } from "./board/Board";
@@ -133,7 +133,7 @@ function landlordRows(town: WorldTown, parts: ReturnType<typeof splitTown>): Lan
   return [...town.districts]
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     .map((d) => {
-      const row: LandlordRow = { id: d.id, name: d.name, buildings: 0, homes: 0, occupied: 0, forRent: 0, down: 0, unknown: 0, unsure: 0, town: parts.length > 1 ? (parts.find((p) => p.districtIds.includes(d.id))?.no ?? null) : null };
+      const row: LandlordRow = { id: d.id, name: d.name, buildings: 0, homes: 0, occupied: 0, forRent: 0, down: 0, unknown: 0, unsure: 0, notYet: d.id === NO_LANDLORD, town: parts.length > 1 ? (parts.find((p) => p.districtIds.includes(d.id))?.no ?? null) : null };
       for (const id of d.buildingIds) {
         const b = byId.get(id);
         if (!b) continue;

@@ -34,6 +34,8 @@ export interface MapState {
   box: [number, number, number, number];
   buildings: number;
   homes: number;
+  /** Buildings here whose number of homes is not known: then homes is no full count. */
+  unsure: number;
 }
 
 export interface MapPoint {
@@ -43,6 +45,8 @@ export interface MapPoint {
   lat: number;
   lng: number;
   homes: number;
+  /** False when the data has no count of this building's homes: homes is then 0 and must not be shown as a number. */
+  homesKnown: boolean;
   occupied: number;
   forRent: number;
   address: string;
@@ -103,7 +107,7 @@ export function portfolioMap(towns: WorldTown[]): PortfolioMap {
   const points: MapPoint[] = [];
   const noLocation: PortfolioMap["noLocation"] = [];
   const outside: PortfolioMap["outside"] = [];
-  const perState = new Map<string, { buildings: number; homes: number }>();
+  const perState = new Map<string, { buildings: number; homes: number; unsure: number }>();
   const byName = new Map(features.map((f) => [USPS[String(f.id)] ?? "", f]));
 
   for (const town of towns) {
@@ -126,9 +130,10 @@ export function portfolioMap(towns: WorldTown[]): PortfolioMap {
       let code = b.place.state?.toUpperCase() ?? "";
       if (!byName.has(code)) code = USPS[String(features.find((f) => geoContains(f, [g.lng, g.lat]))?.id)] ?? "";
       if (code) {
-        const s = perState.get(code) ?? { buildings: 0, homes: 0 };
+        const s = perState.get(code) ?? { buildings: 0, homes: 0, unsure: 0 };
         s.buildings++;
         s.homes += c.total;
+        s.unsure += c.unsure;
         perState.set(code, s);
       }
       points.push({
@@ -138,6 +143,7 @@ export function portfolioMap(towns: WorldTown[]): PortfolioMap {
         lat: g.lat,
         lng: g.lng,
         homes: c.total,
+        homesKnown: c.unsure === 0,
         occupied: c.occupied,
         forRent: c.forRent,
         address: buildingLabel(b),
@@ -159,7 +165,7 @@ export function portfolioMap(towns: WorldTown[]): PortfolioMap {
       const [[x0, y0], [x1, y1]] = path.bounds(f);
       const s = perState.get(code);
       const r = (n: number) => Math.round(n);
-      return { code, name: f.properties.name, d, at: [r(cx), r(cy)] as [number, number], box: [r(x0), r(y0), r(x1), r(y1)] as [number, number, number, number], buildings: s?.buildings ?? 0, homes: s?.homes ?? 0 };
+      return { code, name: f.properties.name, d, at: [r(cx), r(cy)] as [number, number], box: [r(x0), r(y0), r(x1), r(y1)] as [number, number, number, number], buildings: s?.buildings ?? 0, homes: s?.homes ?? 0, unsure: s?.unsure ?? 0 };
     })
     .filter((s): s is MapState => s !== null);
 
@@ -185,6 +191,8 @@ export interface PackedPoints {
   manager: number[];
   /** "1" where the dot sits at the ZIP code's center, "0" where the data has the exact position. */
   zip: string;
+  /** "1" where the data has no count of the building's homes. */
+  unsure: string;
   tables: { where: string[]; kind: string[]; landlord: string[]; manager: string[] };
   /** Latitude and longitude, to 5 decimals (about a meter), only when the street map is on. */
   geo?: { lat: number[]; lng: number[] };
@@ -199,7 +207,7 @@ export function packPoints(points: MapPoint[], opts: { geo?: boolean } = {}): Pa
     if (i < 0) i = list.push(v) - 1;
     return i;
   };
-  const out: PackedPoints = { x: [], y: [], homes: [], occupied: [], forRent: [], address: [], where: [], kind: [], landlord: [], manager: [], zip: "", tables };
+  const out: PackedPoints = { x: [], y: [], homes: [], occupied: [], forRent: [], address: [], where: [], kind: [], landlord: [], manager: [], zip: "", unsure: "", tables };
   const geo = opts.geo ? { lat: [] as number[], lng: [] as number[] } : undefined;
   const r5 = (n: number) => Math.round(n * 1e5) / 1e5;
   for (const p of points) {
@@ -218,6 +226,7 @@ export function packPoints(points: MapPoint[], opts: { geo?: boolean } = {}): Pa
     out.landlord.push(idx("landlord", p.landlord || null));
     out.manager.push(idx("manager", p.manager || null));
     out.zip += p.precision === "zip" ? "1" : "0";
+    out.unsure += p.homesKnown ? "0" : "1";
   }
   if (geo) out.geo = geo;
   return out;

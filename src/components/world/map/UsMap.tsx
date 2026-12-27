@@ -25,7 +25,7 @@ const clampK = (k: number) => Math.min(MAX_K, Math.max(1, k));
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export interface MapSide {
-  states: Pick<MapState, "code" | "name" | "at" | "box" | "buildings" | "homes">[];
+  states: Pick<MapState, "code" | "name" | "at" | "box" | "buildings" | "homes" | "unsure">[];
   noLocation: { id: string; address: string; landlord: string; manager: string }[];
   outside: { id: string; address: string; where: string }[];
   company: boolean;
@@ -42,6 +42,7 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
     landlord: P.landlord[i] >= 0 ? t.landlord[P.landlord[i]] : "",
     manager: P.manager[i] >= 0 ? t.manager[P.manager[i]] : "",
     homes: P.homes[i],
+    homesKnown: P.unsure?.[i] !== "1",
     occupied: P.occupied[i],
     forRent: P.forRent[i],
     zip: P.zip[i] === "1",
@@ -179,6 +180,8 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
 
   const pickedPoints = picked?.map((i) => ({ id: i, ...detail(i) })) ?? null;
   const totalHomes = P.homes.reduce((a, h) => a + h, 0);
+  // Buildings with no count of homes in the data: then no total of homes is said as a number.
+  const unsureCount = [...(P.unsure ?? "")].filter((c) => c === "1").length;
   const statesWithHomes = side.states.filter((s) => s.buildings > 0).sort((a, b) => b.homes - a.homes);
   const zipOnly = [...P.zip].filter((c) => c === "1").length;
 
@@ -321,8 +324,14 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
                     {[p.kind ?? "Type not in the data", p.landlord, side.company ? `Managed by ${p.manager}` : null].filter(Boolean).join(" · ")}
                   </span>
                   <span className="wg-meta">
-                    <span className="w-num">{fmt(p.homes)}</span> {p.homes === 1 ? "home" : "homes"}, <span className="w-num">{fmt(p.occupied)}</span> occupied
-                    {p.forRent > 0 && (
+                    {!p.homesKnown ? (
+                      "Number of homes not known yet"
+                    ) : (
+                      <>
+                        <span className="w-num">{fmt(p.homes)}</span> {p.homes === 1 ? "home" : "homes"}, <span className="w-num">{fmt(p.occupied)}</span> occupied
+                      </>
+                    )}
+                    {p.homesKnown && p.forRent > 0 && (
                       <>
                         , <span className="w-num">{fmt(p.forRent)}</span> for rent
                       </>
@@ -343,7 +352,15 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
       <aside className="wg-side" aria-label="Where the homes are">
         <h2 className="w-head wg-side-h">Where the homes are</h2>
         <p className="wg-side-sum">
-          <span className="w-num">{fmt(count)}</span> buildings with <span className="w-num">{fmt(totalHomes)}</span> homes in <span className="w-num">{fmt(statesWithHomes.length)}</span> {statesWithHomes.length === 1 ? "state" : "states"}
+          {unsureCount === 0 ? (
+            <>
+              <span className="w-num">{fmt(count)}</span> buildings with <span className="w-num">{fmt(totalHomes)}</span> homes in <span className="w-num">{fmt(statesWithHomes.length)}</span> {statesWithHomes.length === 1 ? "state" : "states"}
+            </>
+          ) : (
+            <>
+              <span className="w-num">{fmt(count)}</span> {count === 1 ? "building" : "buildings"} in <span className="w-num">{fmt(statesWithHomes.length)}</span> {statesWithHomes.length === 1 ? "state" : "states"}. {unsureCount === count ? "The number of homes is not known yet." : "Some have no count of homes yet."}
+            </>
+          )}
         </p>
         <ol className="wg-states">
           {statesWithHomes.map((s) => (
@@ -351,7 +368,12 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
               <button type="button" onClick={() => fitBox(s.box)}>
                 <span className="wg-st-name">{s.name}</span>
                 <span className="wg-st-n">
-                  <span className="w-num">{fmt(s.buildings)}</span> bldg · <span className="w-num">{fmt(s.homes)}</span> homes
+                  <span className="w-num">{fmt(s.buildings)}</span> bldg
+                  {s.unsure === 0 && (
+                    <>
+                      {" "}· <span className="w-num">{fmt(s.homes)}</span> homes
+                    </>
+                  )}
                 </span>
               </button>
             </li>

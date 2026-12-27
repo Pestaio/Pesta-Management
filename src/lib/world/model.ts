@@ -21,6 +21,15 @@ export const CODE_WINDOW: Record<string, WindowState> = { o: "occupied", r: "for
 export const HOMES_NOT_KNOWN = "?";
 
 /**
+ * The group a client's World puts buildings in while their landlords are not in the voice console. It is shown as a
+ * group, but it is no landlord: counts of landlords leave it out.
+ */
+export const NO_LANDLORD = "no-landlord";
+
+/** How many real landlords a town has: the group of buildings with no landlord yet is not one. */
+export const landlordCount = (districts: { id: string }[]) => districts.filter((d) => d.id !== NO_LANDLORD).length;
+
+/**
  * What kind of property it is, as the data says. null when the data does not say: the board then draws it by door count
  * alone and the card says the type is missing, never a guess. The sheet's own words map to these in src/lib/world/map/.
  */

@@ -19,7 +19,7 @@ export function MapScreen({ town, map, links, theme, notice, company, menu = fal
           points={packPoints(map.points, { geo: street !== null })}
           street={street}
           label={company ? "Map of the whole company" : `Map of ${town.manager.name}'s buildings`}
-          side={{ states: map.states.map(({ code, name, at, box, buildings, homes }) => ({ code, name, at, box, buildings, homes })), noLocation: map.noLocation, outside: map.outside, company }}
+          side={{ states: map.states.map(({ code, name, at, box, buildings, homes, unsure }) => ({ code, name, at, box, buildings, homes, unsure })), noLocation: map.noLocation, outside: map.outside, company }}
         >
           <defs>
             <path id="wg-nation" d={map.nation} vectorEffect="non-scaling-stroke" />
@@ -28,7 +28,7 @@ export function MapScreen({ town, map, links, theme, notice, company, menu = fal
           <g className="wg-states-g">
             {map.states.map((s) => (
               <path key={s.code} d={s.d} data-state={s.code} className={active.has(s.code) ? "wg-state is-active" : "wg-state"}>
-                <title>{s.buildings > 0 ? `${s.name}: ${s.buildings} buildings, ${s.homes} homes` : s.name}</title>
+                <title>{s.buildings > 0 ? `${s.name}: ${s.buildings} buildings${s.unsure ? "" : `, ${s.homes} homes`}` : s.name}</title>
               </path>
             ))}
           </g>

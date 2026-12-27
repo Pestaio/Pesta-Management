@@ -1,7 +1,7 @@
 import "server-only";
 import { buildingLabel, buildingName } from "../building-name";
 import type { Loaded } from "../source";
-import { HOMES_NOT_KNOWN, NEED_ORDER, type BuildingDetail, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
+import { HOMES_NOT_KNOWN, NEED_ORDER, NO_LANDLORD, type BuildingDetail, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
 import { Journal, needOf, toRequestView } from "../requests/intake";
 import { money } from "../dates";
 import { callEvents, type ConsoleCall } from "./calls";
@@ -26,7 +26,6 @@ const PREFIX = "console-";
 const OFFICE = "office";
 /** A property manager's id in a client's World: this prefix and the manager's id in the client's property system. */
 const MANAGER = "pm-";
-const NO_LANDLORD = "no-landlord";
 const FRESH_MS = 60_000;
 const CALLS = 100;
 

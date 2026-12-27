@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addCounts, countWindows, EMPTY_COUNTS, type WindowCounts, type WorldTown } from "@/lib/world/model";
+import { addCounts, countWindows, EMPTY_COUNTS, landlordCount, type WindowCounts, type WorldTown } from "@/lib/world/model";
 import { buildingLabel } from "@/lib/world/building-name";
 import { fmt } from "./board/words";
 import { openBuilding } from "./card/url";
@@ -63,6 +63,7 @@ export function TownList({ town }: { town: WorldTown }) {
   const keep = (r: (typeof all)[number], landlord: string) =>
     (!needle || `${r.label} ${landlord}`.toLowerCase().includes(needle)) && (show === "all" || (!r.c.unsure && r.c[show] > 0));
   const shown = groups.map((g) => ({ ...g, rows: g.rows.filter((r) => keep(r, g.d.name)) })).filter((g) => g.rows.length > 0);
+  const owners = landlordCount(districts);
   const count = (k: Exclude<Show, "all">) => all.filter((r) => !r.c.unsure && r.c[k] > 0).length;
   return (
     <div className="wpk">
@@ -71,8 +72,13 @@ export function TownList({ town }: { town: WorldTown }) {
         title="Properties"
         lede={
           <>
-            <span className="w-num">{fmt(all.length)}</span> {all.length === 1 ? "building" : "buildings"} of <span className="w-num">{fmt(districts.length)}</span>{" "}
-            {districts.length === 1 ? "landlord" : "landlords"}, the same as on the board. Tap a building to open its card.
+            <span className="w-num">{fmt(all.length)}</span> {all.length === 1 ? "building" : "buildings"}
+            {owners > 0 ? (
+              <>
+                {" "}of <span className="w-num">{fmt(owners)}</span> {owners === 1 ? "landlord" : "landlords"}
+              </>
+            ) : null}
+            , the same as on the board. Tap a building to open its card.
           </>
         }
       />

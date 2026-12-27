@@ -19,6 +19,8 @@ export interface LandlordRow {
   unsure: number;
   /** Which town of this manager's board they are in, when there is more than one. */
   town: number | null;
+  /** True for the group of buildings whose landlord is not in the voice console yet. */
+  notYet?: boolean;
 }
 
 // Every landlord on one page, in name order, with what they own: one search box and one simple list, the same as the
@@ -30,24 +32,36 @@ export function LandlordsTable({ rows, pm }: { rows: LandlordRow[]; pm: string }
   const shown = q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
   const p = encodeURIComponent(pm);
   const buildings = rows.reduce((n, r) => n + r.buildings, 0);
+  // The group of buildings whose landlord is not in the console yet is listed, but it is no landlord.
+  const owners = rows.filter((r) => !r.notYet).length;
   return (
     <div className="wpk">
       <PageHead
         title="Landlords"
         lede={
           <>
-            <span className="w-num">{fmt(rows.length)}</span> {rows.length === 1 ? "landlord owns" : "landlords own"} <span className="w-num">{fmt(buildings)}</span>{" "}
-            {buildings === 1 ? "building" : "buildings"} in your town. Tap a name to see their buildings on the board.
+            {owners === 0 && buildings > 0 ? (
+              <>
+                Your landlords are not in your voice console yet, so your <span className="w-num">{fmt(buildings)}</span> {buildings === 1 ? "building is" : "buildings are"} listed together for now. Tap the list to see them on the board.
+              </>
+            ) : (
+              <>
+                <span className="w-num">{fmt(owners)}</span> {owners === 1 ? "landlord owns" : "landlords own"} <span className="w-num">{fmt(buildings)}</span>{" "}
+                {buildings === 1 ? "building" : "buildings"} in your town. Tap a name to see their buildings on the board.
+              </>
+            )}
           </>
         }
       />
       <section className="wrn-owe" aria-label="Landlords">
-        <div className="wpk-tools">
-          <Search value={find} onChange={setFind} label="Find a landlord" placeholder="Find a landlord by name" />
-          <p className="wpk-hint" role="status">
-            {q ? `${fmt(shown.length)} of ${fmt(rows.length)} landlords` : `${fmt(rows.length)} landlords`}
-          </p>
-        </div>
+        {owners > 0 && (
+          <div className="wpk-tools">
+            <Search value={find} onChange={setFind} label="Find a landlord" placeholder="Find a landlord by name" />
+            <p className="wpk-hint" role="status">
+              {q ? `${fmt(shown.filter((r) => !r.notYet).length)} of ${fmt(owners)} landlords` : `${fmt(owners)} ${owners === 1 ? "landlord" : "landlords"}`}
+            </p>
+          </div>
+        )}
         {shown.length === 0 ? (
           <Empty>No landlord has that in their name.</Empty>
         ) : (
