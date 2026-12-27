@@ -581,3 +581,15 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    - Or give each waiting visit a `closed_at` and `closed_by` that the console sets when its own staff closes it, so
      World stops listing it too.
    Until one of these is there, a visit closed in World still counts in the console's `messages_waiting`.
+
+41. **More from the resident on a request already sent** (asked for on 2026-12-27; World is ready for it). The
+   resident can open a request under My requests and tap "Add more" to write more or add a photo, like writing back
+   to a person. It stays on the same request. World puts it in the outbox as its own item:
+   `kind: "resident_more"`, with the same `request_key` as the first `resident_request`, plus `resident`, `property`,
+   `about`, `text`, `media` (same shape as ask 26) and `asked_at`. `open_work_order` is always false: it adds to what
+   is already open. Asked for:
+   - Read it with the outbox (ask 7) and give it to the agent who has that request (Joy, Sarah or Mike). Mike puts the
+     words and the photos on the work order he opened, and tells the vendor when it changes the job.
+   - Post what the agent does with it back as a `note` step on the same request (`POST /world/api/console`), so the
+     resident sees the answer in the same request.
+   - Later, with live chat (ask 39), the same request can simply continue as the chat.

@@ -637,6 +637,55 @@ export class DemoSource implements OpsSource {
     return { ok: true, value: { done: done[input.about] } };
   }
 
+  async residentAddMore(orgId: string, input: { residentId: string; ref: string; text: string; media?: string[] }): Promise<Saved<{ done: string }>> {
+    if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
+    const here = residentHere(input.residentId);
+    const now = Date.now();
+    const home = here ? residentHome(here, now) : null;
+    if (!here || !home) return { ok: false, problem: "This resident is not in the demo data." };
+    const asks = demoShared.residentAsks.get(here.id) ?? [];
+    // Only their own request: the key is checked against this resident's own list, never taken on trust.
+    const ask = asks.find((a) => a.key === input.ref);
+    if (!ask) return { ok: false, problem: "That request is not here any more. Send a new message instead." };
+    const ids = [...new Set(input.media ?? [])];
+    const files = ids.map((id) => ({ id, m: mediaStore.get(id) }));
+    if (files.some((f) => !f.m || f.m.owner.kind !== "resident" || f.m.owner.id !== here.id || f.m.sent)) return { ok: false, problem: "A photo or video did not come through. Take it again." };
+    const kinds = files.map((f) => f.m!.kind);
+    const had = [...(ask.media ?? []), ...(ask.more ?? []).flatMap((m) => m.media ?? [])].map((f) => f.kind);
+    const all = [...had, ...kinds];
+    if (all.filter((k) => k === "photo").length > MEDIA_LIMITS.photos * 3 || all.filter((k) => k === "video").length > MEDIA_LIMITS.videos * 3)
+      return { ok: false, problem: "That is all the photos this request can hold. Write instead, or send a new message." };
+    const blank = typeof input.text === "string" && input.text.trim() === "";
+    if (blank && !kinds.length) return { ok: false, problem: "Write what you want to add, or add a photo." };
+    const t = checkAskText(blank ? `Sent ${mediaWords(kinds)}.` : input.text);
+    if (!t.ok) return t;
+    const more = ask.more ?? [];
+    // Two taps on Send: the same words a moment ago are already on it.
+    if (!kinds.length && more.some((m) => m.text === t.value && now - m.at < 5 * 60_000)) return { ok: false, problem: "That is already added. You can see it in the request." };
+    const hour = asks.filter((a) => now - a.at < 3_600_000).length + asks.flatMap((a) => a.more ?? []).filter((m) => now - m.at < 3_600_000).length;
+    if (hour >= 20) return { ok: false, problem: "That is a lot of messages in one hour. The agents will answer the ones you sent. For an emergency, call 911." };
+    for (const f of files) f.m!.sent = true;
+    const sentFiles = files.map((f) => ({ id: f.id, kind: f.m!.kind, type: f.m!.type, size: f.m!.bytes.length }));
+    // Saved with set, the list replaced whole (portfolio.ts): pages built from the old list are rebuilt at once.
+    const added = { text: t.value, at: now, ...(sentFiles.length ? { media: sentFiles.map((f) => ({ id: f.id, kind: f.kind })) } : {}) };
+    demoShared.residentAsks.set(here.id, asks.map((a) => (a === ask ? { ...a, more: [...more, added] } : a)));
+    const b = here.p.building;
+    outbox.push({
+      kind: "residentAsk",
+      id: crypto.randomUUID(),
+      requestKey: ask.key,
+      resident: { id: here.id, name: home.resident! },
+      property: { address: b.address, city: b.place.city, state: b.place.state, zip: b.place.zip, unit: here.p.units.length === 1 ? null : home.label },
+      about: ask.about,
+      text: t.value,
+      media: sentFiles,
+      adds: true,
+      at: now,
+    });
+    const who = ask.about === "rent" ? "Sarah" : ask.about === "other" ? "Joy" : "Mike";
+    return { ok: true, value: { done: `Added. ${who} sees it on this request now.` } };
+  }
+
   async companies(): Promise<Loaded<{ orgId: string; name: string }[]>> {
     return { ok: true, value: [{ orgId: DEMO_ORG, name: DEMO_COMPANY }] };
   }

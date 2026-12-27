@@ -135,6 +135,8 @@ export interface DemoResidentAsk {
   media?: { id: string; kind: MediaKind }[];
   /** What it is, when the resident tapped one (FIX_PROBLEMS). */
   problem?: FixProblem;
+  /** What they added to it later, from My requests, oldest first. */
+  more?: { text: string; at: number; media?: { id: string; kind: MediaKind }[] }[];
 }
 /** Pesta HQ turned a portal on or off for a company. */
 export interface DemoPortalSwitch {

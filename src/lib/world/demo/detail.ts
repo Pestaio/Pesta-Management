@@ -756,8 +756,11 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       const sos = a.about === "emergency";
       const fix = sos || a.about === "fix";
       const picked = fixProblem(a.problem);
-      const files = a.media ?? [];
-      const sent = files.length ? mediaWords(files.map((f) => f.kind)) : "";
+      const first = a.media ?? [];
+      const sent = first.length ? mediaWords(first.map((f) => f.kind)) : "";
+      // What they added later from My requests: their words and photos join the same request, in order.
+      const more = a.more ?? [];
+      const files = [...first, ...more.flatMap((m) => m.media ?? [])];
       // The name of the job: what they tapped, else their own first words, else what came.
       const named = picked && picked.key !== "other" ? picked.words : null;
       const said = a.text === `Sent ${sent}.` || (picked && a.text === `${picked.words}.`) ? null : askTitle(a.text);
@@ -767,9 +770,14 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       if (picked && a.text !== `${picked.words}.`) log.push([a.at, from, `Tapped what it is: ${midSentence(picked.words)}.`]);
       // A message with only a photo already says "Sent a photo.": no second line for it.
       if (sent && a.text !== `Sent ${sent}.`) log.push([a.at, from, `Sent ${sent} for ${agent} to see.`]);
+      for (const m of more) {
+        const extra = m.media?.length ? mediaWords(m.media.map((f) => f.kind)) : "";
+        log.push([m.at, from, m.text === `Sent ${extra}.` ? `Added ${extra} for ${agent} to see.` : `Added: "${m.text}"${extra ? `, with ${extra}` : ""}`]);
+        if (fix) log.push([m.at + 30_000, "Mike, agent", `Read what ${u.resident} added and put it on the work order.`]);
+      }
       if (!fix) {
         log.push([a.at, "Pesta World", a.about === "rent" ? "Waiting for Sarah to answer." : "Waiting for Joy to answer."]);
-        add({ at: a.at, channel: "portalChat", kind: ASK_KIND[a.about], status: "open", title, from, home: u.label, log, files: files.map((f) => ({ id: f.id, kind: f.kind, url: officeMediaPath(f.id) })) });
+        add({ at: a.at, channel: "portalChat", kind: ASK_KIND[a.about], status: "open", title, from, home: u.label, log, ref: a.key, files: files.map((f) => ({ id: f.id, kind: f.kind, url: officeMediaPath(f.id) })) });
         continue;
       }
       const trade = picked?.trade ?? "handyman";
@@ -798,6 +806,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       add({
         at: a.at, channel: "portalChat", kind: ASK_KIND[a.about], status: opened ? "inProgress" : "open", title: sos ? `Emergency: ${title}` : title, from, home: u.label,
         log,
+        ref: a.key,
         files: files.map((f) => ({ id: f.id, kind: f.kind, url: officeMediaPath(f.id) })),
       });
       wos.push({ key: a.key, home: u.label, problem: title, trade, status: opened ? (sos ? "In progress" : "Assigned") : "Assigned", opened: a.at, days: 0, assigned: toVendor ? doer : "Mike, agent", estimate: 0, calledFor: false, declined: [], quiet: null });

@@ -123,6 +123,34 @@ describe("resident portal", () => {
     expect(again.ok).toBe(false);
   });
 
+  it("lets a resident add more to a request they sent, on the same request, for the same agent", async () => {
+    const r = (await residentsOf("pm-5"))[0];
+    const sent = await src.residentAsk("demo-org", { residentId: r.id, about: "other", text: "Can I put a small grill on my balcony this summer?" });
+    expect(sent.ok).toBe(true);
+    const mine = (await portalOf(r.id)).open.find((q) => q.title.startsWith("Can I put a small grill"))!;
+    expect(mine.ref).toBeTruthy();
+    const count = (await portalOf(r.id)).open.length;
+
+    const added = await src.residentAddMore("demo-org", { residentId: r.id, ref: mine.ref!, text: "It is a small electric one, not gas." });
+    expect(added).toEqual({ ok: true, value: { done: "Added. Joy sees it on this request now." } });
+    const after = await portalOf(r.id);
+    // Still one request, not a new one, with what they added in its story.
+    expect(after.open.length).toBe(count);
+    const same = after.open.find((q) => q.key === mine.key)!;
+    expect(same.next).toBe("Waiting for Joy to answer.");
+    expect(same.steps).toContainEqual(expect.objectContaining({ who: "You", what: 'Added: "It is a small electric one, not gas."' }));
+
+    const wire = (await outbox()).filter((a) => a.kind === "resident_more");
+    expect(wire[wire.length - 1]).toMatchObject({ request_key: mine.ref, text: "It is a small electric one, not gas.", open_work_order: false, resident: { id: r.id } });
+
+    // Two taps keep one; nothing to add is refused; another resident's request is never theirs to add to.
+    expect((await src.residentAddMore("demo-org", { residentId: r.id, ref: mine.ref!, text: "It is a small electric one, not gas." })).ok).toBe(false);
+    expect((await src.residentAddMore("demo-org", { residentId: r.id, ref: mine.ref!, text: "  " })).ok).toBe(false);
+    const other = (await residentsOf("pm-5"))[1];
+    expect((await src.residentAddMore("demo-org", { residentId: other.id, ref: mine.ref!, text: "Hello there, neighbor." })).ok).toBe(false);
+    expect((await src.residentAddMore("demo-org", { residentId: r.id, ref: mine.ref!, text: "My card is 4111111111111111" })).ok).toBe(false);
+  });
+
   it("puts an emergency first in the office's Needs you now", async () => {
     const r = (await residentsOf("pm-4"))[1];
     const sent = await src.residentAsk("demo-org", { residentId: r.id, about: "emergency", text: "Water is pouring from the ceiling in the bathroom" });

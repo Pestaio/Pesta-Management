@@ -954,6 +954,14 @@
 .wr-req.is-sos { border-left: 4px solid var(--w-crit); }
 .wr-req .wo-job-what .w-num { white-space: nowrap; }
 .wr-next .wq-when { font-weight: 700; color: var(--w-gold-ink); }
+.wr-more { display: grid; gap: 8px; padding: 0 12px 12px; }
+.wr-more-btn {
+  min-height: 44px; justify-self: start; padding: 0 18px; border-radius: 12px; border: 2px solid var(--w-navy);
+  background: var(--w-panel); color: var(--w-navy); font: 700 .95rem var(--w-font-text), sans-serif; cursor: pointer;
+}
+.wr-more-btn:hover { background: color-mix(in oklab, var(--w-navy) 6%, var(--w-panel)); }
+.wr-more-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.world[data-theme="dark"] .wr-more-btn { color: var(--w-gold); border-color: var(--w-gold); }
 .wr-sub { margin: 14px 0 8px; font-size: 0.95rem; color: var(--w-ink-soft); }
 .wr-owe { border: 2px solid var(--w-gold); }
 .wr-owe .wo-big { font-size: clamp(1.5rem, 7vw, 2rem); }
@@ -1336,6 +1344,7 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 @media (prefers-color-scheme: dark) {
   .world[data-theme="auto"] .wr-callbtn { color: var(--w-gold); border-color: var(--w-gold); }
   .world[data-theme="auto"] .wr-show-btn { color: var(--w-gold); border-color: var(--w-gold); }
+  .world[data-theme="auto"] .wr-more-btn { color: var(--w-gold); border-color: var(--w-gold); }
   .world[data-theme="auto"] .wr-chip.is-on:not(.is-sos) { border-color: var(--w-gold); }
 }
 .wr-doc { margin-top: 12px; }

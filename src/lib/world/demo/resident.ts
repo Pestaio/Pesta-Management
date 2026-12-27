@@ -57,8 +57,10 @@ export function residentRequest(q: RequestView, name: string, landlord: string):
       if (e.what === "Closed the request.") steps.push(e);
       continue;
     }
-    next = null;
-    steps.push({ when: e.when, who: e.who.startsWith(`${name},`) ? "You" : e.who, what: you(e.what) });
+    const mine = e.who.startsWith(`${name},`);
+    // What the resident adds keeps them waiting for the same answer; anyone else's step moves it on.
+    if (!mine) next = null;
+    steps.push({ when: e.when, who: mine ? "You" : e.who, what: you(e.what) });
   }
   return {
     key: q.id,
@@ -69,6 +71,7 @@ export function residentRequest(q: RequestView, name: string, landlord: string):
     channel: q.channel ? CHANNEL_LABEL[q.channel] : null,
     steps,
     next: q.status === "done" ? null : next,
+    ref: q.status === "done" ? null : q.ref ?? null,
     // Their own photos and videos, opened through the resident's own door.
     files: q.files?.map((f) => ({ ...f, url: residentMediaPath(f.id, null) })),
   };

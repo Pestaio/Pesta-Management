@@ -203,6 +203,8 @@ export interface RequestView {
   files?: MediaView[];
   /** Where to open the photo of the vendor's bill, when they sent one with it. */
   billPhoto?: string;
+  /** The resident's own key for a request they sent from their portal, so they can add to it later (residentAddMore). */
+  ref?: string;
   /** Oldest first: the whole story. */
   log: RequestLogEntry[];
   /** An emergency too old to sound the alarm on the building card (a console call after EMERGENCY_HOURS). */
@@ -427,6 +429,8 @@ export interface ResidentRequest {
   next: string | null;
   /** The photos and videos they sent Mike with it. */
   files?: MediaView[];
+  /** Set while it is still open and the resident sent it from the portal: they can add words or photos to it. */
+  ref: string | null;
 }
 
 /** The resident portal: one resident's own home, lease, rent and requests. Never another resident, the landlord's money or vendor bills. */

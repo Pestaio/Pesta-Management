@@ -113,6 +113,8 @@ export interface ResidentAsk {
    */
   problem?: string;
   trade?: string;
+  /** true when the resident added this to a request they had already sent (the same requestKey), from My requests. */
+  adds?: boolean;
   at: number;
 }
 
@@ -345,7 +347,8 @@ export function toWire(a: OutboxItem) {
   if (a.kind === "residentAsk") {
     return {
       id: a.id,
-      kind: "resident_request",
+      // More words or photos for a request already sent: the same request_key, for the agent who has it (console ask 41).
+      kind: a.adds ? "resident_more" : "resident_request",
       request_key: a.requestKey,
       resident: a.resident,
       property: a.property,
@@ -353,7 +356,7 @@ export function toWire(a: OutboxItem) {
       channel: "portal_chat",
       text: a.text,
       media: (a.media ?? []).map((m) => ({ kind: m.kind, content_type: m.type, size: m.size, url: consoleMediaPath(m.id) })),
-      open_work_order: a.about === "fix" || a.about === "emergency",
+      open_work_order: !a.adds && (a.about === "fix" || a.about === "emergency"),
       problem: a.problem ?? null,
       trade: a.trade ?? null,
       asked_at: new Date(a.at).toISOString(),

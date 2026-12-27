@@ -134,6 +134,11 @@ export class FixtureSource implements OpsSource {
     void input;
     return { ok: false, problem: NOT_LOADED };
   }
+  async residentAddMore(orgId: string, input: unknown): Promise<Saved<{ done: string }>> {
+    void orgId;
+    void input;
+    return { ok: false, problem: NOT_LOADED };
+  }
   async saveResidentMedia(orgId: string, input: unknown): Promise<Saved<{ id: string; kind: MediaKind }>> {
     void orgId;
     void input;

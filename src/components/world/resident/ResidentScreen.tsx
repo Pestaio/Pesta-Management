@@ -8,6 +8,7 @@ import { PortalHead } from "../landlord/LandlordScreen";
 import { HomeArt } from "../portal-art";
 import { QuickActions } from "./QuickActions";
 import { TalkNow, type TalkAgent } from "./TalkNow";
+import { AddMore } from "./AddMore";
 import { agentNames, namesOf } from "./names";
 import { LeavePortal } from "../join/LeavePortal";
 import { BuildingPicture, MyBuilding } from "./MyBuilding";
@@ -314,6 +315,7 @@ function RequestList({ rows, openFirst = false, as }: { rows: ResidentRequest[];
                   </li>
                 )}
               </ol>
+              {q.ref && <AddMore refKey={q.ref} asResident={as ?? ""} />}
             </details>
           </li>
         );

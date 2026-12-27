@@ -121,6 +121,11 @@ export interface OpsSource {
    */
   residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[]; problem?: FixProblem }): Promise<Saved<{ done: string }>>;
   /**
+   * The resident adds words or photos to a request they already sent, like writing back to a person. It joins the same
+   * request (its ref), goes to the same agent through the outbox, and shows in the request's story at once.
+   */
+  residentAddMore(orgId: string, input: { residentId: string; ref: string; text: string; media?: string[] }): Promise<Saved<{ done: string }>>;
+  /**
    * A photo or short video a resident took for Mike, kept until they send their message (residentAsk's media). Its kind
    * comes from its bytes (media.ts). Only for a repair or an emergency: the message checks that.
    */

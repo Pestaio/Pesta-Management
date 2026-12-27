@@ -221,6 +221,20 @@ export async function askAsResident(asResident: string, about: ResidentAskKind, 
   return source.residentAsk(v.orgId, { residentId: v.residentId, about, text: text.slice(0, 2000), media, ...(what ? { problem: what.key } : {}) });
 }
 
+/** A resident adds words or photos to a request they already sent. Whose request it is is checked on the server. */
+export async function addToResidentRequest(asResident: string, ref: string, text: string, media: string[] = []): Promise<Saved<{ done: string }>> {
+  if (await clientViewer()) return { ok: false, problem: NOT_FOR_CLIENTS };
+  const v = await residentViewer(asResident);
+  if (!v) return { ok: false, problem: "Sign in with the link your property manager sent you." };
+  const off = await portalClosed(v.orgId, "resident", v.residentId);
+  if (off) return { ok: false, problem: off };
+  if (typeof ref !== "string" || ref.length === 0 || ref.length > 200) return { ok: false, problem: "That request is not here any more. Send a new message instead." };
+  if (typeof text !== "string") return { ok: false, problem: "Write what you want to add, or add a photo." };
+  if (!Array.isArray(media) || media.length > 8 || !media.every((m) => typeof m === "string" && MEDIA_ID.test(m))) return { ok: false, problem: "A photo or video did not come through. Take it again." };
+  const source = await getSource();
+  return source.residentAddMore(v.orgId, { residentId: v.residentId, ref, text: text.slice(0, 2000), media });
+}
+
 // Pesta HQ. Only Pesta's own team (a platform admin) gets past hqViewer; on demo data anyone may look, labelled demo.
 // A client signed in with their Pesta login may read only their own company's World with these (mayLookAt).
 // Looking at a company's World from HQ only reads: there is no HQ way to assign, OK or add anything.
