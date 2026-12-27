@@ -303,6 +303,10 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 .wrp-big { margin: 6px 0 4px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .wrp-n { font-size: 1.9rem; font-weight: 600; line-height: 1.1; color: var(--w-ink); }
 .wrp-small { color: var(--w-ink-soft); font-size: 0.9rem; font-weight: 600; }
+.wrp-later { margin-top: 18px; padding: 16px 20px; border-radius: var(--wpk-r); border: 1px dashed var(--w-hair); background: var(--w-panel-2); }
+.wrp-later-h { margin: 0 0 6px; font-size: 1rem; color: var(--w-ink); }
+.wrp-later-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; color: var(--w-ink-soft); font-size: 0.92rem; line-height: 1.5; }
+.wrp-later-names { color: var(--w-ink); font-weight: 600; }
 .wrp-missing { margin: 6px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--w-panel-2); color: var(--w-ink-soft); font-size: 0.9rem; line-height: 1.45; }
 .wrp-acts { margin-top: auto; padding-top: 4px; }
 .wrp-acts .wpk-btn { flex: 1 1 0; }

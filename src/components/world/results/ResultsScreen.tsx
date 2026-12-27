@@ -124,7 +124,9 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
           <span className="wre-k">{live ? "Tours booked" : "Tours booked by Sarah"}</span>
           <span className="w-num wre-n">{fmt(data.tours.booked)}</span>
           <span className="wre-s">
-            {data.tours.couldNotBook > 0 ? (
+            {data.tours.couldNotBook === null ? (
+              "Visits waiting could not be read just now"
+            ) : data.tours.couldNotBook > 0 ? (
               <Link href={leasingHref} className="wre-link">
                 <span className="w-num">{fmt(data.tours.couldNotBook)}</span> {live ? "visits to schedule wait" : "she could not book wait"} in Leasing
               </Link>

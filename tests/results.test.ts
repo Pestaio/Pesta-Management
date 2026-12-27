@@ -18,7 +18,7 @@ describe("agent results", () => {
     expect(v.answered + v.waiting).toBe(v.requests);
     expect(v.channels.reduce((s, c) => s + c.count, 0)).toBeLessThanOrEqual(v.requests);
     for (const a of v.agents) expect(a.afterHours).toBeLessThanOrEqual(a.requests);
-    expect(v.tours.came).toBeLessThanOrEqual(v.tours.booked + v.tours.couldNotBook + v.requests);
+    expect(v.tours.came).toBeLessThanOrEqual(v.tours.booked + (v.tours.couldNotBook ?? 0) + v.requests);
     expect(JSON.stringify(v)).not.toMatch(/\bbots?\b|undefined|\bNaN\b/i);
   });
 

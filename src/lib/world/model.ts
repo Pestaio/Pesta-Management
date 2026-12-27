@@ -1029,7 +1029,8 @@ export interface AgentResults {
   medianReplySec: number | null;
   workOrders: number;
   /** came and applied: null when nobody logs them (a client's World counts what the office writes down in Leasing). */
-  tours: { booked: number; came: number | null; applied: number | null; couldNotBook: number };
+  tours: { booked: number; came: number | null; applied: number | null; couldNotBook: number | null };
+  // couldNotBook null: the visits waiting could not be read just now, so the page says so instead of "none".
   /** People who asked Sarah about renting a home (leasing requests). */
   leasingAsked: number;
   emergencies: { count: number; medianHelpMin: number | null };

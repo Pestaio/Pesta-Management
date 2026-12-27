@@ -19,6 +19,13 @@ export function ReportsScreen({ reports, see, pm }: { reports: Record<ReportKind
   const q = `pm=${encodeURIComponent(pm)}`;
   const download = (k: ReportKind) => `/world/reports/download?${q}&r=${k}`;
   const open = see ? reports[see] : null;
+  const ready = REPORT_KINDS.filter((k) => reports[k].ok);
+  // The ones the data cannot fill yet, grouped by why, so the same reason is said once.
+  const waiting = [...REPORT_KINDS.reduce((m, k) => {
+    const r = reports[k];
+    if (!r.ok) m.set(r.missing, [...(m.get(r.missing) ?? []), k]);
+    return m;
+  }, new Map<string, ReportKind[]>())];
   return (
     <div className="wpk">
       <PageHead
@@ -27,35 +34,43 @@ export function ReportsScreen({ reports, see, pm }: { reports: Record<ReportKind
         lede="Every report in one tap. See it here, or download it as a spreadsheet for Excel or Google Sheets."
       />
       <ul className="wrp-cards">
-        {REPORT_KINDS.map((k) => {
-          const r = reports[k];
+        {ready.map((k) => {
+          const r = reports[k] as Extract<ReportResult, { ok: true }>;
           const words = REPORT_WORDS[k];
           return (
             <li key={k} className={`wrp-card${see === k ? " is-open" : ""}`}>
               <h2 className="wrp-title w-head">{words.title}</h2>
               <p className="wrp-what">{words.what}</p>
-              {r.ok ? (
-                <>
-                  <p className="wrp-big">
-                    <span className="wrp-n w-num">{r.table.big}</span>
-                    <span className="wrp-small">{r.table.small}</span>
-                  </p>
-                  <div className="wpk-btns wrp-acts">
-                    <Link className="wpk-btn" href={`/world/reports?${q}&see=${k}#wrp-see`} aria-current={see === k ? "true" : undefined}>
-                      See it
-                    </Link>
-                    <a className="wpk-btn is-main" href={download(k)} download>
-                      Download
-                    </a>
-                  </div>
-                </>
-              ) : (
-                <p className="wrp-missing">{r.missing}</p>
-              )}
+              <p className="wrp-big">
+                <span className="wrp-n w-num">{r.table.big}</span>
+                <span className="wrp-small">{r.table.small}</span>
+              </p>
+              <div className="wpk-btns wrp-acts">
+                <Link className="wpk-btn" href={`/world/reports?${q}&see=${k}#wrp-see`} aria-current={see === k ? "true" : undefined}>
+                  See it
+                </Link>
+                <a className="wpk-btn is-main" href={download(k)} download>
+                  Download
+                </a>
+              </div>
             </li>
           );
         })}
       </ul>
+      {waiting.length > 0 && (
+        <section className="wrp-later" aria-labelledby="wrp-later-h">
+          <h2 id="wrp-later-h" className="wrp-later-h w-head">
+            {ready.length ? "Not ready yet" : "No report is ready yet"}
+          </h2>
+          <ul className="wrp-later-list">
+            {waiting.map(([why, kinds]) => (
+              <li key={why}>
+                <span className="wrp-later-names">{kinds.map((k) => REPORT_WORDS[k].title).join(", ")}.</span> <span className="wrp-later-why">{why}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {see && open?.ok && <OpenReport table={open.table} kind={see} close={`/world/reports?${q}`} download={download(see)} />}
     </div>
   );

@@ -37,8 +37,9 @@ export interface ResultsInput {
   hours: string | null;
   zone: string | null;
   agents: ConsoleWorld["agents"];
-  /** Visits a caller asked for that the agent could not book: they wait for a person (list_messages). */
-  toSchedule: number;
+  /** Visits a caller asked for that the agent could not book: they wait for a person (list_messages). null: the
+   *  waiting messages could not be read just now. */
+  toSchedule: number | null;
   /** What the office wrote down in Leasing. null: saving is not on, so tours held and applications are not known. */
   moves: LeasingMove[] | null;
   talkMinutes: number | null;
@@ -157,7 +158,7 @@ export async function consoleResults(orgId: string, managerId: string, env: Node
   ]);
   if (!l.ok) return { ok: false, missing: l.problem };
   // Visits still to schedule: the same as Leasing's "To call back", so a visit the office closed is not counted here.
-  const visits = m.ok ? withOffice(leasingFrom(w.value, l.calls, listOf<Rec>(m, "waiting"), null, now), mv).toSchedule.length : 0;
+  const visits = m.ok ? withOffice(leasingFrom(w.value, l.calls, listOf<Rec>(m, "waiting"), null, now), mv).toSchedule.length : null;
   const minutes = s.ok && typeof s.value?.minutes === "number" && Number.isFinite(s.value.minutes) && s.value.minutes >= 0 ? Math.round(s.value.minutes) : null;
   return {
     ok: true,

@@ -5,12 +5,20 @@
 // source; nothing is estimated. A report the data cannot fill says so in plain words.
 
 import { money } from "./dates";
+import type { ConversationsView } from "./handoff";
 import type { AgentResults, RepairRow, WindowState } from "./model";
 
-export type ReportKind = "homes" | "owing" | "empty" | "repairs" | "saved";
-export const REPORT_KINDS: ReportKind[] = ["homes", "owing", "empty", "repairs", "saved"];
+export type ReportKind = "saved" | "talks" | "tours" | "people" | "homes" | "owing" | "empty" | "repairs";
+/** In the order the page shows them: what the agents did first, then the portfolio. */
+export const REPORT_KINDS: ReportKind[] = ["saved", "talks", "tours", "people", "homes", "owing", "empty", "repairs"];
+/** The reports the portfolio's own records fill (source.reportData). */
+export const PORTFOLIO_KINDS = ["homes", "owing", "empty", "repairs"] as const;
+export type PortfolioKind = (typeof PORTFOLIO_KINDS)[number];
 
 export const REPORT_WORDS: Record<ReportKind, { title: string; what: string; file: string }> = {
+  talks: { title: "Every conversation", what: "Everyone who called or wrote, what they asked, and who has them now.", file: "Conversations" },
+  tours: { title: "Tours booked", what: "Every tour the agents booked, with the day and time the person chose.", file: "Tours booked" },
+  people: { title: "People looking for a home", what: "Everyone who asked about a home, and how far they got.", file: "People looking" },
   homes: { title: "Every home and its rent", what: "Each home, who lives there, the rent and when the lease ends.", file: "Homes and rents" },
   owing: { title: "Who owes rent", what: "Everyone who still owes this month, biggest amount first.", file: "Who owes" },
   empty: { title: "Empty homes", what: "Homes with nobody living in them and nobody moving in.", file: "Empty homes" },
@@ -188,8 +196,109 @@ export function savedReport(r: AgentResults): ReportResult {
   };
 }
 
+/** Every conversation the agents had, newest first, as the Conversations page lists them. */
+export function talksReport(v: ConversationsView): ReportTable {
+  const list = [...v.list].sort((a, b) => b.at - a.at);
+  const held = list.filter((c) => c.heldBy).length;
+  return {
+    kind: "talks",
+    columns: [
+      { label: "Last talk", kind: "text" },
+      { label: "Name", kind: "text" },
+      { label: "Phone", kind: "text" },
+      { label: "Agent", kind: "text" },
+      { label: "What they asked", kind: "text" },
+      { label: "Times", kind: "count" },
+      { label: "Who has them now", kind: "text" },
+    ],
+    rows: list.map((c) => [c.when, c.name, c.phone, c.agent, c.asked, c.times, c.heldBy ? c.heldBy.name : c.agent ?? "The agent"]),
+    big: n(list.length),
+    small: `${list.length === 1 ? "person" : "people"} talked with your agents, in ${v.reach}${held ? `. ${plural(held, "person")} with your team now` : ""}`,
+  };
+}
+
+/** One tour, as both the demo's showings and a client's console bookings give it. null: the data does not say. */
+export interface TourRow {
+  /** When they asked: "Wed, Dec 16, 2:51 PM". */
+  asked: string | null;
+  who: string;
+  what: string | null;
+  /** The day and time they chose, as they said it or as booked. */
+  when: string | null;
+  place: string | null;
+  phone: string | null;
+  /** Who shows it, or the agent who booked it. */
+  by: string | null;
+  afterHours: boolean | null;
+}
+
+/** One person looking for a home. */
+export interface PersonRow {
+  last: string;
+  name: string;
+  phone: string | null;
+  asked: string;
+  place: string | null;
+  /** A lead status word from src/contracts/ops.ts. */
+  stage: string;
+  calls: number | null;
+}
+
+/** What the leasing reports need, read from the demo's showings or a client's voice console. */
+export interface LeasingRows {
+  tours: TourRow[];
+  people: PersonRow[];
+  /** "since Sep 10", for the tours. null: not known. */
+  toursSince: string | null;
+  /** "Sep 10 to Dec 26", for the people. null: not known. */
+  peopleSpan: string | null;
+  /** World is still reading back through older calls: there are more tours to come. */
+  toursSoFar: boolean;
+}
+
+const yes = (b: boolean | null) => (b === null ? null : b ? "Yes" : "No");
+
+export function toursReport(d: LeasingRows): ReportTable {
+  const after = d.tours.filter((t) => t.afterHours).length;
+  return {
+    kind: "tours",
+    columns: [
+      { label: "Asked on", kind: "text" },
+      { label: "Person", kind: "text" },
+      { label: "What they want to see", kind: "text" },
+      { label: "Day and time", kind: "text" },
+      { label: "Where", kind: "text" },
+      { label: "Phone", kind: "text" },
+      { label: "Booked by", kind: "text" },
+      { label: "After hours", kind: "text" },
+    ],
+    rows: d.tours.map((t) => [t.asked, t.who, t.what, t.when, t.place, t.phone, t.by, yes(t.afterHours)]),
+    big: n(d.tours.length),
+    small: `${d.tours.length === 1 ? "tour" : "tours"} booked${d.toursSince ? ` ${d.toursSince}` : ""}${after ? `, ${n(after)} outside office hours` : ""}${d.toursSoFar ? ". Older ones are still being read" : ""}`,
+  };
+}
+
+export function peopleReport(d: LeasingRows): ReportTable {
+  const toured = d.people.filter((p) => p.stage !== "New" && p.stage !== "Contacted" && p.stage !== "Lost").length;
+  return {
+    kind: "people",
+    columns: [
+      { label: "Last talk", kind: "text" },
+      { label: "Name", kind: "text" },
+      { label: "Phone", kind: "text" },
+      { label: "What they asked", kind: "text" },
+      { label: "Where", kind: "text" },
+      { label: "How far they got", kind: "text" },
+      { label: "Calls", kind: "count" },
+    ],
+    rows: d.people.map((p) => [p.last, p.name, p.phone, p.asked, p.place, p.stage, p.calls]),
+    big: n(d.people.length),
+    small: `${d.people.length === 1 ? "person" : "people"} looking${d.peopleSpan ? `, ${d.peopleSpan}` : ""}${toured ? `. ${n(toured)} booked a tour` : ""}`,
+  };
+}
+
 /** One report from the town's data. */
-export function buildReport(kind: Exclude<ReportKind, "saved">, d: ReportData): ReportTable {
+export function buildReport(kind: PortfolioKind, d: ReportData): ReportTable {
   if (kind === "homes") return homesReport(d);
   if (kind === "owing") return owingReport(d);
   if (kind === "empty") return emptyReport(d);

@@ -53,7 +53,7 @@ const WRONG_ORG = "This company has no demo data.";
 const NO_MANAGER = "This property manager is not in the demo data.";
 /** A client's World has its buildings, but not yet its residents, leases, rent or repairs (docs/console-asks.md, items 16 and 31). */
 const NO_MANAGER_HERE = "This property manager is not in this company.";
-const CLIENT_REPORTS = "This report fills in once your residents, leases, rent and repairs come over from your voice console.";
+const CLIENT_REPORTS = "They fill in once your residents, leases, rent and repairs come over from your voice console.";
 
 /**
  * What the voice console sent while the app runs. Kept in memory, like everything added on demo data.

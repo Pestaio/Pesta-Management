@@ -68,6 +68,8 @@ describe("Performance in a client's World", () => {
 
   it("without office hours counts the console's usual weekdays 9 to 6, as its own report does", () => {
     const r = resultsFrom({ calls: CALLS, hours: null, zone: null, agents: [], toSchedule: 0, moves: [], talkMinutes: null, now: NOW });
+    // When the waiting visits could not be read, the count is missing, never zero.
+    expect(resultsFrom({ calls: CALLS, hours: null, zone: null, agents: [], toSchedule: null, moves: [], talkMinutes: null, now: NOW }).tours.couldNotBook).toBeNull();
     expect(r.afterHours).toBe(2);
     expect(r.hours.words).toMatch(/^weekdays 9 AM to 6 PM/);
     expect(r.agents.map((a) => a.name)).toEqual(["Joy", "Mike", "Sarah"]);
