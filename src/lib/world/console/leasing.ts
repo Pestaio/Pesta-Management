@@ -50,6 +50,11 @@ export function tidy(raw: unknown, max = 320): string {
   const flat = raw
     .replace(/^\s*[-*\u2022]\s*/gm, "")
     .replace(/\s+/g, " ")
+    // No dash as punctuation on screen: "2 - 3" is a range, a dash after a sentence just starts the next one, any
+    // other one is a pause.
+    .replace(/(\d)\s*[\u2013\u2014]\s*(\d)|(\d) - (\d)/g, (_, a, b, c, d) => `${a ?? c} to ${b ?? d}`)
+    .replace(/([.!?:])\s+[-\u2013\u2014]+\s+/g, "$1 ")
+    .replace(/\s+[-\u2013\u2014]+\s+|\s*[\u2013\u2014]\s*/g, ", ")
     .trim();
   let out = "";
   // A sentence with a phone number, an email, or a caller spelling them out says nothing the office needs here: the

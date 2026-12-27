@@ -475,7 +475,7 @@
 .wg-card-go { margin-top: 12px; }
 .wg-street .mapboxgl-ctrl-group, .wg-street .maplibregl-ctrl-group { border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px -10px rgba(10, 21, 48, 0.35); }
 .wg-street .mapboxgl-ctrl-group button, .wg-street .maplibregl-ctrl-group button { width: 40px; height: 40px; }
-@media (max-width: 760px) { .wg-mode { top: 10px; right: 10px; } .wg-mode button { height: 30px; padding: 0 11px; } }
+@media (max-width: 760px) { .wg-mode { top: 10px; right: 10px; } .wg-mode button { height: 44px; padding: 0 14px; } }
 
 /* Street life: cars on the board. Scenery only, never data. */
 .wc-layer { pointer-events: none; }

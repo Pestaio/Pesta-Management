@@ -100,6 +100,9 @@ describe("A call's words in Leasing", () => {
     const { tidy } = await import("@/lib/world/console/leasing");
     expect(tidy("- Looking for a studio. Could you spell that? 845-55-86875. Mail me at a.b@example.com. Your email is ab16mail. com. Wants to move in January.")).toBe("Looking for a studio. Wants to move in January.");
     expect(tidy("One. Two two two. Three three three three.", 12)).toBe("One.");
+    // No dash as punctuation: a range, a new sentence, a pause.
+    expect(tidy("Are you looking to move in? - Sarah: We have 2 - 3 bedrooms \u2014 all near the park. Pets ok - small dogs only.")).toBe("Are you looking to move in? Sarah: We have 2 to 3 bedrooms, all near the park. Pets ok, small dogs only.");
+    expect(tidy("Budget 1800\u20132000, move-in soon.")).toBe("Budget 1800 to 2000, move-in soon.");
     expect(tidy("The lockbox opens with 4417. Ask for Sam.")).toBe("Ask for Sam.");
   });
 });
