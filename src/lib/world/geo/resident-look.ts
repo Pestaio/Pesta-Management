@@ -2,6 +2,7 @@ import "server-only";
 import type { RealPoint, RealSettings } from "@/components/world/map/RealMap";
 import type { ResidentBuilding } from "../model";
 import { topOf, type RealShape } from "./find-building";
+import { locate } from "./locate";
 import { realPositions, realShapes } from "./positions";
 import { OPEN_STYLES, satelliteConfig, streetMapConfig } from "./street-map";
 
@@ -19,7 +20,9 @@ export function realMapSettings(): RealSettings {
 
 export interface ResidentLook {
   shape: RealShape | null;
-  real: { settings: RealSettings; point: RealPoint } | null;
+  /** area: only the neighborhood is shown, because the demo's address is made up ("demo") or the map does not have
+   *  this address ("zip"): the point is the ZIP code's center and no building is marked. */
+  real: { settings: RealSettings; point: RealPoint; area?: "demo" | "zip" } | null;
 }
 
 export async function residentLook(orgId: string, b: ResidentBuilding): Promise<ResidentLook> {
@@ -27,7 +30,13 @@ export async function residentLook(orgId: string, b: ResidentBuilding): Promise<
   const [found, shapes] = await Promise.all([realPositions(orgId, one, { waitMs: 1500 }), realShapes(orgId, one, { waitMs: 1500 })]);
   const shape = shapes[b.id] ?? null;
   const at = found[b.id]?.at;
-  if (!at) return { shape, real: null };
+  if (!at) {
+    // The ZIP code's center is a public fact, never a stranger's roof: the map shows the neighborhood around it.
+    const z = locate(b.place);
+    if (!z) return { shape, real: null };
+    const point: RealPoint = { id: b.id, name: b.name, address: b.address, lat: z.lat, lng: z.lng, on: "street", area: true };
+    return { shape, real: { settings: realMapSettings(), point, area: orgId === "demo-org" ? "demo" : "zip" } };
+  }
   const tall = shape ? { shaped: true, roof: shape.roofShape ?? ("flat" as const), ...(shape.floors ? { floors: shape.floors, top: topOf(shape) } : {}) } : {};
   return { shape, real: { settings: realMapSettings(), point: { id: b.id, name: b.name, address: b.address, lat: at.lat, lng: at.lng, on: at.on, ...tall } } };
 }

@@ -30,6 +30,8 @@ export interface RealPoint {
   shaped?: boolean;
   /** The roof's form as World draws it on the board. */
   roof?: "flat" | "pitched" | "sawtooth";
+  /** Only the area is known (a ZIP code's center): the map shows the neighborhood and never marks a building. */
+  area?: boolean;
 }
 
 export interface RealSettings {
@@ -159,7 +161,8 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
     }
     if (points.length === 1) {
       const f = found.current.get(points[0]!.id);
-      map[move]({ center: f?.at ?? [points[0]!.lng, points[0]!.lat], zoom: 17.6, pitch: 62, bearing: -24 });
+      const area = !!points[0]!.area;
+      map[move]({ center: f?.at ?? [points[0]!.lng, points[0]!.lat], zoom: area ? 14 : 17.6, pitch: area ? 45 : 62, bearing: -24, ...(animate && compact && !still() ? { duration: 5000 } : {}) });
       return;
     }
     let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
@@ -176,7 +179,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
     const px = Math.max(200, Math.min(c.clientWidth, c.clientHeight) - 160);
     const zoom = Math.min(17.2, Math.log2((px * 156_543 * Math.cos((lat * Math.PI) / 180)) / span) - 0.9);
     map[move]({ center: [(w + e) / 2, lat], zoom, pitch: 55, bearing: -20 });
-  }, [points]);
+  }, [points, compact]);
 
   useEffect(() => {
     const el = box.current;
@@ -276,7 +279,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
         const refresh = (force = false) => {
           let changed = force;
           for (const p of points) {
-            if (found.current.has(p.id)) continue;
+            if (found.current.has(p.id) || p.area) continue;
             if (map.getZoom() < 14.5) continue;
             const f = findBuilding(map, p);
             if (f) {
@@ -312,7 +315,11 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
         map.on("load", () => {
           loaded = true;
           setState("ready");
-          home(map, false);
+          // The resident's map starts from the whole Earth and flies down to their home, once the map has loaded.
+          if (compact && !still()) {
+            map.jumpTo({ zoom: 1.6, pitch: 0, bearing: 0 });
+            home(map, true);
+          } else home(map, false);
         });
         map.on("idle", () => refresh());
         redraw.current = () => refresh(true);
@@ -416,7 +423,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
     setEarth(false);
     const f = found.current.get(p.id);
     const move = still() ? "jumpTo" : "flyTo";
-    map[move]({ center: f?.at ?? [p.lng, p.lat], zoom: 18, pitch: 62, bearing: map.getBearing() || -24 });
+    map[move]({ center: f?.at ?? [p.lng, p.lat], zoom: p.area ? 14 : 18, pitch: p.area ? 45 : 62, bearing: map.getBearing() || -24 });
   };
 
   const startPick = (p: RealPoint | Unplaced) => {

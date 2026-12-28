@@ -224,7 +224,7 @@ export function BuildingPicture({ b, shape }: { b: ResidentBuilding; shape: Real
   );
 }
 
-export function MyBuilding({ b, shape, real, unit }: { b: ResidentBuilding; shape: RealShape | null; real: { settings: RealSettings; point: RealPoint } | null; unit: string | null }) {
+export function MyBuilding({ b, shape, real, unit }: { b: ResidentBuilding; shape: RealShape | null; real: { settings: RealSettings; point: RealPoint; area?: "demo" | "zip" } | null; unit: string | null }) {
   const [yaw, setYaw] = useState(START);
   const [turning, setTurning] = useState(true);
   const [sky, setSky] = useState(false);
@@ -245,6 +245,8 @@ export function MyBuilding({ b, shape, real, unit }: { b: ResidentBuilding; shap
   }, [turning]);
 
   const d = useMemo(() => draw(b, shape, yaw), [b, shape, yaw]);
+  // The same list every frame: a new one would rebuild the map while the building turns, and it would never load.
+  const points = useMemo(() => (real ? [real.point] : []), [real]);
   if (!d) return null;
   const turnBy = (deg: number) => {
     setTurning(false);
@@ -291,7 +293,10 @@ export function MyBuilding({ b, shape, real, unit }: { b: ResidentBuilding; shap
         <button type="button" className="wpk-btn is-quiet" onClick={() => turnBy(45)} aria-label="Turn the building right">
           Turn ⟳
         </button>
-        <button type="button" className="wpk-btn is-main" aria-expanded={sky} aria-controls="wx-find-me" onClick={() => setSky((s) => !s)}>
+        <button type="button" className="wpk-btn is-main" aria-expanded={sky} aria-controls="wx-find-me" onClick={() => {
+            setSky((s) => !s);
+            setTurning(false);
+          }}>
           {sky ? "Hide the map" : "Show me on the map"}
         </button>
       </div>
@@ -300,9 +305,17 @@ export function MyBuilding({ b, shape, real, unit }: { b: ResidentBuilding; shap
           {real ? (
             <>
               <p className="wx-st-say">
-                <b>You live here.</b> This is the real map. Pinch or drag to look around, then tap Back to my home.
+                {real.area ? (
+                  <>
+                    <b>Your neighborhood.</b> {real.area === "demo" ? "This demo address is made up, so the real map shows the area of its ZIP code, not a building." : "The map does not have your exact address yet, so it shows the area of your ZIP code."} Pinch or drag to look around.
+                  </>
+                ) : (
+                  <>
+                    <b>You live here.</b> This is the real map. Pinch or drag to look around, then tap Back to my home.
+                  </>
+                )}
               </p>
-              <RealMap settings={real.settings} points={[real.point]} title={`${name} on the map`} missing={null} compact you="You live here" />
+              <RealMap settings={real.settings} points={points} title={`${name} on the map`} missing={null} compact you={real.area ? "Your neighborhood" : "You live here"} />
             </>
           ) : (
             <StreetMap b={b} shape={shape} house={house} />
