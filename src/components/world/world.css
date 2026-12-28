@@ -1342,12 +1342,16 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wr-call-end:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wr-call-frame { width: 100%; height: min(460px, 62dvh); border: 0; background: var(--w-panel); }
 .wr-call-wait { margin: 0; display: grid; place-items: center; color: var(--w-ink-soft); }
+/* Jump from the chat to a call (or back) in one tap, without ending first. */
+.wr-call-switch { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 10px 14px 0; padding: 0 14px; border-radius: 12px; border: 2px solid var(--w-navy, #134294); background: var(--w-panel); color: var(--w-navy, #134294); font: 700 0.95rem var(--w-font-text), sans-serif; text-decoration: none; cursor: pointer; }
+.wr-call-switch:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+.wr-call-switch + .wr-call-frame { margin-top: 10px; }
 .wr-call-foot { margin: 0; padding: 8px 14px 12px; font-size: 0.74rem; color: var(--w-ink-soft); }
-.world[data-theme="dark"] .wr-callbtn { color: var(--w-gold); border-color: var(--w-gold); }
+.world[data-theme="dark"] .wr-callbtn, .world[data-theme="dark"] .wr-call-switch { color: var(--w-gold); border-color: var(--w-gold); }
 .world[data-theme="dark"] .wr-show-btn { color: var(--w-gold); border-color: var(--w-gold); }
 .world[data-theme="dark"] .wr-chip.is-on:not(.is-sos) { border-color: var(--w-gold); }
 @media (prefers-color-scheme: dark) {
-  .world[data-theme="auto"] .wr-callbtn { color: var(--w-gold); border-color: var(--w-gold); }
+  .world[data-theme="auto"] .wr-callbtn, .world[data-theme="auto"] .wr-call-switch { color: var(--w-gold); border-color: var(--w-gold); }
   .world[data-theme="auto"] .wr-show-btn { color: var(--w-gold); border-color: var(--w-gold); }
   .world[data-theme="auto"] .wr-more-btn { color: var(--w-gold); border-color: var(--w-gold); }
   .world[data-theme="auto"] .wr-chip.is-on:not(.is-sos) { border-color: var(--w-gold); }

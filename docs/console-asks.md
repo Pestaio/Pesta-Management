@@ -635,3 +635,15 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
      My requests with the progress bar and "Add more", like any other request.
    - What the resident adds there comes back on the outbox as `resident_more` with the same `request_key` (ask 41):
      put it on the same work order.
+
+44. **Two fixes inside the chat window** (asked for on 2026-12-28, the user trying Mike's chat in the portal). Both are in
+    the console's `src/app/embed/[token]/chat-panel.tsx`, so World cannot change them:
+    - **Show the photo in the chat.** Today a photo shows only as its file name before sending, and as "Sent a photo."
+      after. The user: "the photos i am attaching i want to see them on the chat". Asked for: a small preview of the
+      picked photo above the box (from the file itself, before it is sent), and the picture in the resident's own
+      bubble once sent, with the words beside it.
+    - **Scroll the messages, not the page.** Each new message calls `scrollIntoView({ block: "end" })`, and a browser
+      carries that out to the page around the frame, so the resident portal jumped on every reply ("whenever it replies
+      is doing a weird page jump"). Asked for: scroll the message list itself (`list.scrollTop = list.scrollHeight`), so
+      only the chat moves. World now puts the page back when it moves without the resident (built 2026-12-28), which
+      stops the jump in the portal, but any other site with the chat still jumps.

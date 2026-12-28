@@ -183,6 +183,32 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     backTo.current = false;
     (chatRef.current ?? callRef.current)?.focus();
   }, [calling, chatting]);
+  // While a live chat or call is open, the page stays where the resident left it. The console's chat scrolls its newest
+  // message into view, and a browser carries that out to this page too, so every reply made the page jump. A scroll is
+  // kept only when the resident moved the page themselves (a touch, the wheel, a key, a tap) or the screen changed size,
+  // as when a phone's keyboard opens and lifts the page; any other scroll is put back at once.
+  useEffect(() => {
+    if (!calling && !chatting) return;
+    let at = window.scrollY;
+    let moved = Date.now();
+    const mark = () => {
+      moved = Date.now();
+    };
+    const onScroll = () => {
+      if (Date.now() - moved < 1200) at = window.scrollY;
+      else if (Math.abs(window.scrollY - at) > 2) window.scrollTo({ top: at, behavior: "instant" });
+    };
+    const kinds = ["wheel", "touchstart", "touchmove", "keydown", "pointerdown", "resize"] as const;
+    for (const k of kinds) window.addEventListener(k, mark, { passive: true, capture: true });
+    window.visualViewport?.addEventListener("resize", mark);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      for (const k of kinds) window.removeEventListener(k, mark, { capture: true });
+      window.visualViewport?.removeEventListener("resize", mark);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [calling, chatting]);
+
   const endCall = () => {
     backTo.current = true;
     setCalling(false);
@@ -254,6 +280,23 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
               {chatting ? "End chat" : "End call"}
             </button>
           </div>
+          {chatting && (cur.talkUrl || cur.tel) ? (
+            cur.talkUrl ? (
+              <button type="button" className="wr-call-switch" onClick={() => { setChatting(false); setCalling(true); }}>
+                <PhoneIcon />
+                {`Call ${cur.name} instead`}
+              </button>
+            ) : (
+              <a className="wr-call-switch" href={cur.tel!}>
+                <PhoneIcon />
+                {`Call ${cur.name} instead`}
+              </a>
+            )
+          ) : calling && cur.chatUrl ? (
+            <button type="button" className="wr-call-switch" onClick={() => { setCalling(false); openChat(cur); }}>
+              {`Write to ${cur.name} instead`}
+            </button>
+          ) : null}
           {chatting && !(chatSrc && chatSrc.key === cur.key) ? (
             <p className="wr-call-frame wr-call-wait" role="status">
               Opening the chat with {cur.name}...
