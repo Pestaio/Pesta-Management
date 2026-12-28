@@ -173,6 +173,21 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    - Every live conversation sent to World's intake when it ends, as a request with its transcript, like a phone call.
    - Per company: where the signed lease agreement lives (a link per lease), and the rent payment link, so the portal's
      "See my lease agreement" and "Pay rent" show real ones. World never takes payments.
+   - **The signed resident note, built in World on 2026-12-28** (the console started its side the same day). When a
+     resident taps Chat, World's server makes a compact JWT (HS256, header `{"alg":"HS256","typ":"JWT","kid":"pw1"}`),
+     signed with `PESTA_WORLD_RESIDENT_NOTE_SECRET`, a secret shared only with the console and set by the owner on both
+     sides. It goes in the chat link's fragment, `<chatUrl>#pw=<jwt>`, so no server log or Referer ever holds it: the
+     console's embed page reads `location.hash`, removes it with `history.replaceState`, and sends it with the first
+     message; the chat API checks it before trusting a field. Claims: `iss` "pesta-world", `aud` "pesta-console", `iat`,
+     `exp` (iat + 300 s, only the window to start the chat), `jti` (16 random bytes: refuse one seen before), `org` (the
+     console client slug: refuse it unless it owns the agent's website key), `agent` (first name), `sub` (the resident's
+     ID), `name`, `unit`, `address`, `city`, `state`. Never a phone, an email, money, ID numbers or codes. No note, or a
+     bad one: the chat works as today and the agent asks. `readResidentNote` in `src/lib/world/resident-note.ts` is the
+     reference check.
+   - **Progress after a live chat** (the console's answer on 2026-12-28): only what it knows, no guessed steps. When the
+     agent opens a work order in a chat that carried a note, post `request opened` (with the work order reference) and
+     `sent to <vendor>` to `POST /world/api/console` with the note's `org` and `sub`, so they show under that resident's
+     My requests. Vendor booked, visit time and done wait until the vendor's reply becomes a status.
 
 12. **Prospects and showings** (asked for on 2026-12-18). People who do not live there yet call or chat with Sarah to
    ask what is available, what it costs to rent, what they need to qualify, and to book a showing. The showing must be

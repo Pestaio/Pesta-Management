@@ -136,6 +136,19 @@ For each agent you want live:
      (optional, old): only until the console sends each agent's website key (console ask 20).
 4. Save. Render redeploys. Open the Resident portal: the agent's card now says "Talk now".
 
+### Let the agents know who is chatting (optional)
+
+When a resident taps Chat, World can tell the agent who they are and which home, signed so nobody else can pretend to
+be them. The agent then never asks for a name and address. Until both sides have the secret, the chat works as before
+and the agent asks.
+
+1. Make a secret on your own computer: `openssl rand -hex 32`. Never paste it in a chat or an email.
+2. In Render, open pesta-world, then Environment, add `PESTA_WORLD_RESIDENT_NOTE_SECRET` with that value, and save.
+3. Put the same value in the voice console, where its team says. Changing it on one side only turns the notes off.
+
+What the note holds: the company, the agent, the resident's name and their home (address, unit, city, state). Never a
+phone, an email, money, ID numbers or door codes. Each note is good for five minutes, enough to start the chat.
+
 An agent without a key shows "Not connected yet". Live voice works with every engine the console has; typing works
 where the agent's engine offers it (see docs/console-asks.md item 11).
 

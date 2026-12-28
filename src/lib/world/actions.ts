@@ -10,7 +10,9 @@ import { getCurrentUser } from "./current-user";
 import { worldOrigin } from "./pesta-login";
 import { LINK_DAYS, linkKey, linkState, linkStore, mayKeepLinks, type PortalLink } from "./portal-access";
 import { portalLinksOn } from "./sign-in";
-import { isConsoleOrg } from "./console/world";
+import { consoleSlugOf, isConsoleOrg } from "./console/world";
+import { residentTalkAgents } from "./console/agents";
+import { mintResidentNote } from "./resident-note";
 import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, teamSession, vendorViewer } from "./viewer";
 import { checkManagers, managersOf, MANAGERS_KEY, type CompanyManager } from "./company-managers";
 import { consoleClientSlugs } from "./console/clients";
@@ -219,6 +221,27 @@ export async function askAsResident(asResident: string, about: ResidentAskKind, 
   if (problem !== null && (!what || (about !== "fix" && about !== "emergency"))) return { ok: false, problem: "Pick what needs fixing from the list." };
   const source = await getSource();
   return source.residentAsk(v.orgId, { residentId: v.residentId, about, text: text.slice(0, 2000), media, ...(what ? { problem: what.key } : {}) });
+}
+
+/**
+ * The signed note for a live chat the resident is opening with one of their agents: who they are and their home, so the
+ * agent need not ask (resident-note.ts). Made here on the server from the signed-in portal, never in the browser. null
+ * when there is no shared secret yet, the agent is not theirs, or anything is missing: the chat then opens as before.
+ */
+export async function residentChatNote(asResident: string, agent: string): Promise<string | null> {
+  if (await clientViewer()) return null;
+  const v = await residentViewer(asResident);
+  if (!v || typeof agent !== "string") return null;
+  if (await portalClosed(v.orgId, "resident", v.residentId)) return null;
+  const org = (await consoleSlugOf(v.orgId)) ?? ((process.env.PESTA_WORLD_DEMO_AGENTS_ORG ?? "").trim() || null);
+  if (!org) return null;
+  const mine = await residentTalkAgents(v.orgId);
+  if (!mine.some((a) => a.chatUrl && a.name === agent)) return null;
+  const source = await getSource();
+  const portal = await source.residentPortal(v.orgId, v.residentId);
+  if (!portal.ok) return null;
+  const p = portal.value;
+  return mintResidentNote({ org, agent, resident: { id: v.residentId, name: p.resident.name }, home: { address: p.home.address, unit: p.home.unit, city: p.home.city, state: p.home.state } });
 }
 
 /** A resident adds words or photos to a request they already sent. Whose request it is is checked on the server. */

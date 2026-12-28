@@ -1341,6 +1341,7 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wr-call-end { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--w-crit); color: #fff; font: 700 0.9rem var(--w-font-text), sans-serif; cursor: pointer; }
 .wr-call-end:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wr-call-frame { width: 100%; height: min(460px, 62dvh); border: 0; background: var(--w-panel); }
+.wr-call-wait { margin: 0; display: grid; place-items: center; color: var(--w-ink-soft); }
 .wr-call-foot { margin: 0; padding: 8px 14px 12px; font-size: 0.74rem; color: var(--w-ink-soft); }
 .world[data-theme="dark"] .wr-callbtn { color: var(--w-gold); border-color: var(--w-gold); }
 .world[data-theme="dark"] .wr-show-btn { color: var(--w-gold); border-color: var(--w-gold); }

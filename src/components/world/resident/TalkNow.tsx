@@ -4,7 +4,7 @@ import type React from "react";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { askAsResident } from "@/lib/world/actions";
+import { askAsResident, residentChatNote } from "@/lib/world/actions";
 import { FIX_PROBLEMS, type FixProblem, type ResidentAskKind } from "@/lib/world/model";
 import { whoAnswers, type AgentNames } from "./names";
 import { ShowMike, type MikeFile } from "./ShowMike";
@@ -86,6 +86,30 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const callRef = useRef<HTMLButtonElement>(null);
   const chatRef = useRef<HTMLButtonElement>(null);
+  // The chat's own page, with the signed note saying who the resident is when World can make one (resident-note.ts).
+  // The note is asked for when Chat is tapped; after 3 seconds without it the chat opens as before, and a late note never
+  // reloads a chat already open.
+  const [chatSrc, setChatSrc] = useState<{ key: string; src: string } | null>(null);
+  const chatTry = useRef(0);
+  const openChat = (p: { key: string; name: string; chatUrl: string | null }) => {
+    if (!p.chatUrl) return;
+    const url = p.chatUrl;
+    const n = ++chatTry.current;
+    const put = (src: string) => setChatSrc((c) => (chatTry.current === n && !(c && c.key === p.key) ? { key: p.key, src } : c));
+    setChatSrc(null);
+    setChatting(true);
+    const late = setTimeout(() => put(url), 3000);
+    residentChatNote(asResident, p.name).then(
+      (note) => {
+        clearTimeout(late);
+        put(note ? `${url.split("#")[0]}#pw=${note}` : url);
+      },
+      () => {
+        clearTimeout(late);
+        put(url);
+      },
+    );
+  };
   const saidRef = useRef<HTMLParagraphElement>(null);
   const sending = useRef(false);
   const cur = picks.find((p) => p.key === who) ?? picks[0]!;
@@ -117,7 +141,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
       setFixWhat(null);
       setSaid(null);
       // With live chat, the button opens it at once: one place to write, never a second box.
-      if (p.chatUrl) setChatting(true);
+      if (p.chatUrl) openChat(p);
       show();
       if (!p.chatUrl) requestAnimationFrame(() => boxRef.current?.focus());
     };
@@ -230,13 +254,19 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
               {chatting ? "End chat" : "End call"}
             </button>
           </div>
-          <iframe
-            className="wr-call-frame"
-            src={chatting && cur.chatUrl ? cur.chatUrl : startNow(cur.talkUrl!)}
-            title={`Live conversation with ${cur.name}`}
-            allow="microphone; autoplay; clipboard-write"
-            referrerPolicy="strict-origin-when-cross-origin"
-          />
+          {chatting && !(chatSrc && chatSrc.key === cur.key) ? (
+            <p className="wr-call-frame wr-call-wait" role="status">
+              Opening the chat with {cur.name}...
+            </p>
+          ) : (
+            <iframe
+              className="wr-call-frame"
+              src={chatting && chatSrc ? chatSrc.src : startNow(cur.talkUrl!)}
+              title={`Live conversation with ${cur.name}`}
+              allow="microphone; autoplay; clipboard-write"
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          )}
           <p className="wr-call-foot">This {chatting ? "chat" : "call"} is saved for {company}&apos;s office.</p>
         </div>
       ) : cur.chatUrl ? (
@@ -247,7 +277,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
             You can send a photo in the chat.
           </p>
           <div className="wr-btns">
-            <button ref={chatRef} type="button" className="wn-give wr-send" onClick={() => setChatting(true)}>
+            <button ref={chatRef} type="button" className="wn-give wr-send" onClick={() => openChat(cur)}>
               {`Chat with ${cur.name}`}
             </button>
             {cur.talkUrl ? (
