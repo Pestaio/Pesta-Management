@@ -593,3 +593,14 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    - Post what the agent does with it back as a `note` step on the same request (`POST /world/api/console`), so the
      resident sees the answer in the same request.
    - Later, with live chat (ask 39), the same request can simply continue as the chat.
+
+42. **Keep each client's chat on its own websites** (found on 2026-12-28, testing live chat; World's side needs
+   nothing). The chat switch is live and Joy, Sarah and Mike chat in Pesta World. But a client with no allowed
+   websites (`widgetDomains` empty) can be shown by any website: `hostAllowed` returns true for an empty list
+   (`src/lib/embed.ts`). That was already true for the call button; with typing on, any site can now run that
+   client's agent and fill that client's office with chats. All three clients that turned chat on today have no
+   list. The clients are named in chat, never here. Asked for:
+   - On the agent's Website tab, when chat is on and the client has no allowed websites, say so plainly and ask for
+     the client's website, next to the "Calls and messages" switch.
+   - Better: an empty list means "nowhere but Pesta World" once chat is on, instead of "everywhere".
+   - Keep Pesta World allowed for every client the way it is now (`worldHosts`), so the resident portal keeps working.
