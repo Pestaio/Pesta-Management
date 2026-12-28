@@ -17,7 +17,7 @@ import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
 import { alertsByBuilding, alertTotals, freshEmergencies, hazards, HAZARD_WORD, type AlertKind, type BuildingAlert, type Hazard, type HazardReport } from "./alerts";
 import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
 import { fmt, homeCls, homeCount, homesIn } from "./words";
-import { buildingLabel, buildingName } from "@/lib/world/building-name";
+import { buildingLabel, buildingTag } from "@/lib/world/building-name";
 import { splitAngle, turnLayout, turnOf, turnPoint, turnShape } from "@/lib/world/turn";
 
 export interface BoardTown {
@@ -636,7 +636,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     return shown;
   }, [lod, layout, s]);
 
-  // Building names ("The Harbor") the same way: shown up close, and at the middle zoom for a small portfolio, but only
+  // Building tags (its name, "The Harbor", or else its street address) the same way: shown up close, and at the middle zoom for a small portfolio, but only
   // where a name covers no landlord sign and no other name. Zoom in and the rest show.
   const named = useMemo(() => {
     const shown = new Set<number>();
@@ -651,7 +651,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     }
     layout.buildings.forEach((b, i) => {
       const data = byId.get(b.id);
-      const n = data ? buildingName(data) : null;
+      const n = data ? buildingTag(data) : null;
       if (!n) return;
       const [x, y0] = iso(b.x + b.w / 2, b.y + b.d / 2, b.height + b.roof + 10);
       const y = y0 - (b.overflow > 0 ? 20 : 2) * s;
@@ -1339,6 +1339,7 @@ const Building = memo(function Building({ i, b, data, near, named, selected, s, 
   const X = b.x + b.w;
   const Y = b.y + b.d;
   const [tx, ty] = iso(b.x + b.w / 2, b.y + b.d / 2, (real ? real.height : b.height + b.roof) + 10);
+  const tag = named ? buildingTag(data) : null;
   // Soft light from the back left: the shadow falls to the front right and grows with height.
   const e = Math.min(1.6, 0.2 + (b.height + b.roof) / 120);
   const shadow = poly(iso(X, b.y), iso(X + e, b.y + e * 0.4), iso(X + e, Y + e * 0.4), iso(b.x + e * 0.2, Y + e * 0.1), iso(b.x, Y));
@@ -1398,10 +1399,10 @@ const Building = memo(function Building({ i, b, data, near, named, selected, s, 
       {selected && <polygon points={poly(iso(b.x, b.y), iso(X, b.y), iso(X, Y), iso(b.x, Y))} fill="none" stroke="var(--w-gold)" strokeWidth={3 * s} />}
       </>
       )}
-      {named && buildingName(data) && (
+      {named && tag && (
         <g transform={`translate(${tx} ${ty - (b.overflow > 0 ? 20 : 2) * s}) scale(${s})`} className="wb-bname" aria-hidden>
-          <rect x={-nameWidth(buildingName(data)!) / 2} y={-10} width={nameWidth(buildingName(data)!)} height={18} rx={9} />
-          <text y={3} textAnchor="middle" className="wb-t wb-t-bname">{buildingName(data)}</text>
+          <rect x={-nameWidth(tag) / 2} y={-10} width={nameWidth(tag)} height={18} rx={9} />
+          <text y={3} textAnchor="middle" className="wb-t wb-t-bname">{tag}</text>
         </g>
       )}
       {near && b.overflow > 0 && (

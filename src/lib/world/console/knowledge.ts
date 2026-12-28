@@ -1,6 +1,6 @@
 import "server-only";
 import { NEVER_SAY } from "../fact-fix";
-import { callConsoleTool, type ConsoleLink } from "./mcp";
+import { callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 
 // What the agents know about a client, from the console's Rules and facts page (get_rules_and_facts, read only):
 // the fact sheets the agents answer from, written by the client and Pesta. World shows them so the office sees what the
@@ -73,9 +73,9 @@ export function sheetBuildings(sheets: FactSheet[]): SheetBuilding[] {
   return out;
 }
 
-/** The client's fact sheets, or null when the console gives none to this key. */
-export async function readFactSheets(link: ConsoleLink): Promise<FactSheet[] | null> {
+/** The client's fact sheets, or NOT_READ when they could not be read just now. */
+export async function readFactSheets(link: ConsoleLink): Promise<FactSheet[] | null | typeof NOT_READ> {
   const got = await callConsoleTool<Record<string, unknown>>(link, "get_rules_and_facts");
-  if (!got.ok) return null;
+  if (!got.ok) return NOT_READ;
   return factSheets(got.value.text);
 }

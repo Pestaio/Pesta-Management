@@ -121,3 +121,37 @@ describe("a client's World from the console", () => {
     expect(next.value.journal.unmatched().map((r) => r.id)).toEqual(["call-k2"]);
   });
 });
+
+describe("reading a client's World when many parts of a page ask at once", () => {
+  // A made-up client with its buildings only in the console's copy of its property system.
+  const env = { ...ENV, PESTA_CONSOLE_CLIENTS: "birch-homes" } as unknown as NodeJS.ProcessEnv;
+  const rental = { data: { Id: 7, IsActive: true, Name: "The Birches", NumberUnits: 4, Address: { AddressLine1: "40 Birch Rd", City: "Springfield", State: "IL", PostalCode: "62701" } } };
+  const tools: Record<string, (args: { kind?: string }) => unknown> = {
+    get_client: () => ({ name: "Birch Homes", properties: [] }),
+    list_agents: () => [],
+    list_calls: () => [],
+    get_rules_and_facts: () => ({ text: "" }),
+    mirror_pms_status: () => ({ stored: { rental: 1 } }),
+    export_pms: (args) => ({ records: args.kind === "rental" ? [rental] : [], next_offset: null }),
+  };
+
+  it("reads the console once for all of them, and a failed read is not kept as a town with no buildings", async () => {
+    let fail = true;
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      asked.push(body.params.name);
+      if (body.params.name === "mirror_pms_status" && fail) return new Response("busy", { status: 503 });
+      return consoleAnswer(body.id, body.params.name, tools[body.params.name]?.(body.params.arguments) ?? null);
+    }));
+    const first = await Promise.all(Array.from({ length: 5 }, () => consoleWorld("console-birch-homes", env, NOW)));
+    // Five parts of the page, one read of the console.
+    expect(asked.filter((n) => n === "get_client")).toHaveLength(1);
+    expect(first.every((w) => w.ok && w.value.town.buildings.length === 0)).toBe(true);
+    // The copy answers again: half a minute on, the buildings are there (the failed read was not kept for ten minutes).
+    fail = false;
+    const later = await consoleWorld("console-birch-homes", env, NOW + 31_000);
+    if (!later.ok) throw new Error(later.missing);
+    expect(later.value.town.buildings.map((b) => b.address)).toEqual(["40 Birch Rd"]);
+  });
+});

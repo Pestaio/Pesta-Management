@@ -13,6 +13,10 @@ import { BUSY, consoleLimiter, type Limiter } from "./limit";
  *   PESTA_CONSOLE_ORG       only for a Pesta staff key: the console's id for that company (its org)
  */
 
+/** A read that failed just now (the console did not answer, or World waited too long for its turn), unlike an answer
+ *  that says there is nothing. Kept apart so a failed read is never remembered as "nothing there". */
+export const NOT_READ = Symbol("not read");
+
 export interface ConsoleLink {
   url: string;
   key: string;

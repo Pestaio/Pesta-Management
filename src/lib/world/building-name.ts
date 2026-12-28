@@ -19,3 +19,15 @@ export function buildingLabel(b: { name?: string | null; address: string }): str
   const n = buildingName(b);
   return n ? `${n}, ${b.address}` : b.address;
 }
+
+/**
+ * The short tag over a building on the board: its own name when it has one, otherwise its street address without the
+ * city and state ("12 Bay Street"), so every building can be told apart at a glance. null when there is neither.
+ */
+export function buildingTag(b: { name?: string | null; address: string }): string | null {
+  const n = buildingName(b);
+  if (n) return n.length > 28 ? `${n.slice(0, 27).trimEnd()}…` : n;
+  const street = (b.address ?? "").split(",")[0]!.replace(/\s+/g, " ").trim();
+  if (!street) return null;
+  return street.length > 28 ? `${street.slice(0, 27).trimEnd()}…` : street;
+}

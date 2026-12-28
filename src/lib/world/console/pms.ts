@@ -1,6 +1,6 @@
 import "server-only";
 import { HOMES_NOT_KNOWN, WINDOW_CODE, type PropertyKind, type WorldBuilding } from "../model";
-import { callConsoleTool, type ConsoleLink } from "./mcp";
+import { callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 
 // A client's own property system, as the voice console copied it (read only, nothing is written to the system):
 // the console's mirror_pms keeps a copy of a client's Buildium, and export_pms reads it one kind at a time. This turns
@@ -140,14 +140,14 @@ async function exportAll(link: ConsoleLink, kind: "rental" | "unit"): Promise<{ 
 
 /**
  * The client's buildings from the console's copy of their property system. null when the console has no copy for this
- * client (or this key may not read it): the World then keeps the console's own property list.
+ * client: the World then keeps the console's own property list. NOT_READ when the copy could not be read just now.
  */
-export async function readPmsBuildings(link: ConsoleLink): Promise<PmsBuilding[] | null> {
+export async function readPmsBuildings(link: ConsoleLink): Promise<PmsBuilding[] | null | typeof NOT_READ> {
   const status = await callConsoleTool<Rec>(link, "mirror_pms_status");
-  if (!status.ok) return null;
+  if (!status.ok) return NOT_READ;
   const stored = obj(status.value.stored);
   if (!stored || !(Number(stored.rental) > 0)) return null;
   const [rentals, units] = await Promise.all([exportAll(link, "rental"), exportAll(link, "unit")]);
-  if (!rentals.ok || !units.ok) return null;
+  if (!rentals.ok || !units.ok) return NOT_READ;
   return buildingsFromPms(rentals.records, units.records);
 }
