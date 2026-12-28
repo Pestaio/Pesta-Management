@@ -151,6 +151,31 @@ describe("resident portal", () => {
     expect((await src.residentAddMore("demo-org", { residentId: r.id, ref: mine.ref!, text: "My card is 4111111111111111" })).ok).toBe(false);
   });
 
+  it("after a live chat or call, one tap puts it under My requests to follow and add more, never a second work order", async () => {
+    const r = (await residentsOf("pm-3"))[0];
+    const sent = await src.residentAsk("demo-org", { residentId: r.id, about: "fix", text: "", live: { agent: "Mike", how: "chat" } });
+    expect(sent).toEqual({ ok: true, value: { done: "Mike has it. Follow every step here, under My requests, and add more any time." } });
+    const mine = (await portalOf(r.id)).open.find((q) => q.title === "From your chat with Mike")!;
+    expect(mine.ref).toBeTruthy();
+    expect(mine.steps[0]).toEqual(expect.objectContaining({ who: "You", what: "Had a live chat with Mike and tapped It still needs doing." }));
+    expect(mine.next).toBe("Waiting for Mike to open the work order.");
+
+    // The console ties it to the chat Mike already had, instead of opening a second work order.
+    const wire = (await outbox()).filter((a) => a.kind === "resident_request" && a.request_key === mine.ref);
+    expect(wire[0]).toMatchObject({ open_work_order: false, after_live: { agent: "Mike", channel: "web_chat" }, resident: { id: r.id } });
+
+    // What they add keeps the same next step: Mike putting it on the job does not move it on.
+    expect((await src.residentAddMore("demo-org", { residentId: r.id, ref: mine.ref!, text: "The water is under the kitchen sink." })).ok).toBe(true);
+    const same = (await portalOf(r.id)).open.find((q) => q.key === mine.key)!;
+    expect(same.steps.some((e) => e.who === "Mike, agent" && e.what.startsWith("Read what you added"))).toBe(true);
+    expect(same.next).toBe("Waiting for Mike to open the work order.");
+
+    // Two taps keep one; a made-up agent name or an emergency this way is refused.
+    expect((await src.residentAsk("demo-org", { residentId: r.id, about: "fix", text: "", live: { agent: "Mike", how: "chat" } })).ok).toBe(false);
+    expect((await src.residentAsk("demo-org", { residentId: r.id, about: "fix", text: "", live: { agent: "<b>Mike</b>", how: "chat" } })).ok).toBe(false);
+    expect((await src.residentAsk("demo-org", { residentId: r.id, about: "emergency", text: "", live: { agent: "Mike", how: "call" } })).ok).toBe(false);
+  });
+
   it("puts an emergency first in the office's Needs you now", async () => {
     const r = (await residentsOf("pm-4"))[1];
     const sent = await src.residentAsk("demo-org", { residentId: r.id, about: "emergency", text: "Water is pouring from the ceiling in the bathroom" });

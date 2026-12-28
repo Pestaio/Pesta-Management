@@ -42,6 +42,9 @@ export function residentHome(h: ResidentHere, now: number): DemoHome | null {
 }
 
 // Lines a resident never sees: a cost, a bill, the landlord's answer. What is left is who did what for them.
+/** The agent putting what the resident added on the same job: it does not move the job on. */
+const READ_ADDED = /^Read what .+ added\b/;
+
 const PRIVATE = /\$|\bbill\b|Vendor Bills|approve|landlord|limit|\bOK\b/i;
 
 /** One of the resident's requests, from their side: "You" for them, and only the steps that are theirs to see. */
@@ -58,8 +61,9 @@ export function residentRequest(q: RequestView, name: string, landlord: string):
       continue;
     }
     const mine = e.who.startsWith(`${name},`);
-    // What the resident adds keeps them waiting for the same answer; anyone else's step moves it on.
-    if (!mine) next = null;
+    // What the resident adds keeps them waiting for the same answer, and so does the agent putting it on the job;
+    // anyone else's step moves it on.
+    if (!mine && !READ_ADDED.test(e.what)) next = null;
     steps.push({ when: e.when, who: mine ? "You" : e.who, what: you(e.what) });
   }
   return {

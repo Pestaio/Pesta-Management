@@ -604,3 +604,20 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
      the client's website, next to the "Calls and messages" switch.
    - Better: an empty list means "nowhere but Pesta World" once chat is on, instead of "everywhere".
    - Keep Pesta World allowed for every client the way it is now (`worldHosts`), so the resident portal keeps working.
+
+43. **A live chat or call that still needs doing** (asked for on 2026-12-28; World is ready for it). The user: "any
+   request that can't be handled during the live call because it requires a vendor or something, we show them the
+   progress and they can add more info if they want to". A live chat or call runs in the console's own page, inside the
+   portal, and the console does not know which resident is in it, so World cannot put it under My requests by itself.
+   So when the resident ends the chat or call, World asks one question, "Does something still need to happen?", and
+   one tap on "It still needs doing" opens the request under My requests. From there they follow every step and use
+   "Add more" (ask 41). World puts it in the outbox as a `resident_request` like any other (ask 26), with
+   `after_live: { agent, channel }` (`channel` is `web_chat` or `call`), no text of its own beyond "Still needs doing
+   after my chat with Mike.", and `open_work_order: false`, because the agent may already have opened one in the
+   conversation. Asked for:
+   - Tie it to that resident's live conversation with that agent that just ended (same agent, the last few minutes),
+     and to the work order the agent opened in it. Never open a second work order for the same thing.
+   - Post each step back on World's `request_key` (`POST /world/api/console`): work order opened, vendor booked, visit
+     time, done. That is the progress the resident sees.
+   - Once the signed resident context lands (ask 11), the console files a live conversation to the right resident by
+     itself and posts its steps the same way. World then drops the question and shows the request on its own.

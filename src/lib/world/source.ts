@@ -1,6 +1,6 @@
 import type { MediaKind, MediaOwner } from "./media";
 import "server-only";
-import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, FixProblem, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, AfterLive, FixProblem, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { SheetFile } from "./import/sheet-link";
 import type { ReportData, ReportPeriod } from "./reports";
 import type { OnCallList, OnCallView } from "./on-call";
@@ -119,7 +119,7 @@ export interface OpsSource {
    * The resident asks for something: a repair, rent, a question, or an emergency. Logged as a new request on their home
    * and put in the outbox, where the agents pick it up. World answers nobody itself.
    */
-  residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[]; problem?: FixProblem }): Promise<Saved<{ done: string }>>;
+  residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[]; problem?: FixProblem; live?: AfterLive }): Promise<Saved<{ done: string }>>;
   /**
    * The resident adds words or photos to a request they already sent, like writing back to a person. It joins the same
    * request (its ref), goes to the same agent through the outbox, and shows in the request's story at once.

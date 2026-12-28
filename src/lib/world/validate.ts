@@ -1,5 +1,5 @@
 // Checks on what people type before anything is saved. Plain words back, one problem at a time.
-import type { PropertyKind } from "./model";
+import type { AfterLive, PropertyKind } from "./model";
 
 export const STATES: Record<string, string> = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
@@ -80,4 +80,16 @@ export function checkAskText(v: unknown): Checked<string> {
   if (/\b(password|passcode|pass code|pin|code|combo|combination|lockbox)\b\W{0,12}(is\W{0,4})?[A-Za-z]*\d{3,}/i.test(t))
     return { ok: false, problem: "Please take out the password or code. Never send a door code, gate code or password here.", field: "text" };
   return { ok: true, value: t };
+}
+
+/**
+ * A tap on "It still needs doing" after a live chat or call: the agent's first name as the portal showed it (letters,
+ * a space, an apostrophe or a hyphen, up to 40) and chat or call. null for anything else.
+ */
+export function afterLiveOf(v: unknown): AfterLive | null {
+  if (!v || typeof v !== "object") return null;
+  const { agent, how } = v as Record<string, unknown>;
+  if (how !== "chat" && how !== "call") return null;
+  if (typeof agent !== "string" || !/^[A-Za-z][A-Za-z '-]{0,39}$/.test(agent.trim())) return null;
+  return { agent: agent.trim(), how };
 }

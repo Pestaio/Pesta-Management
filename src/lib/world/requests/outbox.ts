@@ -10,7 +10,7 @@ import { consoleMediaPath, type MediaKind } from "../media";
 import { onCallWire, type OnCallList } from "../on-call";
 import { handoffWire, type HandoffMove } from "../handoff";
 import { fixWire, type FactFix } from "../fact-fix";
-import type { AccessChange, LeasingRules, PortalKind, ResidentAskKind, ShowingAction, VendorAlerts, VendorStep } from "../model";
+import type { AccessChange, AfterLive, LeasingRules, PortalKind, ResidentAskKind, ShowingAction, VendorAlerts, VendorStep } from "../model";
 
 export interface Assignment {
   kind: "assign";
@@ -115,6 +115,11 @@ export interface ResidentAsk {
   trade?: string;
   /** true when the resident added this to a request they had already sent (the same requestKey), from My requests. */
   adds?: boolean;
+  /**
+   * Opened with one tap right after a live chat or call, because something still needs doing. The agent may already
+   * have opened a work order in that conversation: the console ties this to it instead of opening a second one.
+   */
+  live?: AfterLive;
   at: number;
 }
 
@@ -356,7 +361,9 @@ export function toWire(a: OutboxItem) {
       channel: "portal_chat",
       text: a.text,
       media: (a.media ?? []).map((m) => ({ kind: m.kind, content_type: m.type, size: m.size, url: consoleMediaPath(m.id) })),
-      open_work_order: !a.adds && (a.about === "fix" || a.about === "emergency"),
+      // After a live chat or call the agent may already have opened it: the console ties the two (console ask 43).
+      open_work_order: !a.adds && !a.live && (a.about === "fix" || a.about === "emergency"),
+      after_live: a.live ? { agent: a.live.agent, channel: a.live.how === "chat" ? "web_chat" : "call" } : null,
       problem: a.problem ?? null,
       trade: a.trade ?? null,
       asked_at: new Date(a.at).toISOString(),

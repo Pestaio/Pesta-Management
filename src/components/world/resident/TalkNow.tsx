@@ -74,6 +74,11 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const [calling, setCalling] = useState(false);
   // Chat is the same live page as a call, in typing mode, shown in the same place in the card.
   const [chatting, setChatting] = useState(false);
+  // A live chat or call just ended: one tap puts it under My requests when something still needs doing (a repair, a
+  // visit), so the resident follows every step and can add more. The console cannot tell World who was in it yet.
+  const [ended, setEnded] = useState<{ agent: string; how: "chat" | "call"; kind: Kind } | null>(null);
+  const [afterProblem, setAfterProblem] = useState<string | null>(null);
+  const afterRef = useRef<HTMLButtonElement>(null);
   const [sos, setSos] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -145,14 +150,36 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     setWho(p.key);
     setCalling(false);
     setChatting(false);
+    setEnded(null);
     if (!p.urgent) setSos(false);
     setProblem(null);
     setFixWhat(null);
   };
   const endCall = () => {
+    const how = chatting ? "chat" : "call";
     setCalling(false);
     setChatting(false);
-    requestAnimationFrame(() => callRef.current?.focus());
+    if (cur.agent) {
+      setSaid(null);
+      setEnded({ agent: cur.name, how, kind: cur.kind });
+      requestAnimationFrame(() => afterRef.current?.focus());
+    } else requestAnimationFrame(() => callRef.current?.focus());
+  };
+  const stillNeeded = async () => {
+    if (!ended || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setAfterProblem(null);
+    const r = await askAsResident(asResident, ended.kind, "", [], null, { agent: ended.agent, how: ended.how }).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
+    setBusy(false);
+    sending.current = false;
+    if (!r.ok) {
+      setAfterProblem(r.problem);
+      return;
+    }
+    setEnded(null);
+    setSaid((c) => ({ n: (c?.n ?? 0) + 1, text: r.value.done }));
+    router.refresh();
   };
   const send = async () => {
     // One tap sends once: a second tap while it is on its way does nothing.
@@ -170,6 +197,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     }
     setText("");
     setSos(false);
+    setEnded(null);
     for (const f of files) URL.revokeObjectURL(f.preview);
     setFiles([]);
     setFixWhat(null);
@@ -206,6 +234,19 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
         </p>
       )}
 
+      {ended && !calling && !chatting && (
+        <div className="wr-after" role="region" aria-label={`After your ${ended.how} with ${ended.agent}`}>
+          <p>
+            <b>Does something still need to happen?</b>
+            <span>Like a repair or someone coming over. Tap below to follow every step under My requests, and add more any time.</span>
+          </p>
+          {afterProblem && <p className="wa-problem">{afterProblem}</p>}
+          <button ref={afterRef} type="button" className="wn-give wr-send" onClick={() => void stillNeeded()} disabled={busy}>
+            {busy ? "Sending..." : "It still needs doing"}
+          </button>
+        </div>
+      )}
+
       {(calling && cur.talkUrl) || (chatting && cur.chatUrl) ? (
         <div className="wr-call" role="region" aria-label={`${chatting ? "Chat" : "Call"} with ${cur.name}`}>
           <div className="wr-call-head">
@@ -225,7 +266,9 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
             allow="microphone; autoplay; clipboard-write"
             referrerPolicy="strict-origin-when-cross-origin"
           />
-          <p className="wr-call-foot">What you agree with {cur.name} shows under My requests, from {company}.</p>
+          <p className="wr-call-foot">
+            Saved for {company}&apos;s office. Needs a repair or a visit? End the {chatting ? "chat" : "call"}, then tap It still needs doing to follow every step.
+          </p>
         </div>
       ) : (
         <form
