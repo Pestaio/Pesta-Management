@@ -398,17 +398,6 @@ export interface VendorPortal {
 export type ResidentAskKind = "fix" | "rent" | "other" | "emergency";
 
 /**
- * A request the resident opened right after a live chat or call with an agent, with one tap, because something still
- * needs doing (a repair, a visit). It lands under My requests so they can follow every step and add more. Until the
- * console knows who is in a live conversation (console ask 11), this tap is how the two are tied together.
- */
-export interface AfterLive {
-  /** The agent's first name, as the portal shows it. */
-  agent: string;
-  how: "chat" | "call";
-}
-
-/**
  * What a resident taps to say what needs fixing, so a photo opens a work order with a real name at once. Each is the
  * work order's problem, in the resident's words, and the trade that fixes it.
  */

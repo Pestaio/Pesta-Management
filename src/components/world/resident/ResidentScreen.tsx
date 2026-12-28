@@ -224,7 +224,7 @@ export function ResidentScreen({ portal: o, theme, demo, agents, look = null }: 
           </ul>
         </section>
 
-        <p className="wo-foot">{namesOf(agents)} are {o.company}&apos;s agents. Everything you send here reaches them, and every step shows under My requests.</p>
+        <p className="wo-foot">{namesOf(agents)} are {o.company}&apos;s agents. Everything you write or say here reaches them.</p>
       </main>
       {!demo && <LeavePortal />}
       <nav className="wx-tabs" aria-label="Go to">

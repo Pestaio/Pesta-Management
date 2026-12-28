@@ -765,12 +765,8 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       const named = picked && picked.key !== "other" ? picked.words : null;
       const said = a.text === `Sent ${sent}.` || (picked && a.text === `${picked.words}.`) ? null : askTitle(a.text);
       const agent = fix ? "Mike" : a.about === "rent" ? "Sarah" : "Joy";
-      // Opened with one tap right after a live chat or call: named after that conversation, not after words never written.
-      const live = a.live ?? null;
-      const title = live ? `From your ${live.how} with ${live.agent}` : named ?? said ?? (sent ? (fix ? "Repair, see the photo" : "See the photo") : "Repair");
-      const log: [number, string, string][] = [
-        [a.at, from, live ? `Had a live ${live.how} with ${live.agent} and tapped It still needs doing.` : sos ? `Pressed Emergency in the resident portal: "${a.text}"` : `Wrote in the resident portal chat: "${a.text}"`],
-      ];
+      const title = named ?? said ?? (sent ? (fix ? "Repair, see the photo" : "See the photo") : "Repair");
+      const log: [number, string, string][] = [[a.at, from, sos ? `Pressed Emergency in the resident portal: "${a.text}"` : `Wrote in the resident portal chat: "${a.text}"`]];
       if (picked && a.text !== `${picked.words}.`) log.push([a.at, from, `Tapped what it is: ${midSentence(picked.words)}.`]);
       // A message with only a photo already says "Sent a photo.": no second line for it.
       if (sent && a.text !== `Sent ${sent}.`) log.push([a.at, from, `Sent ${sent} for ${agent} to see.`]);
@@ -788,7 +784,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
       const vendor = areaVendor(city, trade);
       const doer = vendor ?? crew.tech;
       const tradeWord = TRADE_WORD[trade]!.toLowerCase();
-      const looked = live ? `Read the ${live.how}` : sent ? `Looked at the ${files.length === 1 ? files[0]!.kind : "photos"}` : "Read the message";
+      const looked = sent ? `Looked at the ${files.length === 1 ? files[0]!.kind : "photos"}` : "Read the message";
       const steps: [number, string, string][] = sos
         ? [
             [a.at + 20_000, "Mike, agent", `${looked} and opened an emergency work order: ${midSentence(title)}.`],
@@ -799,7 +795,7 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
             [a.at + 6 * MIN, "Pesta World", `Waiting for ${doer} to arrive.`],
           ]
         : [
-            [a.at + 40_000, "Mike, agent", live ? `${looked} and opened a work order from it. Trade: ${tradeWord}.` : `${looked} and opened a work order: ${midSentence(title)}. Trade: ${tradeWord}.`],
+            [a.at + 40_000, "Mike, agent", `${looked} and opened a work order: ${midSentence(title)}. Trade: ${tradeWord}.`],
             [a.at + 2 * MIN, "Mike, agent", vendor ? `Sent it to ${vendor}, the ${tradeWord} vendor for ${city || "this area"}, by text.` : `Sent it to ${crew.tech}, the building's maintenance tech.`],
             [a.at + 2 * MIN, "Pesta World", `Waiting for ${doer} to book the visit.`],
           ];

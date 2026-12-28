@@ -9,9 +9,9 @@ import { FIX_PROBLEMS, type FixProblem, type ResidentAskKind } from "@/lib/world
 import { whoAnswers, type AgentNames } from "./names";
 import { ShowMike, type MikeFile } from "./ShowMike";
 
-// Talk to us now: one card, one place. Pick who you need (Joy, Sarah or Mike), then write to them right there, which is
-// open from the start, or press Call to talk with them live in the same card (the console's own live conversation page,
-// shown inside the card). With no live talk in the page, Call dials them from the resident's own phone. World never
+// Talk to us now: one card, one place. Pick who you need (Joy, Sarah or Mike), then Chat or Call: either opens the
+// console's own live conversation page inside the card. Nothing to fill in first, and never a second box. An agent with
+// no live chat yet gets a message box instead, and with no live talk in the page Call dials them from the resident's own phone. World never
 // places the call and never hears it: the console answers, and what is agreed shows under My requests. What a resident
 // writes goes to the agents through the console; World itself answers nobody, calls nobody and texts nobody.
 
@@ -74,11 +74,6 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const [calling, setCalling] = useState(false);
   // Chat is the same live page as a call, in typing mode, shown in the same place in the card.
   const [chatting, setChatting] = useState(false);
-  // A live chat or call just ended: one tap puts it under My requests when something still needs doing (a repair, a
-  // visit), so the resident follows every step and can add more. The console cannot tell World who was in it yet.
-  const [ended, setEnded] = useState<{ agent: string; how: "chat" | "call"; kind: Kind } | null>(null);
-  const [afterProblem, setAfterProblem] = useState<string | null>(null);
-  const afterRef = useRef<HTMLButtonElement>(null);
   const [sos, setSos] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -90,6 +85,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const sectionRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const callRef = useRef<HTMLButtonElement>(null);
+  const chatRef = useRef<HTMLButtonElement>(null);
   const saidRef = useRef<HTMLParagraphElement>(null);
   const sending = useRef(false);
   const cur = picks.find((p) => p.key === who) ?? picks[0]!;
@@ -120,8 +116,10 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
       setProblem(null);
       setFixWhat(null);
       setSaid(null);
+      // With live chat, the button opens it at once: one place to write, never a second box.
+      if (p.chatUrl) setChatting(true);
       show();
-      requestAnimationFrame(() => boxRef.current?.focus());
+      if (!p.chatUrl) requestAnimationFrame(() => boxRef.current?.focus());
     };
     const onTalk = () => {
       const p = picks.find((x) => x.talkUrl && !x.urgent) ?? picks.find((x) => x.talkUrl);
@@ -150,36 +148,21 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     setWho(p.key);
     setCalling(false);
     setChatting(false);
-    setEnded(null);
     if (!p.urgent) setSos(false);
     setProblem(null);
     setFixWhat(null);
   };
+  // After End chat or End call, the keyboard goes back to the button that opened it, once it is on screen again.
+  const backTo = useRef(false);
+  useEffect(() => {
+    if (calling || chatting || !backTo.current) return;
+    backTo.current = false;
+    (chatRef.current ?? callRef.current)?.focus();
+  }, [calling, chatting]);
   const endCall = () => {
-    const how = chatting ? "chat" : "call";
+    backTo.current = true;
     setCalling(false);
     setChatting(false);
-    if (cur.agent) {
-      setSaid(null);
-      setEnded({ agent: cur.name, how, kind: cur.kind });
-      requestAnimationFrame(() => afterRef.current?.focus());
-    } else requestAnimationFrame(() => callRef.current?.focus());
-  };
-  const stillNeeded = async () => {
-    if (!ended || sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    setAfterProblem(null);
-    const r = await askAsResident(asResident, ended.kind, "", [], null, { agent: ended.agent, how: ended.how }).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
-    setBusy(false);
-    sending.current = false;
-    if (!r.ok) {
-      setAfterProblem(r.problem);
-      return;
-    }
-    setEnded(null);
-    setSaid((c) => ({ n: (c?.n ?? 0) + 1, text: r.value.done }));
-    router.refresh();
   };
   const send = async () => {
     // One tap sends once: a second tap while it is on its way does nothing.
@@ -197,7 +180,6 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     }
     setText("");
     setSos(false);
-    setEnded(null);
     for (const f of files) URL.revokeObjectURL(f.preview);
     setFiles([]);
     setFixWhat(null);
@@ -234,18 +216,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
         </p>
       )}
 
-      {ended && !calling && !chatting && (
-        <div className="wr-after" role="region" aria-label={`After your ${ended.how} with ${ended.agent}`}>
-          <p>
-            <b>Does something still need to happen?</b>
-            <span>Like a repair or someone coming over. Tap below to follow every step under My requests, and add more any time.</span>
-          </p>
-          {afterProblem && <p className="wa-problem">{afterProblem}</p>}
-          <button ref={afterRef} type="button" className="wn-give wr-send" onClick={() => void stillNeeded()} disabled={busy}>
-            {busy ? "Sending..." : "It still needs doing"}
-          </button>
-        </div>
-      )}
+      {sos && cur.urgent && cur.chatUrl && <SosNote afterHours={afterHours} urgent={names.urgent} live />}
 
       {(calling && cur.talkUrl) || (chatting && cur.chatUrl) ? (
         <div className="wr-call" role="region" aria-label={`${chatting ? "Chat" : "Call"} with ${cur.name}`}>
@@ -266,9 +237,31 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
             allow="microphone; autoplay; clipboard-write"
             referrerPolicy="strict-origin-when-cross-origin"
           />
-          <p className="wr-call-foot">
-            Saved for {company}&apos;s office. Needs a repair or a visit? End the {chatting ? "chat" : "call"}, then tap It still needs doing to follow every step.
+          <p className="wr-call-foot">This {chatting ? "chat" : "call"} is saved for {company}&apos;s office.</p>
+        </div>
+      ) : cur.chatUrl ? (
+        // The agent takes live chat: two buttons, and either one opens the agent's own chat or call right here.
+        <div className="wr-live">
+          <p className="wr-live-hint">
+            {cur.talkUrl || cur.tel ? `Write to ${cur.name} or call. ` : `Write to ${cur.name}. `}
+            You can send a photo in the chat.
           </p>
+          <div className="wr-btns">
+            <button ref={chatRef} type="button" className="wn-give wr-send" onClick={() => setChatting(true)}>
+              {`Chat with ${cur.name}`}
+            </button>
+            {cur.talkUrl ? (
+              <button ref={callRef} type="button" className="wr-callbtn" onClick={() => setCalling(true)}>
+                <PhoneIcon />
+                {`Call ${cur.name}`}
+              </button>
+            ) : cur.tel ? (
+              <a className="wr-callbtn" href={cur.tel}>
+                <PhoneIcon />
+                {`Call ${cur.name}`}
+              </a>
+            ) : null}
+          </div>
         </div>
       ) : (
         <form
@@ -284,20 +277,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
               It is an emergency
             </label>
           )}
-          {sos && cur.urgent && (
-            <div className="wr-sosnote">
-              <p className="wr-911">
-                <b>If anyone is in danger, or you see fire or smell gas, leave and call 911 now.</b>
-              </p>
-              {afterHours ? (
-                <p className="wr-line">
-                  Then call the after-hours line: <a href={`tel:${afterHours.replace(/[^\d+]/g, "")}`} className="w-num">{afterHours}</a>. {names.urgent ? `${names.urgent}, agent,` : "An agent"} answers day or night.
-                </p>
-              ) : (
-                <p className="wr-line">Tap what is happening, add a photo, and send. {names.urgent ?? "We"} opens an emergency work order and sends help right away.</p>
-              )}
-            </div>
-          )}
+          {sos && cur.urgent && <SosNote afterHours={afterHours} urgent={names.urgent} live={false} />}
           {mike && (
             <fieldset className="wr-what">
               <legend>{sos && cur.urgent ? "What is happening? Tap one." : "What needs fixing? Tap one."}</legend>
@@ -330,11 +310,6 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
             <button type="submit" className={sos && cur.urgent ? "wr-sos" : "wn-give wr-send"} disabled={busy || getting || (text.trim().length === 0 && ready.length === 0 && !(mike && fixWhat))}>
               {busy ? "Sending..." : getting ? "Getting the photo ready..." : to ? `Send to ${to}${sos && cur.urgent ? " now" : ""}` : "Send"}
             </button>
-            {cur.chatUrl && (
-              <button type="button" className="wr-callbtn" onClick={() => setChatting(true)}>
-                {callName ? `Chat with ${callName}` : "Chat"}
-              </button>
-            )}
             {cur.talkUrl ? (
               <button ref={callRef} type="button" className="wr-callbtn" onClick={() => setCalling(true)}>
                 <PhoneIcon />
@@ -350,6 +325,26 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
         </form>
       )}
     </section>
+  );
+}
+
+/** For an emergency: 911 first, then the after-hours line or the agent who sends help. */
+function SosNote({ afterHours, urgent, live }: { afterHours: string | null; urgent: string | null; live: boolean }): React.ReactElement {
+  return (
+    <div className="wr-sosnote">
+      <p className="wr-911">
+        <b>If anyone is in danger, or you see fire or smell gas, leave and call 911 now.</b>
+      </p>
+      {afterHours ? (
+        <p className="wr-line">
+          Then call the after-hours line: <a href={`tel:${afterHours.replace(/[^\d+]/g, "")}`} className="w-num">{afterHours}</a>. {urgent ? `${urgent}, agent,` : "An agent"} answers day or night.
+        </p>
+      ) : live ? (
+        <p className="wr-line">Tell {urgent ?? "us"} what is happening in the chat. A photo helps. Help is sent right away.</p>
+      ) : (
+        <p className="wr-line">Tap what is happening, add a photo, and send. {urgent ?? "We"} opens an emergency work order and sends help right away.</p>
+      )}
+    </div>
   );
 }
 

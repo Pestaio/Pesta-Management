@@ -1272,6 +1272,10 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 
 /* Writing, open from the start, with Call right beside Send. */
 .wr-write { display: grid; gap: 10px; }
+/* An agent with live chat: two buttons, Chat and Call, and nothing to fill in first. */
+.wr-live { display: grid; gap: 10px; }
+.wr-live-hint { margin: 0; font-size: 0.9rem; color: var(--w-ink-soft); }
+.wr-live .wn-give { display: flex; align-items: center; justify-content: center; text-align: center; }
 .wr-write p { margin: 0; }
 .wr-text textarea::placeholder { color: var(--w-ink-soft); }
 .wr-btns { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1338,11 +1342,6 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wr-call-end:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wr-call-frame { width: 100%; height: min(460px, 62dvh); border: 0; background: var(--w-panel); }
 .wr-call-foot { margin: 0; padding: 8px 14px 12px; font-size: 0.74rem; color: var(--w-ink-soft); }
-/* Right after a live chat or call: one tap puts it under My requests when something still needs doing. */
-.wr-after { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--w-hair); border-left: 4px solid var(--w-gold); border-radius: 16px; background: var(--w-panel-2); }
-.wr-after p { margin: 0; display: grid; gap: 4px; }
-.wr-after b { font: 700 1rem var(--w-font-head), sans-serif; }
-.wr-after span { font-size: 0.88rem; color: var(--w-ink-soft); }
 .world[data-theme="dark"] .wr-callbtn { color: var(--w-gold); border-color: var(--w-gold); }
 .world[data-theme="dark"] .wr-show-btn { color: var(--w-gold); border-color: var(--w-gold); }
 .world[data-theme="dark"] .wr-chip.is-on:not(.is-sos) { border-color: var(--w-gold); }

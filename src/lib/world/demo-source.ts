@@ -17,9 +17,9 @@ import { buildingStaff, demoCalendar, townShowingAgents } from "./demo/team";
 import { startOfDayIn } from "./dates";
 import type { LeasingRules, LeasingView, RequestView, ShowingAction, ShowingView, WorldBuilding } from "./model";
 import type { OutboxItem } from "./requests/outbox";
-import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AfterLive, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type FixProblem, type RemindStage, type RentReminded, REMIND_STAGES, fixProblem, type ResidentPortal, type VendorAlerts, type VendorPortal, type VendorStep } from "./model";
+import { NEED_ORDER as KINDS, PORTAL_KINDS, addCounts, countWindows, EMPTY_COUNTS, whose, type AccessChange, type AccessState, type PeopleAccess, type Assignee, type BillAction, type HqCompany, type HqTown, type NeedKind, type OwnerPortal, type PortalKind, type ResidentAskKind, type FixProblem, type RemindStage, type RentReminded, REMIND_STAGES, fixProblem, type ResidentPortal, type VendorAlerts, type VendorPortal, type VendorStep } from "./model";
 import { demoResidents, residentHere, residentHome, residentPortal } from "./demo/resident";
-import { afterLiveOf, checkAskText } from "./validate";
+import { checkAskText } from "./validate";
 import { MEDIA_ID, MEDIA_LIMITS, mediaWords, sniffMedia, type MediaKind, type MediaOwner } from "./media";
 import { demoAccess, demoAccessPerson, demoPeople, type StoredAccess } from "./demo/access";
 import { linkState, linkStore } from "./portal-access";
@@ -571,7 +571,7 @@ export class DemoSource implements OpsSource {
     return m ? { ok: true, value: { type: m.type, bytes: m.bytes, owner: m.owner } } : { ok: false, missing: "This file is not here. Files sent on demo data are kept until the app restarts." };
   }
 
-  async residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[]; problem?: FixProblem; live?: AfterLive }): Promise<Saved<{ done: string }>> {
+  async residentAsk(orgId: string, input: { residentId: string; about: ResidentAskKind; text: string; media?: string[]; problem?: FixProblem }): Promise<Saved<{ done: string }>> {
     if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
     const here = residentHere(input.residentId);
     const now = Date.now();
@@ -587,12 +587,9 @@ export class DemoSource implements OpsSource {
       return { ok: false, problem: `Send up to ${MEDIA_LIMITS.photos} photos and one video at a time.` };
     const what = input.problem === undefined ? null : fixProblem(input.problem);
     if (input.problem !== undefined && (!what || (input.about !== "fix" && input.about !== "emergency"))) return { ok: false, problem: "Pick what needs fixing from the list." };
-    // Right after a live chat or call: one tap says something still needs doing. Never an emergency (that is Emergency).
-    const live = input.live === undefined ? null : afterLiveOf(input.live);
-    if (input.live !== undefined && (!live || input.about === "emergency")) return { ok: false, problem: "That did not go through. Try again in a moment." };
     // A photo, or a tap on what it is, can say it all: with no words, the message says what came.
     const blank = typeof input.text === "string" && input.text.trim() === "";
-    const words = blank && live ? `Still needs doing after my ${live.how} with ${live.agent}.` : blank && kinds.length ? `Sent ${mediaWords(kinds)}.` : blank && what ? `${what.words}.` : input.text;
+    const words = blank && kinds.length ? `Sent ${mediaWords(kinds)}.` : blank && what ? `${what.words}.` : input.text;
     const t = checkAskText(words);
     if (!t.ok) return t;
     const asks = demoShared.residentAsks.get(here.id) ?? [];
@@ -602,7 +599,7 @@ export class DemoSource implements OpsSource {
     const key = `${here.id}-a${asks.length + 1}`;
     for (const f of files) f.m!.sent = true;
     const sentFiles = files.map((f) => ({ id: f.id, kind: f.m!.kind, type: f.m!.type, size: f.m!.bytes.length }));
-    demoShared.residentAsks.set(here.id, [...asks, { key, about: input.about, text: t.value, at: now, media: sentFiles.map((f) => ({ id: f.id, kind: f.kind })), ...(what ? { problem: what.key } : {}), ...(live ? { live } : {}) }]);
+    demoShared.residentAsks.set(here.id, [...asks, { key, about: input.about, text: t.value, at: now, media: sentFiles.map((f) => ({ id: f.id, kind: f.kind })), ...(what ? { problem: what.key } : {}) }]);
 
     const b = here.p.building;
     outbox.push({
@@ -615,10 +612,8 @@ export class DemoSource implements OpsSource {
       text: t.value,
       media: sentFiles,
       ...(what ? { problem: what.words, trade: what.trade } : {}),
-      ...(live ? { live } : {}),
       at: now,
     });
-    if (live) return { ok: true, value: { done: `${live.agent} has it. Follow every step here, under My requests, and add more any time.` } };
     // A repair or an emergency is a work order from the first moment: Mike opens it and sends help, nobody waits for a call.
     if (input.about === "fix" || input.about === "emergency") {
       const with_ = kinds.length ? ` with your ${mediaWords(kinds).replace(/^an? /, "")}` : "";

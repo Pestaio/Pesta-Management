@@ -605,19 +605,18 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    - Better: an empty list means "nowhere but Pesta World" once chat is on, instead of "everywhere".
    - Keep Pesta World allowed for every client the way it is now (`worldHosts`), so the resident portal keeps working.
 
-43. **A live chat or call that still needs doing** (asked for on 2026-12-28; World is ready for it). The user: "any
-   request that can't be handled during the live call because it requires a vendor or something, we show them the
-   progress and they can add more info if they want to". A live chat or call runs in the console's own page, inside the
-   portal, and the console does not know which resident is in it, so World cannot put it under My requests by itself.
-   So when the resident ends the chat or call, World asks one question, "Does something still need to happen?", and
-   one tap on "It still needs doing" opens the request under My requests. From there they follow every step and use
-   "Add more" (ask 41). World puts it in the outbox as a `resident_request` like any other (ask 26), with
-   `after_live: { agent, channel }` (`channel` is `web_chat` or `call`), no text of its own beyond "Still needs doing
-   after my chat with Mike.", and `open_work_order: false`, because the agent may already have opened one in the
-   conversation. Asked for:
-   - Tie it to that resident's live conversation with that agent that just ended (same agent, the last few minutes),
-     and to the work order the agent opened in it. Never open a second work order for the same thing.
-   - Post each step back on World's `request_key` (`POST /world/api/console`): work order opened, vendor booked, visit
-     time, done. That is the progress the resident sees.
-   - Once the signed resident context lands (ask 11), the console files a live conversation to the right resident by
-     itself and posts its steps the same way. World then drops the question and shows the request on its own.
+43. **The progress of a live chat or call that needs a vendor** (asked for on 2026-12-28). The user: "any request that
+   can't be handled during the live call because it requires a vendor or something, we show them the progress and they
+   can add more info if they want to". And then: "is either chat or call. that is it and that opens the tool". So the
+   portal shows two buttons, Chat and Call, and either opens the agent's own page in the card. Nothing to fill in first,
+   no second box, no question after it. (A one tap "It still needs doing" after the chat was tried on 2026-12-28 and
+   taken out as asking twice.) The agent with no live chat yet still gets the portal's message box, and those
+   requests already show every step and "Add more" (asks 26 and 41). For a live chat or call that is everything the
+   console's side:
+   - Know who is in the live chat or call: the signed resident context from the portal (ask 11), so the agent never
+     asks for a name and address and the conversation is filed to the right home.
+   - When the agent opens a work order or a request in it, post it to World with that resident and home
+     (`POST /world/api/console`), then each step as it happens: vendor booked, visit time, done. World shows it under
+     My requests with the progress bar and "Add more", like any other request.
+   - What the resident adds there comes back on the outbox as `resident_more` with the same `request_key` (ask 41):
+     put it on the same work order.
