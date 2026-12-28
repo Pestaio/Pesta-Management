@@ -142,12 +142,14 @@ When a resident taps Chat, World can tell the agent who they are and which home,
 be them. The agent then never asks for a name and address. Until both sides have the secret, the chat works as before
 and the agent asks.
 
-1. Make a secret on your own computer: `openssl rand -hex 32`. Never paste it in a chat or an email.
-2. In Render, open pesta-world, then Environment, add `PESTA_WORLD_RESIDENT_NOTE_SECRET` with that value, and save.
-3. Put the same value in the voice console, where its team says. Changing it on one side only turns the notes off.
+1. The console team made the secret and left it in a file on the owner's computer. Never paste it in a chat or an email.
+2. In Render, open pesta-world, then Environment, add `PESTA_WORLD_SECRET` with that value, and save. Put the same value
+   in the console's production settings under the same name. Changing it on one side only turns the notes off.
+3. To check both sides hold the same one without showing it, compare the first 12 characters of its SHA-256:
+   `node -e "console.log(require('node:crypto').createHash('sha256').update(process.env.PESTA_WORLD_SECRET).digest('hex').slice(0,12))"`
 
-What the note holds: the company, the agent, the resident's name and their home (address, unit, city, state). Never a
-phone, an email, money, ID numbers or door codes. Each note is good for five minutes, enough to start the chat.
+What the note holds: the company, the resident's ID and name, their home on one line and the unit. Never a phone, an
+email, money, ID numbers or door codes. The console believes a note for one minute, only for that company's agents.
 
 An agent without a key shows "Not connected yet". Live voice works with every engine the console has; typing works
 where the agent's engine offers it (see docs/console-asks.md item 11).

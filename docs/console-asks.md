@@ -173,17 +173,19 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    - Every live conversation sent to World's intake when it ends, as a request with its transcript, like a phone call.
    - Per company: where the signed lease agreement lives (a link per lease), and the rent payment link, so the portal's
      "See my lease agreement" and "Pay rent" show real ones. World never takes payments.
-   - **The signed resident note, built in World on 2026-12-28** (the console started its side the same day). When a
-     resident taps Chat, World's server makes a compact JWT (HS256, header `{"alg":"HS256","typ":"JWT","kid":"pw1"}`),
-     signed with `PESTA_WORLD_RESIDENT_NOTE_SECRET`, a secret shared only with the console and set by the owner on both
-     sides. It goes in the chat link's fragment, `<chatUrl>#pw=<jwt>`, so no server log or Referer ever holds it: the
-     console's embed page reads `location.hash`, removes it with `history.replaceState`, and sends it with the first
-     message; the chat API checks it before trusting a field. Claims: `iss` "pesta-world", `aud` "pesta-console", `iat`,
-     `exp` (iat + 300 s, only the window to start the chat), `jti` (16 random bytes: refuse one seen before), `org` (the
-     console client slug: refuse it unless it owns the agent's website key), `agent` (first name), `sub` (the resident's
-     ID), `name`, `unit`, `address`, `city`, `state`. Never a phone, an email, money, ID numbers or codes. No note, or a
-     bad one: the chat works as today and the agent asks. `readResidentNote` in `src/lib/world/resident-note.ts` is the
-     reference check.
+   - **The signed resident note, built in World on 2026-12-28, in the console's format** (its commit "The resident
+     identity handshake", `src/lib/resident-note.ts`). World's server signs when the resident taps Chat: the canonical
+     JSON `[org, residentId, name, property, unit]` (strings, empty when missing), `timestamp` in unix seconds, and
+     `signature` = `"v1=" + HMAC-SHA256 hex of "<timestamp>.<canonical JSON>"` with `PESTA_WORLD_SECRET`. The console reads
+     them as the headers `pesta-resident` (base64url of the JSON), `pesta-resident-timestamp` and
+     `pesta-resident-signature` on `POST /api/embed/<token>/chat`, for 60 seconds, only for the client whose agent it
+     is. A World note passes the console's own `readResidentNote` (checked on 2026-12-28).
+   - **Still needed from the console: getting the note to that POST.** The chat page is the console's own, in a frame,
+     and its panel makes the POST, so World cannot add headers to it. World puts the three values in the frame link's
+     fragment, `<chatUrl>#pw=<note>.<timestamp>.<signature>`, which no server receives. Asked for: the panel reads
+     `location.hash` when it loads, removes it with `history.replaceState`, and sends the three headers right away (a
+     first request on load, well inside the minute), then the console keeps that resident on the chat for its whole
+     length, since later messages come long after the minute is up.
    - **Progress after a live chat** (the console's answer on 2026-12-28): only what it knows, no guessed steps. When the
      agent opens a work order in a chat that carried a note, post `request opened` (with the work order reference) and
      `sent to <vendor>` to `POST /world/api/console` with the note's `org` and `sub`, so they show under that resident's

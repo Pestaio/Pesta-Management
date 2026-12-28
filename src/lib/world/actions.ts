@@ -12,7 +12,7 @@ import { LINK_DAYS, linkKey, linkState, linkStore, mayKeepLinks, type PortalLink
 import { portalLinksOn } from "./sign-in";
 import { consoleSlugOf, isConsoleOrg } from "./console/world";
 import { residentTalkAgents } from "./console/agents";
-import { mintResidentNote } from "./resident-note";
+import { noteFragment, signResidentNote } from "./resident-note";
 import { clientViewer, hqViewer, landlordViewer, mayLookAt, portalClosed, residentViewer, teamSession, vendorViewer } from "./viewer";
 import { checkManagers, managersOf, MANAGERS_KEY, type CompanyManager } from "./company-managers";
 import { consoleClientSlugs } from "./console/clients";
@@ -241,7 +241,8 @@ export async function residentChatNote(asResident: string, agent: string): Promi
   const portal = await source.residentPortal(v.orgId, v.residentId);
   if (!portal.ok) return null;
   const p = portal.value;
-  return mintResidentNote({ org, agent, resident: { id: v.residentId, name: p.resident.name }, home: { address: p.home.address, unit: p.home.unit, city: p.home.city, state: p.home.state } });
+  const note = signResidentNote({ org, resident: { id: v.residentId, name: p.resident.name }, home: { address: p.home.address, unit: p.home.unit, city: p.home.city, state: p.home.state } });
+  return note && noteFragment(note);
 }
 
 /** A resident adds words or photos to a request they already sent. Whose request it is is checked on the server. */
