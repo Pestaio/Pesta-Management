@@ -3,24 +3,26 @@
 import Link from "next/link";
 import { useState } from "react";
 import { leasingFunnel, shareOf, type FunnelPerson } from "@/lib/world/funnel";
-import { PERIODS, type Period } from "@/lib/world/periods";
+import { inPeriod, PERIODS, type Period } from "@/lib/world/periods";
 import { fmt } from "../board/words";
 
 // Leasing from A to Z on a client's Performance page: of the people who first asked about a home in the period, how
 // far each got, up to a signed lease (a new tenant). The tour comes from the agent's call; every later step is what the
 // office marks in Leasing. Real counts only: a step nobody marks says so.
 
-export function LeasingFunnel({ people, marked, now, span, leasingHref }: { people: FunnelPerson[]; marked: boolean; now: number; span: string | null; leasingHref: string }) {
+export function LeasingFunnel({ people, tours, marked, now, span, leasingHref }: { people: FunnelPerson[]; tours?: number[]; marked: boolean; now: number; span: string | null; leasingHref: string }) {
   const [period, setPeriod] = useState<Period>("month");
   const f = leasingFunnel(people, period, now, marked);
   const words = PERIODS.find((x) => x.key === period)!.words;
+  // Tours, not people: someone who booked twice is one person here and two tours in Leasing.
+  const booked = tours ? inPeriod(tours.map((at) => ({ at })), period, now).length : null;
   const steps = [
-    { label: "Asked about a home", n: f.asked },
-    { label: "Tour booked", n: f.tour },
-    { label: "Came to the tour", n: f.came },
-    { label: "Applied", n: f.applied },
-    { label: "Approved", n: f.approved },
-    { label: "Lease signed", sub: "New tenant", n: f.signed },
+    { label: "Asked about a home", n: f.asked , more: null },
+    { label: "Tour booked", n: f.tour, more: booked !== null && booked !== f.tour ? booked : null },
+    { label: "Came to the tour", n: f.came , more: null },
+    { label: "Applied", n: f.applied , more: null },
+    { label: "Approved", n: f.approved , more: null },
+    { label: "Lease signed", sub: "New tenant", n: f.signed, more: null },
   ];
   const signedShare = shareOf(f.signed, f.asked);
   return (
@@ -62,13 +64,14 @@ export function LeasingFunnel({ people, marked, now, span, leasingHref }: { peop
                 {s.sub ? <b className="wre-step-sub">{s.sub}</b> : null}
               </span>
               {pct !== null && <span className="wre-step-pct"><span className="w-num">{pct}%</span> of those who asked</span>}
+              {s.more !== null && <span className="wre-step-pct"><span className="w-num">{fmt(s.more)}</span> tours booked</span>}
             </li>
           );
         })}
       </ol>
       <p className="wre-s wre-note">
         {marked
-          ? <>Came, applied, approved and lease signed count what your office marks for each person in Leasing.{f.lost ? <> Marked lost: <span className="w-num">{fmt(f.lost)}</span>.</> : null}</>
+          ? <>{booked !== null && booked !== f.tour ? <>Someone who booked twice is one person and two tours. </> : null}Came, applied, approved and lease signed count what your office marks for each person in Leasing.{f.lost ? <> Marked lost: <span className="w-num">{fmt(f.lost)}</span>.</> : null}</>
           : "Came, applied, approved and lease signed show once your office can mark them in Leasing. Ask the Pesta team."}{" "}
         <Link href={leasingHref} className="wre-link">Open Leasing</Link>
       </p>

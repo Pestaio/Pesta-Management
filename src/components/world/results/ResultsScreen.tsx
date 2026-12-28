@@ -121,7 +121,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
           </li>
         )}
         <li className="wre-tile">
-          <span className="wre-k">{live ? "Tours booked" : "Tours booked by Sarah"}</span>
+          <span className="wre-k">{live ? "Tours booked in 7 days" : "Tours booked by Sarah"}</span>
           <span className="w-num wre-n">{fmt(data.tours.booked)}</span>
           <span className="wre-s">
             {data.tours.couldNotBook === null ? (

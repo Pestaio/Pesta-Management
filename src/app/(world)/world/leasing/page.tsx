@@ -33,7 +33,8 @@ export default async function LeasingPage({ searchParams }: { searchParams: Prom
   const [town, leasing, clientLeasing] = await Promise.all([
     source.town(user.orgId, current.id),
     company ? null : source.leasing(user.orgId, current.id),
-    company ? source.clientLeasing(user.orgId, current.id) : null,
+    // Everyone from the first call on, so the people and the tours count the same calls as the tours list.
+    company ? source.clientLeasing(user.orgId, current.id, "all") : null,
   ]);
   if (!town.ok) return <Missing title="Leasing" detail={town.missing} />;
   const theme = await themeChoice();

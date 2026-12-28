@@ -34,7 +34,8 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
     source.town(user.orgId, current.id),
     source.agentResults(user.orgId, current.id),
     company ? null : source.consoleStatus(user.orgId, current.id),
-    company ? source.clientLeasing(user.orgId, current.id) : null,
+    // Everyone from the first call on, so the people and the tours count the same calls as the tours list.
+    company ? source.clientLeasing(user.orgId, current.id, "all") : null,
   ]);
   if (!town.ok) return <Missing title="Agent results" detail={town.missing} />;
   const theme = await themeChoice();
@@ -58,6 +59,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
               funnel={
                 leasing?.ok ? (
                   <LeasingFunnel
+                    tours={leasing.value.bookings.map((b) => b.at)}
                     people={leasing.value.prospects.map((x) => ({ firstAt: x.firstAt, tour: x.tour, office: { stage: x.office.stage, reached: x.office.reached } }))}
                     marked={leasing.value.saving.on && !leasing.value.saving.problem}
                     now={leasing.value.now}

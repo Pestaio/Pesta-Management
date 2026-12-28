@@ -26,7 +26,7 @@ export default async function HqLeasingPage({ searchParams }: { searchParams: Pr
   if (!managers.ok) return <Missing title="Leasing" detail={managers.missing} />;
   const office = managers.value[0];
   if (!office) return <Missing title="Leasing" detail="This client has no office yet." />;
-  const [town, leasing] = await Promise.all([source.town(org, office.id), source.clientLeasing(org, office.id)]);
+  const [town, leasing] = await Promise.all([source.town(org, office.id), source.clientLeasing(org, office.id, "all")]);
   if (!town.ok) return <Missing title="Leasing" detail={town.missing} />;
   const back = `/world/hq/look?org=${encodeURIComponent(org)}`;
   const links = { board: back, real: "", list: `${back}&view=list`, map: "", managers: managers.value.map((m) => ({ id: m.id, name: m.name, href: back })) };
