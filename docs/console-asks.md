@@ -652,6 +652,8 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
      "Add more" on such a request sends the words, signed, to the console's `/api/world/requests/add` (words only;
      photos go in the chat). To switch it on, the console sets `PESTA_WORLD_WEBHOOK_URL` to
      `https://pesta-world.onrender.com/world/api/console/requests`, and both sides hold the same `PESTA_WORLD_SECRET`.
+     World's half of the secret is set (2026-12-29: it matches the console's, and the address now refuses unsigned
+     posts). Left on the console: set `PESTA_WORLD_WEBHOOK_URL` and run its database update.
 
 44. **Two fixes inside the chat window** (asked for on 2026-12-28, the user trying Mike's chat in the portal). Both are in
     the console's `src/app/embed/[token]/chat-panel.tsx`, so World cannot change them:
