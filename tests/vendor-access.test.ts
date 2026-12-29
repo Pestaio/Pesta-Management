@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { vendorPeople, vendorPortalFrom, WAITING, CLIENT_PORTALS } from "@/lib/world/console/vendor-access";
+import { NO_COPY_VENDORS, peopleWithoutCopy, vendorPeople, vendorPortalFrom, WAITING, CLIENT_PORTALS } from "@/lib/world/console/vendor-access";
 import { workFromPms } from "@/lib/world/console/work";
 import type { AccessState, WorldTown } from "@/lib/world/model";
 
@@ -77,6 +77,15 @@ describe("People with access in a client's World: vendors from the property syst
     expect(WAITING.landlord).toMatch(/rental owners/);
     expect(WAITING.resident).toMatch(/tenants and leases/);
     expect(WAITING.vendor).toBeUndefined();
+  });
+
+  it("still opens for a client with no property system copy, and every tab says why it waits", () => {
+    const p = peopleWithoutCopy(world, "office")!;
+    expect(p.manager).toBe("Birch Homes");
+    expect(p.vendors).toEqual([]);
+    expect(p.portals).toEqual({ landlord: false, vendor: false, resident: false });
+    expect(p.waiting).toEqual({ ...WAITING, vendor: NO_COPY_VENDORS });
+    expect(peopleWithoutCopy(world, "pm-9")).toBeNull();
   });
 });
 

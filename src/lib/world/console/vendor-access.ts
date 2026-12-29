@@ -3,8 +3,8 @@ import { dateFormat } from "../dates";
 import { linkKey, linkState, linkStore, mayKeepLinks, type PortalLink } from "../portal-access";
 import { whose, type AccessChange, type AccessPerson, type AccessState, type PeopleAccess, type PortalKind, type VendorCopyJob, type VendorPortal } from "../model";
 import type { Loaded, Saved } from "../source";
-import { copyOf, isDone, readBoth, STATUS_WORD, tradeWord } from "./repairs";
-import { townOf, type ConsoleWorld } from "./world";
+import { copyOf, isDone, NO_COPY, readBoth, STATUS_WORD, tradeWord } from "./repairs";
+import { consoleWorld, townOf, type ConsoleWorld } from "./world";
 import type { PmsWork } from "./work";
 
 // People with access in a real client's World, vendors only for now. The client's vendors and their jobs come from the
@@ -26,6 +26,16 @@ export const WAITING: Partial<Record<PortalKind, string>> = {
   landlord: "Landlords get their portal once the voice console shares the rental owners from your property system. Pesta has asked for it.",
   resident: "Residents get their portal once the voice console shares tenants and leases from your property system. Pesta has asked for it.",
 };
+/** The vendor tab's words for a client whose property system the console has not copied. */
+export const NO_COPY_VENDORS = "Vendors get their portal once the voice console has a copy of your property system, with your vendors and their jobs. Ask the Pesta team to connect it.";
+
+/** People with access for a client with no property system copy: every tab says why it waits. Pure. */
+export function peopleWithoutCopy(world: Pick<ConsoleWorld, "town" | "managers" | "managerOf">, managerId: string): PeopleAccess | null {
+  const town = townOf(world, managerId);
+  if (!town) return null;
+  return { managerId, manager: town.manager.name, portals: { landlord: false, vendor: false, resident: false }, landlords: [], vendors: [], residents: [], lived: 0, found: null, log: [], waiting: { ...WAITING, vendor: NO_COPY_VENDORS } };
+}
+
 /** Only the vendor portal opens in a client's World for now. */
 export const CLIENT_PORTALS: Record<PortalKind, boolean> = { landlord: false, vendor: true, resident: false };
 const NO_LINKS = "Sign-in links need World's database, which is not set up here. Ask the Pesta team.";
@@ -136,6 +146,13 @@ async function storedOf(orgId: string, now: number): Promise<Loaded<{ stored: St
 /** People with access for one manager's town in a client's World: vendors, and why the others wait. */
 export async function consolePeople(orgId: string, managerId: string, now = Date.now()): Promise<Loaded<PeopleAccess>> {
   const got = await readBoth(orgId);
+  if (!got.ok && got.missing === NO_COPY) {
+    // No copy of the client's property system yet: the page still opens, and says what each tab waits for.
+    const world = await consoleWorld(orgId);
+    if (!world.ok) return world;
+    const p = peopleWithoutCopy(world.value, managerId);
+    return p ? { ok: true, value: p } : { ok: false, missing: "This property manager is not in this company's World." };
+  }
   if (!got.ok) return got;
   const { world, work } = got.value;
   const kept = mayKeepLinks(orgId) ? await storedOf(orgId, now) : ({ ok: true, value: { stored: new Map(), newest: new Map() } } as const);
