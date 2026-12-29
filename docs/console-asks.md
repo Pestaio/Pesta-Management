@@ -686,3 +686,13 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
       and door or gate codes.
     Until each arrives, World greys its place in the menu (Residents, Rent) or says plainly on the page what is not in
     the copy yet (bills, landlords).
+
+46. **Share the emergency backups in `get_client`** (asked for on 2026-12-29: "we do have two numbers in the console for
+   emergencies"). A client World's Emergency Calls page now shows who the console rings first, read only, from
+   `get_client`'s `emergency_contact`. The people rung next (`onCallBackups`, in order) are not in any read tool, so the
+   page says they are set in the console. Asked for, read only, in `get_client`:
+   ```json
+   "on_call_backups": [{ "name": "Ana", "phone": "+15552345678" }, { "name": "Ben", "phone": "+15553456789" }]
+   ```
+   in the order they are rung, empty when there are none. World shows them under the first person, changes nothing.
+   World's own saved list (ask 38) is no longer shown for a client with a console: the console's settings are the one list.

@@ -44,7 +44,7 @@ import { consolePeriodResults, consoleResults } from "./console/results";
 import { consoleCallWords } from "./console/call";
 import { consoleRepairList, consoleVendorList } from "./console/repairs";
 import { consoleBuilding, consoleRentRoll, consoleResidentList } from "./console/residents";
-import { consoleManagers, consoleNeeds, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
+import { consoleManagers, consoleNeeds, consoleTown, consoleWorld, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
 import { consoleCompany } from "./console/company";
 import { consoleCard, consoleHub } from "./console/hub";
@@ -928,6 +928,12 @@ export class DemoSource implements OpsSource {
   async onCall(orgId: string, managerId: string): Promise<Loaded<OnCallView>> {
     const town = await this.onCallTown(orgId, managerId);
     if ("missing" in town) return { ok: false, missing: town.missing };
+    // A real client's voice console rings who its own settings name, not a list kept in World: show that one.
+    if (isConsoleOrg(orgId)) {
+      const w = await consoleWorld(orgId);
+      if (!w.ok) return w;
+      return { ok: true, value: { list: null, saved: null, agent: town.agent, inConsole: { people: w.value.emergency ? [w.value.emergency] : [], backups: false } } };
+    }
     if (!town.store) return { ok: true, value: onCallView(null, town.agent) };
     const got = await town.store.get(orgId, managerId);
     return got.ok ? { ok: true, value: onCallView(got.value, town.agent) } : got;
@@ -936,6 +942,7 @@ export class DemoSource implements OpsSource {
   async setOnCall(orgId: string, input: { managerId: string; list: OnCallList; by: string }): Promise<Saved<{ done: string; view: OnCallView }>> {
     const town = await this.onCallTown(orgId, input.managerId);
     if ("missing" in town) return { ok: false, problem: town.missing };
+    if (isConsoleOrg(orgId)) return { ok: false, problem: "Your voice console keeps this list. Change it there." };
     if (!town.store) return { ok: false, problem: "Saving is not switched on yet. Ask the Pesta team." };
     const list = checkOnCall(input.list);
     if (!list.ok) return list;

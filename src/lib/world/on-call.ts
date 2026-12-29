@@ -33,6 +33,11 @@ export interface OnCallView {
   saved: { at: string; by: string } | null;
   /** The maintenance agent's name, as callers hear it. */
   agent: string;
+  /**
+   * A real client's World: who the voice console rings for an emergency today, from its own settings, read only. A
+   * client changes it in the console. backups: false while the console shares only its first person.
+   */
+  inConsole?: { people: OnCallPerson[]; backups: boolean };
 }
 
 export const NEW_LIST: OnCallList = { people: [], waitMin: 3, when: "always" };
@@ -50,6 +55,14 @@ export function phoneDigits(typed: string): string | null {
 /** "(555) 123-4567". */
 export function showPhone(d: string): string {
   return /^\d{10}$/.test(d) ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d;
+}
+
+/** Ten digits from a US number as the console keeps it ("+15551234567"). null when it is not one. */
+export function usDigits(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const d = v.replace(/\D/g, "");
+  const ten = d.length === 11 && d.startsWith("1") ? d.slice(1) : d;
+  return /^[2-9]\d{9}$/.test(ten) ? ten : null;
 }
 
 /** "tel:+15551234567", for a link the office taps to check the number. */

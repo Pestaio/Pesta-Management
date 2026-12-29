@@ -1,4 +1,5 @@
 import "server-only";
+import { NAME_MAX, usDigits, type OnCallPerson } from "../on-call";
 import { buildingLabel, buildingName } from "../building-name";
 import type { Loaded } from "../source";
 import { HOMES_NOT_KNOWN, NEED_ORDER, NO_LANDLORD, type BuildingDetail, type ConsoleStatus, type NeedItem, type WorldBuilding, type WorldManager, type WorldTown } from "../model";
@@ -69,6 +70,15 @@ function buildingId(address: string): string {
   return `cb-${h.toString(36)}`;
 }
 
+/** The console's emergency contact as a person to call: a name and a US number, or null when either is missing. */
+export function emergencyOf(v: unknown): OnCallPerson | null {
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  const phone = usDigits(o?.phone);
+  if (!phone) return null;
+  const name = typeof o?.name === "string" && o.name.trim() ? o.name.trim().slice(0, NAME_MAX) : "On call";
+  return { name, phone };
+}
+
 export interface ConsoleWorld {
   name: string;
   /** The whole company: every building. Its manager is the company itself (id "office"). */
@@ -98,6 +108,8 @@ export interface ConsoleWorld {
   callsProblem: string | null;
   /** False when the console did not give the agents, so "no agent live" is not known. */
   agentsRead: boolean;
+  /** Who the console rings first for an emergency (get_client's emergency_contact). null: none set. */
+  emergency: OnCallPerson | null;
   /** Which agent each of the client's own phone lines rings: [line, agent]. A call from one of them is a transfer. */
   lines: [string, string][];
   /** The client's office hours as the console keeps them ("Mon-Fri 09:00-17:00 America/Los_Angeles"). null: none. */
@@ -270,7 +282,7 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
 
   const callsProblem = l.ok ? null : `The latest calls could not be read from the voice console just now, so this list may be missing some. ${l.problem}`;
   const hours = typeof c.value.office_hours === "string" && c.value.office_hours.trim() ? c.value.office_hours.trim().slice(0, 120) : null;
-  const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, allAgents, units, pmsBuildings, pmsUnits, about, sheets, placeOf, hours, lines: [...lineOwners(c.value.phone_numbers)], at: now, callsProblem, agentsRead: a.ok };
+  const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, allAgents, units, pmsBuildings, pmsUnits, about, sheets, placeOf, hours, lines: [...lineOwners(c.value.phone_numbers)], at: now, callsProblem, agentsRead: a.ok, emergency: emergencyOf(c.value.emergency_contact) };
   // A read with a gap is not kept, so the next page load asks the console again.
   if (l.ok && a.ok && got.whole) fresh.set(slug, world);
   return { ok: true, value: world };

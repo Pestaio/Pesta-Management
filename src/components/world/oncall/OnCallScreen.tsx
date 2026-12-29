@@ -38,7 +38,33 @@ export function OnCallScreen({ view: first, managerId, canEdit, readOnlyWhy }: {
           {done}
         </p>
       )}
-      {editing ? (
+      {view.inConsole ? (
+        <Panel id="woc-list" title="Who the agent calls" count={view.inConsole.people.length}>
+          {view.inConsole.people.length ? (
+            <ol className="woc-people">
+              {view.inConsole.people.map((p, i) => (
+                <li key={p.phone}>
+                  <span className="woc-n w-num" aria-hidden>
+                    {i + 1}
+                  </span>
+                  <span className="woc-who">
+                    <b>{p.name}</b>
+                    <a className="w-num" href={telLink(p.phone)}>
+                      {showPhone(p.phone)}
+                    </a>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <Empty>Your voice console has nobody set for emergencies yet. Ask the Pesta team to add who gets the call.</Empty>
+          )}
+          <p className="wpk-hint">
+            From your voice console, which does the calling.
+            {!view.inConsole.backups && " The backup people it rings next are set there too, and show here once the console shares them."} To change anyone, ask the Pesta team.
+          </p>
+        </Panel>
+      ) : editing ? (
         <Editor
           start={list ?? NEW_LIST}
           agent={agent}
