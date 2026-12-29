@@ -649,3 +649,25 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
       is doing a weird page jump"). Asked for: scroll the message list itself (`list.scrollTop = list.scrollHeight`), so
       only the chat moves. World now puts the page back when it moves without the resident (built 2026-12-28), which
       stops the jump in the portal, but any other site with the chat still jumps.
+
+45. **Everything a client with a Buildium copy needs to be fully live in World** (asked for on 2026-12-28: "we do have
+    all the buildium info, residents, etc, total numbers of units, everything we need to have a full portal"). World
+    now reads the copy for buildings, homes, Repairs, Vendors and each building's repairs (`export_pms` kinds `rental`,
+    `unit`, `task`, `work_order`, `vendor`, `user`). What is still missing is on the console's side, read only, in
+    `export_pms` and `mirror_pms_status`:
+    - **Copy again every day.** One live client's copy finished once (`mirror_pms_status`: phase done, finished
+      2026-12-15) and has not run since, so World shows "as copied on Dec 14" and every request, vendor and move since
+      then is missing. Asked for: copy each client's Buildium again at least every night (better: only what changed,
+      every hour), keeping `updated_at` as the time it finished. World reads the copy again as soon as that time moves.
+    - **Tenants and leases** (ask 17): kinds `tenant` and `lease` are stored (3,076 tenants and 2,001 leases for that
+      client) but `export_pms` does not give them. They open Residents, Rent and each resident's own portal.
+    - **Rental owners:** the copy holds no owners yet. Copy `rental_owner` with the properties each owns, and give it as
+      kind `owner`. It groups the town into landlords and opens each landlord's portal.
+    - **What each resident owes:** Buildium's outstanding balances per lease (amount and how old), as kind `balance`.
+      Rent shows who owes from it. Never a bank or card number.
+    - **Vendor bills:** Buildium bills (vendor, property, amount, due date, paid or not), as kind `bill`, so Vendors
+      shows what is owed and late, as on demo data.
+    - Leave out of every kind, in the console: Social Security numbers, dates of birth, bank and card numbers, passwords,
+      and door or gate codes.
+    Until each arrives, World greys its place in the menu (Residents, Rent) or says plainly on the page what is not in
+    the copy yet (bills, landlords).
