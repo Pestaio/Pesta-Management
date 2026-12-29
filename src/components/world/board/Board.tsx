@@ -130,6 +130,9 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
   const layout = useMemo(() => turnLayout(laid, turn), [laid, turn, spin, orbit.tilt]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useAlerts(managerId, hqOrg);
   const [show, setShow] = useState<Record<AlertKind, boolean>>({ emergency: true, needsYou: false, rent: false });
+  // On a phone the view buttons fold into one small button, so the board keeps the screen (fingers pinch, drag and
+  // twist the board anyway). On a bigger screen they are always shown and this does nothing.
+  const [toolsOpen, setToolsOpen] = useState(false);
   const onBoard = useMemo(() => new Set(town.buildings.map((b) => b.id)), [town]);
   const totals = useMemo(() => (live ? alertTotals(live.alerts, onBoard) : null), [live, onBoard]);
   // Health of every building on this board, and per landlord the tally and the worst.
@@ -761,7 +764,14 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
 
       {totals && onFire.length > 0 && <HazardBanner key={onFire.length} list={onFire} />}
 
-      <div className="wb-tools" role="toolbar" aria-label="Board view">
+      <div className={`wb-tools${toolsOpen ? " is-open" : ""}`} role="toolbar" aria-label="Board view">
+        <button type="button" className="wb-tools-toggle" onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen} aria-label={toolsOpen ? "Hide the map buttons" : "Show the map buttons"}>
+          {toolsOpen ? (
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden><path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+          ) : (
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" strokeWidth="2.2" /><circle cx="8" cy="17" r="2.4" fill="none" stroke="currentColor" strokeWidth="2.2" /></svg>
+          )}
+        </button>
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1.4)} aria-label="Zoom in">+</button>
         <button type="button" onClick={() => size && zoomAt(size.w / 2, size.h / 2, 1 / 1.4)} aria-label="Zoom out">−</button>
         <div className="wb-turn" role="group" aria-label="Turn the board">
@@ -775,9 +785,13 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
           </svg>
           <span>N</span>
         </button>
-        <button type="button" onClick={fitAll} aria-label="Show the whole town" className="wb-fit">Whole town</button>
-        <button type="button" onClick={toggleTraffic} aria-pressed={!moving} className="wb-fit" title={moving ? "Pause the cars" : "Let the cars drive"}>
-          {moving ? "Pause cars" : "Play cars"}
+        <button type="button" onClick={fitAll} aria-label="Show the whole town" className="wb-fit">
+          <svg className="wb-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span className="wb-word">Whole town</span>
+        </button>
+        <button type="button" onClick={toggleTraffic} aria-pressed={!moving} className="wb-fit" aria-label={moving ? "Pause the cars" : "Let the cars drive"} title={moving ? "Pause the cars" : "Let the cars drive"}>
+          <svg className="wb-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden>{moving ? <path d="M8 5v14M16 5v14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /> : <path d="M8 5l11 7-11 7z" fill="currentColor" />}</svg>
+          <span className="wb-word">{moving ? "Pause cars" : "Play cars"}</span>
         </button>
       </div>
 

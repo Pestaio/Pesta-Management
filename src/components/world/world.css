@@ -135,6 +135,9 @@
   box-shadow: var(--w-shadow); font: 600 1.15rem var(--w-font-head), sans-serif; cursor: pointer;
 }
 .wb-tools .wb-fit { font-size: 0.75rem; padding: 0 10px; }
+.wb-tools .wb-fit { display: flex; align-items: center; justify-content: center; }
+.wb-ico { display: none; }
+@media (max-width: 640px) { .wb-ico { display: block; } }
 .wb-turn { display: flex; gap: 6px; }
 .wb-turn button { flex: 1 1 0; font-size: 1.15rem; }
 /* The compass: its needle points north as the board turns; a tap turns the board back to north and levels it. */
@@ -153,6 +156,17 @@
 .wb-mini-frame { fill: rgba(253, 172, 15, 0.16); stroke: var(--w-navy); stroke-width: 2; }
 @media (max-width: 640px) { .wb-mini { display: none; } }
 .wb-tools button:focus-visible, .wb-legend summary:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
+/* The fold button only exists on phones: there the view buttons hide behind it until it is tapped. */
+.wb-tools .wb-tools-toggle { display: none; }
+@media (max-width: 640px) {
+  .wb-tools .wb-tools-toggle { display: grid; place-items: center; border-radius: 50%; width: 44px; padding: 0; color: var(--w-navy); align-self: flex-end; order: 9; }
+  .wb-tools:not(.is-open) > :not(.wb-tools-toggle) { display: none; }
+  /* Open: one slim column of round buttons, icons only, so the board stays in view. */
+  .wb-tools { align-items: flex-end; gap: 8px; }
+  .wb-tools button { width: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+  .wb-turn { flex-direction: column; gap: 8px; }
+  .wb-tools .wb-north span, .wb-tools .wb-word { display: none; }
+}
 
 .wb-legend { position: absolute; left: 12px; bottom: 12px; font-size: 0.82rem; }
 .wb-legend summary { list-style: none; display: inline-grid; place-items: center; padding: 0 14px; font-size: 0.85rem; }
