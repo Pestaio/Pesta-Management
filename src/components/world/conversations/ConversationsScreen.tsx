@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { saveFactFix, saveHandoff } from "@/lib/world/actions";
 import { FIX_MAX, fixProblem, wrongWords, type FactFix } from "@/lib/world/fact-fix";
-import { holderWords, type Conversation, type ConversationsView } from "@/lib/world/handoff";
+import { holderWords, type Conversation, type ConversationsView, type Ticket, type TicketsView } from "@/lib/world/handoff";
 import { CallIcon, Empty, Face, PageHead } from "../kit/Kit";
 import { StatTabs, TabPane, useTab } from "../kit/Tabs";
 import { CallPanel } from "../leasing/CallPanel";
@@ -14,8 +14,8 @@ import { CallPanel } from "../leasing/CallPanel";
 
 const failed = () => ({ ok: false as const, problem: "That did not go through. Try again in a moment." });
 
-type Tab = "agents" | "mine" | "fixes";
-const TABS: readonly Tab[] = ["agents", "mine", "fixes"];
+type Tab = "agents" | "mine" | "fixes" | "tickets";
+const TABS: readonly Tab[] = ["agents", "mine", "fixes", "tickets"];
 
 export function ConversationsScreen({ view, managerId, canChange, readOnlyWhy }: { view: ConversationsView; managerId: string; canChange: boolean; readOnlyWhy: string | null }) {
   const [list, setList] = useState(view.list);
@@ -61,9 +61,11 @@ export function ConversationsScreen({ view, managerId, canChange, readOnlyWhy }:
           { key: "mine", label: "You are answering", n: mine.length, tone: "hot" },
           { key: "agents", label: "Agents are answering", n: agents.length },
           { key: "fixes", label: "Answers you fixed", n: fixes.length, tone: "good" },
+          ...(view.tickets ? [{ key: "tickets" as const, label: `Tickets in ${view.tickets.system}`, n: view.tickets.filed }] : []),
         ]}
       />
       <TabPane k={tab}>
+        {tab === "tickets" && view.tickets && <Tickets t={view.tickets} />}
         {tab === "mine" &&
           (mine.length ? (
             <ul className="wcv-list" aria-label="Conversations you are answering">
@@ -222,5 +224,83 @@ function Talk({ c, can, busy, said, onFlip, children }: { c: Conversation; can: 
         )}
       </div>
     </li>
+  );
+}
+
+const STATE_WORDS: Record<Ticket["state"], string> = { new: "New", working: "In progress", done: "Done" };
+
+/**
+ * The requests filed in the client's property system: each one waited for someone in the office. Beside the agents,
+ * who answer as the call or chat comes in, the difference shows by itself. Every time is from the ticket's own history.
+ */
+function Tickets({ t }: { t: TicketsView }) {
+  return (
+    <>
+      <section className="wcv-vs" aria-label="Agents and tickets side by side">
+        <div className="wcv-vs-box is-agents">
+          <p className="wcv-vs-h">Your agents</p>
+          <p className="wcv-vs-big">Right away</p>
+          <p>They answer each call and chat as it comes in.</p>
+        </div>
+        <div className="wcv-vs-box">
+          <p className="wcv-vs-h">
+            Tickets in {t.system}, last <span className="w-num">{t.days}</span> days
+          </p>
+          <p className="wcv-vs-big w-num">{t.medianAnswer ?? (t.times === "reading" ? "Reading" : "Not known")}</p>
+          <p>
+            {t.medianAnswer
+              ? "the middle wait before the office first wrote back"
+              : t.times === "reading"
+                ? "World is reading each ticket's history the first time. Open this page again in a minute"
+                : "The copy does not say when the office answered"}
+            {t.medianDone && (
+              <>
+                , and <span className="w-num">{t.medianDone}</span> to done
+              </>
+            )}
+            .
+          </p>
+        </div>
+      </section>
+      <p className="wpk-hint wcv-reach">
+        <span className="w-num">{t.filed.toLocaleString("en-US")}</span> filed.{" "}
+        <span className="w-num">{t.open.toLocaleString("en-US")}</span> still open
+        {t.unanswered > 0 && (
+          <>
+            , <span className="w-num">{t.unanswered.toLocaleString("en-US")}</span> with no answer from the office
+          </>
+        )}
+        . From your {t.system}
+        {t.copied ? ` as copied on ${t.copied}` : ""}; open tickets are counted up to that day. Newest first.
+      </p>
+      <p className="wpk-hint wcv-reach">Your agents can take these over too, so no ticket waits in a queue. Ask the Pesta team to switch it on.</p>
+      {t.list.length ? (
+        <ul className="wcv-list" aria-label={`Tickets in ${t.system}`}>
+          {t.list.map((k) => (
+            <li key={k.id} className="wcv-item">
+              <Face name={k.name} />
+              <div className="wcv-main">
+                <p className="wcv-top">
+                  <b>
+                    {k.name}
+                    {k.from === "owner" ? ", owner" : ""}
+                  </b>
+                  <span className="w-num wcv-time">{k.filed}</span>
+                </p>
+                <p className="wcv-text">{k.asked}</p>
+                {k.place && <p className="wcv-sub">{k.place}</p>}
+                <p className="wcv-tk">
+                  <span className={`wcv-tk-state is-${k.state}`}>{STATE_WORDS[k.state]}</span>
+                  <span className={k.slow ? "wcv-tk-wait is-slow" : "wcv-tk-wait"}>{k.wait}</span>
+                  {k.doneAfter && <span className="wcv-tk-wait">{k.doneAfter}</span>}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>No tickets were filed in this time.</Empty>
+      )}
+    </>
   );
 }

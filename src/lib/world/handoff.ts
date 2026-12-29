@@ -48,6 +48,52 @@ export interface ConversationsView {
   fixes: FactFix[];
   /** For a report over a period: false while older calls are still being read, so the list starts later than asked. */
   covered?: boolean;
+  /** A real client's World: the requests people filed in its property system, each waiting for the office. */
+  tickets?: TicketsView;
+}
+
+/**
+ * Requests filed in the client's property system (Buildium): a resident files a ticket and waits for the office. Every
+ * time here comes from the request and its own history in the console's copy; a time the copy does not give is null.
+ */
+export interface TicketsView {
+  system: string;
+  /** The day of the copy: "Dec 14". Open tickets are measured up to it. */
+  copied: string | null;
+  /** The last this many days before the copy. */
+  days: number;
+  filed: number;
+  /** Of those, how many the office wrote on, and the middle wait before it did ("2 days"). */
+  answered: number;
+  medianAnswer: string | null;
+  /** Still open at the copy, and how many of those nobody from the office had written on. */
+  open: number;
+  unanswered: number;
+  /** Marked done, and the middle time from filed to done. */
+  done: number;
+  medianDone: string | null;
+  /** The newest tickets of the period, newest first. */
+  list: Ticket[];
+  /** Whether the office's answer times are known: read, still being read (the first time), or not in the copy. */
+  times: "ready" | "reading" | "missing";
+}
+
+export interface Ticket {
+  id: string;
+  name: string;
+  /** Who filed it: a resident, an owner, someone else. */
+  from: "resident" | "owner" | "other";
+  place: string | null;
+  asked: string;
+  state: "new" | "working" | "done";
+  filed: string;
+  at: number;
+  /** "Office first wrote after 2 days", "No answer from the office in 15 days", "Office wrote on it". */
+  wait: string;
+  /** "Done after 4 days". null: not done, or the copy does not say when. */
+  doneAfter: string | null;
+  /** True when it waited a day or more for the office's first answer, or is still waiting. */
+  slow: boolean;
 }
 
 /** One saved step: a person took a caller, or gave them back. */

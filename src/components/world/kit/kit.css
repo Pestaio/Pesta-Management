@@ -496,3 +496,18 @@ ul.wpk-stats { list-style: none; margin: 0; padding: 0; }
 button.wrp-open { padding: 0; border: 0; background: none; font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
 .wrp-more-link[aria-pressed="true"] { border-color: var(--w-navy); background: var(--wpk-tint-navy); color: var(--w-navy); }
 button.wrp-more-link { font-family: inherit; cursor: pointer; }
+
+/* Conversations: tickets in the client's property system, beside the agents */
+.wcv-vs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 10px; }
+.wcv-vs-box { border: 1px solid var(--w-hair); border-radius: 14px; padding: 12px 14px; background: var(--w-card, #fff); }
+.wcv-vs-box p { margin: 0; }
+.wcv-vs-box.is-agents { background: var(--wpk-tint-gold); }
+.wcv-vs-h { font-size: 13px; font-weight: 650; color: var(--w-ink-2, #3c4a63); }
+.wcv-vs-big { font-family: "Baloo 2", system-ui, sans-serif; font-size: 26px; font-weight: 700; color: var(--w-ink); line-height: 1.2; margin: 2px 0 !important; }
+.wcv-vs-big.w-num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 22px; }
+.wcv-tk { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px !important; font-size: 12.5px; }
+.wcv-tk-state, .wcv-tk-wait { border-radius: 999px; padding: 2px 9px; background: #eef1f6; color: #2c3a52; }
+.wcv-tk-state.is-new { background: #fff3da; color: #7a4b00; }
+.wcv-tk-state.is-done { background: #e6f4ea; color: #1d5a2e; }
+.wcv-tk-wait.is-slow { background: #fde8e4; color: #8a2414; }
+@media (max-width: 560px) { .wcv-vs { grid-template-columns: 1fr; } }

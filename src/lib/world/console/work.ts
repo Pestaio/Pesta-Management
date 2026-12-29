@@ -1,4 +1,5 @@
 import "server-only";
+import { redact } from "../redact";
 import { callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 import { exportAll, idOf } from "./pms";
 
@@ -33,7 +34,52 @@ export interface PmsTask {
   vendorId: string | null;
   /** True when the request has a work order. */
   job: boolean;
+  /** The system's kind of request: ResidentRequest, RentalOwnerRequest, ContactRequest, ToDo. */
+  type: string | null;
+  /** Who filed it, by name only. null: the copy does not say. */
+  from: { name: string; kind: "resident" | "owner" | "other" } | null;
+  /** What they wrote, with any code, card or account number taken out. */
+  ask: string | null;
+  /** From the request's history: the first time someone from the office wrote on it, and when it was marked done. */
+  firstAnswer: number | null;
+  doneAt: number | null;
 }
+
+/** What a request's history says about it: when the office first wrote on it, and when it was marked done. */
+export interface TaskHistory {
+  firstAnswer: number | null;
+  doneAt: number | null;
+}
+
+/** An entry written less than this after the request opened is the office filing it, not answering it. */
+const FILING_MS = 60_000;
+
+/** Each request's history, by the request's id. Pure. */
+export function historyFromPms(records: unknown[]): Map<string, { staff: number[]; done: number[] }> {
+  const out = new Map<string, { staff: number[]; done: number[] }>();
+  for (const r of records) {
+    const rec = obj(r);
+    const d = obj(rec?.data);
+    const taskId = idOf(rec?.parentId) ?? idOf(d?.TaskId);
+    if (!d || !taskId) continue;
+    const at = time(d.CreatedDateTIme) ?? time(d.CreatedDateTime) ?? time(rec?.extCreatedAt);
+    if (at === null) continue;
+    const one = out.get(taskId) ?? { staff: [], done: [] };
+    if (obj(d.CreatedByUser)?.UserType === "Staff") one.staff.push(at);
+    if (d.TaskStatus === "Completed" || d.TaskStatus === "Closed") one.done.push(at);
+    out.set(taskId, one);
+  }
+  return out;
+}
+
+export function historyOf(h: { staff: number[]; done: number[] } | undefined, opened: number | null): TaskHistory {
+  if (!h || opened === null) return { firstAnswer: null, doneAt: null };
+  const answers = h.staff.filter((t) => t - opened >= FILING_MS);
+  const done = h.done.filter((t) => t >= opened);
+  return { firstAnswer: answers.length ? Math.min(...answers) : null, doneAt: done.length ? Math.min(...done) : null };
+}
+
+const FROM_KIND: Record<string, "resident" | "owner"> = { RentalTenant: "resident", RentalOwner: "owner" };
 
 export interface PmsVendor {
   id: string;
@@ -119,7 +165,8 @@ const personName = (d: Rec | null) => {
 };
 
 /** The copy's requests, work orders, vendors and staff as World keeps them. Pure. */
-export function workFromPms(tasks: unknown[], orders: unknown[], vendors: unknown[], users: unknown[], copied: number | null): PmsWork {
+export function workFromPms(tasks: unknown[], orders: unknown[], vendors: unknown[], users: unknown[], copied: number | null, history: unknown[] = []): PmsWork {
+  const steps = historyFromPms(history);
   const staff = new Map<string, string>();
   for (const r of users) {
     const d = obj(obj(r)?.data);
@@ -149,6 +196,10 @@ export function workFromPms(tasks: unknown[], orders: unknown[], vendors: unknow
     const own = time(d.LastUpdatedDateTime) ?? time(rec?.extUpdatedAt);
     const changed = Math.max(own ?? 0, order?.changed ?? 0) || null;
     const who = idOf(d.AssignedToUserId);
+    const by = obj(d.RequestedByUserEntity);
+    const byName = personName(by);
+    const opened = time(d.CreatedDateTime) ?? time(rec?.extCreatedAt);
+    const ask = text(d.Description, 400);
     out.push({
       id,
       title: text(d.Title, 120) ?? "A request with no title",
@@ -156,11 +207,15 @@ export function workFromPms(tasks: unknown[], orders: unknown[], vendors: unknow
       unitId: idOf(d.UnitId),
       status: text(d.TaskStatus, 20) ?? "New",
       category: text(obj(d.Category)?.Name, 60),
-      opened: time(d.CreatedDateTime) ?? time(rec?.extCreatedAt),
+      opened,
       changed,
       staff: who ? (staff.get(who) ?? null) : null,
       vendorId: order?.vendorId ?? null,
       job: !!order,
+      type: text(d.TaskType, 40),
+      from: byName ? { name: byName, kind: FROM_KIND[String(by?.Type)] ?? "other" } : null,
+      ask: ask ? redact(ask) : null,
+      ...historyOf(steps.get(id), opened),
     });
   }
   const list: PmsVendor[] = [];
@@ -177,6 +232,8 @@ export function workFromPms(tasks: unknown[], orders: unknown[], vendors: unknow
 // The copy changes only when Pesta copies the property system again, so its work is read again only when the copy is
 // newer, checked at most every ten minutes. A read that failed is never kept: the last good one stays.
 const CHECK_MS = 10 * 60_000;
+/** Request history entries read at most: a big company's whole history. */
+const HISTORY_MOST = 60_000;
 const shared = globalThis as typeof globalThis & {
   __pestaWorldPmsWork?: Map<string, { checked: number; copied: number | null; value: PmsWork | null }>;
   __pestaWorldPmsWorkReading?: Map<string, Promise<PmsWork | null | typeof NOT_READ>>;
@@ -220,4 +277,34 @@ export async function readPmsWork(link: ConsoleLink, now = Date.now()): Promise<
   })().finally(() => reading.delete(key));
   reading.set(key, read);
   return read;
+}
+
+// Each request's history says when the office first answered it and when it was done. It is long (a big company has
+// tens of thousands of entries), so it is read on its own, patiently, once per copy, while the pages show at once.
+export type HistoryMap = Map<string, { staff: number[]; done: number[] }>;
+const histories = (shared as typeof shared & { __pestaWorldPmsHistory?: Map<string, { copied: number | null; value: HistoryMap | null }> }).__pestaWorldPmsHistory ??= new Map();
+const historyReads = new Map<string, Promise<void>>();
+
+/**
+ * The request history of a client's copy, as of the given copy day: the map when it has been read, "reading" while it
+ * is being read (a first read starts here), null when the copy keeps none or it could not be read.
+ */
+export function pmsHistory(link: ConsoleLink, copied: number | null): HistoryMap | "reading" | null {
+  const key = `${link.url} ${link.org ?? ""}`;
+  const hit = histories.get(key);
+  if (hit && hit.copied === copied) return hit.value;
+  if (!historyReads.has(key)) {
+    const read = (async () => {
+      const status = await callConsoleTool<Rec>(link, "mirror_pms_status");
+      const stored = status.ok ? obj(status.value.stored) : null;
+      if (!stored || !(Number(stored.task_history) > 0)) return void histories.set(key, { copied, value: null });
+      const got = await exportAll(link, "task_history", HISTORY_MOST, true);
+      // A read that failed is not kept as an answer: the next visit tries again, and the old one stays meanwhile.
+      if (got.ok) histories.set(key, { copied, value: historyFromPms(got.records) });
+    })()
+      .catch(() => undefined)
+      .finally(() => historyReads.delete(key));
+    historyReads.set(key, read);
+  }
+  return hit ? hit.value : "reading";
 }

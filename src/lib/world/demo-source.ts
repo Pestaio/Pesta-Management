@@ -43,6 +43,7 @@ import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consolePeriodResults, consoleResults } from "./console/results";
 import { consoleCallWords } from "./console/call";
 import { consoleRepairList, consoleVendorList } from "./console/repairs";
+import { consoleTickets } from "./console/tickets";
 import { consoleBuilding, consoleRentRoll, consoleResidentList } from "./console/residents";
 import { consoleManagers, consoleNeeds, consoleTown, consoleWorld, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
@@ -964,9 +965,12 @@ export class DemoSource implements OpsSource {
     if (!steps.ok) return steps;
     const fixes = town.fixes ? await town.fixes.list(orgId) : { ok: true as const, value: [] };
     if (!fixes.ok) return fixes;
+    // A real client's residents file requests in its property system: they show beside the agents' talks.
+    const tickets = isConsoleOrg(orgId) && !period ? await consoleTickets(orgId, managerId) : null;
     return {
       ok: true,
       value: {
+        ...(tickets ? { tickets } : {}),
         list: withHolders(list.value, heldNow(steps.value)),
         reach: over?.ok ? over.value.reach : isConsoleOrg(orgId) ? "the latest calls in your voice console" : "the last day or so",
         canSave: town.store !== null,

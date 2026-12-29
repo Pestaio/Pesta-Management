@@ -696,3 +696,26 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    ```
    in the order they are rung, empty when there are none. World shows them under the first person, changes nothing.
    World's own saved list (ask 38) is no longer shown for a client with a console: the console's settings are the one list.
+
+47. **The agents take over the tickets filed in the property system** (asked for on 2026-12-29: "so the workforce can
+   take over all the tickets if we want to"). A client World's Conversations now has a "Tickets in Buildium" tab: each
+   request residents filed there, and how long it waited before the office first wrote on it (from `task_history`).
+   World only reads; it never writes to Buildium or contacts anyone. Asked for, in the console, switched on per client
+   by Pesta staff: when a resident files a request in Buildium, the agent for it (Mike for repairs, Sarah for rent and
+   leasing, Joy for the rest) answers the resident right away in Buildium, opens or updates the work order the way the
+   office's playbook says (`set_pms_playbooks`), and keeps them posted until it is done. Wanted back in the copy:
+   which entries an agent wrote, so World can show "an agent answered after 2 minutes" beside the office's waits.
+
+48. **Tell the page around a chat when the chat is over** (asked for on 2026-12-29: "is not finishing the chat"). The
+   resident portal shows the agent's chat page in a frame. When the agent says goodbye ("the office has your message and
+   will follow up"), the chat stays open with the text box under it, and the resident cannot tell it is done. The chat
+   page sends nothing to the page around it, so World cannot tell either. Asked for: when the conversation ends, the
+   chat page posts `window.parent.postMessage({ type: "pesta:chat-ended", request: <id or null> }, "*")` (World checks
+   the sender is the console's own address), and shows "This chat is over" in place of the text box. World then closes
+   the chat in the portal, says "Done. The office has your message," and shows the request under My requests.
+
+49. **Test chats send alert emails** (asked for on 2026-12-29: "it is spamming my email a lot"). Each portal chat with the
+   demo agents that ends in a message for the office makes the console email the alert address of the company the demo
+   agents belong to (`notifyOffice` in `src/lib/pms.ts`, through `notifyOrg`). World sends no email. Asked for: on that
+   test company, no alert email per message (or one daily summary), so trying the portal does not fill an inbox. Its
+   messages still show in the console and in World.

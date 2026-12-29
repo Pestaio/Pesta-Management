@@ -1,6 +1,6 @@
 import "server-only";
 import { HOMES_NOT_KNOWN, WINDOW_CODE, type PropertyKind, type WorldBuilding } from "../model";
-import { callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
+import { BUSY_WORDS, callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 
 // A client's own property system, as the voice console copied it (read only, nothing is written to the system):
 // the console's mirror_pms keeps a copy of a client's Buildium, and export_pms reads it one kind at a time. This turns
@@ -10,6 +10,11 @@ import { callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 const PAGE = 500;
 /** At most this many of one kind are read, so one very large account cannot stall the board. */
 const MOST = 10_000;
+/** Pages of one kind read side by side. */
+const SIDE_BY_SIDE = 4;
+/** A patient read waits this long for its turn, this many times, before it gives up. */
+const PATIENT_WAIT_MS = 2_000;
+const PATIENT_TRIES = 60;
 
 /** One unit as World keeps it. */
 export interface PmsUnit {
@@ -131,19 +136,46 @@ export function buildingsFromPms(rentals: unknown[], units: unknown[]): PmsBuild
 }
 
 /** The kinds of record export_pms gives. */
-export type PmsKind = "rental" | "unit" | "task" | "work_order" | "vendor" | "user" | "lease";
+export type PmsKind = "rental" | "unit" | "task" | "work_order" | "vendor" | "user" | "lease" | "task_history";
 
 /** Every record of one kind in the console's copy, page by page. */
-export async function exportAll(link: ConsoleLink, kind: PmsKind): Promise<{ ok: true; records: unknown[] } | { ok: false; problem: string }> {
-  const records: unknown[] = [];
-  for (let offset = 0; offset < MOST; ) {
+/**
+ * One page of a kind. A long read (a big company's whole request history) may use up its company's share of the
+ * console for the moment: with patient set, the page waits for its turn and tries again, rather than failing.
+ */
+async function exportPage(link: ConsoleLink, kind: PmsKind, offset: number, patient: boolean) {
+  for (let tries = 0; ; tries++) {
     const got = await callConsoleTool<Rec>(link, "export_pms", { kind, offset, limit: PAGE });
-    if (!got.ok) return { ok: false, problem: got.problem };
-    const list = Array.isArray(got.value.records) ? got.value.records : [];
-    records.push(...list);
-    const next = got.value.next_offset;
-    if (typeof next !== "number" || next <= offset || !list.length) break;
+    if (got.ok || !patient || got.problem !== BUSY_WORDS || tries >= PATIENT_TRIES) return got;
+    await new Promise((r) => setTimeout(r, PATIENT_WAIT_MS));
+  }
+}
+
+export async function exportAll(link: ConsoleLink, kind: PmsKind, most = MOST, patient = false): Promise<{ ok: true; records: unknown[] } | { ok: false; problem: string }> {
+  const first = await exportPage(link, kind, 0, patient);
+  if (!first.ok) return { ok: false, problem: first.problem };
+  const records: unknown[] = Array.isArray(first.value.records) ? [...first.value.records] : [];
+  const total = Number(first.value.total);
+  // With the total known, the other pages are read a few at a time side by side: a long history reads in seconds.
+  if (Number.isFinite(total) && records.length > 0) {
+    const offsets: number[] = [];
+    for (let o = records.length; o < Math.min(total, most); o += PAGE) offsets.push(o);
+    for (let i = 0; i < offsets.length; i += patient ? 2 : SIDE_BY_SIDE) {
+      const pages = await Promise.all(offsets.slice(i, i + (patient ? 2 : SIDE_BY_SIDE)).map((offset) => exportPage(link, kind, offset, patient)));
+      for (const got of pages) {
+        if (!got.ok) return { ok: false, problem: got.problem };
+        if (Array.isArray(got.value.records)) records.push(...got.value.records);
+      }
+    }
+    return { ok: true, records };
+  }
+  for (let offset = 0, next = first.value.next_offset, list = records; typeof next === "number" && next > offset && list.length && records.length < most; ) {
     offset = next;
+    const got = await exportPage(link, kind, offset, patient);
+    if (!got.ok) return { ok: false, problem: got.problem };
+    list = Array.isArray(got.value.records) ? got.value.records : [];
+    records.push(...list);
+    next = got.value.next_offset;
   }
   return { ok: true, records };
 }
