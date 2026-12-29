@@ -765,3 +765,6 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    and 17:44 UTC). So a resident waits hours to see their request. Asked for: right after `enqueueWorldRequest` (work
    orders, dispatches, done, reopened, message_sent), try `deliverOne` on that row at once, as `pushCallToWebhook` does
    for calls; the sweep stays as the retry.
+   Also found: that workflow has no `CRON_SECRET` repository secret, so every run prints "CRON_SECRET is not set" and
+   sweeps nothing. Today the outbox is never sent at all. The owner adds the secret in GitHub (same value as
+   `CRON_SECRET` in Vercel Production), and the console sends at once as above.
