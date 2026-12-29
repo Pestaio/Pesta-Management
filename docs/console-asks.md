@@ -735,3 +735,19 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
      request from the chat earlier, is this about that?") and adds to the same request rather than opening a new one.
    - What a call adds to a request shows in the chat, and the other way round, and reaches World as a step of that
      request (the requests webhook, ask 43), so My requests shows one request with everything said about it.
+
+51. **Every portal request shows under My requests, not only work orders** (asked for on 2026-12-29: "i just had a
+   conversation but is not creating any new task or anything is being taken care of"). Two things stop a portal chat
+   from reaching My requests today:
+   - **The console refuses World's signed resident note.** The chat panel's first request (`open: true`, before anything
+     is typed) answers 403, so `readResidentNote` returns null, the agent asks "Are you a resident? Which community?
+     Your name?", and `residentOfChat` finds nobody to file the request under. The note is fresh and names the right
+     company, so the likely cause is that the console's `PESTA_WORLD_SECRET` is not byte for byte World's (World trims
+     its copy, the console does not). Asked for: check its fingerprint, `sha256(value)` first 12 hex `ac05bf662981`,
+     with no spaces or line break around it, set it to match and redeploy.
+   - **Only `create_work_order` is sent to World.** A noise complaint, a neighbour problem, a question for the office:
+     the agent takes a message for the office (`take_message`) and nothing reaches World, so the resident sees "Nothing
+     open" right after being told "management will follow up". Asked for: when an agent takes a message for the office
+     in a chat or call the portal proved, send `request.opened` for it too (what it is about, in the resident's words,
+     and that the office has it), then `request.done` when the office marks the message handled
+     (`mark_message`). World shows it under My requests as "Sent to the office", with Add more, like a repair.
