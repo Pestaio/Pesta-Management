@@ -1361,6 +1361,22 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wr-call-switch:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; }
 .wr-call-switch + .wr-call-frame { margin-top: 10px; }
 .wr-call-foot { margin: 0; padding: 8px 14px 12px; font-size: 0.74rem; color: var(--w-ink-soft); }
+/* On a phone the live chat or call takes the whole screen, like a messaging app: the agent is the only thing in view,
+   End chat stays at the top, and the page behind it does not scroll. */
+@media (max-width: 640px) {
+  .wr-call {
+    position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column;
+    height: 100dvh; border: 0; border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wr-call-head { flex: none; padding: 10px 12px; }
+  .wr-call-who span { display: none; }
+  .wr-call-switch { flex: none; margin: 8px 12px 0; }
+  .wr-call-frame { flex: 1 1 auto; height: auto; min-height: 0; }
+  .wr-call-switch + .wr-call-frame { margin-top: 8px; }
+  .wr-call-foot { flex: none; padding: 6px 12px 8px; text-align: center; }
+  html:has(.wr-call), html:has(.wr-call) body { overflow: hidden; }
+}
 .world[data-theme="dark"] .wr-callbtn, .world[data-theme="dark"] .wr-call-switch { color: var(--w-gold); border-color: var(--w-gold); }
 .world[data-theme="dark"] .wr-show-btn { color: var(--w-gold); border-color: var(--w-gold); }
 .world[data-theme="dark"] .wr-chip.is-on:not(.is-sos) { border-color: var(--w-gold); }
