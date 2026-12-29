@@ -2,7 +2,7 @@
 // how World shows it under My requests. The contract is the console's own docs/world-requests.md:
 //
 //   One signed POST per step: request.opened, request.vendor_contacted, request.vendor_booked, request.done and
-//   request.reopened. Headers Pesta-Event, Pesta-Delivery, Pesta-Timestamp (unix seconds, refused when more than five
+//   request.reopened, plus request.message_sent (a message the agent took for the office: it opens a request too). Headers Pesta-Event, Pesta-Delivery, Pesta-Timestamp (unix seconds, refused when more than five
 //   minutes off) and Pesta-Signature ("v1=" + HMAC-SHA256 hex of "<timestamp>.<body>" with PESTA_WORLD_SECRET), checked
 //   over the exact bytes before they are parsed. The body's id is the same on every retry, so a second copy is dropped.
 //
@@ -15,7 +15,7 @@ import { dateFormat } from "../dates";
 import type { RequestLogEntry, ResidentRequest } from "../model";
 import { redact } from "../redact";
 
-export const STEP_TYPES = ["request.opened", "request.vendor_contacted", "request.vendor_booked", "request.done", "request.reopened", "request.added"] as const;
+export const STEP_TYPES = ["request.opened", "request.message_sent", "request.vendor_contacted", "request.vendor_booked", "request.done", "request.reopened", "request.added"] as const;
 export type StepType = (typeof STEP_TYPES)[number];
 /** What the console may send. request.added is World's own: the resident's words, kept once the console took them. */
 const FROM_CONSOLE: readonly StepType[] = STEP_TYPES.filter((t) => t !== "request.added");
@@ -38,7 +38,7 @@ export interface ConsoleStep {
   requestId: string;
   /** Milliseconds since 1970, UTC. */
   at: number;
-  /** request.opened only. */
+  /** request.opened and request.message_sent. */
   number?: number;
   what?: string;
   where?: string;
@@ -100,12 +100,13 @@ export function parseStep(body: unknown, now = Date.now()): ParsedStep {
   const r = o("request");
   const requestId = typeof r.id === "string" && ID.test(r.id) ? r.id : null;
   if (!requestId) return { ok: false, problem: "request.id is missing or not a plain ID." };
-  const at = when(type === "request.opened" ? r.opened_at : type === "request.done" ? o("done").at : b.at) ?? when(b.created_at);
+  const at = when(type === "request.opened" || type === "request.message_sent" ? r.opened_at : type === "request.done" ? o("done").at : b.at) ?? when(b.created_at);
   if (at === null) return { ok: false, problem: "The time of the step is missing." };
   if (at > now + SKEW_SEC * 1000) return { ok: false, problem: "The step is in the future." };
   const step: ConsoleStep = { id, type, client, residentId, requestId, at };
   switch (type) {
     case "request.opened":
+    case "request.message_sent":
       step.what = words(r.what, 200);
       if (!step.what) return { ok: false, problem: "request.what is missing." };
       if (typeof r.number === "number" && Number.isInteger(r.number) && r.number > 0) step.number = r.number;
@@ -153,9 +154,12 @@ export function tradePerson(trade: string | undefined): string {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The steps that start a request in the portal: a work order, or a message the agent took for the office. */
+export const isOpening = (t: StepType): boolean => t === "request.opened" || t === "request.message_sent";
+
 /**
  * The resident's requests from the console's steps, newest first. Only their own: the caller passes this resident's
- * steps. A request with no request.opened (a step that arrived first, or one kept from before) is not shown: there is
+ * steps. A request with no request.opened or request.message_sent (a step that arrived first, or one kept from before) is not shown: there is
  * nothing to name it by.
  */
 export function consoleRequests(steps: ConsoleStep[], zone: string): ResidentRequest[] {
@@ -165,16 +169,21 @@ export function consoleRequests(steps: ConsoleStep[], zone: string): ResidentReq
   for (const s of [...steps].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))) byRequest.set(s.requestId, [...(byRequest.get(s.requestId) ?? []), s]);
   const out: (ResidentRequest & { at: number })[] = [];
   for (const [requestId, list] of byRequest) {
-    const opened = list.find((s) => s.type === "request.opened");
+    const opened = list.find((s) => isOpening(s.type));
     if (!opened) continue;
+    const message = opened.type === "request.message_sent";
     const log: RequestLogEntry[] = [];
     let status: ResidentRequest["status"] = "open";
-    let next: string | null = "Waiting for the office to send someone.";
+    // A message for the office has no vendor and no steps after it: the office follows up with the resident itself.
+    let next: string | null = message ? "Sent to the office. They will follow up with you." : "Waiting for the office to send someone.";
     for (const s of list) {
       const w = stamp(s.at);
       switch (s.type) {
         case "request.opened":
           log.push({ when: w, who: "Agent", what: `Opened work order${s.number ? ` ${s.number}` : ""}: ${s.what}${s.where ? `, in ${s.where}` : ""}.` });
+          break;
+        case "request.message_sent":
+          log.push({ when: w, who: "Agent", what: `Sent your message to the office: ${s.what}${s.where ? `, in ${s.where}` : ""}.` });
           break;
         case "request.vendor_contacted":
           status = "inProgress";
@@ -205,7 +214,7 @@ export function consoleRequests(steps: ConsoleStep[], zone: string): ResidentReq
       at: opened.at,
       key: `c:${requestId}`,
       title: cap(opened.what!),
-      kind: opened.urgent ? "emergency" : "maintenance",
+      kind: opened.urgent ? "emergency" : message ? "other" : "maintenance",
       status,
       opened: day(opened.at),
       channel: "Live chat in the portal",

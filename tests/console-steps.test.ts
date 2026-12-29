@@ -61,6 +61,19 @@ describe("the console's signed steps", () => {
     expect(q.ref).toBe("c:wr_1");
   });
 
+  it("a message the agent took for the office is a request of its own, sent and waiting for the office", () => {
+    const msg = { id: "m1", type: "request.message_sent", created_at: "2026-12-29T15:00:00Z", ...base, request: { id: "msg_1", what: "noise from the flat above", where: "2", urgent: false, opened_at: "2026-12-29T15:00:00Z" } };
+    let [q] = consoleRequests([step(msg)], "UTC");
+    expect(q).toMatchObject({ title: "Noise from the flat above", kind: "other", status: "open", ref: "c:msg_1", textOnly: true });
+    expect(q.steps.map((s) => s.what)).toEqual(["Sent your message to the office: noise from the flat above, in 2."]);
+    expect(q.next).toBe("Sent to the office. They will follow up with you.");
+    expect(parseStep({ ...msg, request: { id: "msg_1", opened_at: "2026-12-29T15:00:00Z" } }, NOW).ok).toBe(false);
+    // If the office ever marks it handled, it is done like a repair.
+    const done = step({ id: "m2", type: "request.done", created_at: "2026-12-29T17:00:00Z", ...base, request: { id: "msg_1" }, done: { at: "2026-12-29T17:00:00Z", note: null } });
+    [q] = consoleRequests([step(msg), done], "UTC");
+    expect(q.status).toBe("done");
+  });
+
   it("a step for a request it never heard open is not shown", () => {
     const lone = step({ id: "e9", type: "request.vendor_contacted", created_at: "2026-12-29T15:05:00Z", ...base, request: { id: "wr_9" }, vendor: { trade: "plumbing" } });
     expect(consoleRequests([lone], "UTC")).toEqual([]);

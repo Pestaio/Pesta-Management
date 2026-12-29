@@ -4,7 +4,7 @@ import { DEMO_ORG } from "../demo/portfolio";
 import { consoleOrigin } from "../live-agents";
 import type { ResidentPortal } from "../model";
 import type { Saved } from "../source";
-import { consoleRequests, signBody, stateZone, stepSecret } from "./console-steps";
+import { consoleRequests, isOpening, signBody, stateZone, stepSecret } from "./console-steps";
 import { stepStore } from "./step-store";
 
 // A resident's requests from a live chat in their portal (console-steps.ts): the console sends each step here, the
@@ -54,7 +54,7 @@ export async function addToLiveRequest(orgId: string, residentId: string, reques
   const steps = await store.forResident(orgId, residentId);
   if (!steps.ok) return { ok: false, problem: NOT_NOW };
   const mine = steps.value.filter((s) => s.requestId === requestId);
-  if (!mine.some((s) => s.type === "request.opened")) return { ok: false, problem: REFUSED.no_such_request };
+  if (!mine.some((s) => isOpening(s.type))) return { ok: false, problem: REFUSED.no_such_request };
   const last = [...mine].reverse().find((s) => s.type === "request.done" || s.type === "request.reopened");
   if (last?.type === "request.done") return { ok: false, problem: "This request is done. Send a new message if something is still wrong." };
   const words = text.replace(/\s+/g, " ").trim().slice(0, MAX_WORDS);
