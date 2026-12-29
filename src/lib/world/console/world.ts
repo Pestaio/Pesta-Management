@@ -8,7 +8,7 @@ import { callEvents, type ConsoleCall } from "./calls";
 import { activeLines, agentState, consoleClientSlugs, zoneOf } from "./clients";
 import { CONSOLE_ZONE } from "./hours";
 import { consoleStatus } from "./bridge";
-import { callConsoleTool, consoleLink, listOf, NOT_READ } from "./mcp";
+import { callConsoleTool, consoleLink, listOf, NOT_READ, type ConsoleLink } from "./mcp";
 import { readPmsBuildings, type PmsBuilding, type PmsUnit } from "./pms";
 import { readFactSheets, sheetBuildings, type FactSheet } from "./knowledge";
 import { lineOwners } from "./legs";
@@ -30,6 +30,13 @@ const FRESH_MS = 60_000;
 const CALLS = 100;
 
 export const consoleOrgId = (slug: string) => `${PREFIX}${slug}`;
+
+/** The console link that reads one client World's company, when World may open it. */
+export async function consoleLinkOf(orgId: string, env: NodeJS.ProcessEnv = process.env): Promise<ConsoleLink | null> {
+  const slug = await consoleSlugOf(orgId, env);
+  const base = consoleLink(env);
+  return slug && base ? { ...base, org: slug } : null;
+}
 
 /** The console's id for a client World's organization id, when it is one World may open. */
 export async function consoleSlugOf(orgId: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
@@ -77,6 +84,10 @@ export interface ConsoleWorld {
   allAgents: { name: string; role: string; live: boolean }[];
   /** Each building's homes, from the console's copy of the client's property system. */
   units: Map<string, PmsUnit[]>;
+  /** The building of each property in that copy, by the property's own id there. */
+  pmsBuildings: Map<string, string>;
+  /** Each unit's number in that copy, by the unit's own id there. */
+  pmsUnits: Map<string, string>;
   /** What the agents know about each building, from the client's fact sheets. */
   about: Map<string, string[]>;
   /** The client's fact sheets, as the agents answer from them. null when the console gives none. */
@@ -157,6 +168,8 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
 
   const buildings: WorldBuilding[] = [];
   const units = new Map<string, PmsUnit[]>();
+  const pmsBuildings = new Map<string, string>();
+  const pmsUnits = new Map<string, string>();
   const about = new Map<string, string[]>();
   const names = new Map<string, string>();
   const seen = new Set<string>();
@@ -164,6 +177,8 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
   const pmNames = new Map<string, string>();
   for (const p of pms ?? []) {
     const id = buildingId(p.building.address);
+    if (p.pmsId) pmsBuildings.set(p.pmsId, id);
+    for (const u of p.units) if (u.pmsId) pmsUnits.set(u.pmsId, u.number);
     if (seen.has(id)) continue;
     seen.add(id);
     buildings.push({ id, districtId: NO_LANDLORD, ...p.building, name: buildingName({ name: p.name, address: p.building.address }) });
@@ -255,7 +270,7 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
 
   const callsProblem = l.ok ? null : `The latest calls could not be read from the voice console just now, so this list may be missing some. ${l.problem}`;
   const hours = typeof c.value.office_hours === "string" && c.value.office_hours.trim() ? c.value.office_hours.trim().slice(0, 120) : null;
-  const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, allAgents, units, about, sheets, placeOf, hours, lines: [...lineOwners(c.value.phone_numbers)], at: now, callsProblem, agentsRead: a.ok };
+  const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, allAgents, units, pmsBuildings, pmsUnits, about, sheets, placeOf, hours, lines: [...lineOwners(c.value.phone_numbers)], at: now, callsProblem, agentsRead: a.ok };
   // A read with a gap is not kept, so the next page load asks the console again.
   if (l.ok && a.ok && got.whole) fresh.set(slug, world);
   return { ok: true, value: world };

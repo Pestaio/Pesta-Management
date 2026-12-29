@@ -1902,6 +1902,9 @@ html:has(.wx-res) { scroll-behavior: smooth; scroll-padding-top: 12px; }
 .wof-lede { margin: 6px 0 0; max-width: 62ch; color: var(--w-ink-soft); font-size: 1rem; }
 .wof-h2 { margin: 8px 0 0; font-size: 1.15rem; }
 .wof-hint { margin: -4px 0 0; font-size: 0.88rem; color: var(--w-ink-soft); }
+/* Where a real client's list comes from: a quiet navy note, gold when the copy is days old. */
+.wpk .wof-copy { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--w-navy) 7%, transparent); color: var(--w-ink); }
+.wpk .wof-copy.is-old { background: color-mix(in srgb, var(--w-gold) 18%, transparent); }
 .wof-faint { color: var(--w-ink-soft); }
 
 .wof-search { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

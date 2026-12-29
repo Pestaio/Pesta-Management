@@ -946,8 +946,23 @@ export interface RepairRow {
   days: number;
 }
 
+/**
+ * Where a real client's list comes from: the voice console's copy of their own property system. It is only as new as
+ * the last copy, so the page says when that was. Nothing on such a list can be changed from World.
+ */
+export interface ListCopy {
+  /** "Buildium". */
+  system: string;
+  /** When the console last copied it: "Dec 15". null: not known. */
+  copied: string | null;
+  /** Whole days since then. null: not known. */
+  days: number | null;
+}
+
 export interface RepairList extends Paged<RepairRow> {
   counts: Record<RepairShow, number>;
+  /** Set for a real client's World. */
+  copy?: ListCopy;
 }
 
 export interface RentView extends Paged<ResidentRow> {
@@ -1005,11 +1020,15 @@ export interface VendorRow {
   unpaidAmount: number;
   /** Unpaid bills past their due date. */
   late: number;
+  /** Every job they have had, open or done, when the data keeps them (a real client's property system). */
+  jobsInAll?: number;
 }
 
 export interface VendorList extends Paged<VendorRow> {
-  /** Every unpaid bill in the town, whoever sent it. */
-  bills: { unpaid: number; amount: number; late: number; toOk: number };
+  /** Every unpaid bill in the town, whoever sent it. null: the data has no bills. */
+  bills: { unpaid: number; amount: number; late: number; toOk: number } | null;
+  /** Set for a real client's World. */
+  copy?: ListCopy;
   /** Trades, for the chips: "all" first. */
   trades: string[];
   counts: Record<string, number>;

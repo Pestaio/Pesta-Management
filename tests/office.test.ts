@@ -115,7 +115,7 @@ describe("the office's lists", () => {
     const v = r.value;
     expect(v.matching).toBeGreaterThan(0);
     expect(v.trades[0]).toBe("all");
-    expect(v.bills.unpaid).toBeGreaterThan(0);
+    expect(v.bills?.unpaid).toBeGreaterThan(0);
     expect(await src.vendorList("other", "pm-1", ALL)).toEqual({ ok: false, missing: "This company has no demo data." });
   });
 });

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { money } from "@/lib/world/dates";
-import type { RentReminded, RentView, RepairList, RepairRow, ResidentList, ResidentRow, VendorList } from "@/lib/world/model";
+import type { ListCopy, RentReminded, RentView, RepairList, RepairRow, ResidentList, ResidentRow, VendorList } from "@/lib/world/model";
 import { fmt } from "../board/words";
 import { Ring } from "../portal-art";
 import { Busy } from "./Busy";
@@ -114,30 +114,54 @@ const REPAIR_TONE: Record<RepairRow["group"], string> = { emergency: "crit", nob
 /** Where the job stands, in one short line: who has it and since when. */
 const ago = (r: RepairRow) => (r.group !== "emergency" && r.group !== "done" && r.days > 0 ? `${fmt(r.days)} ${r.days === 1 ? "day" : "days"} ago` : r.opened);
 
+/**
+ * Where a real client's list comes from, and how new it is. A copy more than two days old says so plainly, so the office
+ * never takes an old list for today's.
+ */
+function CopyNote({ copy, what }: { copy: ListCopy; what: string }) {
+  const old = copy.days !== null && copy.days > 2;
+  return (
+    <p className={`wof-hint wof-copy${old ? " is-old" : ""}`}>
+      {copy.copied ? (
+        <>
+          {what} from your {copy.system}, as the voice console last copied it on <span className="w-num">{copy.copied}</span>.
+          {old && <> Anything newer shows once Pesta copies your {copy.system} again.</>}
+        </>
+      ) : (
+        <>{what} from your {copy.system}, as the voice console copied it.</>
+      )}{" "}
+      Change them in your {copy.system}.
+    </p>
+  );
+}
+
 // The four views a manager needs most sit on top as big tiles. The rest are small links under them, so the page
 // opens with four choices, not eight.
 export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace }) {
   const c = data.counts;
+  const copy = data.copy;
+  // A client's own property system has no emergency, landlord or parts steps: only the views its data fills.
   const more: { key: string; label: string; count: number }[] = [
-    { key: "landlord", label: "Waiting for landlord", count: c.landlord },
+    ...(copy ? [] : [{ key: "landlord", label: "Waiting for landlord", count: c.landlord }]),
     { key: "on", label: "Being fixed", count: c.on },
-    { key: "parts", label: "Waiting on parts", count: c.parts },
+    ...(copy ? [] : [{ key: "parts", label: "Waiting on parts", count: c.parts }]),
     { key: "done", label: "Done", count: c.done },
   ];
   const picked = more.find((m) => m.key === at.show);
   return (
     <div className="wof wpk">
-      <OfficeTop title="Repairs" lede={c.emergency ? `${fmt(c.all)} repairs are open. ${fmt(c.emergency)} ${c.emergency === 1 ? "is an emergency" : "are emergencies"}, and Mike is on ${c.emergency === 1 ? "it" : "each one"}.` : `${fmt(c.all)} repairs are open. Joy opens one for every request and sends it to the right person.`} />
+      <OfficeTop title="Repairs" lede={copy ? `${fmt(c.all)} ${c.all === 1 ? "repair is" : "repairs are"} open. ${fmt(c.nobody)} ${c.nobody === 1 ? "has" : "have"} nobody on ${c.nobody === 1 ? "it" : "them"} yet.` : c.emergency ? `${fmt(c.all)} repairs are open. ${fmt(c.emergency)} ${c.emergency === 1 ? "is an emergency" : "are emergencies"}, and Mike is on ${c.emergency === 1 ? "it" : "each one"}.` : `${fmt(c.all)} repairs are open. Joy opens one for every request and sends it to the right person.`} />
       <Chips
         at={at}
         label="Show only"
         chips={[
           { key: "all", label: "All open", count: c.all, tone: "navy" },
-          { key: "emergency", label: "Emergencies", count: c.emergency, tone: "crit" },
+          ...(copy ? [] : [{ key: "emergency", label: "Emergencies", count: c.emergency, tone: "crit" as const }]),
           { key: "nobody", label: "Nobody on it", count: c.nobody, tone: "crit" },
           { key: "nonews", label: "No news in days", count: c.nonews, tone: "gold" },
         ]}
       />
+      {copy && <CopyNote copy={copy} what="Your requests and work orders" />}
       <nav className="wrp-more" aria-label="More ways to look">
         {more.map((m) => (
           <Link key={m.key} href={listHref(at, { show: m.key })} className="wrp-more-link" aria-current={at.show === m.key ? "page" : undefined} scroll={false}>
@@ -148,8 +172,8 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
       </nav>
       <SearchBox at={at} label="Find a repair" hint="Problem, address or vendor" />
       {picked && <p className="wof-hint">Showing only: {picked.label.toLowerCase()}.</p>}
-      {at.show === "nobody" && <p className="wof-hint">Give each one to someone with one tap in Needs you now, at the top of the page.</p>}
-      {at.show === "nonews" && <p className="wof-hint">Nobody has moved these jobs in days. Ask for an update, and the agents send it by text and email.</p>}
+      {at.show === "nobody" && !copy && <p className="wof-hint">Give each one to someone with one tap in Needs you now, at the top of the page.</p>}
+      {at.show === "nonews" && <p className="wof-hint">{copy ? "Nobody has changed these in your Buildium for a week or more, longest first." : "Nobody has moved these jobs in days. Ask for an update, and the agents send it by text and email."}</p>}
       <ul className="wrp-list" aria-label="Repairs">
         {data.rows.map((r) => (
           <li key={r.key} className={`wrp-item${r.group === "emergency" ? " is-sos" : ""}`}>
@@ -163,7 +187,8 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
               </p>
               <p className="wrp-where">
                 {r.address}
-                {unitOf(r.home)} · {r.landlord}
+                {unitOf(r.home)}
+                {r.landlord && <> · {r.landlord}</>}
               </p>
               <p className="wrp-state">
                 <span className={`wof-pill is-${REPAIR_TONE[r.group]}`}>{r.status}</span>
@@ -175,11 +200,11 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
                 )}
               </p>
             </div>
-            {r.noNews && <div className="wrp-side">{r.noNews.canAsk ? <NudgeButton managerId={at.pm} jobKey={r.key} vendor={r.noNews.vendor} /> : <span className="wof-pill is-navy wof-asked">Asked {r.noNews.asked}</span>}</div>}
+            {r.noNews && (r.noNews.canAsk || r.noNews.asked) && <div className="wrp-side">{r.noNews.canAsk ? <NudgeButton managerId={at.pm} jobKey={r.key} vendor={r.noNews.vendor} /> : <span className="wof-pill is-navy wof-asked">Asked {r.noNews.asked}</span>}</div>}
           </li>
         ))}
       </ul>
-      {data.rows.length > 0 && <p className="wpk-hint wrp-tip">Tap a repair to see its building, with every home, lease and job.</p>}
+      {data.rows.length > 0 && <p className="wpk-hint wrp-tip">{copy ? "Tap a repair to see its building and its homes." : "Tap a repair to see its building, with every home, lease and job."}</p>}
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["repair", "repairs"]} />
     </div>
   );
@@ -370,10 +395,15 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
 
 export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace }) {
   const b = data.bills;
+  const copy = data.copy;
   const trades = data.trades.filter((t) => t !== "all");
   return (
     <div className="wof wpk">
-      <OfficeTop title="Vendors" lede="Each vendor covers every building in their city for their trade, whoever the landlord is. Joy sends them the jobs." />
+      <OfficeTop title="Vendors" lede={copy ? "Every active vendor in your Buildium, the ones with jobs open now first." : "Each vendor covers every building in their city for their trade, whoever the landlord is. Joy sends them the jobs."} />
+      {copy && <CopyNote copy={copy} what="Your vendors and their work orders" />}
+      {!b ? (
+        <p className="wof-hint">Vendor bills are not in the voice console&apos;s copy yet, so what you owe vendors shows in your Buildium.</p>
+      ) : (
       <section className="wrv-bills" aria-label="Vendor bills">
         <p className="wrv-bills-t">
           <span className="w-num">{fmt(b.unpaid)}</span> {b.unpaid === 1 ? "bill" : "bills"} not paid, <span className="w-num">{money(b.amount)}</span> in all.
@@ -394,6 +424,7 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
           {b.toOk > 0 && <span className="wrp-who">OK them in Needs you now, at the top of the page.</span>}
         </p>
       </section>
+      )}
       <section className="wrn-owe" aria-label="Vendors">
         <SearchBox at={at} label="Find a vendor" hint="Name, trade or city" />
         {trades.length > 0 && (
@@ -417,12 +448,30 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
                 <Avatar name={v.name} />
                 <div className="wrp-main">
                   <p className="wrp-top">
-                    <Link className="wrp-open" href={`/world/vendor?as=${encodeURIComponent(v.id)}`}>
-                      {v.name}
-                    </Link>
+                    {copy ? (
+                      <span className="wrp-open">{v.name}</span>
+                    ) : (
+                      <Link className="wrp-open" href={`/world/vendor?as=${encodeURIComponent(v.id)}`}>
+                        {v.name}
+                      </Link>
+                    )}
                   </p>
                   <p className="wrp-where">
-                    {v.trade} in {v.city} · <span className="w-num">{fmt(v.buildings)}</span> {v.buildings === 1 ? "building" : "buildings"}
+                    {v.trade}
+                    {v.city && <> in {v.city}</>}
+                    {copy ? (
+                      v.jobsInAll ? (
+                        <>
+                          {" "}
+                          · <span className="w-num">{fmt(v.jobsInAll)}</span> {v.jobsInAll === 1 ? "job" : "jobs"} in all
+                        </>
+                      ) : null
+                    ) : (
+                      <>
+                        {" "}
+                        · <span className="w-num">{fmt(v.buildings)}</span> {v.buildings === 1 ? "building" : "buildings"}
+                      </>
+                    )}
                   </p>
                   {(v.openJobs > 0 || v.unpaid > 0) && (
                     <p className="wrp-state">
@@ -444,16 +493,18 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
                     </p>
                   )}
                 </div>
-                <div className="wrp-side wrn-side">
-                  <Link className="wof-btn wrs-portal" href={`/world/vendor?as=${encodeURIComponent(v.id)}`} tabIndex={-1} aria-hidden>
-                    Their portal
-                  </Link>
-                </div>
+                {!copy && (
+                  <div className="wrp-side wrn-side">
+                    <Link className="wof-btn wrs-portal" href={`/world/vendor?as=${encodeURIComponent(v.id)}`} tabIndex={-1} aria-hidden>
+                      Their portal
+                    </Link>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
         )}
-        {data.rows.length > 0 && <p className="wpk-hint wrp-tip">Tap a vendor to open their portal: their jobs, bills and photos, as they see them.</p>}
+        {data.rows.length > 0 && !copy && <p className="wpk-hint wrp-tip">Tap a vendor to open their portal: their jobs, bills and photos, as they see them.</p>}
         <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["vendor", "vendors"]} />
       </section>
     </div>

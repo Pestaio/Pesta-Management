@@ -11,6 +11,8 @@ import { WorldShell } from "@/components/world/WorldShell";
 import { getCurrentUser } from "@/lib/world/current-user";
 import { screenLinks, themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
+import { officeCompany } from "@/lib/world/office-company";
+import { NO_COPY } from "@/lib/world/console/repairs";
 
 // The office's lists (docs/plan.md, "The office's lists"): Residents, Repairs, Rent and Vendors, the pages anyone who
 // used other property management software looks for first. One manager's town at a time, read through the source,
@@ -29,8 +31,9 @@ export async function OfficePage({ view, params }: { view: OfficeView; params: O
   const title = TITLES[view];
   const user = await getCurrentUser();
   if (user.portal) return <Missing title={title} detail="This is for the office only." />;
-  // A real client's World has no such list yet (its menu does not show it): its board instead.
-  if (isConsoleOrg(user.orgId)) redirect("/world");
+  // A real client's World has Repairs and Vendors from its own property system. Residents and Rent wait for the voice
+  // console to give tenants and leases (its menu does not show them yet): its board instead.
+  if (isConsoleOrg(user.orgId) && (view === "residents" || view === "rent")) redirect("/world");
   const source = await getSource();
   const managers = await source.managers(user.orgId);
   if (!managers.ok) return <Missing title={title} detail={managers.missing} />;
@@ -46,25 +49,28 @@ export async function OfficePage({ view, params }: { view: OfficeView; params: O
     body = d.ok ? <ResidentsScreen data={d.value} at={{ ...at, page: d.value.page }} /> : <Missing title={title} detail={d.missing} />;
   } else if (view === "repairs") {
     const d = await source.repairList(user.orgId, current.id, q);
-    body = d.ok ? <RepairsScreen data={d.value} at={{ ...at, page: d.value.page }} /> : <Missing title={title} detail={d.missing} />;
+    body = d.ok ? <RepairsScreen data={d.value} at={{ ...at, page: d.value.page }} /> : <Missing title={title} detail={d.missing} retry={d.missing !== NO_COPY} />;
   } else if (view === "rent") {
     const d = await source.rent(user.orgId, current.id, q);
     body = d.ok ? <RentScreen data={d.value} at={{ ...at, page: d.value.page }} /> : <Missing title={title} detail={d.missing} />;
   } else {
     const d = await source.vendorList(user.orgId, current.id, q);
-    body = d.ok ? <VendorsScreen data={d.value} at={{ ...at, show: d.value.trades.includes(q.show) ? q.show : "all", page: d.value.page }} /> : <Missing title={title} detail={d.missing} />;
+    body = d.ok ? <VendorsScreen data={d.value} at={{ ...at, show: d.value.trades.includes(q.show) ? q.show : "all", page: d.value.page }} /> : <Missing title={title} detail={d.missing} retry={d.missing !== NO_COPY} />;
   }
   const theme = await themeChoice();
   const links = screenLinks("/world", managers.value, current.id, view);
+  // A real client's World: its own name and menu, no demo notice, and nothing added from here.
+  const company = await officeCompany(user.orgId);
   return (
     <WorldShell
       links={menuLinks(current.id)}
       theme={theme}
-      add={source.canWrite ? { managerId: current.id, landlords: [...town.value.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name })) } : undefined}
+      company={company}
+      add={source.canWrite && !company ? { managerId: current.id, landlords: [...town.value.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name })) } : undefined}
     >
       <div className="ws ws-office">
         <TownHeader town={town.value} view={view} links={links} theme={theme} menu />
-        {source.notice && <p className="ws-notice">{source.notice}</p>}
+        {source.notice && !company && <p className="ws-notice">{source.notice}</p>}
         <main className="ws-main">
           {body}
           <Suspense fallback={null}>

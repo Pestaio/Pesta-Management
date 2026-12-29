@@ -41,7 +41,8 @@ import { rentAgentOf } from "./console/agents";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consolePeriodResults, consoleResults } from "./console/results";
 import { consoleCallWords } from "./console/call";
-import { consoleManagers, consoleNeeds, consoleProperty, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
+import { consoleBuilding, consoleRepairList, consoleVendorList } from "./console/repairs";
+import { consoleManagers, consoleNeeds, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
 import { consoleCompany } from "./console/company";
 import { consoleCard, consoleHub } from "./console/hub";
@@ -207,7 +208,7 @@ export class DemoSource implements OpsSource {
   }
 
   async property(orgId: string, propertyId: string): Promise<Loaded<BuildingDetail>> {
-    if (isConsoleOrg(orgId)) return consoleProperty(orgId, propertyId);
+    if (isConsoleOrg(orgId)) return consoleBuilding(orgId, propertyId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const p = demoProperty(propertyId);
     if (!p) return { ok: false, missing: "This building is not in the demo data." };
@@ -805,6 +806,7 @@ export class DemoSource implements OpsSource {
   }
 
   async repairList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RepairList>> {
+    if (isConsoleOrg(orgId)) return consoleRepairList(orgId, managerId, q);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoRepairList(managerId, q);
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
@@ -908,6 +910,7 @@ export class DemoSource implements OpsSource {
   }
 
   async vendorList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<VendorList>> {
+    if (isConsoleOrg(orgId)) return consoleVendorList(orgId, managerId, q);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoVendorList(managerId, q);
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };

@@ -14,7 +14,7 @@ const town: WorldTown = {
     { id: "b1", districtId: "x", kind: null, address: "12 Alder Way", place: { city: null, state: null, zip: null, lat: null, lng: null }, windows: "ro", yearBuilt: null },
   ],
 };
-const unit = (number: string, occupied: boolean, listed: boolean, marketRent: number | null): PmsUnit => ({ number, bedrooms: 1, bathrooms: 1, sizeSqFt: 600, marketRent, occupied, listed });
+const unit = (number: string, occupied: boolean, listed: boolean, marketRent: number | null): PmsUnit => ({ pmsId: null, number, bedrooms: 1, bathrooms: 1, sizeSqFt: 600, marketRent, occupied, listed });
 const world = {
   name: "Alder Homes",
   zone: "America/Los_Angeles",

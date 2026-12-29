@@ -39,7 +39,7 @@ describe("A client's property system, as the console copied it", () => {
     expect(b.map((x) => x.building.address)).toEqual(["10 Birch St", "4 Cedar Ln", "2 Fir Ct"]);
     // Units in number order: 2 (listed), 3 (empty, not listed), 10 (lived in).
     expect(b[0].building).toMatchObject({ kind: "smallMultifamily", windows: "ruo", yearBuilt: 1931, place: { city: "Springfield", state: "CA", zip: "94110" } });
-    expect(b[0].units[0]).toEqual({ number: "2", bedrooms: 2, bathrooms: 1.5, sizeSqFt: 800, marketRent: 2450, occupied: false, listed: true });
+    expect(b[0].units[0]).toEqual({ pmsId: "12", number: "2", bedrooms: 2, bathrooms: 1.5, sizeSqFt: 800, marketRent: 2450, occupied: false, listed: true });
     expect(b[1].building.windows).toBe("o");
     // No units in the copy: the homes are not known, never a guess from the property's own count.
     expect(b[2].building.windows).toBe("?");

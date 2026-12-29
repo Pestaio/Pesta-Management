@@ -14,6 +14,8 @@ const MOST = 10_000;
 
 /** One unit as World keeps it. */
 export interface PmsUnit {
+  /** The unit's own id in the property system, so a request on the unit finds it. null when the copy gives none. */
+  pmsId: string | null;
   number: string;
   bedrooms: number | null;
   bathrooms: number | null;
@@ -24,6 +26,8 @@ export interface PmsUnit {
 }
 
 export interface PmsBuilding {
+  /** The property's own id in the property system, so its requests and jobs find it. */
+  pmsId: string | null;
   building: Omit<WorldBuilding, "id" | "districtId">;
   /** The property's own name in the system, when it has one. */
   name: string | null;
@@ -46,6 +50,8 @@ const obj = (v: unknown): Rec | null => (v && typeof v === "object" && !Array.is
 const text = (v: unknown, max = 120) => (typeof v === "string" && v.trim() ? v.replace(/\s+/g, " ").trim().slice(0, max) : null);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 const bool = (v: unknown) => (typeof v === "boolean" ? v : null);
+/** A record's id in the property system, as text. */
+export const idOf = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? String(v) : typeof v === "string" && v.trim() ? v.trim().slice(0, 40) : null);
 
 /** Buildium's own words for the type of a rental property. */
 export function kindFromPms(subType: unknown, homes: number): PropertyKind | null {
@@ -82,6 +88,7 @@ export function buildingsFromPms(rentals: unknown[], units: unknown[]): PmsBuild
     const pid = d.PropertyId ?? obj(r)?.parentId;
     if (pid === undefined || pid === null) continue;
     const u: PmsUnit = {
+      pmsId: idOf(d.Id),
       number: text(d.UnitNumber, 30) ?? "Unit",
       bedrooms: countFromPms(d.UnitBedrooms),
       bathrooms: countFromPms(d.UnitBathrooms),
@@ -107,6 +114,7 @@ export function buildingsFromPms(rentals: unknown[], units: unknown[]): PmsBuild
     const state = text(a?.State, 2);
     const year = num(d.YearBuilt);
     out.push({
+      pmsId: idOf(d.Id),
       name: text(d.Name),
       manager: managerFromPms(d.RentalManager),
       units: list,
@@ -123,8 +131,11 @@ export function buildingsFromPms(rentals: unknown[], units: unknown[]): PmsBuild
   return out;
 }
 
+/** The kinds of record export_pms gives. */
+export type PmsKind = "rental" | "unit" | "task" | "work_order" | "vendor" | "user";
+
 /** Every record of one kind in the console's copy, page by page. */
-async function exportAll(link: ConsoleLink, kind: "rental" | "unit"): Promise<{ ok: true; records: unknown[] } | { ok: false; problem: string }> {
+export async function exportAll(link: ConsoleLink, kind: PmsKind): Promise<{ ok: true; records: unknown[] } | { ok: false; problem: string }> {
   const records: unknown[] = [];
   for (let offset = 0; offset < MOST; ) {
     const got = await callConsoleTool<Rec>(link, "export_pms", { kind, offset, limit: PAGE });

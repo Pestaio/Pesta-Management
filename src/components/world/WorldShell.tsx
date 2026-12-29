@@ -41,7 +41,7 @@ const ITEMS: Item[] = [
  * as faint ghosts, in their usual spot, so the client sees the whole World and where it grows. A ghost is no link and
  * says nothing: it lights up when the voice console sends what it needs.
  */
-const CLIENT_KEYS: (keyof MenuLinks)[] = ["board", "conversations", "results", "reports", "list", "landlords", "emergency", "leasing", "map"];
+const CLIENT_KEYS: (keyof MenuLinks)[] = ["board", "conversations", "results", "reports", "list", "landlords", "repairs", "vendors", "emergency", "leasing", "map"];
 
 const SLIM_KEY = "w-menu-slim";
 

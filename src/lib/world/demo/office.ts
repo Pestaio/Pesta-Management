@@ -1,36 +1,20 @@
 // DEMO DATA. The office's lists for one manager's town: Residents, Repairs, Rent and Vendors. Every row comes from the
 // same made-up buildings the board, the cards and the portals show, read once per building, so the numbers always agree.
 import { dateFormat } from "../dates";
-import type { ListQuery, Paged, RentView, RepairList, RepairRow, RepairShow, ResidentList, ResidentRow, ResidentShow, VendorList, VendorRow } from "../model";
+import type { ListQuery, RentView, RepairList, RepairRow, RepairShow, ResidentList, ResidentRow, ResidentShow, VendorList, VendorRow } from "../model";
 import { REPAIR_SHOWS, RESIDENT_SHOWS } from "../model";
 import { demoOfficeSide, type DemoHome } from "./detail";
 import { demoProperty, demoTown } from "./portfolio";
 import { areaVendor, TRADE_WORD, VENDOR_TRADES, vendorId } from "./team";
 import type { ReportData, ReportHome } from "../reports";
+import { matcher, paged } from "../lists";
 
 const DAY = 86_400_000;
-/** Rows on one page: short enough for a phone. */
-export const PAGE_SIZE = 25;
 /** A lease ending within this many days shows under "Lease ending". */
 const ENDING_DAYS = 60;
 
 const day = dateFormat({ month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const shortDay = dateFormat({ month: "short", day: "numeric", timeZone: "UTC" });
-
-function paged<T>(all: T[], page: number): Paged<T> {
-  const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
-  const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
-  return { rows: all.slice((p - 1) * PAGE_SIZE, p * PAGE_SIZE), matching: all.length, page: p, pages };
-}
-
-/** Every word of the search must be somewhere in the row's text. */
-function matcher(find: string | null): (text: string) => boolean {
-  const words = (find ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-  return (text) => {
-    const t = text.toLowerCase();
-    return words.every((w) => t.includes(w));
-  };
-}
 
 interface Side {
   buildingId: string;
