@@ -75,7 +75,7 @@ describe("People with access in a client's World: vendors from the property syst
   it("opens only the vendor portal; landlords and residents say why they wait", () => {
     expect(CLIENT_PORTALS).toEqual({ landlord: false, vendor: true, resident: false });
     expect(WAITING.landlord).toMatch(/rental owners/);
-    expect(WAITING.resident).toMatch(/tenants and leases/);
+    expect(WAITING.resident).toMatch(/Residents page/);
     expect(WAITING.vendor).toBeUndefined();
   });
 

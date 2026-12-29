@@ -259,6 +259,13 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    - For a client with no Buildium (or Yardi or AppFolio by file), the same kinds from a spreadsheet the client gives,
      like `import_pms_file` does for work orders.
 
+   **Update 2026-12-29: leases done.** `export_pms` now gives kinds `lease` and `tenant`. World reads `lease` and
+   keeps only each lease's home, dates, status, rent and the residents' names. The tenant records also carry a date of
+   birth, emails and phone numbers: World never keeps or shows them, but please leave the date of birth out of the
+   export. Residents, Rent (what each lease pays) and the residents on each building card are built from it.
+   Still asked for: `owner` (so buildings group into landlords), and balances or payments, so Rent can show who paid
+   and who owes.
+
 18. **Clients sign in to World with their console login** (asked for on 2026-12-18; built in World). World uses the
    console's own OAuth sign-in for apps ("Sign in with Pesta": register, `/oauth/authorize` with PKCE and scope `read`,
    token, then `get_client` to learn the company, then revoke at once). World keeps no key and never sees a password.

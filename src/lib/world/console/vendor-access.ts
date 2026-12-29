@@ -24,7 +24,7 @@ function tradeOf(trade: string | null): string | null {
 /** Words for the landlord and resident tabs until the copy has their people. */
 export const WAITING: Partial<Record<PortalKind, string>> = {
   landlord: "Landlords get their portal once the voice console shares the rental owners from your property system. Pesta has asked for it.",
-  resident: "Residents get their portal once the voice console shares tenants and leases from your property system. Pesta has asked for it.",
+  resident: "Residents get their own portal next. Their homes and leases are already on the Residents page.",
 };
 /** The vendor tab's words for a client whose property system the console has not copied. */
 export const NO_COPY_VENDORS = "Vendors get their portal once the voice console has a copy of your property system, with your vendors and their jobs. Ask the Pesta team to connect it.";

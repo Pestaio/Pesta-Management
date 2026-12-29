@@ -1,3 +1,4 @@
+import { rentView } from "./support/rent-view";
 import { describe, expect, it } from "vitest";
 import { DemoSource } from "@/lib/world/demo-source";
 
@@ -37,7 +38,7 @@ describe("the office's lists", () => {
   });
 
   it("rent agrees with itself: landlords add up to the town, and the owing list matches the count", async () => {
-    const r = await src.rent("demo-org", "pm-1", ALL);
+    const r = await rentView(src.rent("demo-org", "pm-1", ALL));
     if (!r.ok) throw new Error(r.missing);
     const v = r.value;
     expect(v.paid).toBeLessThanOrEqual(v.due);
@@ -48,10 +49,10 @@ describe("the office's lists", () => {
   });
 
   it("rent: a landlord picked shows only their residents who owe, and Remind waits in the outbox once", async () => {
-    const all = await src.rent("demo-org", "pm-2", ALL);
+    const all = await rentView(src.rent("demo-org", "pm-2", ALL));
     if (!all.ok) throw new Error(all.missing);
     const l = all.value.landlords.find((x) => x.homesOwing > 1)!;
-    const r = await src.rent("demo-org", "pm-2", { ...ALL, show: l.id });
+    const r = await rentView(src.rent("demo-org", "pm-2", { ...ALL, show: l.id }));
     if (!r.ok) throw new Error(r.missing);
     expect(r.value.focus?.id).toBe(l.id);
     expect(r.value.matching).toBe(l.homesOwing);
@@ -64,7 +65,7 @@ describe("the office's lists", () => {
     if (!a.ok) throw new Error(a.problem);
     expect(a.value.asked).toBe(1);
     expect(a.value.done).toMatch(/waits for the rent collection agent/);
-    const again = await src.rent("demo-org", "pm-2", { ...ALL, show: l.id });
+    const again = await rentView(src.rent("demo-org", "pm-2", { ...ALL, show: l.id }));
     if (!again.ok) throw new Error(again.missing);
     // With no rent collection agent, the reminder honestly waits: asked, by whom, never "sent".
     expect(again.value.reminded[one.id]).toMatchObject({ stage: "waiting", by: "Test", sent: null });
@@ -72,11 +73,11 @@ describe("the office's lists", () => {
     const counts = again.value.remindCounts;
     expect(counts.waiting).toBeGreaterThanOrEqual(1);
     // The chips: who is waiting, and who has not been reminded yet.
-    const waiting = await src.rent("demo-org", "pm-2", { ...ALL, show: "waiting" });
+    const waiting = await rentView(src.rent("demo-org", "pm-2", { ...ALL, show: "waiting" }));
     if (!waiting.ok) throw new Error(waiting.missing);
     expect(waiting.value.rows.map((x) => x.id)).toContain(one.id);
     expect(waiting.value.matching).toBe(counts.waiting);
-    const notYet = await src.rent("demo-org", "pm-2", { ...ALL, show: "notYet" });
+    const notYet = await rentView(src.rent("demo-org", "pm-2", { ...ALL, show: "notYet" }));
     if (!notYet.ok) throw new Error(notYet.missing);
     expect(notYet.value.rows.map((x) => x.id)).not.toContain(one.id);
     expect(notYet.value.matching).toBe(counts.notYet);

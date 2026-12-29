@@ -1,6 +1,6 @@
 import type { MediaKind, MediaOwner } from "./media";
 import "server-only";
-import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, FixProblem, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
+import type { AgentResults, CallWords, ClientLeasingView, ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentRoll, RentView, RepairList, ResidentList, VendorList, AccessChange, AccessState, Assignee, LeasingRules, LeasingView, ShowingAction, BillAction, HqCompany, PeopleAccess, OwnerPortal, PortalKind, ResidentAskKind, FixProblem, ResidentPortal, VendorAlerts, VendorPortal, VendorStep, BuildingDetail, NeedItem, PropertyKind, WorldManager, WorldTown } from "./model";
 import type { SheetFile } from "./import/sheet-link";
 import type { ReportData, ReportPeriod } from "./reports";
 import type { OnCallList, OnCallView } from "./on-call";
@@ -183,7 +183,8 @@ export interface OpsSource {
   /** The office's lists for one manager's town: searched, filtered by one chip and paged on the server. */
   residentList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<ResidentList>>;
   repairList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RepairList>>;
-  rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView>>;
+  /** A real client's World answers with its rent roll (RentRoll): its copy keeps no payments. */
+  rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView | RentRoll>>;
   /** Ask the rent collection agent to remind one resident who owes, or everyone who owes under one landlord. Waits in the
    *  outbox for the console. Someone asked in the last 3 days is not asked again. */
   /** Ask whoever has a job for an update. Only a job with no news, and not twice in a day. Waits in the outbox. */

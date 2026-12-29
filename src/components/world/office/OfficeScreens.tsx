@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { money } from "@/lib/world/dates";
-import type { ListCopy, RentReminded, RentView, RepairList, RepairRow, ResidentList, ResidentRow, VendorList } from "@/lib/world/model";
+import type { ListCopy, RentReminded, RentRoll, RentView, RepairList, RepairRow, ResidentList, ResidentRow, VendorList } from "@/lib/world/model";
 import { fmt } from "../board/words";
 import { Ring } from "../portal-art";
 import { Busy } from "./Busy";
@@ -18,7 +18,7 @@ const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / who
  * in, lease ending within 60 days, repairs open). Paid rent, a lease far off and no repairs say nothing. Tapping the
  * line opens their building, with their home and lease; Their portal shows what they see.
  */
-function ResidentLine({ r, at }: { r: ResidentRow; at: ListPlace }) {
+function ResidentLine({ r, at, copy }: { r: ResidentRow; at: ListPlace; copy: boolean }) {
   const owes = (r.balance ?? 0) > 0;
   const ending = !r.movesIn && r.daysLeft <= 60;
   const notes = owes || ending || r.movesIn || r.openRequests > 0;
@@ -33,7 +33,8 @@ function ResidentLine({ r, at }: { r: ResidentRow; at: ListPlace }) {
         </p>
         <p className="wrp-where">
           {r.address}
-          {unitOf(r.home)} · {r.landlord}
+          {unitOf(r.home)}
+          {r.landlord && <> · {r.landlord}</>}
         </p>
         {notes && (
           <p className="wrp-state">
@@ -56,26 +57,42 @@ function ResidentLine({ r, at }: { r: ResidentRow; at: ListPlace }) {
           </p>
         )}
       </div>
-      <div className="wrp-side wrn-side">
+      {copy ? (
+        r.rent !== null && (
+          <div className="wrp-side wrn-side">
+            <span className="wrn-amt">
+              <span className="w-num">{money(r.rent)}</span>
+              <span className="wrn-of"> a month</span>
+            </span>
+          </div>
+        )
+      ) : (
+        <div className="wrp-side wrn-side">
         <Link className="wof-btn wrs-portal" href={`/world/resident?as=${encodeURIComponent(r.id)}`}>
           Their portal
         </Link>
       </div>
+      )}
     </li>
   );
 }
 
 export function ResidentsScreen({ data, at }: { data: ResidentList; at: ListPlace }) {
   const c = data.counts;
+  const copy = data.copy ?? null;
   return (
     <div className="wof wpk">
-      <OfficeTop title="Residents" lede={`${fmt(c.all)} people live in your buildings or are about to move in. Find anyone by name, address or unit.`} />
+      <OfficeTop
+        title="Residents"
+        lede={copy ? `${fmt(c.all)} homes have a current lease or one about to start. Find anyone by name, address or unit.` : `${fmt(c.all)} people live in your buildings or are about to move in. Find anyone by name, address or unit.`}
+      />
+      {copy && <CopyNote copy={copy} what="Residents and leases" />}
       <Chips
         at={at}
         label="Show only"
         chips={[
           { key: "all", label: "Everyone", count: c.all, tone: "navy" },
-          { key: "owing", label: "Owe rent", count: c.owing, tone: "crit" },
+          ...(copy ? [] : [{ key: "owing", label: "Owe rent", count: c.owing, tone: "crit" as const }]),
           { key: "ending", label: "Lease ends soon", count: c.ending, tone: "gold" },
           { key: "repairs", label: "Repair open", count: c.repairs, tone: "gold" },
           { key: "movingIn", label: "Moving in", count: c.movingIn, tone: "good" },
@@ -87,10 +104,10 @@ export function ResidentsScreen({ data, at }: { data: ResidentList; at: ListPlac
       {at.show === "owing" && <p className="wof-hint">Biggest balance first. Joy reminds residents about rent when they call or write.</p>}
       {data.rows.length > 0 && (
         <ul className="wrp-list wrn-list" aria-label="Residents">
-          {data.rows.map((r) => <ResidentLine key={r.id} r={r} at={at} />)}
+          {data.rows.map((r) => <ResidentLine key={r.id} r={r} at={at} copy={!!copy} />)}
         </ul>
       )}
-      {data.rows.length > 0 && <p className="wpk-hint wrp-tip">Tap a name to see their building, home and lease. Their portal shows what they see.</p>}
+      {data.rows.length > 0 && <p className="wpk-hint wrp-tip">{copy ? "Tap a name to see their building, with every home and lease. Who paid and who owes is not in the copy yet." : "Tap a name to see their building, home and lease. Their portal shows what they see."}</p>}
       <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["resident", "residents"]} />
       </section>
     </div>
@@ -257,7 +274,7 @@ function OweLine({ r, at, reminded }: { r: ResidentRow; at: ListPlace; reminded:
             <span className="w-sr">Owes </span>
             {money(owes)}
           </span>
-          {owes !== r.rent && (
+          {r.rent !== null && owes !== r.rent && (
             <span className="wrn-of">
               of <span className="w-num">{money(r.rent)}</span>
             </span>
@@ -506,6 +523,82 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
         )}
         {data.rows.length > 0 && !copy && <p className="wpk-hint wrp-tip">Tap a vendor to open their portal: their jobs, bills and photos, as they see them.</p>}
         <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["vendor", "vendors"]} />
+      </section>
+    </div>
+  );
+}
+
+/**
+ * Rent in a real client's World: what the current leases are set to pay, from the client's property system copy. The
+ * copy keeps no payments, so who paid and who owes says it is missing. Biggest buildings first.
+ */
+export function RentRollScreen({ data, at }: { data: RentRoll; at: ListPlace }) {
+  const share = data.homes ? pct(data.rented, data.homes) : null;
+  return (
+    <div className="wof wpk">
+      <OfficeTop title="Rent" lede="What every current lease is set to pay each month. Payments happen on your own payment page, never here." />
+      <CopyNote copy={data.copy} what="Leases and rent" />
+      <section className="wof-rent" aria-label="Monthly rent">
+        <Ring pct={share} label={share === null ? "Homes rented is missing" : `${share}% of homes rented`} tone="good" />
+        <div className="wof-rent-t">
+          <p className="wof-big w-num">{money(data.monthly)}</p>
+          <p>
+            a month from <span className="w-num">{fmt(data.withRent)}</span> {data.withRent === 1 ? "lease" : "leases"}
+            {data.withRent < data.leases && <> (<span className="w-num">{fmt(data.leases - data.withRent)}</span> more have no rent in the copy)</>}
+          </p>
+          <p>
+            {data.homes === null ? (
+              <>Homes rented is missing</>
+            ) : (
+              <>
+                <span className="w-num">{fmt(data.rented)}</span> of <span className="w-num">{fmt(data.homes)}</span> homes rented
+              </>
+            )}
+          </p>
+        </div>
+      </section>
+      <p className="wof-hint">Who paid and who owes this month is not in the copy yet. Pesta has asked the voice console for it.</p>
+
+      {data.ending.length > 0 && (
+        <details className="wpk-panel wrn-ll">
+          <summary className="wrn-ll-sum">
+            <span className="w-head wrn-ll-h">Leases ending soon</span>
+            <span className="wpk-hint">
+              <span className="w-num">{fmt(data.ending.length)}</span> in the next 60 days, soonest first.
+            </span>
+          </summary>
+          <ul className="wrp-list wrn-list">
+            {data.ending.slice(0, 50).map((r) => (
+              <ResidentLine key={r.id} r={r} at={at} copy />
+            ))}
+          </ul>
+        </details>
+      )}
+
+      <section className="wrn-owe" aria-labelledby="wrr-b">
+        <h2 id="wrr-b" className="wpk-h2 w-head">Each building</h2>
+        <SearchBox at={at} label="Find a building" hint="Street or building name" />
+        {data.rows.length > 0 && (
+          <ul className="wof-ll">
+            {data.rows.map((b) => (
+              <li key={b.id}>
+                <Link className="wof-ll-row" href={listHref(at, { b: b.id })} scroll={false}>
+                  <span className="wof-ll-name">{b.address}</span>
+                  <span className="wof-ll-n">
+                    <span className="w-num">{money(b.rent)}</span>
+                    <span className="wof-faint">
+                      {" "}
+                      a month, <span className="w-num">{fmt(b.leases)}</span>
+                      {b.homes !== null && <> of <span className="w-num">{fmt(b.homes)}</span></>} homes rented
+                    </span>
+                  </span>
+                  <Busy />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Pager at={at} page={data.page} pages={data.pages} matching={data.matching} noun={["building", "buildings"]} />
       </section>
     </div>
   );

@@ -36,13 +36,14 @@ import { demoConversations } from "./demo/conversations";
 import { checkOnCall, type OnCallList, type OnCallView } from "./on-call";
 import { demoOnCallStore, onCallStore, type OnCallStore, type SavedOnCall } from "./on-call-store";
 import { demoAgentResults } from "./demo/results";
-import type { AgentResults, CallWords, ClientLeasingView, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentView, RepairList, ResidentList, VendorList } from "./model";
+import type { AgentResults, CallWords, ClientLeasingView, ConsolePull, ConsoleStatus, ListQuery, RemindWho, RentRoll, RentView, RepairList, ResidentList, VendorList } from "./model";
 import { consoleStatus, pullConsoleCalls } from "./console/bridge";
 import { rentAgentOf } from "./console/agents";
 import { consoleClientPage, consoleClientProfile } from "./console/clients";
 import { consolePeriodResults, consoleResults } from "./console/results";
 import { consoleCallWords } from "./console/call";
-import { consoleBuilding, consoleRepairList, consoleVendorList } from "./console/repairs";
+import { consoleRepairList, consoleVendorList } from "./console/repairs";
+import { consoleBuilding, consoleRentRoll, consoleResidentList } from "./console/residents";
 import { consoleManagers, consoleNeeds, consoleTown, consoleWorldStatus, isConsoleOrg } from "./console/world";
 import type { ConsoleClientPage, ConsoleClientProfile, HqClientCompany, HqHub, HqHubFilter, HqHubSort, HqReason, ConsoleClientCard } from "./model";
 import { consoleCompany } from "./console/company";
@@ -806,6 +807,7 @@ export class DemoSource implements OpsSource {
   }
 
   async residentList(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<ResidentList>> {
+    if (isConsoleOrg(orgId)) return consoleResidentList(orgId, managerId, q);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const v = demoResidentList(managerId, q);
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
@@ -818,7 +820,8 @@ export class DemoSource implements OpsSource {
     return v ? { ok: true, value: v } : { ok: false, missing: NO_MANAGER };
   }
 
-  async rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView>> {
+  async rent(orgId: string, managerId: string, q: ListQuery): Promise<Loaded<RentView | RentRoll>> {
+    if (isConsoleOrg(orgId)) return consoleRentRoll(orgId, managerId, q);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const now = Date.now();
     const zone = demoTown(managerId)?.town.timeZone ?? undefined;

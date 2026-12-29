@@ -1,11 +1,9 @@
-import { redirect } from "next/navigation";
-import { isConsoleOrg } from "@/lib/world/console/world";
 import { Suspense } from "react";
 import { BuildingCardHost } from "@/components/world/card/BuildingCardHost";
 import { menuLinks } from "@/components/world/menu-links";
 import { Missing } from "@/components/world/Missing";
 import { readFind, readPage, type ListPlace } from "@/components/world/office/OfficeParts";
-import { RentScreen, RepairsScreen, ResidentsScreen, VendorsScreen } from "@/components/world/office/OfficeScreens";
+import { RentRollScreen, RentScreen, RepairsScreen, ResidentsScreen, VendorsScreen } from "@/components/world/office/OfficeScreens";
 import { TownHeader, type OfficeView } from "@/components/world/TownHeader";
 import { WorldShell } from "@/components/world/WorldShell";
 import { getCurrentUser } from "@/lib/world/current-user";
@@ -13,6 +11,10 @@ import { screenLinks, themeChoice } from "@/lib/world/screen";
 import { getSource } from "@/lib/world/source";
 import { officeCompany } from "@/lib/world/office-company";
 import { NO_COPY } from "@/lib/world/console/repairs";
+import { NO_LEASES } from "@/lib/world/console/residents";
+
+/** Missing words that trying again cannot fix: the client's copy is not there. */
+const NO_RETRY = [NO_COPY, NO_LEASES];
 
 // The office's lists (docs/plan.md, "The office's lists"): Residents, Repairs, Rent and Vendors, the pages anyone who
 // used other property management software looks for first. One manager's town at a time, read through the source,
@@ -31,9 +33,6 @@ export async function OfficePage({ view, params }: { view: OfficeView; params: O
   const title = TITLES[view];
   const user = await getCurrentUser();
   if (user.portal) return <Missing title={title} detail="This is for the office only." />;
-  // A real client's World has Repairs and Vendors from its own property system. Residents and Rent wait for the voice
-  // console to give tenants and leases (its menu does not show them yet): its board instead.
-  if (isConsoleOrg(user.orgId) && (view === "residents" || view === "rent")) redirect("/world");
   const source = await getSource();
   const managers = await source.managers(user.orgId);
   if (!managers.ok) return <Missing title={title} detail={managers.missing} />;
@@ -46,13 +45,19 @@ export async function OfficePage({ view, params }: { view: OfficeView; params: O
   let body: React.ReactNode;
   if (view === "residents") {
     const d = await source.residentList(user.orgId, current.id, q);
-    body = d.ok ? <ResidentsScreen data={d.value} at={{ ...at, page: d.value.page }} /> : <Missing title={title} detail={d.missing} />;
+    body = d.ok ? <ResidentsScreen data={d.value} at={{ ...at, page: d.value.page }} /> : <Missing title={title} detail={d.missing} retry={!NO_RETRY.includes(d.missing)} />;
   } else if (view === "repairs") {
     const d = await source.repairList(user.orgId, current.id, q);
     body = d.ok ? <RepairsScreen data={d.value} at={{ ...at, page: d.value.page }} /> : <Missing title={title} detail={d.missing} retry={d.missing !== NO_COPY} />;
   } else if (view === "rent") {
     const d = await source.rent(user.orgId, current.id, q);
-    body = d.ok ? <RentScreen data={d.value} at={{ ...at, page: d.value.page }} /> : <Missing title={title} detail={d.missing} />;
+    body = !d.ok ? (
+      <Missing title={title} detail={d.missing} retry={!NO_RETRY.includes(d.missing)} />
+    ) : "kind" in d.value ? (
+      <RentRollScreen data={d.value} at={{ ...at, page: d.value.page }} />
+    ) : (
+      <RentScreen data={d.value} at={{ ...at, page: d.value.page }} />
+    );
   } else {
     const d = await source.vendorList(user.orgId, current.id, q);
     body = d.ok ? <VendorsScreen data={d.value} at={{ ...at, show: d.value.trades.includes(q.show) ? q.show : "all", page: d.value.page }} /> : <Missing title={title} detail={d.missing} retry={d.missing !== NO_COPY} />;

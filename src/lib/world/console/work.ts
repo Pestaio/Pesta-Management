@@ -2,9 +2,9 @@ import "server-only";
 import { callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 import { exportAll, idOf } from "./pms";
 
-// A client's repairs and vendors, from the voice console's read-only copy of their property system (export_pms kinds
-// task, work_order, vendor and user). Only what the copy says: a field it leaves out stays missing. Nothing is written
-// back. Staff appear by name only: never a phone number or an email.
+// A client's repairs, vendors and leases, from the voice console's read-only copy of their property system (export_pms
+// kinds task, work_order, vendor, user and lease). Only what the copy says: a field it leaves out stays missing. Nothing
+// is written back. Staff and residents appear by name only: never a phone number, an email or a birth date.
 
 type Rec = Record<string, unknown>;
 const obj = (v: unknown): Rec | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : null);
@@ -48,6 +48,68 @@ export interface PmsWork {
   copied: number | null;
   tasks: PmsTask[];
   vendors: PmsVendor[];
+  /** Leases, current, coming and past. Empty when the copy keeps none. */
+  leases: PmsLease[];
+}
+
+/**
+ * One lease in the property system, with its residents by name only: never a birth date, phone, email or address, which
+ * the copy also holds and World leaves where it is.
+ */
+export interface PmsLease {
+  id: string;
+  propertyId: string | null;
+  unitId: string | null;
+  unitNumber: string | null;
+  /** The system's own word: Active, Future or Past. */
+  status: string;
+  from: number | null;
+  /** null: no end date (month to month). */
+  to: number | null;
+  /** Monthly rent, when the copy gives it. */
+  rent: number | null;
+  residents: { id: string; name: string }[];
+}
+
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/** A lease date: "2026-03-01" is that day at noon UTC, so it reads as the same day in every US time zone. */
+const leaseDay = (v: unknown) => (typeof v === "string" && DAY_ONLY.test(v) ? Date.parse(`${v}T12:00:00Z`) : time(v));
+
+/** A home's number as people say it: the copy writes "# 1" or "Unit 4B", the screen says Unit 1 and Unit 4B. */
+export function homeNumber(v: unknown): string | null {
+  const t = text(v, 40)?.replace(/^(unit|apt\.?|apartment|suite|ste\.?)\s*/i, "").replace(/^#\s*/, "").trim();
+  return t || null;
+}
+
+/** The copy's leases as World keeps them. Pure. */
+export function leasesFromPms(records: unknown[]): PmsLease[] {
+  const out: PmsLease[] = [];
+  for (const r of records) {
+    const d = obj(obj(r)?.data);
+    const id = idOf(d?.Id);
+    if (!d || !id) continue;
+    const current = Array.isArray(d.CurrentTenants) ? d.CurrentTenants : [];
+    const residents: PmsLease["residents"] = [];
+    for (const t of current) {
+      const o = obj(t);
+      const tid = idOf(o?.Id);
+      const name = personName(o);
+      if (tid && name && !residents.some((x) => x.id === tid)) residents.push({ id: tid, name });
+    }
+    const rent = Number(obj(d.AccountDetails)?.Rent);
+    out.push({
+      id,
+      propertyId: idOf(d.PropertyId),
+      unitId: idOf(d.UnitId),
+      unitNumber: homeNumber(d.UnitNumber),
+      status: text(d.LeaseStatus, 20) ?? "",
+      from: leaseDay(d.LeaseFromDate),
+      to: leaseDay(d.LeaseToDate),
+      rent: Number.isFinite(rent) && rent > 0 ? rent : null,
+      residents,
+    });
+  }
+  return out;
 }
 
 const personName = (d: Rec | null) => {
@@ -109,7 +171,7 @@ export function workFromPms(tasks: unknown[], orders: unknown[], vendors: unknow
     if (!d || !id || !name) continue;
     list.push({ id, name, trade: text(obj(d.Category)?.Name, 60), city: text(obj(d.Address)?.City, 60), active: d.IsActive !== false });
   }
-  return { copied, tasks: out, vendors: list };
+  return { copied, tasks: out, vendors: list, leases: [] };
 }
 
 // The copy changes only when Pesta copies the property system again, so its work is read again only when the copy is
@@ -150,7 +212,9 @@ export async function readPmsWork(link: ConsoleLink, now = Date.now()): Promise<
     if (!tasks.ok || !orders.ok) return hit ? hit.value : NOT_READ;
     const [vendors, users] = await Promise.all([exportAll(link, "vendor"), exportAll(link, "user")]);
     if (!vendors.ok || !users.ok) return hit ? hit.value : NOT_READ;
-    const value = workFromPms(tasks.records, orders.records, vendors.records, users.records, copied);
+    const leases: Awaited<ReturnType<typeof exportAll>> = Number(stored.lease) > 0 ? await exportAll(link, "lease") : { ok: true, records: [] };
+    if (!leases.ok) return hit ? hit.value : NOT_READ;
+    const value = { ...workFromPms(tasks.records, orders.records, vendors.records, users.records, copied), leases: leasesFromPms(leases.records) };
     kept.set(key, { checked: now, copied, value });
     return value;
   })().finally(() => reading.delete(key));

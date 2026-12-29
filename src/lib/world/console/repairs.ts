@@ -1,10 +1,10 @@
 import "server-only";
 import { dateFormat } from "../dates";
 import { matcher, paged } from "../lists";
-import { REPAIR_SHOWS, type BuildingDetail, type DetailSection, type ListCopy, type ListQuery, type RepairList, type RepairRow, type RepairShow, type VendorList, type VendorRow, type WorldBuilding } from "../model";
+import { REPAIR_SHOWS, type DetailSection, type ListCopy, type ListQuery, type RepairList, type RepairRow, type RepairShow, type VendorList, type VendorRow, type WorldBuilding } from "../model";
 import type { Loaded } from "../source";
 import { NOT_READ } from "./mcp";
-import { consoleLinkOf, consoleProperty, consoleWorld, townOf, type ConsoleWorld } from "./world";
+import { consoleLinkOf, consoleWorld, townOf, type ConsoleWorld } from "./world";
 import { readPmsWork, type PmsTask, type PmsWork } from "./work";
 
 // A real client's Repairs and Vendors, from the voice console's copy of their own property system (work.ts). The rows
@@ -16,7 +16,7 @@ const NO_NEWS_DAYS = 7;
 /** At most this many trades get their own chip; the rest are found by searching. */
 const TRADE_CHIPS = 8;
 
-export const NO_COPY = "Repairs and vendors come from your property system's copy in the voice console. Your company has no copy there yet. Ask the Pesta team to connect it.";
+export const NO_COPY = "Residents, rent, repairs and vendors come from your property system's copy in the voice console. Your company has no copy there yet. Ask the Pesta team to connect it.";
 const NOT_NOW = "Your property system's copy in the voice console could not be read just now. Try again in a minute.";
 
 /** A request is a repair when it has a work order, or its category says it is maintenance. */
@@ -179,13 +179,3 @@ export function buildingRepairs(world: RepairWorld, work: PmsWork, buildingId: s
   };
 }
 
-/** A client building's card, with its repairs from the property system copy when the console keeps one. */
-export async function consoleBuilding(orgId: string, propertyId: string, now = Date.now()): Promise<Loaded<BuildingDetail>> {
-  const card = await consoleProperty(orgId, propertyId, now);
-  if (!card.ok) return card;
-  const link = await consoleLinkOf(orgId);
-  const [world, work] = await Promise.all([consoleWorld(orgId), link ? readPmsWork(link) : null]);
-  if (!world.ok || !work || work === NOT_READ) return card;
-  const section = buildingRepairs(world.value, work, propertyId, now);
-  return section ? { ok: true, value: { ...card.value, sections: [...card.value.sections, section] } } : card;
-}

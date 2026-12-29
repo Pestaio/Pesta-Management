@@ -935,8 +935,9 @@ export interface ResidentRow {
   /** null for a one-home building. */
   home: string | null;
   landlord: string;
-  rent: number;
-  /** What they still owe this month. null before the lease starts. */
+  /** Monthly rent. null: the data does not give it. */
+  rent: number | null;
+  /** What they still owe this month. null before the lease starts, or when the data keeps no balances. */
   balance: number | null;
   /** "Jun 20, 2027". */
   leaseEnd: string;
@@ -948,6 +949,35 @@ export interface ResidentRow {
 
 export interface ResidentList extends Paged<ResidentRow> {
   counts: Record<ResidentShow, number>;
+  /** Set for a real client's World: its property system copy, which keeps leases but no balances. */
+  copy?: ListCopy;
+}
+
+/**
+ * Rent in a real client's World, from its property system copy: what each lease is set to pay. The copy keeps no
+ * payments or balances, so who paid and who owes stays missing.
+ */
+export interface RentRoll extends Paged<RollBuilding> {
+  kind: "roll";
+  copy: ListCopy;
+  /** Monthly rent on the current leases that give an amount, and how many leases that is of all current ones. */
+  monthly: number;
+  withRent: number;
+  leases: number;
+  /** Homes in the copy, and how many of them have a current lease. null: the copy gives no homes. */
+  homes: number | null;
+  rented: number;
+  /** Leases that end in the next 60 days, soonest first. */
+  ending: ResidentRow[];
+}
+
+export interface RollBuilding {
+  id: string;
+  address: string;
+  /** Monthly rent of its current leases. */
+  rent: number;
+  leases: number;
+  homes: number | null;
 }
 
 export type RepairShow = "all" | "emergency" | "nobody" | "nonews" | "landlord" | "on" | "parts" | "done";

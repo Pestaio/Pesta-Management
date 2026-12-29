@@ -379,7 +379,7 @@ export async function consoleProperty(orgId: string, propertyId: string, now = D
         })
         .reverse(),
       team: { staff: [], agents: w.value.agents, vendors: [] },
-      // Residents, leases and rent are not in the console yet: the card says they are missing.
+      // Residents, leases and repairs come from the property system copy, added by consoleBuilding (residents.ts).
       sections: homesSection(w.value.units.get(propertyId)),
       notes: w.value.about.get(propertyId),
     },

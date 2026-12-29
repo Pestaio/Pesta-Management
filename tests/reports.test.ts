@@ -1,3 +1,4 @@
+import { rentView } from "./support/rent-view";
 import { describe, expect, it } from "vitest";
 import readXlsx from "read-excel-file/node";
 import { DemoSource } from "@/lib/world/demo-source";
@@ -128,7 +129,7 @@ describe("reports on the demo town", () => {
   const src = new DemoSource();
 
   it("agree with the Rent page on what is owed", async () => {
-    const [data, rent] = await Promise.all([src.reportData("demo-org", "pm-1"), src.rent("demo-org", "pm-1", { find: null, show: "all", page: 1 })]);
+    const [data, rent] = await Promise.all([src.reportData("demo-org", "pm-1"), rentView(src.rent("demo-org", "pm-1", { find: null, show: "all", page: 1 }))]);
     if (!data.ok) throw new Error(data.missing);
     if (!rent.ok) throw new Error(rent.missing);
     const t = owingReport(data.value);

@@ -5,8 +5,7 @@ import { callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 // A client's own property system, as the voice console copied it (read only, nothing is written to the system):
 // the console's mirror_pms keeps a copy of a client's Buildium, and export_pms reads it one kind at a time. This turns
 // that copy's properties and units into the client's buildings and homes. Only what the copy says: a field it leaves
-// out stays missing. Tenants and leases are in the console's copy but export_pms does not give them yet
-// (docs/console-asks.md, item 17).
+// out stays missing. Leases, with their residents by name, are read with the repairs (work.ts).
 
 const PAGE = 500;
 /** At most this many of one kind are read, so one very large account cannot stall the board. */
@@ -132,7 +131,7 @@ export function buildingsFromPms(rentals: unknown[], units: unknown[]): PmsBuild
 }
 
 /** The kinds of record export_pms gives. */
-export type PmsKind = "rental" | "unit" | "task" | "work_order" | "vendor" | "user";
+export type PmsKind = "rental" | "unit" | "task" | "work_order" | "vendor" | "user" | "lease";
 
 /** Every record of one kind in the console's copy, page by page. */
 export async function exportAll(link: ConsoleLink, kind: PmsKind): Promise<{ ok: true; records: unknown[] } | { ok: false; problem: string }> {
