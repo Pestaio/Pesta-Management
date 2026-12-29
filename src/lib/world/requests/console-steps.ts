@@ -197,7 +197,8 @@ export function consoleRequests(steps: ConsoleStep[], zone: string): ResidentReq
           break;
         case "request.done":
           status = "done";
-          log.push({ when: w, who: "Office", what: s.note ? `Marked it done: "${s.note}"` : "Marked it done." });
+          // A message is closed when someone in the office presses Handled; they write no words with it.
+          log.push({ when: w, who: "Office", what: s.note ? `Marked it done: "${s.note}"` : message ? "Handled your message." : "Marked it done." });
           next = null;
           break;
         case "request.reopened":

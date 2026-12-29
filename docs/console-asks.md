@@ -753,7 +753,7 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
      (`mark_message`). World shows it under My requests as "Sent to the office", with Add more, like a repair.
    - Agreed with the console on 2026-12-29: a new event type, `request.message_sent`, with the same envelope as
      `request.opened` (`request: { id, what, where, urgent, opened_at }`). World accepts it now: one card, "Sent to the
-     office. They will follow up with you.", with Add more. A `request.done` on the same id marks it Done, if the
-     console ever has a record of the office handling it.
+     office. They will follow up with you.", with Add more. The console sends `request.done` on the same id (note
+     always null) when a person in the office presses Handled; World then shows "Handled your message." and Done.
    - The console's `PESTA_WORLD_SECRET` was not set at all (its route answers 503 not_configured), and it never had
      `PESTA_WORLD_WEBHOOK_URL=https://pesta-world.onrender.com/world/api/console/requests`. The owner sets both.

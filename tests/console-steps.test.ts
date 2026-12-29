@@ -68,10 +68,12 @@ describe("the console's signed steps", () => {
     expect(q.steps.map((s) => s.what)).toEqual(["Sent your message to the office: noise from the flat above, in 2."]);
     expect(q.next).toBe("Sent to the office. They will follow up with you.");
     expect(parseStep({ ...msg, request: { id: "msg_1", opened_at: "2026-12-29T15:00:00Z" } }, NOW).ok).toBe(false);
-    // If the office ever marks it handled, it is done like a repair.
+    // Someone in the office pressed Handled: it is done, with no words of theirs.
     const done = step({ id: "m2", type: "request.done", created_at: "2026-12-29T17:00:00Z", ...base, request: { id: "msg_1" }, done: { at: "2026-12-29T17:00:00Z", note: null } });
     [q] = consoleRequests([step(msg), done], "UTC");
     expect(q.status).toBe("done");
+    expect(q.steps.at(-1)).toMatchObject({ who: "Office", what: "Handled your message." });
+    expect(q.next).toBeNull();
   });
 
   it("a step for a request it never heard open is not shown", () => {
