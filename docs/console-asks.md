@@ -757,3 +757,11 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
      always null) when a person in the office presses Handled; World then shows "Handled your message." and Done.
    - The console's `PESTA_WORLD_SECRET` was not set at all (its route answers 503 not_configured), and it never had
      `PESTA_WORLD_WEBHOOK_URL=https://pesta-world.onrender.com/world/api/console/requests`. The owner sets both.
+
+52. **Send a portal request to World right away, not at the next sweep** (found on 2026-12-29 in the first real test:
+   Mike opened work request 9 for a proved resident and nothing reached My requests). `enqueueWorldRequest` only puts the
+   step in the outbox; it is sent by `sweepCallWebhooks`, which runs from `.github/workflows/lead-sweep.yml`. That
+   workflow is set to every 15 minutes, but GitHub runs it about every 7 to 8 hours (runs on 2026-12-29 at 02:32, 09:59
+   and 17:44 UTC). So a resident waits hours to see their request. Asked for: right after `enqueueWorldRequest` (work
+   orders, dispatches, done, reopened, message_sent), try `deliverOne` on that row at once, as `pushCallToWebhook` does
+   for calls; the sweep stays as the retry.
