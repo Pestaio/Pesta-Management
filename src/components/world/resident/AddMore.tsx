@@ -8,7 +8,7 @@ import { ShowMike, type MikeFile } from "./ShowMike";
 // Add more to a request already sent, like writing back to a person: one tap opens the box, Send adds the words and
 // photos to the same request, and the story above shows them at once. The agent who has it sees them in the console.
 
-export function AddMore({ refKey, asResident }: { refKey: string; asResident: string }) {
+export function AddMore({ refKey, asResident, textOnly = false }: { refKey: string; asResident: string; textOnly?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -77,7 +77,7 @@ export function AddMore({ refKey, asResident }: { refKey: string; asResident: st
         <span>What do you want to add?</span>
         <textarea ref={boxRef} rows={2} maxLength={600} value={text} placeholder="Write here" onChange={(e) => setText(e.target.value)} aria-invalid={problem ? true : undefined} />
       </label>
-      <ShowMike asResident={asResident} files={files} setFiles={setFiles} disabled={busy} to={null} />
+      {!textOnly && <ShowMike asResident={asResident} files={files} setFiles={setFiles} disabled={busy} to={null} />}
       {problem && <p className="wa-problem">{problem}</p>}
       <div className="wr-btns">
         <button type="submit" className="wn-give wr-send" disabled={busy || getting || (text.trim().length === 0 && ready.length === 0)}>

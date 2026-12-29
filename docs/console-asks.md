@@ -637,6 +637,14 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
      My requests with the progress bar and "Add more", like any other request.
    - What the resident adds there comes back on the outbox as `resident_more` with the same `request_key` (ask 41):
      put it on the same work order.
+   - **Built on both sides (2026-12-29).** The console built its half on 2026-12-28 (its `docs/world-requests.md`):
+     signed steps `request.opened`, `request.vendor_contacted`, `request.vendor_booked`, `request.done` and
+     `request.reopened`, and `POST /api/world/requests/add` for what the resident adds. World's half: the steps arrive
+     at `POST /world/api/console/requests` (Pesta-Timestamp and Pesta-Signature checked over the exact bytes, a retry
+     kept once by the body's `id`), are kept in World's database and show under My requests with the progress bar.
+     "Add more" on such a request sends the words, signed, to the console's `/api/world/requests/add` (words only;
+     photos go in the chat). To switch it on, the console sets `PESTA_WORLD_WEBHOOK_URL` to
+     `https://pesta-world.onrender.com/world/api/console/requests`, and both sides hold the same `PESTA_WORLD_SECRET`.
 
 44. **Two fixes inside the chat window** (asked for on 2026-12-28, the user trying Mike's chat in the portal). Both are in
     the console's `src/app/embed/[token]/chat-panel.tsx`, so World cannot change them:

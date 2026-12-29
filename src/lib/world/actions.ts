@@ -1,5 +1,6 @@
 "use server";
 
+import { addToLiveRequest } from "./requests/live-requests";
 import { factAskStore } from "./fact-ask-store";
 import { askedFacts } from "./tour-facts";
 import { MEDIA_ID } from "./media";
@@ -255,6 +256,11 @@ export async function addToResidentRequest(asResident: string, ref: string, text
   if (typeof ref !== "string" || ref.length === 0 || ref.length > 200) return { ok: false, problem: "That request is not here any more. Send a new message instead." };
   if (typeof text !== "string") return { ok: false, problem: "Write what you want to add, or add a photo." };
   if (!Array.isArray(media) || media.length > 8 || !media.every((m) => typeof m === "string" && MEDIA_ID.test(m))) return { ok: false, problem: "A photo or video did not come through. Take it again." };
+  // A request from a live chat is kept by the console: the words go there, onto the same work order.
+  if (ref.startsWith("c:")) {
+    if (media.length > 0) return { ok: false, problem: "Photos for this request go in the chat. Tap Chat and send them to the agent." };
+    return addToLiveRequest(v.orgId, v.residentId, ref.slice(2), text);
+  }
   const source = await getSource();
   return source.residentAddMore(v.orgId, { residentId: v.residentId, ref, text: text.slice(0, 2000), media });
 }

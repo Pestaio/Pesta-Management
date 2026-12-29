@@ -315,7 +315,7 @@ function RequestList({ rows, openFirst = false, as }: { rows: ResidentRequest[];
                   </li>
                 )}
               </ol>
-              {q.ref && <AddMore refKey={q.ref} asResident={as ?? ""} />}
+              {q.ref && <AddMore refKey={q.ref} asResident={as ?? ""} textOnly={q.textOnly} />}
             </details>
           </li>
         );

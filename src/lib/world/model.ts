@@ -431,6 +431,8 @@ export interface ResidentRequest {
   files?: MediaView[];
   /** Set while it is still open and the resident sent it from the portal: they can add words or photos to it. */
   ref: string | null;
+  /** true when only words can be added: a request from a live chat, kept by the console, which takes words only. */
+  textOnly?: boolean;
 }
 
 /** The resident portal: one resident's own home, lease, rent and requests. Never another resident, the landlord's money or vendor bills. */
