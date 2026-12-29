@@ -8,6 +8,9 @@ import { AccessButton } from "./AccessButton";
 // People with access: the PM gives each landlord, vendor and resident their own portal, and can take it back. One list
 // at a time, one button per person, and where each one stands in plain words.
 
+/** A long list shows this many, then a find box finds the rest. */
+const FIRST = 30;
+
 export type PeopleTab = "landlords" | "vendors" | "residents";
 
 const TAB: Record<PeopleTab, { portal: PortalKind; title: string; one: string; what: string }> = {
@@ -31,7 +34,12 @@ export function PeopleScreen({ people: p, tab, find, base, townHref, theme, noti
   const list = lists[tab];
   // What needs the PM first: invites still on their way, then everyone else by name.
   const order: AccessState[] = ["invited", "off", "active", "none"];
-  const sorted = [...list].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.name.localeCompare(b.name));
+  const ranked = [...list].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (p.waiting ? 0 : a.name.localeCompare(b.name)));
+  // A long vendor list (a client's whole property system) gets a find box, and shows the first ones only.
+  const long = tab !== "residents" && list.length > FIRST;
+  const words = find.toLowerCase();
+  const sorted = long && words ? ranked.filter((x) => `${x.name} ${x.about}`.toLowerCase().includes(words)) : ranked;
+  const waiting = p.waiting?.[t.portal] ?? null;
 
   return (
     <div className="wo">
@@ -54,9 +62,13 @@ export function PeopleScreen({ people: p, tab, find, base, townHref, theme, noti
             return (
               <Link key={k} href={`${base}&who=${k}`} aria-current={k === tab ? "page" : undefined} className="wp-tab">
                 <b>{TAB[k].title}</b>
-                <span>
-                  <span className="w-num">{fmt(n)}</span> of <span className="w-num">{fmt(of)}</span>{k === "residents" ? " homes" : ""} have access
-                </span>
+                {p.waiting?.[TAB[k].portal] ? (
+                  <span>Not open yet</span>
+                ) : (
+                  <span>
+                    <span className="w-num">{fmt(n)}</span> of <span className="w-num">{fmt(of)}</span>{k === "residents" ? " homes" : ""} have access
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -64,10 +76,23 @@ export function PeopleScreen({ people: p, tab, find, base, townHref, theme, noti
 
         <section className="wo-sec" aria-labelledby="wp-list">
           <h2 id="wp-list" className="w-head">{t.title}</h2>
-          <p className="wo-hint">{t.what}</p>
-          {closed && <p className="wa-problem wp-closed">Pesta HQ has turned the {t.one} portal off for your company. Nobody can be given it until it is on again.</p>}
+          <p className="wo-hint">{p.what?.[t.portal] ?? t.what}</p>
+          {waiting && <p className="wn-clear">{waiting}</p>}
+          {!waiting && closed && <p className="wa-problem wp-closed">Pesta HQ has turned the {t.one} portal off for your company. Nobody can be given it until it is on again.</p>}
 
-          {tab === "residents" && (
+          {long && (
+            <form className="wp-find" action="/world/people" method="get" role="search">
+              <input type="hidden" name="pm" value={p.managerId} />
+              <input type="hidden" name="who" value={tab} />
+              <label htmlFor="wp-q">Find a {t.one} by name or trade</label>
+              <span className="wp-find-row">
+                <input id="wp-q" name="find" type="search" defaultValue={find} minLength={2} maxLength={60} autoComplete="off" placeholder="Plumber or a company name" />
+                <button type="submit" className="wn-give">Find</button>
+              </span>
+            </form>
+          )}
+
+          {tab === "residents" && !waiting && (
             <form className="wp-find" action="/world/people" method="get" role="search">
               <input type="hidden" name="pm" value={p.managerId} />
               <input type="hidden" name="who" value="residents" />
@@ -88,10 +113,17 @@ export function PeopleScreen({ people: p, tab, find, base, townHref, theme, noti
             </>
           )}
 
-          {sorted.length === 0 ? (
-            <p className="wo-hint">{tab === "residents" ? "No resident has a portal yet. Find one above to give them access." : `No ${t.one}s in this town yet.`}</p>
+          {waiting ? null : sorted.length === 0 ? (
+            <p className="wo-hint">{tab === "residents" ? "No resident has a portal yet. Find one above to give them access." : words ? `Nobody found for "${find}".` : `No ${t.one}s in this town yet.`}</p>
           ) : (
-            <People list={sorted} managerId={p.managerId} closed={closed} links={links} />
+            <>
+              <People list={long ? sorted.slice(0, FIRST) : sorted} managerId={p.managerId} closed={closed} links={links} />
+              {long && sorted.length > FIRST && (
+                <p className="wo-hint">
+                  Showing <span className="w-num">{fmt(FIRST)}</span> of <span className="w-num">{fmt(sorted.length)}</span>, the busiest first. Type a name to find anyone else.
+                </p>
+              )}
+            </>
           )}
         </section>
 

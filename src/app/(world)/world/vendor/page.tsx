@@ -19,7 +19,7 @@ export default async function VendorPage({ searchParams }: { searchParams: Promi
   const { as } = await searchParams;
   const theme = await themeChoice();
   const source = await getSource();
-  // The portals of a real client's World come when its data does; the office there sees its own board.
+  // In a real client's World a vendor signs in with their link (People with access); the office there has no pick list.
   const office = await getCurrentUser();
   if (!office.portal && isConsoleOrg(office.orgId)) redirect("/world");
   const viewer = await vendorViewer(as);

@@ -301,6 +301,23 @@ export async function switchPortal(orgId: string, portal: PortalKind, on: boolea
 
 const ACCESS_CHANGES: AccessChange[] = ["invite", "cancel", "off"];
 
+/**
+ * The office, for People with access. As ready(), but a real client's World may give its vendors access already: the
+ * client signed in with their Pesta login, or the Pesta team setting it up from Pesta HQ. Nothing goes to the client's
+ * property system; only World's own sign-in links change.
+ */
+async function accessReady(managerId: unknown) {
+  const user = await getCurrentUser();
+  if (user.portal) return { problem: OFFICE_ONLY } as const;
+  if (!isConsoleOrg(user.orgId)) return ready(managerId);
+  const client = await clientViewer();
+  if (client && client.orgId !== user.orgId) return { problem: OFFICE_ONLY } as const;
+  const source = await getSource();
+  const managers = await source.managers(user.orgId);
+  if (!managers.ok || typeof managerId !== "string" || !managers.value.some((m) => m.id === managerId)) return { problem: "Pick a property manager first." } as const;
+  return { user: { ...user, name: client ? "The office" : "The Pesta team" }, source, managerId } as const;
+}
+
 /** A sign-in link to show the office once, to send from their own phone. */
 export interface LinkToSend {
   url: string;
@@ -313,7 +330,7 @@ export interface LinkToSend {
  *  on, giving access makes their one-time sign-in link, shown here once; taking back or turning off stops their links. */
 export async function changeAccess(managerId: string, portal: PortalKind, personId: string, change: AccessChange): Promise<Saved<{ done: string; link: LinkToSend | null }>> {
   if ((await getCurrentUser()).portal) return { ok: false, problem: "Only the office can give access." };
-  const r = await ready(managerId);
+  const r = await accessReady(managerId);
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   if (!PORTAL_KINDS.includes(portal) || !ACCESS_CHANGES.includes(change) || !plainId(personId)) return { ok: false, problem: "Pick a person and what to do." };
   const links = portalLinksOn() && mayKeepLinks(r.user.orgId);
@@ -335,7 +352,7 @@ export async function changeAccess(managerId: string, portal: PortalKind, person
 
 /** A fresh sign-in link for someone whose invite is still waiting, when the first one got lost. The old one stops. */
 export async function newPortalLink(managerId: string, portal: PortalKind, personId: string): Promise<Saved<{ done: string; link: LinkToSend | null }>> {
-  const r = await ready(managerId);
+  const r = await accessReady(managerId);
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   if (!PORTAL_KINDS.includes(portal) || !plainId(personId)) return { ok: false, problem: "Pick a person first." };
   if (!portalLinksOn() || !mayKeepLinks(r.user.orgId)) return { ok: false, problem: "Sign-in links are not switched on here yet." };

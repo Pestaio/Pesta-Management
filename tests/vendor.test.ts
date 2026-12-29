@@ -71,8 +71,8 @@ describe("vendor portal", () => {
       const p = demoProperty(j.key.slice(0, j.key.lastIndexOf("-w")))!;
       expect(p.building.place.city).toBe(v.city);
     }
-    expect(o.bills.toBePaid + o.bills.paid).toBeCloseTo(o.bills.list.reduce((a, b) => a + b.amount, 0), 2);
-    expect(["ok", "soon", "expired"]).toContain(o.papers.insurance.state);
+    expect(o.bills!.toBePaid + o.bills!.paid).toBeCloseTo(o.bills!.list.reduce((a, b) => a + b.amount, 0), 2);
+    expect(["ok", "soon", "expired"]).toContain(o.papers!.insurance.state);
     expect((await src.vendorPortal("demo-org", "v-plumbing-atlantis")).ok).toBe(false);
   });
 
@@ -108,7 +108,7 @@ describe("vendor portal", () => {
     expect(sent).toEqual({ ok: true, value: { done: "Bill sent: $420.50. You can follow it in Bills." } });
     expect(await find(vid, job.key)).toBeUndefined();
     const after = await portalOf(vid);
-    expect(after.bills.list.find((b) => b.key === `${job.key}-b`)).toMatchObject({ amount: 420.5, status: "Received" });
+    expect(after.bills!.list.find((b) => b.key === `${job.key}-b`)).toMatchObject({ amount: 420.5, status: "Received" });
 
     // The office: the job is closed, its log has every step, and the bill waits for an OK.
     const { d } = logOf(job.key);

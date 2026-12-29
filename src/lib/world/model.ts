@@ -377,10 +377,11 @@ export interface VendorJob {
 export interface VendorPortal {
   vendor: { id: string; name: string; trade: string; city: string };
   company: string;
+  /** null when the data does not keep them (a client's property system copy). */
   papers: {
     insurance: { until: string; state: "ok" | "soon" | "expired" };
     license: { until: string; state: "ok" | "soon" | "expired" };
-  };
+  } | null;
   offered: VendorJob[];
   today: VendorJob[];
   /** Taken, with no visit booked yet: the vendor picks a time. */
@@ -391,7 +392,25 @@ export interface VendorPortal {
   finished: number;
   /** How they want the agents to reach them. null: not picked yet (the agents use text and email). */
   alerts: VendorAlerts | null;
-  bills: { toBePaid: number; paid: number; list: { key: string; job: string; address: string; amount: number; status: BillStatus; next: string }[] };
+  /** null when the data does not keep bills (a client's property system copy). */
+  bills: { toBePaid: number; paid: number; list: { key: string; job: string; address: string; amount: number; status: BillStatus; next: string }[] } | null;
+  /**
+   * A real client's vendor: their jobs as the voice console last copied the client's property system. Read only: the
+   * vendor updates a job the way they do today, and the next copy brings it here. When set, the step lists are empty.
+   */
+  fromCopy?: { copy: ListCopy; open: VendorCopyJob[]; doneInAll: number };
+}
+
+/** One of a vendor's jobs from the client's property system copy. */
+export interface VendorCopyJob {
+  key: string;
+  address: string;
+  city: string | null;
+  home: string | null;
+  problem: string;
+  /** The system's own status, in plain words: "New", "In progress", "Put off". */
+  status: string;
+  opened: string;
 }
 
 /** What a resident asks for in their portal. fix and emergency go to Mike, rent to Sarah, other to Joy. */
@@ -550,6 +569,10 @@ export interface PeopleAccess {
   found: AccessPerson[] | null;
   /** Who gave or took access, newest first. */
   log: { when: string; who: string; what: string }[];
+  /** Portals whose people are not in the data yet, with why: their tab says so instead of a list. */
+  waiting?: Partial<Record<PortalKind, string>>;
+  /** What a portal gives, when it is not the full one (a client's vendors see their jobs only). */
+  what?: Partial<Record<PortalKind, string>>;
 }
 
 /**

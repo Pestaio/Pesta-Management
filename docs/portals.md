@@ -227,6 +227,19 @@ Links are kept in World's database (`DATABASE_URL`, table `world_portal_links`),
 database only the made-up demo company's links are kept, in memory. Real clients' landlords, vendors and residents get
 links once their records are in World (`docs/console-asks.md` items 16 and 17).
 
+**Vendors in a real client's World, built (2026-12-29).** A client's vendors and their jobs are already in the
+console's copy of its property system, so People with access opens for vendors there
+(`src/lib/world/console/vendor-access.ts`):
+- The Vendors tab lists the active vendors with a job in this town, busiest first, with their trade and open jobs. A
+  long list shows the first 30 and a find box ("Find a vendor by name or trade"). Anyone given access always stays in it.
+- Landlords and Residents say "Not open yet" and why: they wait for owners, tenants and leases in that copy
+  (`docs/console-asks.md` ask 45).
+- The client's office (signed in with their Pesta login) or the Pesta team gives access, with the same one-time links.
+  Only World's own links change: nothing goes to the client's property system.
+- The vendor's portal shows their own open jobs (where, which home, the problem, its status, when opened) and how
+  many they finished, from the copy, with its date. It is read only: no steps, bills or papers, because World does not
+  write to the client's property system. The vendor updates a job the way they do today, and the next copy brings it.
+
 ## Build order (proposed)
 
 1. **Viewer and scoping** (built for landlords, vendors and residents) under `OpsSource`, with a demo "View as" switch (labelled demo) so every portal can be seen today.

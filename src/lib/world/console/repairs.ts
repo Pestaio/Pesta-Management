@@ -23,8 +23,8 @@ const NOT_NOW = "Your property system's copy in the voice console could not be r
 const REPAIR_WORDS = /maint|repair|pest|plumb|electr|applian|inspect|hvac|heat|leak|mold|roof|lock/i;
 export const isRepair = (t: Pick<PmsTask, "job" | "category">) => t.job || (!!t.category && REPAIR_WORDS.test(t.category));
 
-const STATUS_WORD: Record<string, string> = { New: "New", InProgress: "In progress", Deferred: "Put off", Completed: "Done", Closed: "Closed" };
-const isDone = (status: string) => status === "Completed" || status === "Closed";
+export const STATUS_WORD: Record<string, string> = { New: "New", InProgress: "In progress", Deferred: "Put off", Completed: "Done", Closed: "Closed" };
+export const isDone = (status: string) => status === "Completed" || status === "Closed";
 
 /** "Contractors - Plumbing" reads "Plumbing"; no category, "No trade set". */
 export function tradeWord(category: string | null): string {
@@ -34,7 +34,7 @@ export function tradeWord(category: string | null): string {
   return parts[parts.length - 1] ?? c;
 }
 
-async function readBoth(orgId: string): Promise<Loaded<{ world: ConsoleWorld; work: PmsWork }>> {
+export async function readBoth(orgId: string): Promise<Loaded<{ world: ConsoleWorld; work: PmsWork }>> {
   const link = await consoleLinkOf(orgId);
   if (!link) return { ok: false, missing: "This client's World is not open in Pesta World." };
   const [world, work] = await Promise.all([consoleWorld(orgId), readPmsWork(link)]);
@@ -44,7 +44,7 @@ async function readBoth(orgId: string): Promise<Loaded<{ world: ConsoleWorld; wo
   return { ok: true, value: { world: world.value, work } };
 }
 
-function copyOf(work: PmsWork, zone: string | null, now: number): ListCopy {
+export function copyOf(work: PmsWork, zone: string | null, now: number): ListCopy {
   const day = dateFormat({ month: "short", day: "numeric", timeZone: zone ?? undefined });
   return { system: "Buildium", copied: work.copied ? day(work.copied) : null, days: work.copied ? Math.max(0, Math.floor((now - work.copied) / DAY)) : null };
 }

@@ -17,7 +17,8 @@ const PAPER_WORD = { ok: "Good until", soon: "Runs out", expired: "Ran out" } as
 const PAPER_CLASS = { ok: "is-done", soon: "is-you", expired: "is-late" } as const;
 
 export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal; theme: ThemeChoice; demo: { notice?: string; asVendor: string } | null }) {
-  const ins = o.papers.insurance;
+  if (o.fromCopy) return <CopyPortal portal={o} from={o.fromCopy} theme={theme} />;
+  const ins = o.papers?.insurance;
   return (
     <div className="wo">
       <PortalHead role="Vendor" theme={theme} />
@@ -35,7 +36,7 @@ export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal;
           <h1 className="w-play">{o.vendor.name}</h1>
         </section>
 
-        {ins.state !== "ok" && (
+        {ins && ins.state !== "ok" && (
           <p className={`wv-alert is-${ins.state}`} role="note">
             {ins.state === "expired"
               ? <>Your insurance ran out on <span className="w-num">{ins.until}</span>. The office can&apos;t send you new jobs until it has your new insurance. Send it to {o.company} and the agents will add it.</>
@@ -47,7 +48,7 @@ export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal;
           <VendorJobs portal={o} asVendor={demo?.asVendor ?? ""} />
           <VendorAlertsPicker now={o.alerts} asVendor={demo?.asVendor ?? ""} />
 
-          <section className="wo-sec" aria-labelledby="wv-papers">
+          {ins && o.papers && <section className="wo-sec" aria-labelledby="wv-papers">
             <h2 id="wv-papers" className="w-head">My papers</h2>
             <ul className="wv-papers">
               <li>
@@ -64,39 +65,11 @@ export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal;
               </li>
             </ul>
             <p className="wo-hint wv-papers-hint">New papers go to {o.company}. The agents add them here.</p>
-          </section>
+          </section>}
         </div>
 
         <div className="wv-col">
-          <section className="wo-sec" aria-labelledby="wv-bills">
-            <h2 id="wv-bills" className="w-head">
-              Bills <span className="w-num wk-count">{fmt(o.bills.list.length)}</span>
-            </h2>
-            <div className="wo-tiles wv-tiles">
-              <div className="wo-tile">
-                <span className="wo-label">Still to be paid</span>
-                <span className="wo-big w-num">{amount(o.bills.toBePaid)}</span>
-              </div>
-              <div className="wo-tile">
-                <span className="wo-label">Paid lately</span>
-                <span className="wo-big w-num">{amount(o.bills.paid)}</span>
-              </div>
-            </div>
-            {o.bills.list.length === 0 ? (
-              <p className="wk-empty">No bills lately.</p>
-            ) : (
-              <>
-                <BillList rows={o.bills.list.slice(0, FIRST_BILLS)} />
-                {o.bills.list.length > FIRST_BILLS && (
-                  <details className="wo-more">
-                    <summary>Show all {fmt(o.bills.list.length)}</summary>
-                    <BillList rows={o.bills.list.slice(FIRST_BILLS)} />
-                  </details>
-                )}
-              </>
-            )}
-          </section>
-
+          {o.bills && <Bills bills={o.bills} />}
         </div>
 
         <p className="wo-foot">
@@ -109,7 +82,98 @@ export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal;
   );
 }
 
-function BillList({ rows }: { rows: VendorPortal["bills"]["list"] }) {
+function Bills({ bills }: { bills: NonNullable<VendorPortal["bills"]> }) {
+  return (
+          <section className="wo-sec" aria-labelledby="wv-bills">
+            <h2 id="wv-bills" className="w-head">
+              Bills <span className="w-num wk-count">{fmt(bills.list.length)}</span>
+            </h2>
+            <div className="wo-tiles wv-tiles">
+              <div className="wo-tile">
+                <span className="wo-label">Still to be paid</span>
+                <span className="wo-big w-num">{amount(bills.toBePaid)}</span>
+              </div>
+              <div className="wo-tile">
+                <span className="wo-label">Paid lately</span>
+                <span className="wo-big w-num">{amount(bills.paid)}</span>
+              </div>
+            </div>
+            {bills.list.length === 0 ? (
+              <p className="wk-empty">No bills lately.</p>
+            ) : (
+              <>
+                <BillList rows={bills.list.slice(0, FIRST_BILLS)} />
+                {bills.list.length > FIRST_BILLS && (
+                  <details className="wo-more">
+                    <summary>Show all {fmt(bills.list.length)}</summary>
+                    <BillList rows={bills.list.slice(FIRST_BILLS)} />
+                  </details>
+                )}
+              </>
+            )}
+          </section>
+  );
+}
+
+/**
+ * A real client's vendor: their open jobs as the voice console last copied the client's property system. Read only and
+ * one list, newest first: the vendor updates a job the way they do today with the office, and the next copy brings it.
+ */
+function CopyPortal({ portal: o, from, theme }: { portal: VendorPortal; from: NonNullable<VendorPortal["fromCopy"]>; theme: ThemeChoice }) {
+  const c = from.copy;
+  const old = c.days !== null && c.days > 2;
+  return (
+    <div className="wo">
+      <PortalHead role="Vendor" theme={theme} />
+      <main className="wo-main wv-main">
+        <section className="wo-hero">
+          <p className="wo-kicker">
+            {o.vendor.trade}, for {o.company}
+          </p>
+          <h1 className="w-play">{o.vendor.name}</h1>
+        </section>
+        <section className="wo-sec" aria-labelledby="wv-open">
+          <h2 id="wv-open" className="w-head">
+            My open jobs <span className="w-num wk-count">{fmt(from.open.length)}</span>
+          </h2>
+          <p className={`wo-hint wv-copy${old ? " is-old" : ""}`}>
+            From {o.company}&apos;s {c.system}
+            {c.copied ? <>, as last copied on <span className="w-num">{c.copied}</span></> : null}.
+            {old ? " A job you finished since then may still show here." : ""} To update a job, tell {o.company} the way you do today.
+          </p>
+          {from.open.length === 0 ? (
+            <p className="wn-clear">No open jobs right now.</p>
+          ) : (
+            <ul className="wo-jobs wv-copy-jobs">
+              {from.open.map((j) => (
+                <li key={j.key} className="wo-job">
+                  <span className="wo-job-what">
+                    <b>{j.problem}</b>
+                    <span>
+                      {j.address}
+                      {j.home && `, Unit ${j.home}`}
+                      {j.city && `, ${j.city}`}
+                    </span>
+                    <span>
+                      Opened <span className="w-num">{j.opened}</span>
+                    </span>
+                  </span>
+                  <span className={`wo-chip ${j.status === "New" ? "is-you" : j.status === "Put off" ? "is-wait" : "is-on"}`}>{j.status}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <p className="wo-foot">
+          <span className="w-num">{fmt(from.doneInAll)}</span> {from.doneInAll === 1 ? "job" : "jobs"} done for {o.company} in all.
+        </p>
+      </main>
+      <LeavePortal />
+    </div>
+  );
+}
+
+function BillList({ rows }: { rows: NonNullable<VendorPortal["bills"]>["list"] }) {
   return (
     <ul className="wo-billist">
       {rows.map((b) => (

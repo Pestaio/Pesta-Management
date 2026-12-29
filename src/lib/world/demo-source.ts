@@ -1,4 +1,5 @@
 import "server-only";
+import { CLIENT_PORTALS, consoleAccessOf, consolePeople, consoleSetAccess, consoleVendorPortal } from "./console/vendor-access";
 import { factsInWords, missingFacts } from "./tour-facts";
 import { consoleLeasing } from "./console/leasing";
 import type { IdTab, Loaded, NewOwner, NewProperty, OpsSource, Saved } from "./source";
@@ -445,6 +446,7 @@ export class DemoSource implements OpsSource {
   }
 
   async vendorPortal(orgId: string, vendorId: string): Promise<Loaded<VendorPortal>> {
+    if (isConsoleOrg(orgId)) return consoleVendorPortal(orgId, vendorId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const here = vendorHere(vendorId);
     if (!here) return { ok: false, missing: "This vendor is not in the demo data." };
@@ -732,6 +734,7 @@ export class DemoSource implements OpsSource {
   }
 
   async portalsOn(orgId: string): Promise<Loaded<Record<PortalKind, boolean>>> {
+    if (isConsoleOrg(orgId)) return { ok: true, value: { ...CLIENT_PORTALS } };
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     return { ok: true, value: portalsOf(orgId) };
   }
@@ -749,6 +752,7 @@ export class DemoSource implements OpsSource {
   }
 
   async people(orgId: string, managerId: string, find: string | null): Promise<Loaded<PeopleAccess>> {
+    if (isConsoleOrg(orgId)) return consolePeople(orgId, managerId);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     const q = typeof find === "string" ? find.replace(/\s+/g, " ").trim() : "";
     const now = Date.now();
@@ -759,6 +763,7 @@ export class DemoSource implements OpsSource {
   }
 
   async setAccess(orgId: string, input: { managerId: string; portal: PortalKind; id: string; change: AccessChange; by: string }): Promise<Saved<{ done: string; name: string }>> {
+    if (isConsoleOrg(orgId)) return consoleSetAccess(orgId, input);
     if (orgId !== DEMO_ORG) return { ok: false, problem: WRONG_ORG };
     if (!PORTAL_KINDS.includes(input.portal) || !ACCESS_CHANGES.includes(input.change)) return { ok: false, problem: "Pick a person and what to do." };
     const now = Date.now();
@@ -790,6 +795,7 @@ export class DemoSource implements OpsSource {
   }
 
   async accessOf(orgId: string, portal: PortalKind, id: string): Promise<Loaded<AccessState>> {
+    if (isConsoleOrg(orgId)) return consoleAccessOf(orgId, portal, id);
     if (orgId !== DEMO_ORG) return { ok: false, missing: WRONG_ORG };
     if (!PORTAL_KINDS.includes(portal) || typeof id !== "string") return { ok: false, missing: "Pick a portal." };
     const managerId = portal === "resident" ? (residentHere(id)?.managerId ?? "") : "";

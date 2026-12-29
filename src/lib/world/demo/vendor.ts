@@ -97,7 +97,7 @@ export function vendorPortal(h: VendorHere, now: number): VendorPortal {
   const today = startOfDayIn(tz)(now);
   const day = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const jobs: DemoVendorJob[] = [];
-  const bills: (VendorPortal["bills"]["list"][number] & { order: number })[] = [];
+  const bills: (NonNullable<VendorPortal["bills"]>["list"][number] & { order: number })[] = [];
   let toBePaid = 0;
   let paid = 0;
   let finished = 0;
