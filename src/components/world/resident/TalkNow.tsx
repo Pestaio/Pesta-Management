@@ -86,20 +86,19 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const callRef = useRef<HTMLButtonElement>(null);
   const chatRef = useRef<HTMLButtonElement>(null);
-  // The chat's own page, with the signed note saying who the resident is when World can make one (resident-note.ts).
-  // The note is asked for when Chat is tapped; after 3 seconds without it the chat opens as before, and a late note never
-  // reloads a chat already open.
+  // The chat's and the call's own page, each with the signed note saying who the resident is when World can make one
+  // (resident-note.ts), so the agent knows them and their open requests whether they write or call. The note is asked
+  // for when Chat or Call is tapped; after 3 seconds without it the page opens as before, and a late note never reloads
+  // a chat or call already open.
   const [chatSrc, setChatSrc] = useState<{ key: string; src: string } | null>(null);
-  const chatTry = useRef(0);
-  const openChat = (p: { key: string; name: string; chatUrl: string | null }) => {
-    if (!p.chatUrl) return;
-    const url = p.chatUrl;
-    const n = ++chatTry.current;
-    const put = (src: string) => setChatSrc((c) => (chatTry.current === n && !(c && c.key === p.key) ? { key: p.key, src } : c));
-    setChatSrc(null);
-    setChatting(true);
+  const [callSrc, setCallSrc] = useState<{ key: string; src: string } | null>(null);
+  const noteTry = useRef(0);
+  const withNote = (key: string, name: string, url: string, set: typeof setChatSrc) => {
+    const n = ++noteTry.current;
+    const put = (src: string) => set((c) => (noteTry.current === n && !(c && c.key === key) ? { key, src } : c));
+    set(null);
     const late = setTimeout(() => put(url), 3000);
-    residentChatNote(asResident, p.name).then(
+    residentChatNote(asResident, name).then(
       (note) => {
         clearTimeout(late);
         put(note ? `${url.split("#")[0]}#pw=${note}` : url);
@@ -109,6 +108,18 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
         put(url);
       },
     );
+  };
+  const openChat = (p: { key: string; name: string; chatUrl: string | null }) => {
+    if (!p.chatUrl) return;
+    setCalling(false);
+    setChatting(true);
+    withNote(p.key, p.name, p.chatUrl, setChatSrc);
+  };
+  const openCall = (p: { key: string; name: string; talkUrl: string | null }) => {
+    if (!p.talkUrl) return;
+    setChatting(false);
+    setCalling(true);
+    withNote(p.key, p.name, startNow(p.talkUrl), setCallSrc);
   };
   const saidRef = useRef<HTMLParagraphElement>(null);
   const sending = useRef(false);
@@ -149,7 +160,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
       const p = picks.find((x) => x.talkUrl && !x.urgent) ?? picks.find((x) => x.talkUrl);
       if (p) {
         setWho(p.key);
-        setCalling(true);
+        openCall(p);
         show();
         return;
       }
@@ -282,7 +293,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
           </div>
           {chatting && (cur.talkUrl || cur.tel) ? (
             cur.talkUrl ? (
-              <button type="button" className="wr-call-switch" onClick={() => { setChatting(false); setCalling(true); }}>
+              <button type="button" className="wr-call-switch" onClick={() => openCall(cur)}>
                 <PhoneIcon />
                 {`Call ${cur.name} instead`}
               </button>
@@ -297,14 +308,14 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
               {`Write to ${cur.name} instead`}
             </button>
           ) : null}
-          {chatting && !(chatSrc && chatSrc.key === cur.key) ? (
+          {(chatting && !(chatSrc && chatSrc.key === cur.key)) || (!chatting && !(callSrc && callSrc.key === cur.key)) ? (
             <p className="wr-call-frame wr-call-wait" role="status">
-              Opening the chat with {cur.name}...
+              {chatting ? `Opening the chat with ${cur.name}...` : `Calling ${cur.name}...`}
             </p>
           ) : (
             <iframe
               className="wr-call-frame"
-              src={chatting && chatSrc ? chatSrc.src : startNow(cur.talkUrl!)}
+              src={chatting ? chatSrc!.src : callSrc!.src}
               title={`Live conversation with ${cur.name}`}
               allow="microphone; autoplay; clipboard-write"
               referrerPolicy="strict-origin-when-cross-origin"
@@ -324,7 +335,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
               {`Chat with ${cur.name}`}
             </button>
             {cur.talkUrl ? (
-              <button ref={callRef} type="button" className="wr-callbtn" onClick={() => setCalling(true)}>
+              <button ref={callRef} type="button" className="wr-callbtn" onClick={() => openCall(cur)}>
                 <PhoneIcon />
                 {`Call ${cur.name}`}
               </button>
@@ -384,7 +395,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
               {busy ? "Sending..." : getting ? "Getting the photo ready..." : to ? `Send to ${to}${sos && cur.urgent ? " now" : ""}` : "Send"}
             </button>
             {cur.talkUrl ? (
-              <button ref={callRef} type="button" className="wr-callbtn" onClick={() => setCalling(true)}>
+              <button ref={callRef} type="button" className="wr-callbtn" onClick={() => openCall(cur)}>
                 <PhoneIcon />
                 {callName ? `Call ${callName}` : "Call"}
               </button>

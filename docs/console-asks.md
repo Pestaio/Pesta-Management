@@ -719,3 +719,17 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    agents belong to (`notifyOffice` in `src/lib/pms.ts`, through `notifyOrg`). World sends no email. Asked for: on that
    test company, no alert email per message (or one daily summary), so trying the portal does not fill an inbox. Its
    messages still show in the console and in World.
+
+50. **One resident, one thread: calls and chats share the open requests** (asked for on 2026-12-29: "if am chatting
+   with mike but then i call he has no context at all of the chat, that cant happen he must be able to see and identify
+   the open requests and continue feeding them"). Today a chat and a call are two separate conversations, and the agent
+   starts each one knowing nothing of the other. World's side is done: both the chat and the in-page call now open the
+   agent's page with the same signed resident note (`#pw=`, `src/lib/resident-hash.ts`). Only the chat panel reads it
+   today. Asked for:
+   - The call page (`/embed/[token]` without `mode=chat`) reads the note too, and starts the call already knowing who
+     the resident is and their home.
+   - At the start of every call or chat (portal, phone or text), the agent looks up that resident's open requests: by
+     the note when there is one, otherwise by the caller's number. It says what is open ("I see your kitchen sink
+     request from the chat earlier, is this about that?") and adds to the same request rather than opening a new one.
+   - What a call adds to a request shows in the chat, and the other way round, and reaches World as a step of that
+     request (the requests webhook, ask 43), so My requests shows one request with everything said about it.

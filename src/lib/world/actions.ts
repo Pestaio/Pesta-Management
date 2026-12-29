@@ -225,7 +225,7 @@ export async function askAsResident(asResident: string, about: ResidentAskKind, 
 }
 
 /**
- * The signed note for a live chat the resident is opening with one of their agents: who they are and their home, so the
+ * The signed note for a live chat or call the resident is opening with one of their agents: who they are and their home, so the
  * agent need not ask (resident-note.ts). Made here on the server from the signed-in portal, never in the browser. null
  * when there is no shared secret yet, the agent is not theirs, or anything is missing: the chat then opens as before.
  */
@@ -237,7 +237,7 @@ export async function residentChatNote(asResident: string, agent: string): Promi
   const org = (await consoleSlugOf(v.orgId)) ?? ((process.env.PESTA_WORLD_DEMO_AGENTS_ORG ?? "").trim() || null);
   if (!org) return null;
   const mine = await residentTalkAgents(v.orgId);
-  if (!mine.some((a) => a.chatUrl && a.name === agent)) return null;
+  if (!mine.some((a) => (a.chatUrl || a.talkUrl) && a.name === agent)) return null;
   const source = await getSource();
   const portal = await source.residentPortal(v.orgId, v.residentId);
   if (!portal.ok) return null;
