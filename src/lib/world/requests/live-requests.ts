@@ -1,11 +1,15 @@
 import "server-only";
 import { consoleSlugOf } from "../console/world";
 import { DEMO_ORG } from "../demo/portfolio";
+import { residentHere } from "../demo/resident";
 import { consoleOrigin } from "../live-agents";
 import type { ResidentPortal } from "../model";
-import type { Saved } from "../source";
-import { consoleRequests, isOpening, signBody, stateZone, stepSecret } from "./console-steps";
+import type { Loaded, Saved } from "../source";
+import { consoleRequests, isOpening, signBody, stateZone, stepSecret, type ConsoleStep } from "./console-steps";
 import { stepStore } from "./step-store";
+
+/** A client World's organization id is this and the console's client slug (console/world.ts). */
+const CONSOLE_PREFIX = "console-";
 
 // A resident's requests from a live chat in their portal (console-steps.ts): the console sends each step here, the
 // portal shows them under My requests, and what the resident adds goes back to the console onto the same work order
@@ -16,22 +20,43 @@ import { stepStore } from "./step-store";
 //   PESTA_CONSOLE_URL               the console's address, e.g. https://app.pesta.io
 //   PESTA_WORLD_DEMO_AGENTS_ORG     the console client whose agents the demo portal talks to, if any.
 
-/** The World company of a console client slug, or null when this World does not hold that client. */
-export async function orgOfClient(slug: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
-  const org = `console-${slug}`;
+/** The console client whose agents the demo portal talks to, or null when none is set. */
+const demoAgentsClient = (env: NodeJS.ProcessEnv) => (env.PESTA_WORLD_DEMO_AGENTS_ORG ?? "").trim() || null;
+
+/**
+ * The World company a resident of a console client belongs to, or null when this World does not hold that client. The
+ * demo portal borrows its agents from a console client, and World may open that client as a company of its own too
+ * (PESTA_CONSOLE_CLIENTS=all), so for that one client the resident decides: someone who lives in the demo is the demo's.
+ */
+export async function orgOfClient(slug: string, residentId: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
+  const demo = demoAgentsClient(env) === slug;
+  if (demo && residentHere(residentId)) return DEMO_ORG;
+  const org = `${CONSOLE_PREFIX}${slug}`;
   if ((await consoleSlugOf(org, env)) === slug) return org;
-  const demo = (env.PESTA_WORLD_DEMO_AGENTS_ORG ?? "").trim();
-  return demo && demo === slug ? DEMO_ORG : null;
+  return demo ? DEMO_ORG : null;
+}
+
+/**
+ * One resident's steps. Until 2026-12-30 a demo resident's steps were filed under the World of the client that lends the
+ * demo its agents, so the demo reads those too: they are the same resident's, and a request sent then still shows.
+ */
+async function stepsOf(orgId: string, residentId: string, env: NodeJS.ProcessEnv = process.env): Promise<Loaded<ConsoleStep[]>> {
+  const store = stepStore(env);
+  const lender = orgId === DEMO_ORG && residentHere(residentId) ? demoAgentsClient(env) : null;
+  const [own, old] = await Promise.all([store.forResident(orgId, residentId), lender ? store.forResident(`${CONSOLE_PREFIX}${lender}`, residentId) : null]);
+  if (!own.ok || !old?.ok || old.value.length === 0) return own;
+  const seen = new Set(own.value.map((s) => s.id));
+  return { ok: true, value: [...own.value, ...old.value.filter((s) => !seen.has(s.id))].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id)) };
 }
 
 /** The console client slug of a World company: the same one the chat note is signed for. */
 export async function clientOfOrg(orgId: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
-  return (await consoleSlugOf(orgId, env)) ?? (orgId === DEMO_ORG ? (env.PESTA_WORLD_DEMO_AGENTS_ORG ?? "").trim() || null : null);
+  return (await consoleSlugOf(orgId, env)) ?? (orgId === DEMO_ORG ? demoAgentsClient(env) : null);
 }
 
 /** The portal with the resident's live chat requests added, newest first. If they cannot be read, the portal as it was. */
 export async function withLiveRequests(orgId: string, portal: ResidentPortal): Promise<ResidentPortal> {
-  const steps = await stepStore().forResident(orgId, portal.resident.id);
+  const steps = await stepsOf(orgId, portal.resident.id);
   if (!steps.ok || steps.value.length === 0) return portal;
   const live = consoleRequests(steps.value, stateZone(portal.home.state) ?? "America/Chicago");
   return { ...portal, open: [...live.filter((q) => q.status !== "done"), ...portal.open], done: [...live.filter((q) => q.status === "done"), ...portal.done] };
@@ -51,7 +76,7 @@ const REFUSED: Record<string, string> = {
 /** The resident adds words to a live chat request. Only their own, still open, and only words. */
 export async function addToLiveRequest(orgId: string, residentId: string, requestId: string, text: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Saved<{ done: string }>> {
   const store = stepStore(env);
-  const steps = await store.forResident(orgId, residentId);
+  const steps = await stepsOf(orgId, residentId, env);
   if (!steps.ok) return { ok: false, problem: NOT_NOW };
   const mine = steps.value.filter((s) => s.requestId === requestId);
   if (!mine.some((s) => isOpening(s.type))) return { ok: false, problem: REFUSED.no_such_request };

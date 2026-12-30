@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import { consoleRequests, parseStep, signBody, signedByConsole, stateZone, tradePerson, type ConsoleStep } from "@/lib/world/requests/console-steps";
 import { MemoryStepStore, PgStepStore } from "@/lib/world/requests/step-store";
+import type { ResidentPortal } from "@/lib/world/model";
 
 // Made-up data only: the demo company's own resident, never a real client.
 const SECRET = "s".repeat(40);
@@ -123,6 +124,61 @@ describe("the receiving door", () => {
     const raw2 = raw.replace('"e1"', '"e7"');
     const r = await POST(new Request("http://x", { method: "POST", body: raw2, headers: { "pesta-timestamp": String(ts), "pesta-signature": signBody(SECRET, ts, raw2) } }));
     expect(r.status).toBe(404);
+  });
+});
+
+// The demo portal borrows its agents from a console company that World also opens as a client of its own. The live site
+// runs like this (PESTA_CONSOLE_CLIENTS=all), and on 2026-12-30 a demo resident's requests were filed under that client.
+describe("the demo portal's agents company is also a client World", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const live = () => {
+    vi.stubEnv("DATABASE_URL", "");
+    vi.stubEnv("PESTA_WORLD_SECRET", SECRET);
+    vi.stubEnv("PESTA_WORLD_PASSWORD", "correct horse battery");
+    vi.stubEnv("PESTA_CONSOLE_URL", "https://console.example.com");
+    vi.stubEnv("PESTA_CONSOLE_MCP_KEY", "pk_staff_test-abcdefghijkl");
+    vi.stubEnv("PESTA_CONSOLE_CLIENTS", "pesta-demo,oak-homes");
+    vi.stubEnv("PESTA_WORLD_DEMO_AGENTS_ORG", "pesta-demo");
+  };
+  const portalOf = (residentId: string) => ({ resident: { id: residentId }, home: { state: "CA" }, open: [], done: [] }) as unknown as ResidentPortal;
+
+  it("files a demo resident's request in the demo, where their page looks", async () => {
+    live();
+    const { POST } = await import("@/app/(world)/world/api/console/requests/route");
+    const { withLiveRequests } = await import("@/lib/world/requests/live-requests");
+    const at = new Date().toISOString();
+    const raw = JSON.stringify({ ...opened, id: "live-1", created_at: at, resident: { residentId: "pm-1-p4-h2", name: "Demo" }, request: { ...opened.request, id: "wr_live", opened_at: at } });
+    const ts = Math.floor(Date.now() / 1000);
+    const r = await POST(new Request("http://x", { method: "POST", body: raw, headers: { "pesta-timestamp": String(ts), "pesta-signature": signBody(SECRET, ts, raw) } }));
+    expect(r.status).toBe(200);
+    expect((await withLiveRequests("demo-org", portalOf("pm-1-p4-h2"))).open.map((q) => q.title)).toEqual(["Tap dripping"]);
+  });
+
+  it("keeps that company's own residents, and every other client's, in their own World", async () => {
+    live();
+    const { orgOfClient } = await import("@/lib/world/requests/live-requests");
+    expect(await orgOfClient("pesta-demo", "pm-1-p4-h2")).toBe("demo-org");
+    expect(await orgOfClient("pesta-demo", "48213")).toBe("console-pesta-demo");
+    expect(await orgOfClient("oak-homes", "pm-1-p4-h2")).toBe("console-oak-homes");
+    expect(await orgOfClient("elm-homes", "48213")).toBeNull();
+  });
+
+  it("shows, and lets them add to, the ones filed in the wrong place before the fix", async () => {
+    live();
+    const { addToLiveRequest, withLiveRequests } = await import("@/lib/world/requests/live-requests");
+    const { stepStore } = await import("@/lib/world/requests/step-store");
+    const mine = { ...step(opened), id: "old-1", residentId: "pm-1-p4-h1", requestId: "wr_old", at: Date.now() - 60_000 };
+    await stepStore().add("console-pesta-demo", mine);
+    await stepStore().add("console-oak-homes", { ...mine, id: "other-1", requestId: "wr_other" });
+    expect((await withLiveRequests("demo-org", portalOf("pm-1-p4-h1"))).open.map((q) => q.key)).toEqual(["c:wr_old"]);
+    // Another company's page never reads the demo's.
+    expect((await withLiveRequests("console-elm-homes", portalOf("pm-1-p4-h1"))).open).toEqual([]);
+    vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
+    expect((await addToLiveRequest("demo-org", "pm-1-p4-h1", "wr_old", "still leaking")).ok).toBe(true);
+    vi.unstubAllGlobals();
+    const after = await withLiveRequests("demo-org", portalOf("pm-1-p4-h1"));
+    expect(after.open).toHaveLength(1);
+    expect(after.open[0].steps.at(-1)).toMatchObject({ who: "You", what: 'Added: "still leaking"' });
   });
 });
 

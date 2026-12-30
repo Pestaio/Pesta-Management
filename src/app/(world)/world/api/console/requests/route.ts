@@ -27,7 +27,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.ok) return reply(400, { ok: false, error: "bad_step", problem: parsed.problem });
   const event = request.headers.get("pesta-event");
   if (event && event !== parsed.step.type) return reply(400, { ok: false, error: "bad_step", problem: "Pesta-Event and type differ." });
-  const orgId = await orgOfClient(parsed.step.client);
+  const orgId = await orgOfClient(parsed.step.client, parsed.step.residentId);
   if (!orgId) return reply(404, { ok: false, error: "no_such_client" });
   const saved = await stepStore().add(orgId, parsed.step);
   if (!saved.ok) return reply(503, { ok: false, error: "not_saved" });
