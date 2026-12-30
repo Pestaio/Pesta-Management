@@ -779,8 +779,6 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    sender is the sweep at the end of a voice call in that same client (webhooks/retell, 5 rows). So a chat-only
    client's requests wait until someone calls. Sending at once, as above, is the fix; the GitHub secret is only for
    retries.
-   **First real test after the release (29f7782 live), 2026-12-30 23:35 UTC: nothing arrived.** Mike knew the resident,
-   said "work request number 11", and My requests stayed empty. World's reader, client match and demo resident were
-   checked. Not checked, because only the console can see them: is `PESTA_WORLD_WEBHOOK_URL` set for Production (every
-   probe so far only proves the secret), and what the outbox row says (`status`, `lastCode`, `lastError`), or if there is
-   no row at all.
+   **Done.** First real test after the release (29f7782 live), 2026-12-30 23:35 UTC: the console sent each request within
+   half a second and World answered 200. They did not show because of a fault in World, now fixed: the demo's requests
+   were filed under the console company that lends the demo its agents. Nothing more is asked of the console here.
