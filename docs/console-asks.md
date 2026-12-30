@@ -766,5 +766,7 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    orders, dispatches, done, reopened, message_sent), try `deliverOne` on that row at once, as `pushCallToWebhook` does
    for calls; the sweep stays as the retry.
    Also found: that workflow has no `CRON_SECRET` repository secret, so every run prints "CRON_SECRET is not set" and
-   sweeps nothing. Today the outbox is never sent at all. The owner adds the secret in GitHub (same value as
-   `CRON_SECRET` in Vercel Production), and the console sends at once as above.
+   sweeps nothing. Vercel Production has `CRON_SECRET` (as a write-only Secret), GitHub does not. The only other
+   sender is the sweep at the end of a voice call in that same client (webhooks/retell, 5 rows). So a chat-only
+   client's requests wait until someone calls. Sending at once, as above, is the fix; the GitHub secret is only for
+   retries.
