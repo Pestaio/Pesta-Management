@@ -721,6 +721,15 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    agents belong to (`notifyOffice` in `src/lib/pms.ts`, through `notifyOrg`). World sends no email. Asked for: on that
    test company, no alert email per message (or one daily summary), so trying the portal does not fill an inbox. Its
    messages still show in the console and in World.
+   **Cause found in the released code (29f7782) on 2026-12-30.** One chat about one leak made two work orders 33 seconds
+   apart, so two emails, and it would do the same for a real client. `earlierSameWorkOrder` (`src/lib/pms.ts`) joins a
+   repeat of the same problem to the first work order, but skips every row whose `officeNotice` is not `at_call_end`. A
+   portal chat's rows are always `now`, because `onRecord` only looks for `rt_<callId>`, so in a chat nothing is ever
+   joined. The second one also named the place differently, and the guard asks for
+   the same place word for word. Asked for:
+   - in a `web_chat`, a repeat of the same problem updates the first work order and keeps its number, also when the place
+     is only written shorter; for a chat the portal proved, use the resident's own home as the place;
+   - one email per problem in a chat; new details go on the work order without another email.
 
 50. **One resident, one thread: calls and chats share the open requests** (asked for on 2026-12-29: "if am chatting
    with mike but then i call he has no context at all of the chat, that cant happen he must be able to see and identify
@@ -770,3 +779,8 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    sender is the sweep at the end of a voice call in that same client (webhooks/retell, 5 rows). So a chat-only
    client's requests wait until someone calls. Sending at once, as above, is the fix; the GitHub secret is only for
    retries.
+   **First real test after the release (29f7782 live), 2026-12-30 23:35 UTC: nothing arrived.** Mike knew the resident,
+   said "work request number 11", and My requests stayed empty. World's reader, client match and demo resident were
+   checked. Not checked, because only the console can see them: is `PESTA_WORLD_WEBHOOK_URL` set for Production (every
+   probe so far only proves the secret), and what the outbox row says (`status`, `lastCode`, `lastError`), or if there is
+   no row at all.
