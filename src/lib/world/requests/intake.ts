@@ -449,7 +449,9 @@ export function needOf(r: RequestRecord, building: { id: string; address: string
     const t = dateFormat({ weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone ?? "UTC" })(show.at).replace(":00 ", " ");
     return { ...base, kind: "showing", what: `Showing of ${v.home ? `Unit ${v.home}` : "the home"} for ${v.from?.split(",")[0] ?? "a visitor"}, ${t}. Nobody could be booked to show it.`, weight: 1e13 - show.at };
   }
-  const sent = r.events.some((e) => e.step === "picked" || (e.step === "dispatch" && (e.outcome === "sent" || e.outcome === "accepted")));
+  // The last word on who does it: a vendor who said no, or never answered, leaves the job with nobody again.
+  const lastTry = [...r.events].reverse().find((e) => e.step === "picked" || e.step === "dispatch");
+  const sent = lastTry?.step === "picked" || lastTry?.outcome === "sent" || lastTry?.outcome === "accepted";
   if (v.kind === "maintenance" && !sent) return { ...base, kind: "nobodyOnIt", what: ended(v.title + home) };
   return null;
 }

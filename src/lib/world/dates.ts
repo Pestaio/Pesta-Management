@@ -20,9 +20,15 @@ export const money = (n: number) => `$${dollars.format(Math.round(n))}`;
 /** Midnight in a time zone, for a moment in time. */
 export function startOfDayIn(zone: string): (t: number) => number {
   const f = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: zone });
-  return (t: number) => {
+  const since = (t: number) => {
     const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, x.value]));
-    return t - ((Number(p.hour) % 24) * 3600 + Number(p.minute) * 60 + Number(p.second)) * 1000 - (t % 1000);
+    return ((Number(p.hour) % 24) * 3600 + Number(p.minute) * 60 + Number(p.second)) * 1000;
+  };
+  return (t: number) => {
+    const at = t - since(t) - (t % 1000);
+    // The day the clocks change is an hour short or long, so the first guess can miss midnight by that hour.
+    const off = since(at);
+    return off === 0 ? at : off > 43_200_000 ? at + (86_400_000 - off) : at - off;
   };
 }
 

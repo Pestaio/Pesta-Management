@@ -9,7 +9,7 @@ import { BUSY_WORDS, callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 
 const PAGE = 500;
 /** At most this many of one kind are read, so one very large account cannot stall the board. */
-const MOST = 10_000;
+const MOST = 30_000;
 /** Pages of one kind read side by side. */
 const SIDE_BY_SIDE = 4;
 /** A patient read waits this long for its turn, this many times, before it gives up. */
@@ -156,6 +156,7 @@ export async function exportAll(link: ConsoleLink, kind: PmsKind, most = MOST, p
   if (!first.ok) return { ok: false, problem: first.problem };
   const records: unknown[] = Array.isArray(first.value.records) ? [...first.value.records] : [];
   const total = Number(first.value.total);
+  if (total > most) console.warn(`World reads ${most} of a client's ${total} ${kind} records: raise MOST in pms.ts.`);
   // With the total known, the other pages are read a few at a time side by side: a long history reads in seconds.
   if (Number.isFinite(total) && records.length > 0) {
     const offsets: number[] = [];

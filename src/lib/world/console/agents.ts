@@ -1,6 +1,7 @@
 import "server-only";
 import { consoleOrigin, liveAgents, websiteKey, type LiveAgent } from "../live-agents";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
+import { DEMO_ORG } from "../demo/portfolio";
 import { consoleSlugOf } from "./world";
 import type { RentAgent } from "../model";
 
@@ -120,7 +121,7 @@ export function rentAgentFrom(rows: ConsoleAgentRow[]): RentAgent {
 
 /** This organization's rent collection agent: a client's own from the console, the demo's from Pesta's demo account. */
 export async function rentAgentOf(orgId: string, env: Env = process.env, now = Date.now(), fetcher: typeof fetch = fetch): Promise<RentAgent> {
-  const slug = (await consoleSlugOf(orgId, env)) ?? (text(env.PESTA_WORLD_DEMO_AGENTS_ORG) || null);
+  const slug = (await consoleSlugOf(orgId, env)) ?? (orgId === DEMO_ORG ? text(env.PESTA_WORLD_DEMO_AGENTS_ORG) || null : null);
   const rows = slug ? await consoleAgentRows(slug, env, now, fetcher) : null;
   return rentAgentFrom(rows ?? []);
 }
@@ -137,6 +138,7 @@ export function forgetTalkAgents(): void {
 export async function residentTalkAgents(orgId: string, env: Env = process.env): Promise<LiveAgent[]> {
   const client = await consoleSlugOf(orgId, env);
   if (client) return (await consoleTalkAgents(client, env)) ?? [];
+  if (orgId !== DEMO_ORG) return []; // A client World may not open now: never the demo's agents in their place.
   const demo = text(env.PESTA_WORLD_DEMO_AGENTS_ORG);
   const fromConsole = demo ? await consoleTalkAgents(demo, env) : null;
   if (!fromConsole?.length) return liveAgents(env);

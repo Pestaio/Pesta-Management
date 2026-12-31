@@ -296,7 +296,8 @@ export function pmsHistory(link: ConsoleLink, copied: number | null): HistoryMap
   if (!historyReads.has(key)) {
     const read = (async () => {
       const status = await callConsoleTool<Rec>(link, "mirror_pms_status");
-      const stored = status.ok ? obj(status.value.stored) : null;
+      if (!status.ok) return; // Not an answer either: the next visit asks again.
+      const stored = obj(status.value.stored);
       if (!stored || !(Number(stored.task_history) > 0)) return void histories.set(key, { copied, value: null });
       const got = await exportAll(link, "task_history", HISTORY_MOST, true);
       // A read that failed is not kept as an answer: the next visit tries again, and the old one stays meanwhile.

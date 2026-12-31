@@ -8,7 +8,8 @@ import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
 import { nameOf, spoken } from "./calls";
 import { conversationRoots, legOf, type Leg } from "./legs";
 import { callHistory } from "./history";
-import { asE164, callBackOf, readCalls, tidy } from "./leasing";
+import { readCalls } from "./call-pages";
+import { asE164, callBackOf, tidy } from "./leasing";
 
 // A client's conversations with its agents (handoff.ts), read live from the voice console's calls: one per caller,
 // newest first. Only what the console says: a caller with no number is left out, because the agent could not be
@@ -17,6 +18,8 @@ import { asE164, callBackOf, readCalls, tidy } from "./leasing";
 type Rec = Record<string, unknown>;
 
 const MOST = 60;
+/** Pages of calls read for the page: the newest 300. */
+const PAGES = 3;
 const DAY = 86_400_000;
 const SOMEONE = "Someone who called";
 const text = (v: unknown, max = 60) => (typeof v === "string" && v.trim() ? v.replace(/\s+/g, " ").trim().slice(0, max) : null);
@@ -36,6 +39,7 @@ export function conversationsFrom(w: Pick<ConsoleWorld, "zone" | "lines">, calls
   const roots = conversationRoots(legs, owners);
   const out = new Map<string, Omit<Conversation, "heldBy">>();
   const seen = new Set<string>();
+  const talks = new Map<string, Set<string>>();
   for (const c of calls) {
     const id = text(c.id, 100);
     const t = typeof c.at === "string" ? Date.parse(c.at) : NaN;
@@ -53,13 +57,16 @@ export function conversationsFrom(w: Pick<ConsoleWorld, "zone" | "lines">, calls
     if (!caller) continue;
     const same = out.get(caller);
     if (same) {
-      // A transferred call's other leg is the same talk, not a second one.
-      if (roots.get(id) !== roots.get(same.callId ?? "")) same.times += 1;
+      // A transferred call's other leg is the same talk, not a second one, whichever talk it belongs to.
+      const known = talks.get(caller)!;
+      known.add(roots.get(id) ?? id);
+      same.times = known.size;
       if (same.name === SOMEONE) same.name = text(nameOf(c.caller_name)) ?? same.name;
       continue;
     }
     if (out.size >= most) continue;
     const back = callBackOf(caller);
+    talks.set(caller, new Set([roots.get(id) ?? id]));
     out.set(caller, {
       caller,
       name: text(nameOf(c.caller_name)) ?? text(nameOf(root.caller_name)) ?? SOMEONE,
@@ -85,7 +92,7 @@ export async function consoleConversations(orgId: string, env: NodeJS.ProcessEnv
   if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
   const w = await consoleWorld(orgId, env, now);
   if (!w.ok) return w;
-  const calls = await readCalls({ ...base, org: slug });
+  const calls = await readCalls({ ...base, org: slug }, PAGES);
   if (!calls.ok) return { ok: false, missing: calls.problem };
   return { ok: true, value: conversationsFrom(w.value, calls.calls, now) };
 }

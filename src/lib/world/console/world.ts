@@ -9,6 +9,7 @@ import { callEvents, type ConsoleCall } from "./calls";
 import { activeLines, agentState, consoleClientSlugs, zoneOf } from "./clients";
 import { CONSOLE_ZONE } from "./hours";
 import { consoleStatus } from "./bridge";
+import { readCalls } from "./call-pages";
 import { callConsoleTool, consoleLink, listOf, NOT_READ, type ConsoleLink } from "./mcp";
 import { readPmsBuildings, type PmsBuilding, type PmsUnit } from "./pms";
 import { readFactSheets, sheetBuildings, type FactSheet } from "./knowledge";
@@ -28,7 +29,10 @@ const OFFICE = "office";
 /** A property manager's id in a client's World: this prefix and the manager's id in the client's property system. */
 const MANAGER = "pm-";
 const FRESH_MS = 60_000;
-const CALLS = 100;
+/** Pages of 100 calls read for the board: enough for a busy day, so an emergency stays its whole 24 hours. */
+const CALL_PAGES = 5;
+/** How old the last full read may be to stand in when the console does not answer. */
+const STAND_IN_MS = 10 * 60_000;
 
 export const consoleOrgId = (slug: string) => `${PREFIX}${slug}`;
 
@@ -162,7 +166,7 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
   const [c, a, l, got] = await Promise.all([
     callConsoleTool<Record<string, unknown>>(link, "get_client"),
     callConsoleTool<unknown>(link, "list_agents"),
-    callConsoleTool<unknown>(link, "list_calls", { limit: CALLS }),
+    readCalls(link, CALL_PAGES, now - EMERGENCY_HOURS * 3_600_000),
     stale ? readKnown(link, hit?.value ?? null) : { value: hit.value, whole: true },
   ]);
   // A whole read is kept ten minutes; a read with a gap only until the next try, half a minute on.
@@ -171,9 +175,10 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
   const { pms, sheets } = known;
   if (!c.ok) return { ok: false, missing: c.problem };
   if (!c.value || typeof c.value !== "object") return { ok: false, missing: "The voice console's answer could not be read." };
-  // When the calls or the agents could not be read, the last full read is shown if there is one: a quiet board must
-  // mean nobody called, never that the console did not answer.
-  if ((!l.ok || !a.ok) && kept) return { ok: true, value: kept };
+  // When the calls or the agents could not be read, the last full read stands in for a few minutes. After that the page
+  // says the calls could not be read: a quiet board must mean nobody called, never that the console did not answer.
+  const calls = l.ok && l.whole;
+  if ((!calls || !a.ok) && kept && now - kept.at < STAND_IN_MS) return { ok: true, value: kept };
   const name = typeof c.value.name === "string" && c.value.name.trim() ? c.value.name.trim().slice(0, 120) : "A client in the voice console";
   // Times show in the client's zone; with none on record, in the console's own (it reads such a client the same way).
   const zone = zoneOf(typeof c.value.office_hours === "string" ? c.value.office_hours : null) ?? CONSOLE_ZONE;
@@ -187,11 +192,32 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
   const seen = new Set<string>();
   const managerOf = new Map<string, string>();
   const pmNames = new Map<string, string>();
+  // "100 Main St" in two cities is two buildings. The first keeps the plain id; another place gets one of its own.
+  const placeAt = new Map<string, WorldBuilding["place"]>();
+  const elsewhere = (a: WorldBuilding["place"], b: WorldBuilding["place"]) => (a.zip && b.zip ? a.zip !== b.zip : !!a.city && !!b.city && sameAddress(a.city) !== sameAddress(b.city));
+  const idFor = (address: string, place: WorldBuilding["place"]): string => {
+    const id = buildingId(address);
+    const first = placeAt.get(id);
+    if (!first) placeAt.set(id, place);
+    return first && elsewhere(first, place) ? buildingId(`${address} ${place.zip ?? place.city}`) : id;
+  };
+  // In a set order, so the same building is the first one on every read.
+  const copied = [...(pms ?? [])].sort((x, y) => (x.pmsId ?? "").localeCompare(y.pmsId ?? "", "en", { numeric: true }));
+  const idOfCopy = new Map(copied.map((p) => [p, idFor(p.building.address, p.building.place)]));
   for (const p of pms ?? []) {
-    const id = buildingId(p.building.address);
+    const id = idOfCopy.get(p)!;
     if (p.pmsId) pmsBuildings.set(p.pmsId, id);
     for (const u of p.units) if (u.pmsId) pmsUnits.set(u.pmsId, u.number);
-    if (seen.has(id)) continue;
+    if (seen.has(id)) {
+      // One building entered as two properties: its homes are all of them.
+      const here = buildings.find((b) => b.id === id)!;
+      if (p.units.length) {
+        const had = units.get(id) ?? [];
+        units.set(id, [...had, ...p.units]);
+        here.windows = had.length ? here.windows + p.building.windows : p.building.windows;
+      }
+      continue;
+    }
     seen.add(id);
     buildings.push({ id, districtId: NO_LANDLORD, ...p.building, name: buildingName({ name: p.name, address: p.building.address }) });
     if (p.manager) {
@@ -204,12 +230,13 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
   for (const line of Array.isArray(c.value.properties) ? c.value.properties.slice(0, 500) : []) {
     const p = typeof line === "string" ? propertyOf(line) : null;
     if (!p) continue;
-    const id = buildingId(p.address);
+    const place = { city: p.city, state: p.state, zip: p.zip, lat: null, lng: null };
+    const id = idFor(p.address, place);
     if (seen.has(id)) continue;
     seen.add(id);
     // The console does not say how many homes a building has: the board draws the smallest building, and every
     // count of homes says it is not known.
-    buildings.push({ id, districtId: NO_LANDLORD, kind: null, address: p.address, place: { city: p.city, state: p.state, zip: p.zip, lat: null, lng: null }, windows: HOMES_NOT_KNOWN, yearBuilt: null });
+    buildings.push({ id, districtId: NO_LANDLORD, kind: null, address: p.address, place, windows: HOMES_NOT_KNOWN, yearBuilt: null });
   }
   // The buildings the client's fact sheets describe: their notes go on the card, and without a copy of the client's
   // property system they are the client's buildings (homes not known).
@@ -239,13 +266,26 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
 
   // The latest calls, as requests: on the building whose address matches, otherwise in Needs you now for the office.
   // A call names its building by street address or, as people say it, by the building's name.
-  const byAddress = new Map(buildings.map((b) => [sameAddress(b.address), b.id]));
+  const byAddress = new Map<string, string>();
+  const shared = new Map<string, WorldBuilding[]>();
+  for (const b of buildings) {
+    const key = sameAddress(b.address);
+    shared.set(key, [...(shared.get(key) ?? []), b]);
+  }
+  // A street line two buildings share names neither of them by itself: the city or the zip has to say which.
+  for (const [key, list] of shared) if (list.length === 1) byAddress.set(key, list[0]!.id);
   const placeOf = (property: unknown): string | null => {
     if (typeof property !== "string") return null;
     const parts = property.split(",").map((x) => sameAddress(x)).filter(Boolean);
     for (const part of parts) {
       const id = byAddress.get(part) ?? names.get(part);
       if (id) return id;
+      const same = shared.get(part);
+      if (same) {
+        const rest = ` ${sameAddress(property.replace(/,/g, " "))} `;
+        const hit = same.filter((b) => (b.place.zip && rest.includes(` ${b.place.zip} `)) || (b.place.city && rest.includes(` ${sameAddress(b.place.city)} `)));
+        return hit.length === 1 ? hit[0]!.id : null;
+      }
     }
     return null;
   };
@@ -259,7 +299,7 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
     return hit.size === 1 ? [...hit][0] : null;
   };
   const journal = new Journal();
-  for (const call of listOf<ConsoleCall>(l, "calls")) {
+  for (const call of l.ok ? (l.calls as ConsoleCall[]) : []) {
     const events = callEvents(call, now);
     const where = placeOf(call.property) ?? (typeof call.property === "string" && call.property.trim() ? null : namedIn(call.summary));
     for (const e of events) journal.add(e, where);
@@ -284,7 +324,7 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
   const hours = typeof c.value.office_hours === "string" && c.value.office_hours.trim() ? c.value.office_hours.trim().slice(0, 120) : null;
   const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, allAgents, units, pmsBuildings, pmsUnits, about, sheets, placeOf, hours, lines: [...lineOwners(c.value.phone_numbers)], at: now, callsProblem, agentsRead: a.ok, emergency: emergencyOf(c.value.emergency_contact) };
   // A read with a gap is not kept, so the next page load asks the console again.
-  if (l.ok && a.ok && got.whole) fresh.set(slug, world);
+  if (calls && a.ok && got.whole) fresh.set(slug, world);
   return { ok: true, value: world };
 }
 

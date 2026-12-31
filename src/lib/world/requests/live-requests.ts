@@ -33,7 +33,7 @@ export async function orgOfClient(slug: string, residentId: string, env: NodeJS.
   if (demo && residentHere(residentId)) return DEMO_ORG;
   const org = `${CONSOLE_PREFIX}${slug}`;
   if ((await consoleSlugOf(org, env)) === slug) return org;
-  return demo ? DEMO_ORG : null;
+  return null;
 }
 
 /**
@@ -108,6 +108,7 @@ export async function addToLiveRequest(orgId: string, residentId: string, reques
     return { ok: false, problem: NOT_NOW };
   }
   // The console has it on the work order. Kept here too, so it shows in the request at once.
-  await store.add(orgId, { id: `added-${crypto.randomUUID()}`, type: "request.added", client, residentId, requestId, at: now, text: words });
+  const kept = await store.add(orgId, { id: `added-${crypto.randomUUID()}`, type: "request.added", client, residentId, requestId, at: now, text: words });
+  if (!kept.ok) return { ok: true, value: { done: "Sent to the office. It may not show here yet, so there is no need to send it again." } };
   return { ok: true, value: { done: "Added. The office sees it on this work order now." } };
 }

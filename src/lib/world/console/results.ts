@@ -7,7 +7,8 @@ import { movesStore, type MovesStore } from "../moves-store";
 import { CONSOLE_ZONE, hoursOrUsual, openAt } from "./hours";
 import { hoursWords } from "./clients";
 import { kindOf, type ConsoleCall } from "./calls";
-import { isProspectCall, leasingFrom, readCalls, tourOf, withOffice } from "./leasing";
+import { readCalls } from "./call-pages";
+import { isProspectCall, leasingFrom, tourOf, withOffice } from "./leasing";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
 import { callHistory } from "./history";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
@@ -20,8 +21,8 @@ import { reportFromCalls } from "../report";
 
 const DAY = 86_400_000;
 const SPAN_DAYS = 7;
-/** A busy week can be long: up to ten pages of 100 calls, stopping once a page reaches the week before. */
-const PAGES = 10;
+/** A busy week can be long: up to fifty pages of 100 calls, stopping once a page reaches the week before. */
+const PAGES = 50;
 
 type Rec = Record<string, unknown>;
 const word = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
@@ -115,7 +116,8 @@ export function resultsFrom(x: ResultsInput): AgentResults {
   const byDay = Array.from({ length: days ?? 0 }, (_, i) => {
     const noon = first + i * DAY + DAY / 2; // Noon, so a daylight saving change never moves the label.
     const start = startOfDayIn(zone)(noon);
-    const here = calls.filter((k) => k.t >= start && k.t < start + DAY);
+    const next = startOfDayIn(zone)(noon + DAY); // Not always 24 hours on: the clocks change twice a year.
+    const here = calls.filter((k) => k.t >= start && k.t < next);
     const a = here.filter((k) => k.after).length;
     return { label: dayLabel(noon), date: dayDate(noon), office: here.length - a, after: a };
   });
@@ -184,6 +186,8 @@ export async function consoleResults(orgId: string, managerId: string, env: Node
     store ? store.list(orgId) : Promise.resolve(null),
   ]);
   if (!l.ok) return { ok: false, missing: l.problem };
+  // Part of the week could not be read: a smaller number must never pass for the whole week.
+  if (!l.whole) return { ok: false, missing: "Not every call of the last seven days could be read from the voice console just now. Try again in a minute." };
   // Visits still to schedule: the same as Leasing's "To call back", so a visit the office closed is not counted here.
   const visits = m.ok ? withOffice(leasingFrom(w.value, l.calls, listOf<Rec>(m, "waiting"), null, now), mv).toSchedule.length : null;
   const minutes = s.ok && typeof s.value?.minutes === "number" && Number.isFinite(s.value.minutes) && s.value.minutes >= 0 ? Math.round(s.value.minutes) : null;

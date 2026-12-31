@@ -234,6 +234,13 @@ describe.skipIf(!url)("the Postgres link store", () => {
     await pool.end();
   });
 
+  it("leaves one invite that opens when several are made at the same moment", async () => {
+    const who = { ...person, personId: "v-2" };
+    const made = await Promise.all(Array.from({ length: 6 }, () => store.create(who, NOW)));
+    const opened = await Promise.all(made.map((m) => (m.ok ? store.use(m.value.token, NOW + 1000) : null)));
+    expect(opened.filter((x) => x?.ok)).toHaveLength(1);
+  });
+
   it("makes, replaces, uses once, and turns off links", async () => {
     const a = await store.create(person, NOW);
     const b = await store.create(person, NOW + 1000);

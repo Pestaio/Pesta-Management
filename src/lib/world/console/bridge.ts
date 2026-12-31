@@ -15,7 +15,7 @@ const DAY = 86_400_000;
 /** How far back the first pull looks. */
 const FIRST_DAYS = 7;
 /** list_calls gives at most 100 at a time; a pull reads at most this many pages. */
-const PAGES = 5;
+const PAGES = 50;
 
 const OUTCOME_WORD: Record<string, string> = {
   resolved: "Answered",
@@ -89,11 +89,13 @@ export async function pullConsoleCalls(orgId: string, record: (e: ConsoleEvent) 
   const since = lastPulled.get(orgId)?.cursor ?? now - FIRST_DAYS * DAY;
   const calls: ConsoleCall[] = [];
   let until: string | null = null;
+  let whole = true;
   for (let page = 0; page < PAGES; page++) {
     const got: ToolAnswer<unknown> = await callConsoleTool<unknown>(r.link, "list_calls", { since: new Date(since).toISOString(), limit: 100, ...(until ? { until } : {}) });
     if (!got.ok) {
       if (!calls.length) return { ok: false, problem: got.problem };
-      break; // Keep what came in; the next pull goes on from there.
+      whole = false; // Keep what came in. The calls come newest first, so the next pull starts from the same day again.
+      break;
     }
     const list = listOf<ConsoleCall>(got, "calls");
     calls.push(...list);
@@ -119,6 +121,6 @@ export async function pullConsoleCalls(orgId: string, record: (e: ConsoleEvent) 
       if (first?.matched) out.matched++;
     }
   }
-  lastPulled.set(orgId, { cursor: newest, at: now });
+  lastPulled.set(orgId, { cursor: whole ? newest : since, at: now });
   return { ok: true, value: out };
 }

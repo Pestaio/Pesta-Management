@@ -253,18 +253,30 @@ export class PgLinkStore implements LinkStore {
       await this.table();
       const { token, hash } = newToken();
       const at = new Date(now);
-      const r = await this.pool.query<Row>(
-        `INSERT INTO world_portal_links (id, org_id, portal, person_id, person_name, token_hash, created_by, created_at, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COLUMNS}`,
-        [crypto.randomUUID(), input.orgId, input.portal, input.personId, input.personName, hash, input.createdBy, at, new Date(now + LINK_DAYS * DAY)],
-      );
-      const link = fromRow(r.rows[0]!);
-      await this.pool.query(
-        `UPDATE world_portal_links SET revoked_at = $5, revoke_how = 'replaced'
-         WHERE org_id = $1 AND portal = $2 AND person_id = $3 AND id <> $4 AND used_at IS NULL AND revoked_at IS NULL`,
-        [input.orgId, input.portal, input.personId, link.id, at],
-      );
-      return { ok: true, value: { link, token } };
+      const db = await this.pool.connect();
+      try {
+        await db.query("BEGIN");
+        // One invite for a person at a time: two at once would each cancel the other, and neither link would open.
+        await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${input.orgId} ${input.portal} ${input.personId}`]);
+        const r = await db.query<Row>(
+          `INSERT INTO world_portal_links (id, org_id, portal, person_id, person_name, token_hash, created_by, created_at, expires_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COLUMNS}`,
+          [crypto.randomUUID(), input.orgId, input.portal, input.personId, input.personName, hash, input.createdBy, at, new Date(now + LINK_DAYS * DAY)],
+        );
+        const link = fromRow(r.rows[0]!);
+        await db.query(
+          `UPDATE world_portal_links SET revoked_at = $5, revoke_how = 'replaced'
+           WHERE org_id = $1 AND portal = $2 AND person_id = $3 AND id <> $4 AND used_at IS NULL AND revoked_at IS NULL`,
+          [input.orgId, input.portal, input.personId, link.id, at],
+        );
+        await db.query("COMMIT");
+        return { ok: true, value: { link, token } };
+      } catch (e) {
+        await db.query("ROLLBACK").catch(() => undefined);
+        throw e;
+      } finally {
+        db.release();
+      }
     } catch {
       return { ok: false, problem: NOT_SAVED };
     }

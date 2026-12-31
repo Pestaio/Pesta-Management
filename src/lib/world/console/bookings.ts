@@ -1,4 +1,5 @@
 import "server-only";
+import { catchUp, closeGap, type Reach } from "./call-pages";
 import { callConsoleTool, listOf, type ConsoleLink } from "./mcp";
 import { CONVERSATION_SPAN_MS } from "./legs";
 
@@ -37,7 +38,7 @@ const PAGE = 100;
 const BACK_PAGES = 25;
 const FRESH_MS = 60_000;
 
-interface Kept {
+interface Kept extends Reach {
   booked: Map<string, Rec>;
   /** The calls just before a booked one (or the newest ones): a transferred booking's first leg is among them. */
   near: Map<string, Rec>;
@@ -77,17 +78,10 @@ async function refresh(link: ConsoleLink, slug: string, now: number): Promise<Ke
       k.near.set(id, light(c));
     }
   };
-  // New calls first, newest first, until the last one already seen.
+  // New calls first, newest first, down to the ones already seen.
   if (k.newest) {
-    let until: string | null = null;
-    for (let i = 0; i < 10; i++) {
-      const p = await page(link, until ? { since: k.newest, until } : { since: k.newest });
-      if (!p.ok) return k.at ? k : { problem: p.problem };
-      take(p.calls);
-      const last = p.calls.at(-1)?.at;
-      if (p.calls.length < PAGE || typeof last !== "string" || last === until) break;
-      until = last;
-    }
+    const stopped = await catchUp(k, (args) => page(link, args), take);
+    if (stopped) return k.at ? k : { problem: stopped.problem };
   }
   // Then back through the history, from where the last visit stopped.
   for (let i = 0; i < BACK_PAGES && !k.complete; i++) {
@@ -97,6 +91,7 @@ async function refresh(link: ConsoleLink, slug: string, now: number): Promise<Ke
       break;
     }
     take(p.calls);
+    closeGap(k, p.calls);
     if (p.calls.length < PAGE) {
       k.complete = true;
       k.first = k.oldest;

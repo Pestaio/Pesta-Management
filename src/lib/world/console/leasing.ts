@@ -5,7 +5,8 @@ import { buildingLabel, buildingName } from "../building-name";
 import type { Loaded } from "../source";
 import type { ClientLeasingView, ClientProspect } from "../model";
 import { dateFormat, startOfDayIn } from "../dates";
-import { consoleLink, callConsoleTool, listOf, type ConsoleLink } from "./mcp";
+import { readCalls } from "./call-pages";
+import { consoleLink, callConsoleTool, listOf } from "./mcp";
 import { scrub } from "./knowledge";
 import { NO_OFFICE, NO_TEAM, officeViews, showingTeam, type LeasingMove } from "../leasing-moves";
 import { movesStore, type MovesStore } from "../moves-store";
@@ -24,7 +25,6 @@ import { conversationRoots, legOf, type Leg } from "./legs";
 
 const SOMEONE = "Someone looking for a home";
 /** list_calls gives at most 100 a page; World reads back three pages, so a busy month of prospects stays in the list. */
-const PAGE = 100;
 const PAGES = 3;
 const SYSTEM: Record<string, string> = { buildium: "Buildium", appfolio: "AppFolio", yardi: "Yardi", rentvine: "Rentvine", knock: "Knock" };
 /** Fact sheets about renting, by their title. */
@@ -366,26 +366,6 @@ export function withOffice(view: ClientLeasingView, moves: Loaded<LeasingMove[]>
 }
 
 /**
- * Up to `pages` pages of calls, newest first, each page starting before the oldest call of the one before. since: stop
- * once a page reaches calls older than this (milliseconds), so a week is read whole however busy it was.
- */
-export async function readCalls(link: ConsoleLink, pages = PAGES, since: number | null = null): Promise<{ ok: true; calls: Rec[] } | { ok: false; problem: string }> {
-  const calls: Rec[] = [];
-  let until: string | null = null;
-  for (let i = 0; i < pages; i++) {
-    const r: Awaited<ReturnType<typeof callConsoleTool<unknown>>> = await callConsoleTool<unknown>(link, "list_calls", until ? { limit: PAGE, until } : { limit: PAGE });
-    if (!r.ok) return i === 0 ? { ok: false, problem: r.problem } : { ok: true, calls };
-    const page: Rec[] = listOf<Rec>(r, "calls");
-    calls.push(...page);
-    const last: unknown = page.at(-1)?.at;
-    if (page.length < PAGE || typeof last !== "string" || last === until) break;
-    if (since !== null && Date.parse(last) < since) break;
-    until = last;
-  }
-  return { ok: true, calls };
-}
-
-/**
  * `days`: for a report over a period, the people looking come from every call of the last `days` days (today included),
  * or from the first call when null, read from the call history (history.ts). Left out: the newest calls, as Leasing shows.
  */
@@ -403,7 +383,7 @@ export async function consoleLeasing(orgId: string, managerId: string, env: Node
   const zone = w.value.zone ?? "America/Los_Angeles";
   const since = days === undefined || days === null ? null : startOfDayIn(zone)(now) - (days - 1) * 86_400_000;
   const [l, m, d, b, s] = await Promise.all([
-    days === undefined ? readCalls(link) : callHistory(link, slug, since, now).then((h) => (h.ok ? { ok: true as const, calls: h.value.calls, covered: h.value.covered } : h)),
+    days === undefined ? readCalls(link, PAGES) : callHistory(link, slug, since, now).then((h) => (h.ok ? { ok: true as const, calls: h.value.calls, covered: h.value.covered } : h)),
     callConsoleTool<unknown>(link, "list_messages"),
     callConsoleTool<Rec>(link, "get_client_details"),
     readBookings(link, slug, now),

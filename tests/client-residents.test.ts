@@ -90,7 +90,7 @@ describe("a client's residents", () => {
       ["1C", "Di Moss"],
       ["A", "Name not in the copy"],
     ]);
-    expect(r.rows[0]).toMatchObject({ address: "40 Birch Rd", rent: 2100, balance: null, landlord: "", leaseEnd: "Jan 15, 2027", daysLeft: 17, movesIn: null, openRequests: 2 });
+    expect(r.rows[0]).toMatchObject({ address: "40 Birch Rd", rent: 2100, balance: null, landlord: "", leaseEnd: "Jan 15, 2027", daysLeft: 18, movesIn: null, openRequests: 2 });
     expect(r.rows[1]).toMatchObject({ leaseEnd: "No end date", rent: 1850.5 });
     expect(r.rows[2]!.movesIn).toBe("Moves in Jan 4");
     expect(r.rows[3]!.rent).toBeNull();

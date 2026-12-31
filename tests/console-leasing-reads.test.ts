@@ -51,11 +51,11 @@ describe("Every booking since the first call", () => {
     expect((await readBookings(LINK, "pesta-demo", 30_000)).ok).toBe(true);
     expect(asked).toHaveLength(2);
 
-    // Later: only the calls since the newest one, and the history is not read again.
+    // Later: only the calls since a day before the newest one (a call can be filed late), and not the history again.
     pages.push([{ id: "c-new", at: "2026-12-02T10:00:00.000Z", booking: { what: "Tour" } }]);
     const later = await readBookings(LINK, "pesta-demo", 90_000);
     expect(asked).toHaveLength(3);
-    expect(asked[2]).toMatchObject({ since: at(0) });
+    expect(asked[2]).toMatchObject({ since: at(24) });
     expect(later.ok && later.calls[0].id).toBe("c-new");
   });
 });

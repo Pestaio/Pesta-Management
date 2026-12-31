@@ -1,5 +1,5 @@
 import "server-only";
-import { dateFormat } from "../dates";
+import { dateFormat, startOfDayIn } from "../dates";
 import { matcher, paged } from "../lists";
 import { RESIDENT_SHOWS, type BuildingDetail, type DetailSection, type ListQuery, type RentRoll, type ResidentList, type ResidentRow, type ResidentShow, type RollBuilding, type WorldBuilding } from "../model";
 import type { Loaded } from "../source";
@@ -34,6 +34,9 @@ function residentRows(world: LeaseWorld, work: PmsWork, buildings: WorldBuilding
   const mine = new Map(buildings.map((b) => [b.id, b]));
   const day = dateFormat({ month: "short", day: "numeric", year: "numeric", timeZone: world.zone ?? undefined });
   const short = dateFormat({ month: "short", day: "numeric", timeZone: world.zone ?? undefined });
+  // Whole days on the calendar where the client is: a lease that ends today has 0 days left until midnight there.
+  const dayStart = startOfDayIn(world.zone ?? "UTC");
+  const today = dayStart(now);
   const repairs = new Map<string, number>();
   for (const t of work.tasks) if (t.unitId && !isDone(t.status) && isRepair(t)) repairs.set(t.unitId, (repairs.get(t.unitId) ?? 0) + 1);
   const rows: ResidentRow[] = [];
@@ -52,7 +55,7 @@ function residentRows(world: LeaseWorld, work: PmsWork, buildings: WorldBuilding
       rent: l.rent,
       balance: null,
       leaseEnd: l.to === null ? "No end date" : day(l.to),
-      daysLeft: l.to === null ? Number.MAX_SAFE_INTEGER : Math.floor((l.to - now) / DAY),
+      daysLeft: l.to === null ? Number.MAX_SAFE_INTEGER : Math.round((dayStart(l.to) - today) / DAY),
       movesIn: coming && l.from !== null ? `Moves in ${short(l.from)}` : coming ? "Moving in" : null,
       openRequests: l.unitId ? (repairs.get(l.unitId) ?? 0) : 0,
     });

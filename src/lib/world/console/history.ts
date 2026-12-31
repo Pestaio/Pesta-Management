@@ -1,4 +1,5 @@
 import "server-only";
+import { catchUp, closeGap, type Reach } from "./call-pages";
 import { callConsoleTool, listOf, type ConsoleLink } from "./mcp";
 
 // A client's calls back to the first one, for the reports over a month or from the beginning. Read from the voice
@@ -25,7 +26,7 @@ const MOST_CALLS = 20_000;
 /** Clients kept at once; the one not used the longest goes first. */
 const MOST_CLIENTS = 24;
 
-interface Kept {
+interface Kept extends Reach {
   calls: Map<string, Rec>;
   newest: string | null;
   oldest: string | null;
@@ -65,17 +66,10 @@ async function refresh(link: ConsoleLink, slug: string, since: number | null, no
       k.calls.set(id, light(c));
     }
   };
-  // New calls first, newest first, until the last one already seen.
+  // New calls first, newest first, down to the ones already seen.
   if (k.newest && now - k.at >= FRESH_MS) {
-    let until: string | null = null;
-    for (let i = 0; i < 10; i++) {
-      const p = await page(link, until ? { since: k.newest, until } : { since: k.newest });
-      if (!p.ok) return k.at ? k : { problem: p.problem };
-      take(p.calls);
-      const last = p.calls.at(-1)?.at;
-      if (p.calls.length < PAGE || typeof last !== "string" || last === until) break;
-      until = last;
-    }
+    const stopped = await catchUp(k, (args) => page(link, args), take);
+    if (stopped) return k.at ? k : { problem: stopped.problem };
   }
   // Then back through the history, from where the last visit stopped, until the period asked for is covered.
   for (let i = 0; i < BACK_PAGES && !covers(k, since); i++) {
@@ -86,7 +80,9 @@ async function refresh(link: ConsoleLink, slug: string, since: number | null, no
     }
     const before = k.calls.size;
     take(p.calls);
-    if (p.calls.length < PAGE || k.calls.size === before || k.calls.size >= MOST_CALLS) k.complete = true;
+    const gap = !!k.gap;
+    closeGap(k, p.calls);
+    if (p.calls.length < PAGE || (!gap && k.calls.size === before) || k.calls.size >= MOST_CALLS) k.complete = true;
   }
   k.at = now;
   k.used = now;
