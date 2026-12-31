@@ -34,6 +34,11 @@ describe("A client's property system, as the console copied it", () => {
     expect(managerFromPms({ Id: 9 })).toBeNull();
   });
 
+  it("reads the state however the property system writes it", () => {
+    const at = (State: unknown) => buildingsFromPms([{ ...RENTALS[0], data: { ...RENTALS[0].data, Address: { ...RENTALS[0].data.Address, State } } }], [])[0].building.place.state;
+    expect(["CA", "ca", "California", " new york ", "D.C.", "Somewhere", "", null].map(at)).toEqual(["CA", "CA", "CA", "NY", "DC", null, null, null]);
+  });
+
   it("makes active properties buildings, with a window for each unit", () => {
     const b = buildingsFromPms(RENTALS, UNITS);
     expect(b.map((x) => x.building.address)).toEqual(["10 Birch St", "4 Cedar Ln", "2 Fir Ct"]);

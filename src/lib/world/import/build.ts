@@ -1,3 +1,4 @@
+import { stateCode } from "../validate";
 import { FIELD, IMPORT_TABS, norm, type FieldKey, type ImportTab } from "./fields";
 import { clean, listWord, text, words, type Value } from "./clean";
 import type { Match } from "./match";
@@ -118,9 +119,10 @@ export function splitAddress(s: string): { street?: string; home?: string; city?
   const out: { street?: string; home?: string; city?: string; state?: string; zip?: string } = {};
   let parts = s.split(",").map((p) => p.trim()).filter(Boolean);
   const last = parts[parts.length - 1] ?? "";
-  const sz = last.match(/^(.*?)\b([A-Za-z]{2})\s+(\d{5})(?:-\d{4})?$/);
+  // "CA 90001", and the state written out: "California 90001", "New York 10001".
+  const sz = last.match(/^(.*?)\b([A-Za-z]{2})\s+(\d{5})(?:-\d{4})?$/) ?? (stateCode(last.replace(/\s+\d{5}(?:-\d{4})?$/, "")) ? last.match(/^()(.+?)\s+(\d{5})(?:-\d{4})?$/) : null);
   if (sz) {
-    out.state = sz[2].toUpperCase();
+    out.state = stateCode(sz[2]) ?? sz[2].toUpperCase();
     out.zip = sz[3];
     const before = sz[1].trim();
     parts = parts.slice(0, -1);

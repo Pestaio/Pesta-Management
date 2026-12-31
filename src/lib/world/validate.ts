@@ -12,6 +12,14 @@ export const STATES: Record<string, string> = {
   WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
 
+const BY_NAME = new Map(Object.entries(STATES).map(([code, name]) => [name.toLowerCase(), code]));
+
+/** The two letters of a state however a system writes it: "CA", "ca" and "California" are all CA. Anything else is not guessed. */
+export function stateCode(v: unknown): string | null {
+  const t = text(v).replace(/\./g, "");
+  return /^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : (BY_NAME.get(t.toLowerCase()) ?? null);
+}
+
 /** How many homes each kind can have. */
 export const HOMES_RANGE: Record<PropertyKind, [number, number]> = {
   singleFamily: [1, 1],

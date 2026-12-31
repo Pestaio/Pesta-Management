@@ -1,5 +1,6 @@
 import { LISTS, type ListName } from "@/contracts/ops";
 import { redact } from "../redact";
+import { stateCode } from "../validate";
 import type { Field } from "./fields";
 
 // One cell to a clean value, or the reason it could not be read. Pure.
@@ -13,6 +14,15 @@ const ok = (value: Value): Cleaned => ({ ok: true, value });
 export function text(s: string, max = 200): string {
   const t = redact(s.replace(/\s+/g, " ").trim());
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+}
+
+/** The old system's own id. A home's, building's or lease's id is only ever an id, so it is kept as it is, however many
+ *  digits it has. A person's or a company's could be a Social Security or tax number: then it is left out, never blanked
+ *  to one same word, which would make many people one. */
+function oldId(f: Field, raw: string): string {
+  const id = raw.replace(/\s+/g, " ").trim().slice(0, 100);
+  if ((f.tab === "Properties" || f.tab === "Units" || f.tab === "Leases") && /^[\w.-]+$/.test(id) && !/^\d{3}-\d{2}-\d{4}$/.test(id)) return id;
+  return text(id) === id && !/^\d{2}-?\d{7}$/.test(id) ? id : "";
 }
 
 export function longText(s: string): string {
@@ -185,6 +195,8 @@ export function listWord(list: ListName, s: string): string | null {
 export function clean(f: Field, raw: string): Cleaned {
   switch (f.kind) {
     case "text":
+      if (f.key.endsWith(".Old system ID")) return ok(oldId(f, raw));
+      if (f.key === "Properties.State") return ok(stateCode(raw) ?? text(raw));
       return ok(text(raw));
     case "long":
       return ok(longText(raw));

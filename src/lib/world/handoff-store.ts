@@ -51,7 +51,8 @@ export class PgHandoffStore implements HandoffStore {
     try {
       await this.table();
       const r = await this.pool.query<{ caller: string; take: boolean; saved_by: string; at: Date }>(
-        "SELECT DISTINCT ON (caller) caller, take, saved_by, at FROM world_handoffs WHERE org_id = $1 ORDER BY caller, at DESC, id DESC LIMIT 5000",
+        // The newest steps first, so a very busy company never loses the ones from today.
+        "SELECT caller, take, saved_by, at FROM (SELECT DISTINCT ON (caller) caller, take, saved_by, at, id FROM world_handoffs WHERE org_id = $1 ORDER BY caller, at DESC, id DESC) s ORDER BY at DESC, id DESC LIMIT 5000",
         [orgId],
       );
       return { ok: true, value: r.rows.map((x) => ({ caller: x.caller, take: x.take, by: x.saved_by, at: x.at.toISOString() })) };

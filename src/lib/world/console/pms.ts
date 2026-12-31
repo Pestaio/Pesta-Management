@@ -1,5 +1,6 @@
 import "server-only";
 import { HOMES_NOT_KNOWN, WINDOW_CODE, type PropertyKind, type WorldBuilding } from "../model";
+import { stateCode } from "../validate";
 import { BUSY_WORDS, callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 
 // A client's own property system, as the voice console copied it (read only, nothing is written to the system):
@@ -121,7 +122,6 @@ export function buildingsFromPms(rentals: unknown[], units: unknown[]): PmsBuild
     const list = (byProperty.get(String(d.Id)) ?? []).sort((x, y) => x.number.localeCompare(y.number, "en", { numeric: true }));
     const homes = list.length || num(d.NumberUnits) || 0;
     const zip = text(a?.PostalCode, 10);
-    const state = text(a?.State, 2);
     const year = num(d.YearBuilt);
     out.push({
       pmsId: idOf(d.Id),
@@ -131,7 +131,7 @@ export function buildingsFromPms(rentals: unknown[], units: unknown[]): PmsBuild
       building: {
         kind: kindFromPms(d.RentalSubType, homes),
         address: text(a?.AddressLine2) ? `${address}, ${text(a?.AddressLine2)}` : address,
-        place: { city: text(a?.City, 60), state: state && /^[A-Z]{2}$/.test(state) ? state : null, zip: zip && /^\d{5}/.test(zip) ? zip.slice(0, 5) : null, lat: null, lng: null },
+        place: { city: text(a?.City, 60), state: stateCode(a?.State), zip: zip && /^\d{5}/.test(zip) ? zip.slice(0, 5) : null, lat: null, lng: null },
         // No units in the copy: the homes are not known, even when the property gives a count.
         windows: list.length ? list.map(windowOf).join("") : HOMES_NOT_KNOWN,
         yearBuilt: year && year > 1700 && year < 2100 ? year : null,

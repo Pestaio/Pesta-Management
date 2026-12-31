@@ -86,7 +86,7 @@ describe.skipIf(!url)("the Postgres handoff store", () => {
     await store.add(org, { caller: "+13105550101", take: false, by: "Your office" });
     await store.add(org, { caller: "+13105550102", take: true, by: "Your office" });
     const all = await store.latest(org);
-    expect(all.ok && all.value.map((m) => [m.caller, m.take])).toEqual([["+13105550101", false], ["+13105550102", true]]);
+    expect(all.ok && all.value.map((m) => [m.caller, m.take])).toEqual([["+13105550102", true], ["+13105550101", false]]);
     expect(await store.latest(`${org}-other`)).toEqual({ ok: true, value: [] });
   });
 });
