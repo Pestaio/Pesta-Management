@@ -4,7 +4,7 @@ import { factAskStore } from "../fact-ask-store";
 import { buildingLabel, buildingName } from "../building-name";
 import type { Loaded } from "../source";
 import type { ClientLeasingView, ClientProspect } from "../model";
-import { dateFormat, startOfDayIn } from "../dates";
+import { dateFormat, daysBackIn } from "../dates";
 import { readCalls } from "./call-pages";
 import { consoleLink, callConsoleTool, listOf } from "./mcp";
 import { scrub } from "./knowledge";
@@ -381,7 +381,7 @@ export async function consoleLeasing(orgId: string, managerId: string, env: Node
   // The homes for rent sheet: from World's settings now, from the console once it gives the link (console ask 27).
   const sheetLink = sheetLinkOf(slug, env);
   const zone = w.value.zone ?? "America/Los_Angeles";
-  const since = days === undefined || days === null ? null : startOfDayIn(zone)(now) - (days - 1) * 86_400_000;
+  const since = days === undefined || days === null ? null : daysBackIn(zone)(now, days - 1);
   const [l, m, d, b, s] = await Promise.all([
     days === undefined ? readCalls(link, PAGES) : callHistory(link, slug, since, now).then((h) => (h.ok ? { ok: true as const, calls: h.value.calls, covered: h.value.covered } : h)),
     callConsoleTool<unknown>(link, "list_messages"),

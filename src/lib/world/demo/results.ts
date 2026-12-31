@@ -1,6 +1,6 @@
 // DEMO DATA. Agent results for one manager's town, counted from the made-up requests the board and the cards show.
 // Nothing here is a typed-in number: each one is counted from a request's own times.
-import { clockIn, dateFormat, startOfDayIn } from "../dates";
+import { clockIn, dateFormat, daysBackIn, startOfDayIn } from "../dates";
 import type { AgentResults, OfficeHours, RequestChannel } from "../model";
 import { demoResultsSide, type DemoFact } from "./detail";
 import { demoProperty, demoTown } from "./portfolio";
@@ -30,7 +30,7 @@ export function demoAgentResults(managerId: string, now = Date.now(), hours: Off
     const c = clock(at);
     return !hours.days.includes(c.weekday) || c.hour < hours.open || c.hour >= hours.close;
   };
-  const first = startOfDayIn(zone)(now) - (SPAN_DAYS - 1) * DAY;
+  const first = daysBackIn(zone)(now, SPAN_DAYS - 1);
   const inSpan = (at: number) => at >= first && at <= now;
   const facts: DemoFact[] = [];
   const ems: { at: number; ack: number }[] = [];
@@ -62,7 +62,7 @@ export function demoAgentResults(managerId: string, now = Date.now(), hours: Off
   const byDay = Array.from({ length: SPAN_DAYS }, (_, i) => {
     const from = first + i * DAY + DAY / 2; // Noon, so a daylight saving change never moves the label.
     const start = startOfDayIn(zone)(from);
-    const end = start + DAY;
+    const end = startOfDayIn(zone)(from + DAY); // Not always 24 hours on: the clocks change twice a year.
     const here = facts.filter((f) => f.at >= start && f.at < end);
     const a = here.filter((f) => closed(f.at)).length;
     return { label: dayLabel(from), date: dayDate(from), office: here.length - a, after: a };

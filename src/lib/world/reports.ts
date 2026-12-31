@@ -223,7 +223,7 @@ export function talksReport(v: ConversationsView): ReportTable {
     ],
     rows: list.map((c) => [c.when, c.name, c.phone, c.agent, c.asked, c.times, c.heldBy ? c.heldBy.name : c.agent ?? "The agent"]),
     big: n(list.length),
-    small: `${list.length === 1 ? "person" : "people"} talked with your agents, in ${v.reach}${held ? `. ${plural(held, "person")} with your team now` : ""}${v.covered === false ? ". Older calls are still being read" : ""}`,
+    small: `${list.length === 1 ? "person" : "people"} talked with your agents, in ${v.reach}${held ? `. ${plural(held, "person", "people")} with your team now` : ""}${v.covered === false ? ". Older calls are still being read" : ""}`,
   };
 }
 
@@ -262,6 +262,8 @@ export interface LeasingRows {
   toursSince: string | null;
   /** "Sep 10 to Dec 26", for the people. null: not known. */
   peopleSpan: string | null;
+  /** Showings asked for that nobody can take yet: not booked, so said apart. */
+  toursWaiting?: number;
   /** World is still reading back through older calls: there are more tours to come. */
   toursSoFar: boolean;
   /** World is still reading back through older calls: there are more people to come. */
@@ -286,7 +288,7 @@ export function toursReport(d: LeasingRows): ReportTable {
     ],
     rows: d.tours.map((t) => [t.asked, t.who, t.what, t.when, t.place, t.phone, t.by, yes(t.afterHours)]),
     big: n(d.tours.length),
-    small: `${d.tours.length === 1 ? "tour" : "tours"} booked${d.toursSince ? ` ${d.toursSince}` : ""}${after ? `, ${n(after)} outside office hours` : ""}${d.toursSoFar ? ". Older ones are still being read" : ""}`,
+    small: `${d.tours.length === 1 ? "tour" : "tours"} booked${d.toursSince ? ` ${d.toursSince}` : ""}${after ? `, ${n(after)} outside office hours` : ""}${d.toursWaiting ? `. ${n(d.toursWaiting)} more ${d.toursWaiting === 1 ? "needs" : "need"} someone to show the home` : ""}${d.toursSoFar ? ". Older ones are still being read" : ""}`,
   };
 }
 

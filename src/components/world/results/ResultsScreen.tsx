@@ -41,7 +41,7 @@ function DayChart({ days, narrow = false, hours = true }: { days: AgentResults["
         const total = d.office + d.after;
         return (
           <g key={d.date} className="wre-day">
-            <title>{hours ? `${d.label}, ${d.date}: ${total} requests. ${d.office} in office hours, ${d.after} after hours.` : `${d.label}, ${d.date}: ${total} calls and messages.`}</title>
+            <title>{hours ? `${d.label}, ${d.date}: ${total} ${total === 1 ? "request" : "requests"}. ${d.office} in office hours, ${d.after} after hours.` : `${d.label}, ${d.date}: ${total} ${total === 1 ? "call or message" : "calls and messages"}.`}</title>
             <rect x={i * step} y={top - 20} width={step} height={H - top + 20} className="wre-hit" />
             {d.office > 0 && <rect x={x} y={base - ho} width={bar} height={ho} rx="4" className="wre-in" />}
             {d.after > 0 && <rect x={x} y={base - ho - gap - ha} width={bar} height={ha} rx="4" className="wre-out" />}
@@ -80,14 +80,14 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
         <h1 className="w-play wre-h1">
           {data.afterHours > 0 ? (
             <>
-              While your office was closed, your agents answered <span className="w-num">{fmt(data.afterHoursAnswered)}</span> calls and messages.
+              While your office was closed, your agents answered <span className="w-num">{fmt(data.afterHoursAnswered)}</span> {data.afterHoursAnswered === 1 ? "call or message" : "calls and messages"}.
             </>
           ) : (
-            <>Your agents answered <span className="w-num">{fmt(data.answered)}</span> calls and messages.</>
+            <>Your agents answered <span className="w-num">{fmt(data.answered)}</span> {data.answered === 1 ? "call or message" : "calls and messages"}.</>
           )}
         </h1>
         <p className="wre-lede">
-          <span className="w-num">{fmt(data.requests)}</span> {live ? "calls and messages in all" : "requests in all, by phone, text, email, chat and the resident portal"}. Office hours: {data.hours.words}.
+          <span className="w-num">{fmt(data.requests)}</span> {live ? (data.requests === 1 ? "call or message in all" : "calls and messages in all") : data.requests === 1 ? "request in all" : "requests in all, by phone, text, email, chat and the resident portal"}. Office hours: {data.hours.words}.
         </p>
       </section>
 
@@ -128,7 +128,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
               "Visits waiting could not be read just now"
             ) : data.tours.couldNotBook > 0 ? (
               <Link href={leasingHref} className="wre-link">
-                <span className="w-num">{fmt(data.tours.couldNotBook)}</span> {live ? "visits to schedule wait" : "she could not book wait"} in Leasing
+                <span className="w-num">{fmt(data.tours.couldNotBook)}</span> {live ? (data.tours.couldNotBook === 1 ? "visit to schedule waits" : "visits to schedule wait") : data.tours.couldNotBook === 1 ? "she could not book waits" : "she could not book wait"} in Leasing
               </Link>
             ) : (
               live ? "No visit waits to be scheduled" : "Every tour asked for was booked"
@@ -233,7 +233,7 @@ export function ResultsScreen({ data, leasingHref, repairsHref, funnel }: { data
             {live ? (
               data.workOrders > 0 && <>The agents also filed <span className="w-num">{fmt(data.workOrders)}</span> {data.workOrders === 1 ? "work order" : "work orders"}.</>
             ) : (
-              <>Mike also opened <Link href={repairsHref} className="wre-link"><span className="w-num">{fmt(data.workOrders)}</span> work orders</Link> and sent each one to a vendor or your tech.</>
+              <>Mike also opened <Link href={repairsHref} className="wre-link"><span className="w-num">{fmt(data.workOrders)}</span> {data.workOrders === 1 ? "work order" : "work orders"}</Link> and sent each one to a vendor or your tech.</>
             )}{" "}
             Every agent tells people they are a virtual assistant.
           </p>

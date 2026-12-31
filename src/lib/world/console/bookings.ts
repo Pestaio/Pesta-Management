@@ -1,7 +1,7 @@
 import "server-only";
 import { catchUp, closeGap, type Reach } from "./call-pages";
 import { callConsoleTool, listOf, type ConsoleLink } from "./mcp";
-import { CONVERSATION_SPAN_MS } from "./legs";
+import { CONVERSATION_SPAN_MS, conversationRoots, legOf, type Leg } from "./legs";
 
 // Every tour or visit the agents booked for a client, from its first call on: the proof of what the agents bring in.
 // The console keeps what each call booked on the call itself (its bookings.ts), and list_calls gives it as `booking`.
@@ -19,6 +19,27 @@ export function isBookedCall(c: Rec): boolean {
   const filed = word(c.filed_as);
   if (filed) return filed === "booked" || filed === "tour_booked";
   return !!c.booking && typeof c.booking === "object" && word(c.outcome) !== "emergency_human";
+}
+
+/**
+ * The calls that count as one booked tour each: a caller handed from one agent to another is one conversation, and only
+ * its first booked call counts. Leasing, Performance, Reports and Pesta HQ all count with this, so they agree.
+ */
+export function bookedOnce(calls: Rec[], lines: [string, string][] = []): Set<Rec> {
+  const legs = calls.map(legOf).filter((l): l is Leg => l !== null);
+  const roots = conversationRoots(legs, new Map(lines));
+  const at = (c: Rec) => (typeof c.at === "string" ? Date.parse(c.at) || 0 : 0);
+  const seen = new Set<string>();
+  const out = new Set<Rec>();
+  for (const c of [...calls].sort((a, b) => at(a) - at(b))) {
+    if (!isBookedCall(c)) continue;
+    const id = typeof c.id === "string" ? c.id : null;
+    const root = id ? (roots.get(id) ?? id) : null;
+    if (root && seen.has(root)) continue;
+    if (root) seen.add(root);
+    out.add(c);
+  }
+  return out;
 }
 
 /** Only what the Leasing page shows of a booked call. */

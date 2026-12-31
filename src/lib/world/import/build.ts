@@ -76,7 +76,12 @@ export interface Plan {
 
 const EXAMPLES = 3;
 const NOBODY = /^(vacant|vacancy|none|n a|na|empty|available|model|down|unoccupied|no tenant|no resident)$/;
-const TOTAL = /^(grand )?(sub)?totals?\b|^summary\b/;
+/** A line that adds up the ones above it. Whole words only: "Total Comfort Heating" is a vendor, "Summary Ridge" a building. */
+const TOTAL = /^(grand )?(sub ?)?totals?( for .+)?$|^summary( for .+)?$/;
+/** In a rent roll, "Total Sunny Court" with nobody and no home on its line is one too. */
+const TOTAL_OF = /^(grand )?(sub ?)?totals?\b/;
+/** A cell that names a home ("103", "#4B", "Unit 2", "PH1", "A"), not the building above a group of homes. */
+const HOME_WORD = /^(?:(?:unit|apt|apartment|suite|ste|space|spc|no)\b\.?\s*)?#?\s*(?:[a-z]{0,3}-?\d[a-z0-9-]{0,6}|[a-z]|penthouse|basement|garage|studio|adu)$/i;
 
 /** "Unit 4B", "#4B", "Apt. 4b" all read as 4b. */
 export function homeKey(s: string): string {
@@ -136,10 +141,30 @@ export function splitAddress(s: string): { street?: string; home?: string; city?
   return out;
 }
 
-/** "Smith, John" and "John Smith" to first and last; "John and Jane Smith" to two people. */
-export function splitNames(s: string): { first: string; last: string }[] {
-  const t = s.replace(/\s+/g, " ").trim();
+const SUFFIX = /,?\s+(jr|sr|ii|iii|iv)\.?$/i;
+/** Last names that start with a small word are one name, not two people: "De La Cruz, Maria Elena". */
+const PARTICLE = /^(de|del|della|da|dos|di|du|la|las|le|los|san|santa|st|van|von|der|den|el|al|bin|ibn|abu|mac|mc|o)\b/i;
+const twoWords = (p: string) => p.trim().split(" ").length >= 2;
+
+/**
+ * "Smith, John" and "John Smith" to first and last; "John and Jane Smith" to two people. "John Smith, Jane Doe" is two
+ * people too, unless the file writes its names last name first (lastFirst), where "Garcia Lopez, Ana Maria" is one.
+ */
+export function splitNames(s: string, lastFirst = false): { first: string; last: string }[] {
+  const t = s.replace(/\s+/g, " ").trim().replace(/[;,]$/, "").trim();
   if (!t) return [];
+  if (t.includes(";")) return t.split(";").flatMap((p) => splitNames(p, lastFirst));
+  // "Smith, John and Doe, Jane": each side has its own last name.
+  const sides = t.split(/\s*(?:&|\band\b)\s*/i).filter(Boolean);
+  if (sides.length > 1 && sides.every((p) => p.includes(","))) return sides.flatMap((p) => splitNames(p, lastFirst));
+  // "Smith, John, Jr." and "John Smith Jr.": the ending stays with the last name.
+  const end = sides.length === 1 ? t.match(SUFFIX) : null;
+  if (end) {
+    const [one, ...more] = splitNames(t.slice(0, end.index), lastFirst);
+    if (one?.last && !more.length) return [{ first: one.first, last: `${one.last} ${end[1]}` }];
+  }
+  const listed = t.split(/\s*,\s*/).filter(Boolean);
+  if (listed.length > 1 && listed.every(twoWords) && (listed.length > 2 || (!lastFirst && !PARTICLE.test(listed[0])))) return listed.flatMap((p) => splitNames(p, lastFirst));
   const comma = t.match(/^([^,&]+),\s*([^,]+)$/);
   if (comma) {
     // "Smith, John & Jane": the last name comes first, then everyone who shares it.
@@ -204,7 +229,14 @@ class Book {
   readonly records = Object.fromEntries(IMPORT_TABS.map((t) => [t, new Map<string, Rec>()])) as Record<ImportTab, Map<string, Rec>>;
   /** Other names a record answers to: its old id, its name, its address. */
   private alias = Object.fromEntries(IMPORT_TABS.map((t) => [t, new Map<string, string>()])) as Record<ImportTab, Map<string, string>>;
+  private streets = new Map<string, Rec[]>();
   constructor(private problems: Problems) {}
+
+  /** Buildings on this street that nothing says are another one: a name, ZIP or city both have must be the same. */
+  onStreet(street: string, is: { name: string; zip: string; city: string }): Rec[] {
+    const agree = (a: string, b: Value | undefined) => !a || !b || norm(a) === norm(String(b));
+    return (this.streets.get(streetKey(street)) ?? []).filter((r) => agree(is.name, r.values["Property name"]) && agree(is.zip, r.values["ZIP"]) && agree(is.city, r.values["City"]));
+  }
 
   find(tab: ImportTab, names: string[]): Rec | undefined {
     for (const n of names) {
@@ -237,6 +269,12 @@ class Book {
       const had = rec.values[col];
       if (had === undefined) rec.values[col] = v;
       else if (!same(col, had, v)) this.problems.add("differs", tab, where, `${col}: ${had} or ${v}`);
+    }
+    if (tab === "Properties" && rec.values["Street address"]) {
+      const k = streetKey(String(rec.values["Street address"]));
+      const there = this.streets.get(k);
+      if (!there) this.streets.set(k, [rec]);
+      else if (!there.includes(rec)) there.push(rec);
     }
     if (tab === "Properties" && links.landlord && rec.links.landlord && rec.links.landlord !== links.landlord) this.problems.add("twoLandlords", tab, where, label(rec));
     for (const k of ["building", "home", "landlord"] as const) if (links[k] && !rec.links[k]) rec.links[k] = links[k];
@@ -280,18 +318,27 @@ export function build(plans: Plan[]): Portfolio {
     for (const b of match.bindings) if (b.never) dropped.push({ file: table.file, sheet: table.sheet, header: b.header });
     const bound = match.bindings.filter((b) => b.field && !b.never);
     const main = match.main;
+    const at = (...keys: string[]) => bound.filter((b) => keys.includes(b.field!)).map((b) => b.index);
+    const homeCols = at("link.home", "Units.Unit number");
+    const personCols = at("link.fullName", "Residents.First name", "Residents.Last name");
+    // Does this file write last names first? One "Smith, John" anywhere in its names says so.
+    const lastFirst = at("link.fullName").some((c) => table.rows.some((r) => /^[^\s,&;]+,\s*[^\s,&;]+(\s+\S+)?$/.test(r[c] ?? "")));
     // A rent roll groups its rows under a line that only names the building.
     let heading: { name?: string; address?: string } = {};
 
     table.rows.forEach((row, i) => {
       rows++;
-      const where: Where = { file: table.file, sheet: table.sheet, line: table.firstLine + i };
+      const where: Where = { file: table.file, sheet: table.sheet, line: table.lines?.[i] ?? table.firstLine + i };
       const filled = row.filter((c) => c);
-      if (filled.length && TOTAL.test(words(filled[0]))) {
+      const rentRoll = main === "Residents" || main === "Leases" || main === "Units";
+      const firstCol = row.findIndex((c) => c);
+      const noHome = ![...homeCols, ...personCols].some((c) => c !== firstCol && row[c]);
+      if (filled.length && (TOTAL.test(words(filled[0])) || (rentRoll && noHome && TOTAL_OF.test(words(filled[0]))))) {
         skipped++;
         return;
       }
-      if (filled.length === 1 && bound.length > 2 && (main === "Residents" || main === "Leases" || main === "Units")) {
+      // A line with only a home on it is an empty home, not a new building.
+      if (filled.length === 1 && bound.length > 2 && rentRoll && !(homeCols.includes(firstCol) && HOME_WORD.test(filled[0]))) {
         const [name, ...rest] = filled[0].replace(/^[-=>\s]+/, "").split(/\s+-\s+/);
         heading = { name: text(name), address: rest.length ? text(rest.join(" ")) : undefined };
         skipped++;
@@ -373,8 +420,13 @@ export function build(plans: Plan[]): Portfolio {
         const names = [
           main === "Properties" && pv["Old system ID"] ? `id:${pv["Old system ID"]}` : "",
           buildingName ? `n:${norm(buildingName)}` : "",
-          street ? `a:${streetKey(street)}|${zip}` : "",
+          street ? `a:${streetKey(street)}|${zip || norm(String(pv["City"] ?? ""))}` : "",
         ];
+        // One file gives the ZIP or city and another does not: the same building, when only one fits.
+        if (street && !book.find("Properties", names.filter(Boolean))) {
+          const fits = book.onStreet(street, { name: buildingName, zip, city: String(pv["City"] ?? "") });
+          if (fits.length === 1) names.push(fits[0].key);
+        }
         building = book.put("Properties", names, pv, owner ? { landlord: owner.key } : {}, where, sameRow, main === "Properties");
         if (ownerIdOnly) ownerIds.push({ building, id: ownerIdOnly, where });
       } else if (main === "Properties") problems.add("noName", "Properties", where, filled.slice(0, 3).join(", "));
@@ -384,7 +436,7 @@ export function build(plans: Plan[]): Portfolio {
       const uv = of("Units");
       const homeText = s("link.home") || parts.home || "";
       if (homeText) uv["Unit number"] = homeText;
-      const people = splitNames(s("link.fullName")).filter((p) => !NOBODY.test(words(`${p.first} ${p.last}`)));
+      const people = splitNames(s("link.fullName"), lastFirst).filter((p) => !NOBODY.test(words(`${p.first} ${p.last}`)));
       const first = s("Residents.First name");
       const last = s("Residents.Last name");
       if (!people.length && (first || last) && !NOBODY.test(words(`${first} ${last}`))) people.push({ first, last });
@@ -421,6 +473,8 @@ export function build(plans: Plan[]): Portfolio {
       if (anyLease && home) {
         const lv = of("Leases");
         const onLease = people.map((p) => `${p.first} ${p.last}`.trim()).filter(Boolean);
+        // An empty home's rent of 0.00 is not a lease: someone is on it, or it has a start or an id of its own.
+        if (!onLease.length && !lv["Start date"] && !lv["Old system ID"]) return;
         if (onLease.length) lv["Residents on lease"] = text(onLease.join(", "));
         const names = [lv["Old system ID"] ? `id:${lv["Old system ID"]}` : "", `l:${home.key}|${lv["Start date"] ?? ""}|${keys[0] ?? ""}`];
         book.put("Leases", names, lv, { ...placed, people: keys }, where, sameRow, main === "Leases");

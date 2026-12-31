@@ -68,7 +68,7 @@ export function LandlordScreen({ portal: o, theme, demo }: { portal: OwnerPortal
               <small>Rent collected</small>
               <b className="w-num">{amount(o.rent.collected)}</b>
               <em>
-                {o.rent.homesOwing === 0 ? "Everyone has paid" : <><span className="w-num">{amount(o.rent.owed)}</span> still owed</>}
+                {o.rent.due === 0 ? "No rent entered yet" : o.rent.homesOwing === 0 ? "Everyone has paid" : <><span className="w-num">{amount(o.rent.owed)}</span> still owed</>}
               </em>
             </span>
           </li>
@@ -79,7 +79,7 @@ export function LandlordScreen({ portal: o, theme, demo }: { portal: OwnerPortal
               <b className="w-num">
                 {fmt(o.homes.occupied)} <i>of {fmt(o.homes.total)}</i>
               </b>
-              <em>{[o.homes.forRent && `${fmt(o.homes.forRent)} for rent`, o.homes.movingIn && `${fmt(o.homes.movingIn)} moving in`].filter(Boolean).join(", ") || "Every home is lived in"}</em>
+              <em>{[o.homes.forRent && `${fmt(o.homes.forRent)} for rent`, o.homes.movingIn && `${fmt(o.homes.movingIn)} moving in`].filter(Boolean).join(", ") || (o.homes.occupied === o.homes.total ? "Every home is lived in" : `${fmt(o.homes.total - o.homes.occupied)} empty`)}</em>
             </span>
           </li>
           <li>

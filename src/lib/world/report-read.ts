@@ -1,7 +1,7 @@
 import "server-only";
 import { isConsoleOrg } from "./console/world";
 import type { ClientLeasingView, LeasingView } from "./model";
-import { startOfDayIn } from "./dates";
+import { daysBackIn } from "./dates";
 import { buildReport, PERIOD_DAYS, peopleReport, PORTFOLIO_KINDS, REPORT_KINDS, savedReport, talksReport, toursReport, type LeasingRows, type ReportKind, type ReportPeriod, type ReportResult } from "./reports";
 import type { OpsSource } from "./source";
 
@@ -16,7 +16,7 @@ const NOT_READ: ReportResult = { ok: false, missing: "Not read." };
  */
 export function clientLeasingRows(v: ClientLeasingView, period?: ReportPeriod): LeasingRows {
   const days = period ? PERIOD_DAYS[period] : null;
-  const since = days === null ? -Infinity : startOfDayIn(v.zone)(v.now) - (days - 1) * 86_400_000;
+  const since = days === null ? -Infinity : daysBackIn(v.zone)(v.now, days - 1);
   return {
     tours: v.bookings
       .filter((b) => b.at >= since)
@@ -35,7 +35,8 @@ export function clientLeasingRows(v: ClientLeasingView, period?: ReportPeriod): 
 
 /** The demo's showings and leads. */
 export function demoLeasingRows(v: LeasingView): LeasingRows {
-  const shows = [...v.needs, ...v.today, ...v.later].sort((a, b) => a.at - b.at);
+  // Showings nobody can take yet are not booked: they are said apart, never counted as tours.
+  const shows = [...v.today, ...v.later].sort((a, b) => a.at - b.at);
   return {
     tours: shows.map((s) => ({
       asked: null,
@@ -49,6 +50,7 @@ export function demoLeasingRows(v: LeasingView): LeasingRows {
     })),
     people: v.leads.map((l) => ({ last: l.when, name: l.name, phone: null, asked: l.asked, place: l.address, stage: "Contacted", calls: null })),
     toursSince: "for the next 7 days",
+    toursWaiting: v.needs.length,
     peopleSpan: "with no tour yet",
     toursSoFar: false,
   };

@@ -329,7 +329,7 @@ export interface OwnerPortal {
   rent: { due: number; collected: number; owed: number; homesOwing: number };
   homes: WindowCounts;
   bills: { toPay: number; paid: number; list: { vendor: string; job: string; address: string; amount: number; status: BillStatus; next: string }[] };
-  buildings: { id: string; address: string; city: string | null; homes: number; occupied: number; owed: number; openRepairs: number }[];
+  buildings: { id: string; address: string; city: string | null; homes: number; occupied: number; due: number; owed: number; openRepairs: number }[];
   repairs: OwnerJob[];
 }
 
@@ -694,7 +694,8 @@ export interface AvailableBuilding {
   address: string;
   city: string | null;
   landlord: string;
-  homes: { label: string | null; beds: number; rent: number; ready: string; showings: number }[];
+  /** beds and rent: null when nobody has entered them yet (a building added in the app). */
+  homes: { label: string | null; beds: number | null; rent: number | null; ready: string; showings: number }[];
 }
 
 /** Leasing for one property manager's town. */
@@ -976,7 +977,8 @@ export interface RollBuilding {
   address: string;
   /** Monthly rent of its current leases. */
   rent: number;
-  leases: number;
+  /** Homes with a current lease: two leases on one home count once. */
+  rented: number;
   homes: number | null;
 }
 

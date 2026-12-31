@@ -1,7 +1,7 @@
 // Pure, and safe in the browser.
 
-/** Quoted fields, doubled quotes, commas and line breaks inside quotes. Pure. */
-export function parseCsv(text: string, sep = ","): string[][] {
+/** Quoted fields, doubled quotes, commas and line breaks inside quotes. keepEmpty: empty lines stay, so a row's place is its line. Pure. */
+export function parseCsv(text: string, sep = ",", keepEmpty = false): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -24,7 +24,7 @@ export function parseCsv(text: string, sep = ","): string[][] {
       if (c === "\r" && src[i + 1] === "\n") i++;
       row.push(field);
       field = "";
-      if (row.some((f) => f.trim() !== "")) rows.push(row);
+      if (keepEmpty || row.some((f) => f.trim() !== "")) rows.push(row);
       row = [];
     } else field += c;
   }

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { money } from "@/lib/world/dates";
+import { amount, money } from "@/lib/world/dates";
 import type { ListCopy, RentReminded, RentRoll, RentView, RepairList, RepairRow, ResidentList, ResidentRow, VendorList } from "@/lib/world/model";
-import { fmt } from "../board/words";
+import { fmt, one } from "../board/words";
 import { Ring } from "../portal-art";
 import { Busy } from "./Busy";
 import { NudgeButton, RemindButton } from "./RemindButton";
@@ -46,7 +46,8 @@ function ResidentLine({ r, at, copy }: { r: ResidentRow; at: ListPlace; copy: bo
             )}
             {ending && (
               <span className="wof-pill is-gold">
-                Lease ends {r.daysLeft <= 0 ? "today" : <>in <span className="w-num">{fmt(r.daysLeft)}</span> {r.daysLeft === 1 ? "day" : "days"}</>}
+                {r.daysLeft < 0 ? `Lease ended ${r.leaseEnd}` : "Lease ends "}
+                {r.daysLeft < 0 ? null : r.daysLeft === 0 ? "today" : <>in <span className="w-num">{fmt(r.daysLeft)}</span> {r.daysLeft === 1 ? "day" : "days"}</>}
               </span>
             )}
             {r.openRequests > 0 && (
@@ -84,7 +85,7 @@ export function ResidentsScreen({ data, at }: { data: ResidentList; at: ListPlac
     <div className="wof wpk">
       <OfficeTop
         title="Residents"
-        lede={copy ? `${fmt(c.all)} homes have a current lease or one about to start. Find anyone by name, address or unit.` : `${fmt(c.all)} people live in your buildings or are about to move in. Find anyone by name, address or unit.`}
+        lede={copy ? `${fmt(c.all)} ${c.all === 1 ? "lease is" : "leases are"} current or about to start. Find anyone by name, address or unit.` : `${fmt(c.all)} ${c.all === 1 ? "person lives in your buildings or is" : "people live in your buildings or are"} about to move in. Find anyone by name, address or unit.`}
       />
       {copy && <CopyNote copy={copy} what="Residents and leases" />}
       <Chips
@@ -167,7 +168,7 @@ export function RepairsScreen({ data, at }: { data: RepairList; at: ListPlace })
   const picked = more.find((m) => m.key === at.show);
   return (
     <div className="wof wpk">
-      <OfficeTop title="Repairs" lede={copy ? `${fmt(c.all)} ${c.all === 1 ? "repair is" : "repairs are"} open. ${fmt(c.nobody)} ${c.nobody === 1 ? "has" : "have"} nobody on ${c.nobody === 1 ? "it" : "them"} yet.` : c.emergency ? `${fmt(c.all)} repairs are open. ${fmt(c.emergency)} ${c.emergency === 1 ? "is an emergency" : "are emergencies"}, and Mike is on ${c.emergency === 1 ? "it" : "each one"}.` : `${fmt(c.all)} repairs are open. Joy opens one for every request and sends it to the right person.`} />
+      <OfficeTop title="Repairs" lede={copy ? `${fmt(c.all)} ${c.all === 1 ? "repair is" : "repairs are"} open. ${fmt(c.nobody)} ${c.nobody === 1 ? "has" : "have"} nobody on ${c.nobody === 1 ? "it" : "them"} yet.` : c.emergency ? `${fmt(c.all)} ${c.all === 1 ? "repair is" : "repairs are"} open. ${fmt(c.emergency)} ${c.emergency === 1 ? "is an emergency" : "are emergencies"}, and Mike is on ${c.emergency === 1 ? "it" : "each one"}.` : `${fmt(c.all)} ${c.all === 1 ? "repair is" : "repairs are"} open. Joy opens one for every request and sends it to the right person.`} />
       <Chips
         at={at}
         label="Show only"
@@ -423,12 +424,12 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
       ) : (
       <section className="wrv-bills" aria-label="Vendor bills">
         <p className="wrv-bills-t">
-          <span className="w-num">{fmt(b.unpaid)}</span> {b.unpaid === 1 ? "bill" : "bills"} not paid, <span className="w-num">{money(b.amount)}</span> in all.
+          <span className="w-num">{fmt(b.unpaid)}</span> {b.unpaid === 1 ? "bill" : "bills"} not paid, <span className="w-num">{amount(b.amount)}</span> in all.
         </p>
         <p className="wrp-state">
           {b.toOk > 0 && (
             <span className="wof-pill is-gold">
-              <span className="w-num">{fmt(b.toOk)}</span> wait for your OK
+              <span className="w-num">{fmt(b.toOk)}</span> {b.toOk === 1 ? "waits" : "wait"} for your OK
             </span>
           )}
           {b.late > 0 ? (
@@ -499,7 +500,7 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
                       )}
                       {v.unpaid > 0 && (
                         <span className="wrp-who">
-                          <span className="w-num">{fmt(v.unpaid)}</span> {v.unpaid === 1 ? "bill" : "bills"} not paid, <span className="w-num">{money(v.unpaidAmount)}</span>
+                          <span className="w-num">{fmt(v.unpaid)}</span> {v.unpaid === 1 ? "bill" : "bills"} not paid, <span className="w-num">{amount(v.unpaidAmount)}</span>
                         </span>
                       )}
                       {v.late > 0 && (
@@ -544,14 +545,14 @@ export function RentRollScreen({ data, at }: { data: RentRoll; at: ListPlace }) 
           <p className="wof-big w-num">{money(data.monthly)}</p>
           <p>
             a month from <span className="w-num">{fmt(data.withRent)}</span> {data.withRent === 1 ? "lease" : "leases"}
-            {data.withRent < data.leases && <> (<span className="w-num">{fmt(data.leases - data.withRent)}</span> more have no rent in the copy)</>}
+            {data.withRent < data.leases && <> (<span className="w-num">{fmt(data.leases - data.withRent)}</span> more {data.leases - data.withRent === 1 ? "has" : "have"} no rent in the copy)</>}
           </p>
           <p>
             {data.homes === null ? (
               <>Homes rented is missing</>
             ) : (
               <>
-                <span className="w-num">{fmt(data.rented)}</span> of <span className="w-num">{fmt(data.homes)}</span> homes rented
+                <span className="w-num">{fmt(data.rented)}</span> of <span className="w-num">{fmt(data.homes)}</span> {one(data.homes, "home")} rented
               </>
             )}
           </p>
@@ -588,8 +589,8 @@ export function RentRollScreen({ data, at }: { data: RentRoll; at: ListPlace }) 
                     <span className="w-num">{money(b.rent)}</span>
                     <span className="wof-faint">
                       {" "}
-                      a month, <span className="w-num">{fmt(b.leases)}</span>
-                      {b.homes !== null && <> of <span className="w-num">{fmt(b.homes)}</span></>} homes rented
+                      a month, <span className="w-num">{fmt(b.rented)}</span>
+                      {b.homes !== null && <> of <span className="w-num">{fmt(b.homes)}</span></>} {one(b.homes ?? b.rented, "home")} rented
                     </span>
                   </span>
                   <Busy />

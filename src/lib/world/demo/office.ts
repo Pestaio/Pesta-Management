@@ -116,13 +116,15 @@ export function demoRepairList(managerId: string, q: ListQuery, now = Date.now()
 function repairRows(all: Side[]): RepairRow[] {
   const found: RepairRow[] = [];
   for (const s of all) {
+    // An emergency sent from the resident portal is a job too: one line for it, the emergency's.
+    const urgent = new Set(s.data.needs.filter((n) => n.kind === "emergency").map((n) => n.id));
     for (const n of s.data.needs) {
       if (n.kind !== "emergency") continue;
       found.push({ key: n.id, buildingId: s.buildingId, address: s.address, home: null, landlord: s.landlord, problem: n.what, group: "emergency", status: "Emergency", who: "Mike, agent", opened: n.since, days: 0 });
     }
     for (const j of s.data.summary.jobs) {
       const group = GROUP_OF[j.status];
-      if (!group) continue;
+      if (!group || urgent.has(j.key)) continue;
       found.push({ key: j.key, buildingId: s.buildingId, address: s.address, home: j.home, landlord: s.landlord, problem: j.problem, group, status: STATUS_WORD[j.status] ?? j.status, who: j.who, opened: j.opened, days: j.days, ...(j.noNews ? { noNews: j.noNews } : {}) });
     }
   }
@@ -137,6 +139,12 @@ export function demoReportData(managerId: string, now = Date.now()): ReportData 
   let month = "";
   for (const s of all) {
     month ||= s.data.summary.month;
+    // A building added in the app: its homes count, and what nobody entered yet stays missing.
+    const p = demoProperty(s.buildingId);
+    if (p?.added) {
+      for (const u of p.units) homes.push({ landlord: s.landlord, building: s.address, home: s.single ? null : u.label, state: u.state, beds: null, resident: null, rent: null, leaseStart: null, leaseEnd: null, owes: null, lastPaid: null });
+      continue;
+    }
     for (const h of s.data.homes) {
       const lives = !!h.resident;
       homes.push({

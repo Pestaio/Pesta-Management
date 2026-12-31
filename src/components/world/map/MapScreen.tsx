@@ -29,7 +29,7 @@ export function MapScreen({ town, map, links, theme, notice, company, menu = fal
           <g className="wg-states-g">
             {map.states.map((s) => (
               <path key={s.code} d={s.d} data-state={s.code} className={active.has(s.code) ? "wg-state is-active" : "wg-state"}>
-                <title>{s.buildings > 0 ? `${s.name}: ${s.buildings} buildings${s.unsure ? "" : `, ${s.homes} homes`}` : s.name}</title>
+                <title>{s.buildings > 0 ? `${s.name}: ${s.buildings} ${s.buildings === 1 ? "building" : "buildings"}${s.unsure ? "" : `, ${s.homes} ${s.homes === 1 ? "home" : "homes"}`}` : s.name}</title>
               </path>
             ))}
           </g>

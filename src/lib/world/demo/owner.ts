@@ -92,7 +92,7 @@ export function ownerPortal(h: OwnerHere, now: number): OwnerPortal {
     }
 
     repairs.push(...s.jobs);
-    buildings.push({ id, address: b.address, city: b.place.city, homes: c.total, occupied: c.occupied, owed: s.rentDue - s.rentPaid, openRepairs: s.jobs.filter((j) => j.status !== "Completed").length });
+    buildings.push({ id, address: b.address, city: b.place.city, homes: c.total, occupied: c.occupied, due: s.rentDue, owed: s.rentDue - s.rentPaid, openRepairs: s.jobs.filter((j) => j.status !== "Completed").length });
   }
 
   asks.sort((a, b) => b.amount - a.amount);

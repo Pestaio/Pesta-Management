@@ -354,7 +354,7 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
         <p className="wg-side-sum">
           {unsureCount === 0 ? (
             <>
-              <span className="w-num">{fmt(count)}</span> buildings with <span className="w-num">{fmt(totalHomes)}</span> homes in <span className="w-num">{fmt(statesWithHomes.length)}</span> {statesWithHomes.length === 1 ? "state" : "states"}
+              <span className="w-num">{fmt(count)}</span> {count === 1 ? "building" : "buildings"} with <span className="w-num">{fmt(totalHomes)}</span> {totalHomes === 1 ? "home" : "homes"} in <span className="w-num">{fmt(statesWithHomes.length)}</span> {statesWithHomes.length === 1 ? "state" : "states"}
             </>
           ) : (
             <>
@@ -371,7 +371,7 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
                   <span className="w-num">{fmt(s.buildings)}</span> bldg
                   {s.unsure === 0 && (
                     <>
-                      {" "}· <span className="w-num">{fmt(s.homes)}</span> homes
+                      {" "}· <span className="w-num">{fmt(s.homes)}</span> {s.homes === 1 ? "home" : "homes"}
                     </>
                   )}
                 </span>

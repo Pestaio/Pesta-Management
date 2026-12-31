@@ -35,6 +35,7 @@ export function LandlordBody({ buildings, repairs, bills }: { buildings: OwnerPo
   const [group, setGroup] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [doneOpen, setDoneOpen] = useState(false);
+  const [doneShown, setDoneShown] = useState(PAGE);
   const [billsShown, setBillsShown] = useState(5);
   const here = bldg ? repairs.filter((r) => r.buildingId === bldg) : repairs;
   const open = here.filter((r) => r.status !== "Completed");
@@ -43,7 +44,9 @@ export function LandlordBody({ buildings, repairs, bills }: { buildings: OwnerPo
   const list = g ? open.filter((r) => g.match(r.status)) : open;
   const pick = (id: string | null) => {
     setBldg(id);
+    setGroup(null); // The chip picked for another building may have nothing here, and would hide what does.
     setShown(PAGE);
+    setDoneShown(PAGE);
     document.getElementById("wx-repairs")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   };
   const name = buildings.find((b) => b.id === bldg)?.address;
@@ -89,10 +92,15 @@ export function LandlordBody({ buildings, repairs, bills }: { buildings: OwnerPo
               </button>
               {doneOpen && (
                 <ul className="wo-jobs">
-                  {done.slice(0, 30).map((j) => (
+                  {done.slice(0, doneShown).map((j) => (
                     <Job key={j.key} job={j} />
                   ))}
                 </ul>
+              )}
+              {doneOpen && done.length > doneShown && (
+                <button type="button" className="wn-other wo-showall" onClick={() => setDoneShown(doneShown + PAGE * 2)}>
+                  Show more ({fmt(done.length - doneShown)} left)
+                </button>
               )}
             </>
           )}
@@ -124,7 +132,7 @@ export function LandlordBody({ buildings, repairs, bills }: { buildings: OwnerPo
                         <span>
                           <b className="w-num">{fmt(b.occupied)}</b>/<span className="w-num">{fmt(b.homes)}</span> lived in
                         </span>
-                        <span className={b.owed > 0 ? "is-owed" : "is-ok"}>{b.owed > 0 ? <><b className="w-num">{amount(b.owed)}</b> owed</> : "Rent paid"}</span>
+                        <span className={b.owed > 0 ? "is-owed" : "is-ok"}>{b.owed > 0 ? <><b className="w-num">{amount(b.owed)}</b> owed</> : b.due > 0 ? "Rent paid" : "No rent yet"}</span>
                         <span>{b.openRepairs === 0 ? "No repairs" : <><b className="w-num">{fmt(b.openRepairs)}</b> {b.openRepairs === 1 ? "repair" : "repairs"}</>}</span>
                       </span>
                     </button>

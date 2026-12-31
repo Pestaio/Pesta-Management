@@ -71,7 +71,7 @@ export function demoLeasing(managerId: string, now = Date.now()): LeasingView | 
       const booked = (label: string) => side.showings.filter((s) => (s.home ?? "Home") === label && s.at >= now && s.state === "booked").length;
       available.push({
         buildingId: b.id, address: b.address, city: b.place.city, landlord: p.landlord,
-        homes: open.map((u) => ({ label: p.units.length === 1 ? null : `Unit ${u.label}`, beds: u.beds, rent: u.rent, ready: "Ready now", showings: booked(u.label) })),
+        homes: open.map((u) => ({ label: p.units.length === 1 ? null : `Unit ${u.label}`, beds: p.added ? null : u.beds, rent: p.added ? null : u.rent, ready: "Ready now", showings: booked(u.label) })),
       });
     }
   }

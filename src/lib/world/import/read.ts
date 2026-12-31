@@ -21,6 +21,8 @@ export interface Table {
   rows: string[][];
   /** The line number in the file of the first row under the header, counted from 1, for "Row 12 in rent roll.xlsx". */
   firstLine: number;
+  /** Each row's own line in the file: empty lines are skipped, so it is not always the first line plus its place. */
+  lines?: number[];
 }
 
 /** A cell as text: dates as YYYY-MM-DD, whole numbers without ".0", Yes and No for checkboxes. */
@@ -75,17 +77,19 @@ export function toTable(s: Sheet): Table | null {
   const width = s.grid[h].length;
   const headers = s.grid[h].map((c, i) => c.trim() || `Column ${i + 1}`);
   const rows: string[][] = [];
+  const lines: number[] = [];
   for (let i = h + 1; i < s.grid.length; i++) {
     const r = s.grid[i];
     if (!r.some((c) => c.trim())) continue;
     rows.push(Array.from({ length: width }, (_, j) => (r[j] ?? "").trim()));
+    lines.push(i + 1);
   }
-  return { file: s.file, sheet: s.sheet, headers, rows, firstLine: h + 2 };
+  return { file: s.file, sheet: s.sheet, headers, rows, firstLine: h + 2, lines };
 }
 
 /** Text from a CSV, a semicolon file or a tab file, including what a Google Sheet link returns. */
 export function sheetFromText(text: string, file: string, sheet = ""): Sheet {
-  return { file, sheet, grid: parseCsv(text, guessSeparator(text)) };
+  return { file, sheet, grid: parseCsv(text, guessSeparator(text), true) };
 }
 
 /** Kinds of file the importer reads. */

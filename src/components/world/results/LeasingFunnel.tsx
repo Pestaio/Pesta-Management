@@ -64,7 +64,7 @@ export function LeasingFunnel({ people, tours, marked, now, span, leasingHref }:
                 {s.sub ? <b className="wre-step-sub">{s.sub}</b> : null}
               </span>
               {pct !== null && <span className="wre-step-pct"><span className="w-num">{pct}%</span> of those who asked</span>}
-              {s.more !== null && <span className="wre-step-pct"><span className="w-num">{fmt(s.more)}</span> tours booked</span>}
+              {s.more !== null && <span className="wre-step-pct"><span className="w-num">{fmt(s.more)}</span> {s.more === 1 ? "tour" : "tours"} booked</span>}
             </li>
           );
         })}

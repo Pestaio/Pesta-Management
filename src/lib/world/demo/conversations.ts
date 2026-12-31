@@ -1,6 +1,7 @@
 import type { FactLine } from "../fact-fix";
 import type { Conversation } from "../handoff";
 import { demoResidentList } from "./office";
+import { demoTown } from "./portfolio";
 
 // Made-up conversations for the demo's Conversations page (handoff.ts): demo residents and two people looking for a
 // home, with numbers from the 555-01xx range kept for made-up use. Labelled as demo data on every screen.
@@ -34,7 +35,8 @@ const LOOKING: { name: string; asked: string; hoursAgo: number }[] = [
 export function demoConversations(managerId: string, now = Date.now()): Omit<Conversation, "heldBy">[] | null {
   const residents = demoResidentList(managerId, { find: null, show: "all", page: 1 }, now);
   if (!residents) return null;
-  const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" });
+  const zone = demoTown(managerId)?.town.timeZone ?? "America/Los_Angeles";
+  const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
   const out: Omit<Conversation, "heldBy">[] = [];
   let n = 0;
   const person = (name: string, agent: string, asked: string, hoursAgo: number, times: number, fact: FactLine | null) => {

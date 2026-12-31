@@ -23,12 +23,11 @@ export function longText(s: string): string {
 /** The first phone number in a cell, as (213) 555-0123. US and Canada numbers only. */
 export function phone(s: string): string | null {
   for (let piece of s.split(/[,;/|\n]|\bor\b/i)) {
-    piece = piece.replace(/^[^:]*:/, "").replace(/\b(ext|extension|x)\.?\s*\d+\s*$/i, "");
+    piece = piece.replace(/^[^:]*:/, "").replace(/\s*(?:extension|ext|x|#)\.?\s*\d+\s*$/i, "");
     const d = piece.replace(/\D/g, "");
     if (!d) continue;
     const ten = d.length === 11 && d.startsWith("1") ? d.slice(1) : d;
     if (ten.length === 10 && /^[2-9]\d{2}[2-9]/.test(ten)) return `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}`;
-    return null;
   }
   return null;
 }
@@ -69,14 +68,13 @@ export function date(s: string): string | null {
   return null;
 }
 
-/** Dollars as a number: $1,250.00, 1250, (45.00) for minus, 1,250/mo. */
+/** Dollars as a number: $1,250.00, 1250, 1,250/mo, and (45.00), -45, $-45 or 45- for minus. A range is not one amount: null. */
 export function money(s: string): number | null {
-  let t = s.trim().replace(/\s*(\/|per)\s*(mo|month|mth)\.?$/i, "").replace(/usd/gi, "");
-  const minus = /^\(.*\)$/.test(t) || t.startsWith("-");
-  t = t.replace(/[()$,\s-]/g, "");
-  if (!/^\d+(\.\d+)?$/.test(t)) return null;
-  const n = Math.round(Number(t) * 100) / 100;
-  return minus ? -n : n;
+  const t = s.trim().replace(/\s*(\/|per)\s*(mo|month|mth)\.?$/i, "").replace(/usd/gi, "").replace(/\u2212/g, "-").replace(/\$/g, " ").trim();
+  const m = t.match(/^(\()?\s*(-)?\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(-)?\s*(\))?$/);
+  if (!m || !m[1] !== !m[5] || (m[2] && m[4])) return null;
+  const n = Math.round(Number(m[3].replace(/,/g, "")) * 100) / 100;
+  return n && (m[1] || m[2] || m[4]) ? -n : n;
 }
 
 /** A number: 2, 1.5, "2 bd", Studio as 0 bedrooms. */

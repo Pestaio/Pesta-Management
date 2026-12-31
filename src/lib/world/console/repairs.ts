@@ -98,10 +98,12 @@ export function repairsFrom(world: RepairWorld, work: PmsWork, managerId: string
   const found = rows.filter((r) => hit(`${r.problem} ${r.address} ${r.home ?? ""} unit ${r.home ?? ""} ${r.who}`));
   const fits = (r: RepairRow, k: RepairShow) => (k === "all" ? r.group !== "done" : k === "nonews" ? !!r.noNews : r.group === k);
   const counts = Object.fromEntries(REPAIR_SHOWS.map((k) => [k, found.filter((r) => fits(r, k)).length])) as Record<RepairShow, number>;
+  // A repair with no date is not a new one: it goes last.
+  const noDate = (r: RepairRow) => Number(!/\d/.test(r.opened));
   const list = found
     .filter((r) => fits(r, show))
     // Newest first, as in the client's own system; the long-forgotten ones have their own view, longest quiet first.
-    .sort((a, b) => (show === "nonews" ? b.noNews!.days - a.noNews!.days : 0) || a.days - b.days);
+    .sort((a, b) => (show === "nonews" ? b.noNews!.days - a.noNews!.days : 0) || noDate(a) - noDate(b) || a.days - b.days);
   return { ...paged(list, q.page), counts, copy: copyOf(work, world.zone, now) };
 }
 

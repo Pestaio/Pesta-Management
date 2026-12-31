@@ -21,13 +21,13 @@ export function HoursSaved({ report, span }: { report: Report; span: string }) {
         <div>
           <p className="wre-kicker">Work hours saved · {span}</p>
           <h2 id="wre-saved-h" className="wre-saved-n">
-            <span className="w-num">{hoursOf(report.savedMinutes)}</span> hours
+            <span className="w-num">{hoursOf(report.savedMinutes)}</span> {hoursOf(report.savedMinutes) === "1" ? "hour" : "hours"}
           </h2>
           <p className="wre-saved-s">
-            Your agents did <span className="w-num">{fmt(tasks)}</span> tasks your team would have done by hand
+            Your agents did <span className="w-num">{fmt(tasks)}</span> {tasks === 1 ? "task" : "tasks"} your team would have done by hand
             {days >= 0.5 && (
               <>
-                . That is about <span className="w-num">{(Math.round(days * 10) / 10).toLocaleString("en-US")}</span> work days of 8 hours
+                . That is about <span className="w-num">{(Math.round(days * 10) / 10).toLocaleString("en-US")}</span> {Math.round(days * 10) === 10 ? "work day" : "work days"} of 8 hours
               </>
             )}
             .

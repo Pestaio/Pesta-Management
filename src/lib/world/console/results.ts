@@ -1,14 +1,15 @@
 import "server-only";
 import type { Loaded } from "../source";
 import type { AgentResults, OfficeHours, RequestChannel } from "../model";
-import { dateFormat, startOfDayIn } from "../dates";
+import { dateFormat, daysBackIn, startOfDayIn } from "../dates";
 import type { LeasingMove } from "../leasing-moves";
 import { movesStore, type MovesStore } from "../moves-store";
 import { CONSOLE_ZONE, hoursOrUsual, openAt } from "./hours";
 import { hoursWords } from "./clients";
+import { bookedOnce } from "./bookings";
 import { kindOf, type ConsoleCall } from "./calls";
 import { readCalls } from "./call-pages";
-import { isProspectCall, leasingFrom, tourOf, withOffice } from "./leasing";
+import { isProspectCall, leasingFrom, withOffice } from "./leasing";
 import { callConsoleTool, consoleLink, listOf } from "./mcp";
 import { callHistory } from "./history";
 import { consoleSlugOf, consoleWorld, type ConsoleWorld } from "./world";
@@ -45,6 +46,8 @@ export interface ResultsInput {
   /** What the office wrote down in Leasing. null: saving is not on, so tours held and applications are not known. */
   moves: LeasingMove[] | null;
   talkMinutes: number | null;
+  /** The client's own phone lines and who each rings, so a call handed from one agent to another counts as one. */
+  lines?: [string, string][];
   now: number;
   /** Days counted, today included: 7 unless a report asks for another period. null: from the first call given. */
   days?: number | null;
@@ -60,7 +63,7 @@ export function resultsFrom(x: ResultsInput): AgentResults {
     const t = typeof c.at === "string" ? Date.parse(c.at) : NaN;
     return Number.isFinite(t) && t < m ? t : m;
   }, x.now);
-  const first = days === null ? startOfDayIn(zone)(oldest) : startOfDayIn(zone)(x.now) - (days - 1) * DAY;
+  const first = days === null ? startOfDayIn(zone)(oldest) : daysBackIn(zone)(x.now, days - 1);
   const closed = (t: number) => !openAt(h, t);
 
   const seen = new Set<string>();
@@ -78,7 +81,8 @@ export function resultsFrom(x: ResultsInput): AgentResults {
 
   const after = calls.filter((k) => k.after);
   const filed = (c: Rec, what: string) => word(c.filed_as) === what || word(c.outcome) === what;
-  const booked = calls.filter((k) => tourOf(k.c.booking) !== null || filed(k.c, "tour_booked")).length;
+  const tours = bookedOnce(calls.map((k) => k.c), x.lines);
+  const booked = tours.size;
 
   let came: number | null = null;
   let applied: number | null = null;
@@ -144,7 +148,7 @@ export function resultsFrom(x: ResultsInput): AgentResults {
     talkMinutes: x.talkMinutes,
     live: true,
     report: reportFromCalls(
-      calls.map((k) => ({ agent: k.agent, answered: k.answered, after: k.after, kind: kindOf(k.c as ConsoleCall), outcome: text(k.c.outcome) ?? text(k.c.filed_as), workOrder: filed(k.c, "work_order"), tour: tourOf(k.c.booking) !== null || filed(k.c, "tour_booked") })),
+      calls.map((k) => ({ agent: k.agent, answered: k.answered, after: k.after, kind: kindOf(k.c as ConsoleCall), outcome: text(k.c.outcome) ?? text(k.c.filed_as), workOrder: filed(k.c, "work_order"), tour: tours.has(k.c) })),
       agents.map((a) => ({ name: a.name, role: a.role })),
       { came, applied },
     ),
@@ -162,10 +166,10 @@ export async function consolePeriodResults(orgId: string, managerId: string, day
   const w = await consoleWorld(orgId, env, now);
   if (!w.ok) return w;
   if (!w.value.managers.some((m) => m.id === managerId)) return { ok: false, missing: "This property manager is not in this client's World." };
-  const since = days === null ? null : startOfDayIn(w.value.zone ?? CONSOLE_ZONE)(now) - (days - 1) * DAY;
+  const since = days === null ? null : daysBackIn(w.value.zone ?? CONSOLE_ZONE)(now, days - 1);
   const [h, mv] = await Promise.all([callHistory({ ...base, org: slug }, slug, since, now), store ? store.list(orgId) : Promise.resolve(null)]);
   if (!h.ok) return { ok: false, missing: h.problem };
-  const value = resultsFrom({ calls: h.value.calls, hours: w.value.hours, zone: w.value.zone, agents: w.value.agents, toSchedule: null, moves: mv && mv.ok ? mv.value : null, talkMinutes: null, now, days });
+  const value = resultsFrom({ calls: h.value.calls, hours: w.value.hours, zone: w.value.zone, agents: w.value.agents, lines: w.value.lines, toSchedule: null, moves: mv && mv.ok ? mv.value : null, talkMinutes: null, now, days });
   return { ok: true, value: { ...value, covered: h.value.covered } };
 }
 
@@ -193,6 +197,6 @@ export async function consoleResults(orgId: string, managerId: string, env: Node
   const minutes = s.ok && typeof s.value?.minutes === "number" && Number.isFinite(s.value.minutes) && s.value.minutes >= 0 ? Math.round(s.value.minutes) : null;
   return {
     ok: true,
-    value: resultsFrom({ calls: l.calls, hours: w.value.hours, zone: w.value.zone, agents: w.value.agents, toSchedule: visits, moves: mv && mv.ok ? mv.value : null, talkMinutes: minutes, now }),
+    value: resultsFrom({ calls: l.calls, hours: w.value.hours, zone: w.value.zone, agents: w.value.agents, lines: w.value.lines, toSchedule: visits, moves: mv && mv.ok ? mv.value : null, talkMinutes: minutes, now }),
   };
 }

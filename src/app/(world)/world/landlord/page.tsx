@@ -73,7 +73,7 @@ export default async function LandlordPage({ searchParams }: { searchParams: Pro
                   <Link href={`/world/landlord?as=${encodeURIComponent(l.id)}`}>
                     <b>{l.name}</b>
                     <span>
-                      <span className="w-num">{fmt(l.buildings)}</span> {l.buildings === 1 ? "building" : "buildings"}, <span className="w-num">{fmt(l.homes)}</span> homes
+                      <span className="w-num">{fmt(l.buildings)}</span> {l.buildings === 1 ? "building" : "buildings"}, <span className="w-num">{fmt(l.homes)}</span> {l.homes === 1 ? "home" : "homes"}
                     </span>
                   </Link>
                 </li>

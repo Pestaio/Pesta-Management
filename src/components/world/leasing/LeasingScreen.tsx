@@ -611,7 +611,7 @@ function HomesBox({ list, homes, buildings, movingIn }: { list: LeasingView["ava
                     <div className="wlr-what">
                       <b>{h.label ?? "The home"}</b>
                       <span>
-                        {h.beds} bed
+                        {h.beds === null ? "Bedrooms not entered yet" : h.beds === 0 ? "Studio" : `${h.beds} bed`}
                         {h.showings > 0 && (
                           <>
                             {" "}
@@ -621,8 +621,7 @@ function HomesBox({ list, homes, buildings, movingIn }: { list: LeasingView["ava
                       </span>
                     </div>
                     <div className="wlr-price">
-                      <b className="w-num">{money(h.rent)}</b>
-                      <span>a month</span>
+                      {h.rent === null ? <span>Rent not entered yet</span> : <><b className="w-num">{money(h.rent)}</b> <span>a month</span></>}
                     </div>
                   </li>
                 ))}

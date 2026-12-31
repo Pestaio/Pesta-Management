@@ -116,8 +116,8 @@ describe("a client's rent roll", () => {
     const r = rentRollFrom(world, work, "office", ALL, NOW)!;
     expect(r).toMatchObject({ kind: "roll", monthly: 3950.5, withRent: 2, leases: 3, homes: 4, rented: 3 });
     expect(r.rows).toEqual([
-      { id: "b1", address: "40 Birch Rd", rent: 3950.5, leases: 2, homes: 3 },
-      { id: "b2", address: "9 Ash Ln", rent: 0, leases: 1, homes: 1 },
+      { id: "b1", address: "40 Birch Rd", rent: 3950.5, rented: 2, homes: 3 },
+      { id: "b2", address: "9 Ash Ln", rent: 0, rented: 1, homes: 1 },
     ]);
     expect(r.ending.map((x) => x.home)).toEqual(["1A", "A"]);
   });

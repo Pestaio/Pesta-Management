@@ -247,10 +247,10 @@ export function Importer({ client, slug }: { client: string; slug: string }) {
             <span className="wim-step w-num">3</span> What we would bring in
           </h2>
           <p className="wo-hint">
-            From <span className="w-num">{fmt(found.rows - found.skipped)}</span> rows
+            From <span className="w-num">{fmt(found.rows - found.skipped)}</span> {found.rows - found.skipped === 1 ? "row" : "rows"}
             {found.skipped > 0 && (
               <>
-                , leaving out <span className="w-num">{fmt(found.skipped)}</span> total and heading lines
+                , leaving out <span className="w-num">{fmt(found.skipped)}</span> {found.skipped === 1 ? "total or heading line" : "total and heading lines"}
               </>
             )}
             .
@@ -479,7 +479,7 @@ function Sample({ tab, recs, total, extra }: { tab: ImportTab; recs: Rec[]; tota
                   const v = r.values[c];
                   return (
                     <td key={c} className={typeof v === "number" || /date/i.test(c) ? "w-num" : undefined}>
-                      {v === undefined ? <span className="wim-gap">Missing</span> : typeof v === "number" && c.includes("$") ? `$${v.toLocaleString("en-US", { minimumFractionDigits: 2 })}` : String(v)}
+                      {v === undefined ? <span className="wim-gap">Missing</span> : typeof v === "number" && c.includes("$") ? `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2 })}` : String(v)}
                     </td>
                   );
                 })}

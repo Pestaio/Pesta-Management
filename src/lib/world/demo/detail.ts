@@ -12,7 +12,7 @@ import type { Assignee, OwnerJob, BuildingDetail, DetailSection, NeedItem, Reque
 import { demoShared, demoTown, demoVersion, managerOf, personName, pick, seeded, type DemoOwnerAnswer, type DemoProperty, type DemoResidentAsk } from "./portfolio";
 import { CALENDAR_WORD, RULE_WORDS, type LeasingRules, type ResidentAskKind, type ShowingState, type TourFacts, type VendorStage, type WindowState } from "../model";
 import { factsInWords, missingFacts, moveInWords } from "../tour-facts";
-import { amount as billAmount, dateFormat, money, startOfDayIn } from "../dates";
+import { amount as billAmount, dateFormat, money, daysBackIn, startOfDayIn, ymdIn } from "../dates";
 import { billNeed, NET_DAYS, whose, type Bill } from "../bills";
 import { areaVendor, buildingStaff, canTakeNewJobs, demoCalendar, demoTeam, townShowingAgents, TRADE_WORD } from "./team";
 
@@ -697,11 +697,13 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
 
   // This month's rent: most paid in full, some partly, a few not yet. Past due first.
   const month = dateFormat({ month: "long", timeZone: tz })(today);
+  // This month's rent is never paid before the month began.
+  const first = daysBackIn(tz)(now, ymdIn(tz)(now).day - 1);
   const ledger = lived
     .map((u) => {
       const s = r();
       const paid = s < 0.88 ? u.rent : s < 0.94 ? Math.round((u.rent * (0.3 + r() * 0.5)) / 25) * 25 : 0;
-      return { u, paid, balance: u.rent - paid, on: paid > 0 ? today - Math.floor(r() * 12) * DAY : null };
+      return { u, paid, balance: u.rent - paid, on: paid > 0 ? Math.max(first, today - Math.floor(r() * 12) * DAY) : null };
     })
     .sort((a, b) => b.balance - a.balance);
   // Some residents with a balance ask about it.
@@ -810,6 +812,8 @@ function buildAt(p: DemoProperty, zone: string | null, now: number): Built {
         files: files.map((f) => ({ id: f.id, kind: f.kind, url: officeMediaPath(f.id) })),
       });
       wos.push({ key: a.key, home: u.label, problem: title, trade, status: opened ? (sos ? "In progress" : "Assigned") : "Assigned", opened: a.at, days: 0, assigned: toVendor ? doer : "Mike, agent", estimate: 0, calledFor: false, declined: [], quiet: null });
+      // The landlord's portal and the office's Repairs read every job from here.
+      jobs.push({ key: a.key, buildingId: p.building.id, address: p.building.address, home: p.units.length === 1 ? null : u.label, problem: title, status: opened ? (sos ? "In progress" : "Assigned") : "Assigned", opened: recent(a.at), days: Math.max(0, Math.floor((now - a.at) / DAY)), who: toVendor ? doer : "Mike, agent", log: requests[requests.length - 1].log });
       const onWay = shown.some(([, who]) => who === doer);
       if (sos) portalEms.push({ key: a.key, home: u.label, what: title, at: a.at, state: onWay ? `${doer} is on the way.` : toVendor ? `Mike paged ${doer}.` : "Mike is opening the work order." });
     }

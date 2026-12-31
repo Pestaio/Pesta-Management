@@ -2,7 +2,7 @@ import "server-only";
 import { NEED_ORDER, type HqClientCompany, type NeedKind } from "../model";
 import { managersOf } from "../company-managers";
 import { movesStore } from "../moves-store";
-import { isBookedCall } from "./bookings";
+import { bookedOnce } from "./bookings";
 import { cardOf } from "./clients";
 import { callConsoleTool, consoleLink, listOf, type ConsoleLink } from "./mcp";
 import { consoleNeeds, consoleWorld } from "./world";
@@ -21,37 +21,36 @@ type Rec = Record<string, unknown>;
 const kept = globalThis as unknown as { __pestaWorldHqWeeks?: Map<string, { at: number; week: Promise<HqClientCompany["week"]> }> };
 
 /** Counts a week of calls: by agent, the urgent ones and the tours booked. Pure. */
-export function weekOf(calls: Rec[], jobs: Map<string, string | null>, complete: boolean): NonNullable<HqClientCompany["week"]> {
+export function weekOf(calls: Rec[], jobs: Map<string, string | null>, complete: boolean, lines: [string, string][] = []): NonNullable<HqClientCompany["week"]> {
   const by = new Map<string, number>();
   let urgent = 0;
-  let tours = 0;
+  const tours = bookedOnce(calls, lines).size;
   for (const c of calls) {
     const agent = typeof c.agent === "string" && c.agent.trim() ? c.agent.trim().slice(0, 60) : null;
     if (agent) by.set(agent, (by.get(agent) ?? 0) + 1);
     if (c.urgent === true) urgent += 1;
-    if (isBookedCall(c)) tours += 1;
   }
   const byAgent = [...by].map(([name, n]) => ({ name, job: jobs.get(name) ?? null, calls: n })).sort((a, b) => b.calls - a.calls || a.name.localeCompare(b.name));
   return { byAgent, urgent, tours, complete };
 }
 
 /** The last 7 days of calls, newest first, a page at a time going back. */
-async function readWeek(link: ConsoleLink, jobs: Map<string, string | null>, now: number): Promise<HqClientCompany["week"]> {
+async function readWeek(link: ConsoleLink, jobs: Map<string, string | null>, lines: [string, string][], now: number): Promise<HqClientCompany["week"]> {
   const since = new Date(now - WEEK_MS).toISOString();
   const calls: Rec[] = [];
   let until: string | null = null;
   for (let i = 0; i < PAGES; i++) {
     const got: Awaited<ReturnType<typeof callConsoleTool<unknown>>> = await callConsoleTool<unknown>(link, "list_calls", until ? { since, until, limit: PAGE } : { since, limit: PAGE });
-    if (!got.ok) return calls.length ? weekOf(calls, jobs, false) : null;
+    if (!got.ok) return calls.length ? weekOf(calls, jobs, false, lines) : null;
     const page: Rec[] = listOf<Rec>(got, "calls");
     const fresh = page.filter((c) => !calls.some((x) => x.id === c.id));
     calls.push(...fresh);
-    if (page.length < PAGE || !fresh.length) return weekOf(calls, jobs, true);
+    if (page.length < PAGE || !fresh.length) return weekOf(calls, jobs, true, lines);
     const oldest: string | undefined = page.map((c) => (typeof c.at === "string" ? c.at : "")).filter(Boolean).sort()[0];
     if (!oldest || oldest === until) break;
     until = oldest;
   }
-  return weekOf(calls, jobs, false);
+  return weekOf(calls, jobs, false, lines);
 }
 
 export async function consoleCompany(slug: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<HqClientCompany> {
@@ -71,7 +70,7 @@ export async function consoleCompany(slug: string, env: NodeJS.ProcessEnv = proc
   let week: Promise<HqClientCompany["week"]>;
   if (hit && now - hit.at < FRESH_MS) week = hit.week;
   else {
-    week = readWeek({ ...base, org: slug }, jobs, now);
+    week = readWeek({ ...base, org: slug }, jobs, world.lines, now);
     weeks.set(slug, { at: now, week });
     void week.then((x) => {
       if (!x?.complete && weeks.get(slug)?.week === week) weeks.delete(slug);

@@ -178,7 +178,7 @@ export function ResidentScreen({ portal: o, theme, demo, agents, look = null }: 
                 </span>
               </div>
               {done !== null && (
-                <span className="wx-bar is-lease" role="img" aria-label={`${fmt(o.lease.daysLeft)} days left on your lease`}>
+                <span className="wx-bar is-lease" role="img" aria-label={`${fmt(o.lease.daysLeft)} ${o.lease.daysLeft === 1 ? "day" : "days"} left on your lease`}>
                   <span style={{ width: `${done}%` }} />
                   <i style={{ left: `${done}%` }} aria-hidden />
                 </span>

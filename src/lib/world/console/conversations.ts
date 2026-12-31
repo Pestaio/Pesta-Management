@@ -1,6 +1,6 @@
 import "server-only";
 import type { Loaded } from "../source";
-import { dateFormat, startOfDayIn } from "../dates";
+import { dateFormat, daysBackIn } from "../dates";
 import { CONSOLE_ZONE } from "./hours";
 import type { Conversation } from "../handoff";
 import { consoleLink } from "./mcp";
@@ -20,7 +20,6 @@ type Rec = Record<string, unknown>;
 const MOST = 60;
 /** Pages of calls read for the page: the newest 300. */
 const PAGES = 3;
-const DAY = 86_400_000;
 const SOMEONE = "Someone who called";
 const text = (v: unknown, max = 60) => (typeof v === "string" && v.trim() ? v.replace(/\s+/g, " ").trim().slice(0, max) : null);
 
@@ -107,7 +106,7 @@ export async function consolePeriodConversations(orgId: string, days: number | n
   if (!slug || !base) return { ok: false, missing: "This client's World is not open in Pesta World." };
   const w = await consoleWorld(orgId, env, now);
   if (!w.ok) return w;
-  const since = days === null ? null : startOfDayIn(w.value.zone ?? CONSOLE_ZONE)(now) - (days - 1) * DAY;
+  const since = days === null ? null : daysBackIn(w.value.zone ?? CONSOLE_ZONE)(now, days - 1);
   const h = await callHistory({ ...base, org: slug }, slug, since, now);
   if (!h.ok) return { ok: false, missing: h.problem };
   const day = dateFormat({ month: "short", day: "numeric", year: "numeric", timeZone: w.value.zone ?? "UTC" });

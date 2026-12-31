@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getCurrentUser } from "@/lib/world/current-user";
-import { dateFormat } from "@/lib/world/dates";
+import { dateFormat, ymdIn } from "@/lib/world/dates";
 import { xlsx } from "@/lib/world/import/xlsx";
 import { officeCompany } from "@/lib/world/office-company";
 import { readReports } from "@/lib/world/report-read";
@@ -25,7 +25,6 @@ const loadLogo = (file: string) => {
   if (!l) logos.set(file, (l = readFile(path.join(process.cwd(), "public", "brand", file)).then((b) => new Uint8Array(b), () => null)));
   return l;
 };
-const today = dateFormat({ month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 function plain(status: number, words: string): Response {
   return new Response(words, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
@@ -56,7 +55,12 @@ export async function GET(request: Request): Promise<Response> {
   const now = Date.now();
   const firm = company ? company.name : "Pesta Property Management";
   const whose = current.name === firm ? "" : `, ${current.name}'s buildings`;
-  const day = new Date(now).toISOString().slice(0, 10);
+  // The day where the buildings are, not in London: a report made at 5 PM in California is today's, not tomorrow's.
+  const town = await source.town(user.orgId, current.id);
+  const zone = (town.ok && town.value.timeZone) || "America/Los_Angeles";
+  const today = dateFormat({ month: "short", day: "numeric", year: "numeric", timeZone: zone });
+  const on = ymdIn(zone)(now);
+  const day = `${on.year}-${String(on.month).padStart(2, "0")}-${String(on.day).padStart(2, "0")}`;
   if (pdf) {
     const bytes = await renderReportPdf({
       company: current.name === firm ? firm : `${firm}, ${current.name}'s buildings`,

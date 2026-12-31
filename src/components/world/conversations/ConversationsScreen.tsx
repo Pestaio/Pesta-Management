@@ -244,7 +244,7 @@ function Tickets({ t }: { t: TicketsView }) {
         </div>
         <div className="wcv-vs-box">
           <p className="wcv-vs-h">
-            Tickets in {t.system}, last <span className="w-num">{t.days}</span> days
+            Tickets in {t.system}, last <span className="w-num">{t.days}</span> {t.days === 1 ? "day" : "days"}
           </p>
           <p className="wcv-vs-big w-num">{t.medianAnswer ?? (t.times === "reading" ? "Reading" : "Not known")}</p>
           <p>

@@ -2,7 +2,7 @@
 // the same made-up building story the office sees (detail.ts). Nothing else from the building is ever put in it.
 import { residentMediaPath } from "../media";
 import { CHANNEL_LABEL, type RequestLogEntry, type RequestView, type ResidentPortal, type ResidentRequest } from "../model";
-import { dateFormat } from "../dates";
+import { dateFormat, ymdIn } from "../dates";
 import { demoHomes, type DemoHome } from "./detail";
 import { DEMO_COMPANY, demoProperty, demoTown, managerOf, seeded, type DemoProperty } from "./portfolio";
 
@@ -92,10 +92,10 @@ function demoPayments(h: ResidentHere, home: DemoHome, now: number, tz: string):
   const monthWord = dateFormat({ month: "long", year: "numeric", timeZone: tz });
   const short = dateFormat({ month: "short", day: "numeric", timeZone: tz });
   const out: ResidentPortal["payments"] = [];
-  const d = new Date(now);
-  if (home.paid) out.push({ month: monthWord(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1, 12)), paid: home.paid, on: home.lastPaid ? short(home.lastPaid) : null });
+  const { year, month } = ymdIn(tz)(now);
+  if (home.paid) out.push({ month: monthWord(Date.UTC(year, month - 1, 1, 12)), paid: home.paid, on: home.lastPaid ? short(home.lastPaid) : null });
   for (let i = 1; i <= HISTORY_MONTHS; i++) {
-    const first = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1, 12);
+    const first = Date.UTC(year, month - 1 - i, 1, 12);
     const r = seeded(`paid:${h.id}:${first}`);
     const on = first + Math.floor(r() * 6) * DAY;
     if (on < home.start) break;

@@ -73,7 +73,7 @@ export function residentsFrom(world: LeaseWorld, work: PmsWork, managerId: strin
   const hit = matcher(q.find);
   const found = rows.filter((r) => hit(`${r.name} ${r.address} ${r.home ?? ""} unit ${r.home ?? ""}`));
   const fits = (r: ResidentRow, k: ResidentShow) =>
-    k === "all" ? true : k === "ending" ? !r.movesIn && r.daysLeft <= SOON_DAYS : k === "repairs" ? r.openRequests > 0 : k === "movingIn" ? !!r.movesIn : false;
+    k === "all" ? true : k === "ending" ? !r.movesIn && r.daysLeft >= 0 && r.daysLeft <= SOON_DAYS : k === "repairs" ? r.openRequests > 0 : k === "movingIn" ? !!r.movesIn : false;
   // Who owes is not in the copy: that chip counts nobody, and the page does not show it.
   const counts = Object.fromEntries(RESIDENT_SHOWS.map((k) => [k, found.filter((r) => fits(r, k)).length])) as Record<ResidentShow, number>;
   const show: ResidentShow = (RESIDENT_SHOWS as string[]).includes(q.show) && q.show !== "owing" ? (q.show as ResidentShow) : "all";
@@ -95,15 +95,18 @@ export function rentRollFrom(world: LeaseWorld, work: PmsWork, managerId: string
       homes += units.length;
       homesKnown = true;
     }
-    per.set(b.id, { id: b.id, address: b.address, rent: 0, leases: 0, homes: units?.length ? units.length : null });
+    per.set(b.id, { id: b.id, address: b.address, rent: 0, rented: 0, homes: units?.length ? units.length : null });
   }
   let monthly = 0;
   let withRent = 0;
+  // Homes, not leases: roommates on two leases rent one home. A lease with no home number is told apart by its unit.
   const rentedHomes = new Set<string>();
+  const unitOf = new Map(work.leases.map((l) => [`pms-lease-${l.id}`, l.unitId]));
   for (const r of rows) {
     const b = per.get(r.buildingId)!;
-    b.leases++;
-    rentedHomes.add(`${r.buildingId} ${r.home ?? r.id}`);
+    const home = `${r.buildingId} ${r.home ?? unitOf.get(r.id) ?? r.id}`;
+    if (!rentedHomes.has(home)) b.rented++;
+    rentedHomes.add(home);
     if (r.rent !== null) {
       b.rent += r.rent;
       monthly += r.rent;
@@ -111,7 +114,7 @@ export function rentRollFrom(world: LeaseWorld, work: PmsWork, managerId: string
     }
   }
   const hit = matcher(q.find);
-  const list = [...per.values()].filter((b) => b.leases > 0 && hit(b.address)).sort((a, b) => b.rent - a.rent || a.address.localeCompare(b.address));
+  const list = [...per.values()].filter((b) => b.rented > 0 && hit(b.address)).sort((a, b) => b.rent - a.rent || a.address.localeCompare(b.address));
   const ending = rows.filter((r) => r.daysLeft >= 0 && r.daysLeft <= SOON_DAYS).sort((a, b) => a.daysLeft - b.daysLeft);
   return {
     kind: "roll",

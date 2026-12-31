@@ -116,7 +116,7 @@ export function HubBoard({ hub, on, canSave }: { hub: HqHub | null; on: boolean;
           <Stat label="Live" value={status("Live")} />
           <Stat label="Calls, last 7 days" value={hub.week?.calls ?? null} />
           <Stat label="Messages waiting" value={hub.week?.waiting ?? null} />
-          <Stat label="Agents answering" value={hub.week?.agentsLive ?? null} sub={hub.week ? `of ${fmt(hub.week.agents)} agents` : undefined} />
+          <Stat label="Agents answering" value={hub.week?.agentsLive ?? null} sub={hub.week ? `of ${fmt(hub.week.agents)} ${hub.week.agents === 1 ? "agent" : "agents"}` : undefined} />
           <Stat label="Need someone" value={hub.read > 0 ? hub.needy : null} tone="hot" />
         </ul>
         <p className="wre-s whb-read" role="status">
