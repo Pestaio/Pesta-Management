@@ -1,5 +1,6 @@
 // Checks on what people type before anything is saved. Plain words back, one problem at a time.
 import type { PropertyKind } from "./model";
+import { secretIn } from "./redact";
 
 export const STATES: Record<string, string> = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
@@ -67,6 +68,13 @@ export function checkBuilding(v: Partial<Record<keyof BuildingForm, unknown>>, t
   return { ok: true, value: { address, city, state, zip, kind, homes, rented, yearBuilt } };
 }
 
+/** Why a resident's words cannot be kept as they are, or null: they hold a number or a code World never keeps. */
+export function privateProblem(text: string): string | null {
+  const secret = secretIn(text);
+  if (secret === "number") return "That looks like a card, bank or Social Security number. Please take it out. The team never needs it here.";
+  return secret === "code" ? "Please take out the password or code. Never send a door code, gate code or password here." : null;
+}
+
 /**
  * What a resident writes in their portal. World never keeps a card, bank or Social Security number, a password or a
  * door or gate code, so text that looks like one is sent back before anything is stored.
@@ -75,9 +83,7 @@ export function checkAskText(v: unknown): Checked<string> {
   const t = text(v);
   if (t.length < 3) return { ok: false, problem: "Tell us what is going on, in a few words.", field: "text" };
   if (t.length > 600) return { ok: false, problem: "That is a lot to read. Keep it under 600 letters, and the agents will ask for more.", field: "text" };
-  if (/\d{9,}/.test(t.replace(/[\s.-]/g, "")) || /\b\d{3}-\d{2}-\d{4}\b/.test(t))
-    return { ok: false, problem: "That looks like a card, bank or Social Security number. Please take it out. The team never needs it here.", field: "text" };
-  if (/\b(password|passcode|pass code|pin|code|combo|combination|lockbox)\b\W{0,12}(is\W{0,4})?[A-Za-z]*\d{3,}/i.test(t))
-    return { ok: false, problem: "Please take out the password or code. Never send a door code, gate code or password here.", field: "text" };
+  const secret = privateProblem(t);
+  if (secret) return { ok: false, problem: secret, field: "text" };
   return { ok: true, value: t };
 }

@@ -5,6 +5,7 @@ import { residentHere } from "../demo/resident";
 import { consoleOrigin } from "../live-agents";
 import type { ResidentPortal } from "../model";
 import type { Loaded, Saved } from "../source";
+import { privateProblem } from "../validate";
 import { consoleRequests, isOpening, signBody, stateZone, stepSecret, type ConsoleStep } from "./console-steps";
 import { stepStore } from "./step-store";
 
@@ -84,6 +85,8 @@ export async function addToLiveRequest(orgId: string, residentId: string, reques
   if (last?.type === "request.done") return { ok: false, problem: "This request is done. Send a new message if something is still wrong." };
   const words = text.replace(/\s+/g, " ").trim().slice(0, MAX_WORDS);
   if (!words) return { ok: false, problem: "Write what you want to add." };
+  const hidden = privateProblem(words);
+  if (hidden) return { ok: false, problem: hidden };
   if (mine.some((s) => s.type === "request.added" && s.text === words && now - s.at < 5 * 60_000)) return { ok: false, problem: "That is already added. You can see it in the request." };
 
   const secret = stepSecret(env);

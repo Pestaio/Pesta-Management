@@ -203,6 +203,8 @@ describe("what the resident adds", () => {
       return Response.json({ ok: true, request_id: "wr_1", notes: 1 });
     });
     expect((await addToLiveRequest("demo-org", "someone-else", "wr_1", "hello")).ok).toBe(false);
+    // A card number or a gate code never leaves World, and is never kept.
+    for (const words of ["my card is 4111 1111 1111 1111", "the gate code is 4821"]) expect((await addToLiveRequest("demo-org", resident, "wr_1", words)).ok, words).toBe(false);
     const r = await addToLiveRequest("demo-org", resident, "wr_1", "  it is worse now  ");
     expect(r.ok).toBe(true);
     expect(sent).toHaveLength(1);
