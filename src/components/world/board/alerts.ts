@@ -3,7 +3,8 @@ import { LOCKOUT } from "@/lib/world/lockout";
 
 // What pops up over a building on the board, from the same list as Needs now: nothing here is made up.
 //   emergency: an emergency is open (the agent is on it, or it waits for a call back)
-//   needsYou:  a request nobody has yet, a landlord's yes, or a vendor bill to OK or pay
+//   needsYou:  a request nobody has yet, a vendor with no news, a showing nobody can do, a landlord's yes, or a vendor
+//              bill to OK or pay. With emergencies and rent it adds up to the number on Needs you now.
 //   rent:      homes that still owe this month's rent
 export type AlertKind = "emergency" | "needsYou" | "rent";
 export const ALERT_KINDS: AlertKind[] = ["emergency", "needsYou", "rent"];
@@ -28,8 +29,10 @@ export function hazardOf(what: string): Hazard | null {
 }
 
 export interface HazardReport {
-  hazard: Hazard;
-  buildingId: string;
+  /** null: an emergency of another kind (no heat, no power). */
+  hazard: Hazard | null;
+  /** null: no building found for it yet. */
+  buildingId: string | null;
   address: string | null;
   what: string;
   since: string;
@@ -58,6 +61,7 @@ const KIND: Partial<Record<NeedItem["kind"], AlertKind>> = {
   emergency: "emergency",
   nobodyOnIt: "needsYou",
   noNews: "needsYou",
+  showing: "needsYou",
   landlordOk: "needsYou",
   billToOk: "needsYou",
   billToPay: "needsYou",
@@ -88,15 +92,26 @@ export function alertsByBuilding(needs: NeedItem[]): Map<string, BuildingAlert> 
 
 const HAZARD_RANK: Record<Hazard, number> = { fire: 0, gas: 1, flood: 2, lockout: 3 };
 
-/** Every fire, flood, gas and lockout report open now, worst first. These are never hidden. */
+/** What waits with no building found yet: it has no pin, so the board says how many there are. */
+export function looseNeeds(needs: NeedItem[]): { emergency: number; needsYou: number } {
+  const loose = needs.filter((n) => !n.buildingId && n.kind !== "rentOwed");
+  const emergency = loose.filter((n) => n.kind === "emergency").length;
+  return { emergency, needsYou: loose.length - emergency };
+}
+
+/** What to call an emergency on the board. */
+export const hazardWord = (h: Hazard | null) => (h ? HAZARD_WORD[h] : "Emergency");
+
+/** Every emergency open now: fire, gas, floods and lockouts first, then the rest. These are never hidden, and their
+ *  number is the same as on the Right now bar. */
 export function hazards(needs: NeedItem[], only?: Set<string>): HazardReport[] {
   const out: HazardReport[] = [];
   for (const n of needs) {
-    if (n.kind !== "emergency" || !n.buildingId || (only && !only.has(n.buildingId))) continue;
-    const h = hazardOf(n.what);
-    if (h) out.push({ hazard: h, buildingId: n.buildingId, address: n.address, what: n.what, since: n.since });
+    if (n.kind !== "emergency" || (only && n.buildingId && !only.has(n.buildingId))) continue;
+    out.push({ hazard: hazardOf(n.what), buildingId: n.buildingId, address: n.address, what: n.what, since: n.since });
   }
-  return out.sort((a, b) => HAZARD_RANK[a.hazard] - HAZARD_RANK[b.hazard]);
+  const rank = (h: Hazard | null) => (h ? HAZARD_RANK[h] : 9);
+  return out.sort((a, b) => rank(a.hazard) - rank(b.hazard));
 }
 
 export function alertTotals(alerts: Map<string, BuildingAlert>, only?: Set<string>): AlertTotals {

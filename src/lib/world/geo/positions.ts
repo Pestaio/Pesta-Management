@@ -49,6 +49,9 @@ const RETRY_MISS_MS = 30 * 86_400_000;
 const NEW_PER_LOAD = 60;
 const AT_ONCE = 6;
 const WAIT_MS = 7000;
+/** An address just asked for, or whose map service did not answer, is left alone this long: the pages show at once in
+ *  the meantime instead of waiting for it again on every visit, and the next addresses get their turn. */
+const REST_MS = 5 * 60_000;
 
 type Row = { key: string; lat: number | null; lng: number | null; on_what: string | null; checked_at: Date; shape?: RealShape | null; shaped_at?: Date | null; shape_by?: string | null };
 
@@ -85,12 +88,20 @@ export function queryOf(b: Pick<WorldBuilding, "address" | "place"> & { name?: s
   return q.zip || (q.city && q.state) ? q : null;
 }
 
-const shared = globalThis as typeof globalThis & { __pestaWorldAddr?: { pool: Pool | null; ready: Promise<void> | null; mem: Map<string, Row> } };
+const shared = globalThis as typeof globalThis & { __pestaWorldAddr?: { pool: Pool | null; ready: Promise<void> | null; mem: Map<string, Row>; rest: Map<string, number> } };
 
 function store(env: NodeJS.ProcessEnv) {
   const pool = worldPool(env);
-  if (!shared.__pestaWorldAddr || shared.__pestaWorldAddr.pool !== pool) shared.__pestaWorldAddr = { pool, ready: null, mem: new Map() };
+  if (!shared.__pestaWorldAddr || shared.__pestaWorldAddr.pool !== pool) shared.__pestaWorldAddr = { pool, ready: null, mem: new Map(), rest: new Map() };
   return shared.__pestaWorldAddr;
+}
+
+/** The ones not asked for lately, now marked as asked. what: which lookup (one address has several). */
+function rested(s: ReturnType<typeof store>, what: string, keys: string[], restMs = REST_MS): string[] {
+  const now = Date.now();
+  const go = keys.filter((k) => now - (s.rest.get(`${what} ${k}`) ?? -Infinity) >= restMs);
+  for (const k of go) s.rest.set(`${what} ${k}`, now);
+  return go;
 }
 
 async function table(s: ReturnType<typeof store>) {
@@ -159,7 +170,7 @@ function answer(row: Row | undefined): PositionAnswer | null {
 export async function realPositions(
   orgId: string,
   buildings: (Pick<WorldBuilding, "id" | "address" | "place"> & { name?: string | null })[],
-  opts: { env?: NodeJS.ProcessEnv; lookup?: Lookup; waitMs?: number } = {},
+  opts: { env?: NodeJS.ProcessEnv; lookup?: Lookup; waitMs?: number; restMs?: number } = {},
 ): Promise<Record<string, PositionAnswer>> {
   const out: Record<string, PositionAnswer> = {};
   if (orgId === "demo-org" || !orgId.startsWith("console-")) {
@@ -194,7 +205,8 @@ export async function realPositions(
   }
 
   const lookup = opts.lookup ?? defaultLookup(env);
-  const now = todo.slice(0, NEW_PER_LOAD);
+  const free = todo.filter((k) => Date.now() - (s.rest.get(`where ${k}`) ?? -Infinity) >= (opts.restMs ?? REST_MS));
+  const now = rested(s, "where", free.slice(0, NEW_PER_LOAD), opts.restMs);
   let next = 0;
   const work = async () => {
     while (next < now.length) {
@@ -293,11 +305,11 @@ async function keepShape(s: ReturnType<typeof store>, key: string, shape: RealSh
 export async function realShapes(
   orgId: string,
   buildings: (Pick<WorldBuilding, "id" | "address" | "place"> & { name?: string | null })[],
-  opts: { env?: NodeJS.ProcessEnv; waitMs?: number; read?: typeof bestShape; readAt?: typeof osmShapeAt; look?: typeof photoRoof | null } = {},
+  opts: { env?: NodeJS.ProcessEnv; waitMs?: number; restMs?: number; read?: typeof bestShape; readAt?: typeof osmShapeAt; look?: typeof photoRoof | null } = {},
 ): Promise<Record<string, RealShape>> {
   const out: Record<string, RealShape> = {};
   const env = opts.env ?? process.env;
-  const where = await realPositions(orgId, buildings, { env, waitMs: opts.waitMs ?? 2500 });
+  const where = await realPositions(orgId, buildings, { env, waitMs: opts.waitMs ?? 2500, restMs: opts.restMs });
   const s = store(env);
   const asks = new Map<string, { address: string; at: RealPosition; ids: string[] }>();
   for (const b of buildings) {
@@ -311,11 +323,11 @@ export async function realShapes(
   }
   if (asks.size === 0) return out;
   const rows = await readRows(s, [...asks.keys()]);
-  const todo: string[] = [];
+  const asked: string[] = [];
   // Tapped buildings kept from the map tiles, which drop small corners: asked once for every corner OpenStreetMap has.
-  const finer: { k: string; spot: { lat: number; lng: number }; was: RealShape }[] = [];
+  let finer: { k: string; spot: { lat: number; lng: number }; was: RealShape }[] = [];
   // Shapes whose roof color was not yet read from the satellite photo.
-  const looks: { k: string; at: [number, number]; was: RealShape }[] = [];
+  let looks: { k: string; at: [number, number]; was: RealShape }[] = [];
   for (const [k, a] of asks) {
     const r = rows.get(k);
     // A building someone picked on the map stays picked: the map is never read again over it.
@@ -333,9 +345,14 @@ export async function realShapes(
     } else {
       // Read again (older shapes did not keep their middle): the shape already known stays on the board meanwhile.
       if (r?.shape) for (const id of a.ids) out[id] = r.shape;
-      todo.push(k);
+      asked.push(k);
     }
   }
+  const todo = rested(s, "shape", asked, opts.restMs);
+  const fine = new Set(rested(s, "corners", finer.map((f) => f.k), opts.restMs));
+  finer = finer.filter((f) => fine.has(f.k));
+  const roofs = new Set(rested(s, "roof", looks.map((l) => l.k), opts.restMs));
+  looks = looks.filter((l) => roofs.has(l.k));
   const read = opts.read ?? bestShape;
   const look = opts.look === undefined ? (opts.read ? null : photoRoof) : opts.look;
   // The roof's color from the satellite photo, unless the map already records it. Kept as it was when the photo could

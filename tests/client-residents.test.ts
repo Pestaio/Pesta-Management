@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildingResidents, rentRollFrom, residentsFrom } from "@/lib/world/console/residents";
-import { homeNumber, leasesFromPms, workFromPms } from "@/lib/world/console/work";
+import { homeNumber } from "@/lib/world/console/pms";
+import { leasesFromPms, workFromPms } from "@/lib/world/console/work";
 import type { WorldTown } from "@/lib/world/model";
 
 const unit = (pmsId: string, number: string) => ({ pmsId, number, bedrooms: null, bathrooms: null, sizeSqFt: null, marketRent: null, occupied: null, listed: null });

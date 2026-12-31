@@ -57,6 +57,12 @@ const bool = (v: unknown) => (typeof v === "boolean" ? v : null);
 /** A record's id in the property system, as text. */
 export const idOf = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? String(v) : typeof v === "string" && v.trim() ? v.trim().slice(0, 40) : null);
 
+/** A home's number as people say it: the copy writes "# 1" or "Unit 4B", the screen says Unit 1 and Unit 4B. */
+export function homeNumber(v: unknown): string | null {
+  const t = text(v, 40)?.replace(/^(unit|apt\.?|apartment|suite|ste\.?)\s*/i, "").replace(/^#\s*/, "").trim();
+  return t || null;
+}
+
 /** Buildium's own words for the type of a rental property. */
 export function kindFromPms(subType: unknown, homes: number): PropertyKind | null {
   const s = typeof subType === "string" ? subType.toLowerCase() : "";
@@ -93,7 +99,7 @@ export function buildingsFromPms(rentals: unknown[], units: unknown[]): PmsBuild
     if (pid === undefined || pid === null) continue;
     const u: PmsUnit = {
       pmsId: idOf(d.Id),
-      number: text(d.UnitNumber, 30) ?? "Unit",
+      number: homeNumber(d.UnitNumber)?.slice(0, 30) ?? "Unit",
       bedrooms: countFromPms(d.UnitBedrooms),
       bathrooms: countFromPms(d.UnitBathrooms),
       sizeSqFt: num(d.UnitSize) || null,

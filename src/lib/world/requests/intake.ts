@@ -440,6 +440,8 @@ export function needOf(r: RequestRecord, building: { id: string; address: string
   const first = r.events[0];
   const base = { id: `live-${r.id}`, buildingId: building?.id ?? null, address: building?.address ?? null, since: v.opened, weight: now - first.at };
   const home = v.home ? ` in Unit ${v.home}` : "";
+  // An emergency is one first, found building or not: it is never filed away as a request with no building.
+  if (!building && v.kind === "emergency") return { ...base, kind: "emergency", what: `${ended(v.title + home)} The agents are on it. Find the building in the console.` };
   if (!building) return { ...base, kind: "noBuilding", what: `${v.from ?? "Someone"} asked: ${ended(v.title)} Find the building in the console.` };
   if (v.kind === "emergency") return { ...base, kind: "emergency", what: `${ended(v.title + home)} The agents are on it.` };
   const last = [...r.events].reverse().find((e) => e.step !== "note" && e.step !== "told");

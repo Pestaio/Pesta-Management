@@ -2746,4 +2746,16 @@ div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
   .wb-sos-fold { min-width: 44px; }
   .wb-lp-x { width: 44px; height: 44px; }
   .wsh-list a, .wsh-ghost > span { min-height: 44px; }
+  .wb-now-chip { min-height: 44px; }
+  .wb-now-fold { width: 44px; height: 44px; }
+  /* The fold button ends the first line, so it never takes a line of its own. */
+  .wb-now:not(.is-small) .wb-now-fold { order: 1; margin-left: auto; }
+  .wb-now:not(.is-small) .wb-now-chip:not(.is-emergency) { order: 2; }
+  .wg-tools button, .wg-mode button { min-width: 44px; min-height: 44px; }
+  .wpk .wpk-seg.wrp-period a { min-height: 44px; }
+  .wpk a[href^="tel:"].w-num { display: inline-flex; align-items: center; min-height: 44px; }
+  .world .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+  .wo-more > summary { min-height: 44px; padding: 12px 0; }
+  .world .wqf-show button { min-height: 44px; }
+  .world .wpk-table td.is-acts .wpk-btn { min-height: 44px; }
 }

@@ -41,7 +41,17 @@ describe("board alerts", () => {
     expect(hazardOf("Smoke in the hall and I am locked out")).toBe("fire");
     const needs = [need("emergency", "b1", "Burst pipe in Unit 2"), need("emergency", "b1", "Fire in the kitchen"), need("emergency", "b2", "No heat")];
     expect(alertsByBuilding(needs).get("b1")).toMatchObject({ hazard: "fire", first: "Fire in the kitchen", emergency: 2 });
-    expect(hazards(needs).map((h) => h.hazard)).toEqual(["fire", "flood"]);
+    expect(hazards(needs).map((h) => h.hazard)).toEqual(["fire", "flood", null]);
+  });
+});
+
+describe("the board and Needs you now agree", () => {
+  it("counts every kind that has a building, so the numbers add up", () => {
+    const kinds = ["emergency", "nobodyOnIt", "noNews", "showing", "landlordOk", "billToOk", "billToPay"] as const;
+    const needs = [...kinds.map((k, i) => need(k, `b${i}`)), need("emergency", "b9", "No heat")];
+    const t = alertTotals(alertsByBuilding(needs));
+    expect(t.emergency + t.needsYou).toBe(needs.length);
+    expect(hazards(needs)).toHaveLength(t.emergency);
   });
 });
 

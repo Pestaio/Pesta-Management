@@ -88,7 +88,7 @@ async function realMap(orgId: string, town: WorldTown) {
   const words: string[] = [];
   if (made) words.push("The demo company's addresses are made up, so its buildings are not on the real map. A real client's buildings stand here at their own address.");
   if (missing) words.push(`${missing === 1 ? "1 building is" : `${missing} buildings are`} not on the map: the address could not be found. Check the street, city and ZIP code in the property system, or tap the building on the map.`);
-  if (later) words.push(`Still finding ${later === 1 ? "1 address" : `${later} addresses`}. Open this again in a minute.`);
+  if (later) words.push(`Still finding ${later === 1 ? "1 address" : `${later} addresses`}. Open this again in a few minutes.`);
   // The street map's own styles when Pesta set open ones; Mapbox styles do not open in this map, so the open ones then.
   return { settings: realMapSettings(), points, unplaced, missing: words.length ? words.join(" ") : null, canPick: orgId.startsWith("console-") };
 }

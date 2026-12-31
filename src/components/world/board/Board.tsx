@@ -14,7 +14,7 @@ import { closeBuilding, closeLandlord, openBuilding, openLandlord } from "../car
 import { Traffic } from "./Traffic";
 import { ParkGround, parkTrees, Person, Walkers } from "./Parks";
 import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
-import { alertsByBuilding, alertTotals, freshEmergencies, hazards, HAZARD_WORD, type AlertKind, type BuildingAlert, type Hazard, type HazardReport } from "./alerts";
+import { alertsByBuilding, alertTotals, freshEmergencies, hazards, hazardWord, looseNeeds, type AlertKind, type BuildingAlert, type Hazard, type HazardReport } from "./alerts";
 import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
 import { fmt, homeCls, homeCount, homesIn } from "./words";
 import { buildingLabel, buildingTag } from "@/lib/world/building-name";
@@ -84,7 +84,7 @@ const ALERT_MS = 20_000;
 
 /** What needs someone, by building, asked again every ALERT_MS while the page is on screen. */
 function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
-  const [state, setState] = useState<{ alerts: Map<string, BuildingAlert>; hazards: HazardReport[]; fresh: Set<string>; at: number } | null>(null);
+  const [state, setState] = useState<{ alerts: Map<string, BuildingAlert>; hazards: HazardReport[]; loose: ReturnType<typeof looseNeeds>; fresh: Set<string>; at: number } | null>(null);
   const last = useRef<Map<string, BuildingAlert> | null>(null);
   useEffect(() => {
     if (!managerId) return;
@@ -97,7 +97,7 @@ function useAlerts(managerId: string | undefined, hqOrg: string | undefined) {
           const alerts = alertsByBuilding(r.value);
           const fresh = freshEmergencies(last.current, alerts);
           last.current = alerts;
-          setState({ alerts, hazards: hazards(r.value), fresh, at: Date.now() });
+          setState({ alerts, hazards: hazards(r.value), loose: looseNeeds(r.value), fresh, at: Date.now() });
         },
         () => {},
       );
@@ -134,12 +134,17 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
   // twist the board anyway). On a bigger screen they are always shown and this does nothing.
   const [toolsOpen, setToolsOpen] = useState(false);
   const onBoard = useMemo(() => new Set(town.buildings.map((b) => b.id)), [town]);
-  const totals = useMemo(() => (live ? alertTotals(live.alerts, onBoard) : null), [live, onBoard]);
+  // The bar counts what has no building yet too: "Nothing waiting on you" is only said when nothing is.
+  const totals = useMemo(() => {
+    if (!live) return null;
+    const t = alertTotals(live.alerts, onBoard);
+    return { ...t, emergency: t.emergency + live.loose.emergency, needsYou: t.needsYou + live.loose.needsYou };
+  }, [live, onBoard]);
   // Health of every building on this board, and per landlord the tally and the worst.
   const health = useMemo(() => layout.buildings.map((b) => healthOf(live?.alerts.get(b.id), b.counts)), [live, layout]);
   const townHealth = useMemo(() => (live ? tally(health.map((h) => h.level)) : null), [live, health]);
   const landlordHealth = useMemo(() => layout.districts.map((d) => worst(tally(d.buildings.map((i) => health[i].level)))), [layout, health]);
-  const onFire = useMemo(() => (live ? live.hazards.filter((h) => onBoard.has(h.buildingId)) : []), [live, onBoard]);
+  const onFire = useMemo(() => (live ? live.hazards.filter((h) => !h.buildingId || onBoard.has(h.buildingId)) : []), [live, onBoard]);
   // Per landlord, for the badges on their card at the whole town view.
   const byDistrict = useMemo(() => {
     if (!live) return null;
@@ -987,6 +992,8 @@ function Pins({ i, b, a, kinds, s, fresh, dim }: { i: number; b: LaidBuilding; a
   );
 }
 
+/** An exclamation mark, for an emergency of another kind. */
+const OTHER_ICON = "M-2 -9 H2 L1.3 3 H-1.3Z M-2 7 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0Z";
 const HAZARD_ICON: Record<Hazard, string> = {
   // A flame, a drop of water, a cloud: drawn for Pesta World.
   fire: "M0 -10 C5 -4 7 0 6 4 C5 8 2 10 0 10 C-3 10 -6 8 -6 4 C-6 1 -4 -1 -3 -3 C-2 0 -1 1 0 1 C1 -2 0 -6 0 -10Z",
@@ -1034,13 +1041,13 @@ function Flood({ b }: { b: LaidBuilding }) {
   );
 }
 
-/** Fire, flooding, gas or a lockout on this board: a small card in the top right corner, never in the way, until the report is
+/** Every open emergency on this board: a small card in the top right corner, never in the way, until the report is
  *  closed. It can fold to one small button; a new report opens it again. */
 function HazardBanner({ list }: { list: HazardReport[] }) {
   const [folded, setFolded] = useState(false);
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\) [^·]+· /, "");
-    document.title = `(${list.length}) ${HAZARD_WORD[list[0].hazard]} · ${base}`;
+    document.title = `(${list.length}) ${hazardWord(list[0].hazard)} · ${base}`;
     return () => {
       document.title = base;
     };
@@ -1051,7 +1058,7 @@ function HazardBanner({ list }: { list: HazardReport[] }) {
     return (
       <div className="wb-sos is-folded" role="status">
         <button type="button" className="wb-sos-open" onClick={() => setFolded(false)} aria-label={`${head}. Show them`}>
-          <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${list[0].hazard}`} aria-hidden><path d={HAZARD_ICON[list[0].hazard]} fillRule="evenodd" /></svg>
+          <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${list[0].hazard ?? "other"}`} aria-hidden><path d={list[0].hazard ? HAZARD_ICON[list[0].hazard] : OTHER_ICON} fillRule="evenodd" /></svg>
           <span className="w-num">{fmt(n)}</span>
         </button>
       </div>
@@ -1066,19 +1073,19 @@ function HazardBanner({ list }: { list: HazardReport[] }) {
       </header>
       <ul>
         {list.slice(0, 3).map((h) => (
-          <li key={`${h.buildingId}${h.what}`} className={`wb-sos-row is-${h.hazard}`}>
-            <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${h.hazard}`} aria-hidden><path d={HAZARD_ICON[h.hazard]} fillRule="evenodd" /></svg>
+          <li key={`${h.buildingId}${h.what}`} className={`wb-sos-row is-${h.hazard ?? "other"}`}>
+            <svg viewBox="-12 -12 24 24" className={`wb-sos-ic is-${h.hazard ?? "other"}`} aria-hidden><path d={h.hazard ? HAZARD_ICON[h.hazard] : OTHER_ICON} fillRule="evenodd" /></svg>
             <p title={h.what}>
-              <b>{HAZARD_WORD[h.hazard]}</b>
-              <span>{h.address ?? "Address missing"}</span>
+              <b>{hazardWord(h.hazard)}</b>
+              <span>{h.buildingId ? h.address ?? "Address missing" : "Building not found yet"}</span>
             </p>
-            <button type="button" onClick={() => openBuilding(h.buildingId)} aria-label={`Open ${HAZARD_WORD[h.hazard].toLowerCase()} at ${h.address ?? "the building"}`}>Open</button>
+            <button type="button" onClick={() => (h.buildingId ? openBuilding(h.buildingId) : window.dispatchEvent(new Event("w-open-needs")))} aria-label={`Open ${hazardWord(h.hazard).toLowerCase()} at ${h.address ?? "the building"}`}>Open</button>
           </li>
         ))}
       </ul>
       {n > 3 && <p className="wb-sos-more wb-sos-wide">And <span className="w-num">{fmt(n - 3)}</span> more in Needs you now.</p>}
       {n > 1 && <p className="wb-sos-more wb-sos-phone">And <span className="w-num">{fmt(n - 1)}</span> more in Needs you now.</p>}
-      <p className="wb-sos-more wb-sos-wide">Mike is on each one and the office is told.</p>
+      {list.every((h) => h.hazard) && <p className="wb-sos-more wb-sos-wide">Mike is on each one and the office is told.</p>}
     </section>
   );
 }

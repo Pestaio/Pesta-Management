@@ -624,7 +624,7 @@ export async function pickRealBuilding(buildingId: string, outline: Poly, height
     const town = await source.town(me.orgId, m.id);
     const b = town.ok ? town.value.buildings.find((x) => x.id === buildingId) : undefined;
     if (!b) continue;
-    const where = (await realPositions(me.orgId, [b], { waitMs: 3000 }))[b.id];
+    const where = (await realPositions(me.orgId, [b], { waitMs: 3000, restMs: 0 }))[b.id];
     const kept = await keepPicked(b, outline, height, parts, { near: where?.at ?? null });
     return kept.ok ? { ok: true, value: { done: "Kept. This building now shows in its real shape on the map and the board." } } : kept;
   }

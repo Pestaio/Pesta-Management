@@ -1,7 +1,7 @@
 import "server-only";
 import { redact } from "../redact";
 import { callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
-import { exportAll, idOf } from "./pms";
+import { exportAll, homeNumber, idOf } from "./pms";
 
 // A client's repairs, vendors and leases, from the voice console's read-only copy of their property system (export_pms
 // kinds task, work_order, vendor, user and lease). Only what the copy says: a field it leaves out stays missing. Nothing
@@ -120,12 +120,6 @@ export interface PmsLease {
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 /** A lease date: "2026-03-01" is that day at noon UTC, so it reads as the same day in every US time zone. */
 const leaseDay = (v: unknown) => (typeof v === "string" && DAY_ONLY.test(v) ? Date.parse(`${v}T12:00:00Z`) : time(v));
-
-/** A home's number as people say it: the copy writes "# 1" or "Unit 4B", the screen says Unit 1 and Unit 4B. */
-export function homeNumber(v: unknown): string | null {
-  const t = text(v, 40)?.replace(/^(unit|apt\.?|apartment|suite|ste\.?)\s*/i, "").replace(/^#\s*/, "").trim();
-  return t || null;
-}
 
 /** The copy's leases as World keeps them. Pure. */
 export function leasesFromPms(records: unknown[]): PmsLease[] {
