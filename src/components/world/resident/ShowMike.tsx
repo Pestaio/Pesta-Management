@@ -2,7 +2,7 @@
 
 import type React from "react";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { MEDIA_LIMITS } from "@/lib/world/media";
 
 // Show the agent: the resident takes a photo or a short video, or picks one from their phone, and it goes with their
@@ -62,6 +62,7 @@ export function ShowMike({ asResident, files, setFiles, disabled, to }: { asResi
   const who = to ?? "us";
   // One button: the phone itself offers "take a photo", "take a video" or "pick one", so the page asks nothing twice.
   const pickRef = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState("");
   const photos = files.filter((f) => f.kind === "photo" && f.state !== "bad").length;
   const videos = files.filter((f) => f.kind === "video" && f.state !== "bad").length;
   const room = photos < MEDIA_LIMITS.photos || videos < MEDIA_LIMITS.videos;
@@ -83,10 +84,14 @@ export function ShowMike({ asResident, files, setFiles, disabled, to }: { asResi
     if (!list) return;
     let p = photos;
     let v = videos;
+    setOver("");
     for (const file of Array.from(list)) {
       const isVideo = file.type.startsWith("video/");
       const tmp = Math.random().toString(36).slice(2);
-      if (isVideo ? v >= MEDIA_LIMITS.videos : p >= MEDIA_LIMITS.photos) continue;
+      if (isVideo ? v >= MEDIA_LIMITS.videos : p >= MEDIA_LIMITS.photos) {
+        setOver(isVideo ? "One message takes one video. The other one was left out." : `One message takes ${MEDIA_LIMITS.photos} photos. The rest were left out.`);
+        continue;
+      }
       if (isVideo) v++;
       else p++;
       const preview = URL.createObjectURL(file);
@@ -120,7 +125,7 @@ export function ShowMike({ asResident, files, setFiles, disabled, to }: { asResi
     <div className="wr-show">
       <button type="button" className="wr-show-btn" onClick={() => pickRef.current?.click()} disabled={disabled || !room}>
         <CameraIcon />
-        {files.length ? "Add another photo" : "Add a photo or video"}
+        {photos >= MEDIA_LIMITS.photos && room ? "Add a video" : files.length ? "Add another photo" : "Add a photo or video"}
       </button>
       <input
         ref={pickRef}
@@ -133,7 +138,8 @@ export function ShowMike({ asResident, files, setFiles, disabled, to }: { asResi
           e.target.value = "";
         }}
       />
-      {!room && <p className="wr-note">That is all the photos and video one message can take.</p>}
+      {over && <p className="wr-note" role="status">{over}</p>}
+      {!room && !over && <p className="wr-note">That is all the photos and video one message can take.</p>}
       {files.length > 0 && (
         <ul className="wr-files" aria-label={`Going to ${who}`}>
           {files.map((f) => (

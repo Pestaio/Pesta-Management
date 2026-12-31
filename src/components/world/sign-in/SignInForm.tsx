@@ -1,10 +1,21 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useActionState } from "react";
 import { signIn } from "@/lib/world/sign-in-actions";
 
+/** No internet says so on the form. Going to the next page is not an error: Next gets that one back. */
+async function tryIn(was: { problem: string } | null, form: FormData) {
+  try {
+    return await signIn(was, form);
+  } catch (e) {
+    unstable_rethrow(e);
+    return { problem: "That did not go through. Check your internet and try again." };
+  }
+}
+
 export function SignInForm({ next, focus = true }: { next: string; focus?: boolean }) {
-  const [state, act, busy] = useActionState(signIn, null);
+  const [state, act, busy] = useActionState(tryIn, null);
   return (
     <form action={act} className="wsi-form">
       <input type="hidden" name="next" value={next} />

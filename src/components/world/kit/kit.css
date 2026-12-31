@@ -511,3 +511,7 @@ button.wrp-more-link { font-family: inherit; cursor: pointer; }
 .wcv-tk-state.is-done { background: #e6f4ea; color: #1d5a2e; }
 .wcv-tk-wait.is-slow { background: #fde8e4; color: #8a2414; }
 @media (max-width: 560px) { .wcv-vs { grid-template-columns: 1fr; } }
+
+/* A row's own problem, under the row whether it is open or closed. */
+.wpk-row-alert { margin: 0; padding: 0 14px 12px; }
+@media (max-width: 900px) { .wpk-pill { min-height: 44px; } }

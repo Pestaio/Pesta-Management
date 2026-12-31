@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withPm } from "../menu-links";
 import type { OwnerPortal } from "@/lib/world/model";
 import { amount } from "@/lib/world/dates";
 import { fmt } from "../board/words";
@@ -29,7 +30,7 @@ export function PortalHead({ role, theme }: { role: string; theme: ThemeChoice }
   );
 }
 
-export function LandlordScreen({ portal: o, theme, demo }: { portal: OwnerPortal; theme: ThemeChoice; demo: { notice?: string; asOwner: string } | null }) {
+export function LandlordScreen({ portal: o, theme, demo }: { portal: OwnerPortal; theme: ThemeChoice; demo: { notice?: string; asOwner: string; pm?: string } | null }) {
   const pct = o.rent.due > 0 ? (o.rent.collected / o.rent.due) * 100 : null;
   const lived = o.homes.total > 0 ? (o.homes.occupied / o.homes.total) * 100 : null;
   const open = o.repairs.filter((r) => r.status !== "Completed");
@@ -47,8 +48,8 @@ export function LandlordScreen({ portal: o, theme, demo }: { portal: OwnerPortal
       <PortalHead role="Landlord" theme={theme} />
       {demo && (
         <p className="ws-notice">
-          {demo.notice} This is the landlord portal as {o.owner.name} sees it. <Link href="/world/landlord">Pick another landlord</Link>{" "}
-          or <Link href="/world">go back to the property manager</Link>.
+          {demo.notice} This is the landlord portal as {o.owner.name} sees it. <Link href={withPm("/world/landlord", demo.pm)}>Pick another landlord</Link>{" "}
+          or <Link href={withPm("/world", demo.pm)}>go back to the property manager</Link>.
         </p>
       )}
       <main className="wo-main wx-omain">

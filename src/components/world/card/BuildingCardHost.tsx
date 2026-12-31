@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import type { WorldTown } from "@/lib/world/model";
 import { BuildingCard } from "./BuildingCard";
 import { closeBuilding } from "./url";
@@ -16,9 +16,9 @@ export function BuildingCardHost({ town, hqOrg }: { town: Pick<WorldTown, "distr
   }, [town]);
   const building = id ? index.byId.get(id) : undefined;
 
-  // Back where you were when the card closes.
+  // Back where you were when the card closes. Noted before the card takes the keyboard for itself.
   const opener = useRef<Element | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (building) {
       if (!opener.current) opener.current = document.activeElement;
       return;

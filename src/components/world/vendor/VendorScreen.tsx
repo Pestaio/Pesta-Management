@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withPm } from "../menu-links";
 import { VendorAlertsPicker } from "./VendorAlerts";
 import type { VendorPortal } from "@/lib/world/model";
 import { amount } from "@/lib/world/dates";
@@ -16,7 +17,7 @@ const FIRST_BILLS = 8;
 const PAPER_WORD = { ok: "Good until", soon: "Runs out", expired: "Ran out" } as const;
 const PAPER_CLASS = { ok: "is-done", soon: "is-you", expired: "is-late" } as const;
 
-export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal; theme: ThemeChoice; demo: { notice?: string; asVendor: string } | null }) {
+export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal; theme: ThemeChoice; demo: { notice?: string; asVendor: string; pm?: string } | null }) {
   if (o.fromCopy) return <CopyPortal portal={o} from={o.fromCopy} theme={theme} />;
   const ins = o.papers?.insurance;
   return (
@@ -24,8 +25,8 @@ export function VendorScreen({ portal: o, theme, demo }: { portal: VendorPortal;
       <PortalHead role="Vendor" theme={theme} />
       {demo && (
         <p className="ws-notice">
-          {demo.notice} This is the vendor portal as {o.vendor.name} sees it. <Link href="/world/vendor">Pick another vendor</Link>{" "}
-          or <Link href="/world">go back to the property manager</Link>.
+          {demo.notice} This is the vendor portal as {o.vendor.name} sees it. <Link href={withPm("/world/vendor", demo.pm)}>Pick another vendor</Link>{" "}
+          or <Link href={withPm("/world", demo.pm)}>go back to the property manager</Link>.
         </p>
       )}
       <main className="wo-main wv-main">

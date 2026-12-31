@@ -2,7 +2,7 @@
 
 import type { GeoJSONFeature, GeoJSONSource, Map as GlMap, MapLayerMouseEvent, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openBuilding } from "../card/url";
 import { useRouter } from "next/navigation";
 import { pickRealBuilding, setRealFloors, setRealRoof } from "@/lib/world/actions";
@@ -129,12 +129,22 @@ function label(p: { name: string | null; address: string }) {
   return p.name ?? p.address;
 }
 
+const notSaved = () => ({ ok: false as const, problem: "That did not save. Check your internet and try again." });
+
 type Unplaced = { id: string; name: string | null; address: string };
 
 /** compact: one building in a small frame (the resident portal): no Earth view and no list of buildings.
  *  you: the words on that building's pin in place of its name ("You live here"), with a button back to it. */
-export default function RealMap({ settings, points, title, missing, unplaced = [], canPick = false, compact = false, you }: { settings: RealSettings; points: RealPoint[]; title: string; missing: string | null; unplaced?: Unplaced[]; canPick?: boolean; compact?: boolean; you?: string }) {
+export default function RealMap({ settings: givenSettings, points: givenPoints, title, missing, unplaced = [], canPick = false, compact = false, you }: { settings: RealSettings; points: RealPoint[]; title: string; missing: string | null; unplaced?: Unplaced[]; canPick?: boolean; compact?: boolean; you?: string }) {
   const router = useRouter();
+  // A page refresh sends the same buildings as new objects. The map is made again only when a building or its place
+  // really changed, so saving floors or a roof never throws the person back to the start.
+  const placesKey = JSON.stringify(givenPoints.map((p) => [p.id, p.name, p.address, p.lat, p.lng, p.on, p.area, p.shaped]));
+  const settingsKey = JSON.stringify(givenSettings);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const points = useMemo(() => givenPoints, [placesKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const settings = useMemo(() => givenSettings, [settingsKey]);
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GlMap | null>(null);
   const found = useRef(new Map<string, Found>());
@@ -351,7 +361,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
           const height = best.height || 6;
           const one = withParts({ poly, height, base: best.base, at: centerOf(poly) }, outlines);
           setPickSay({ text: "Keeping it", bad: false });
-          const r = await pickRealBuilding(p.id, poly, height, one.parts);
+          const r = await pickRealBuilding(p.id, poly, height, one.parts).catch(notSaved);
           if (!r.ok) {
             setPickSay({ text: r.problem, bad: true });
             return;
@@ -444,7 +454,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
 
   const changeFloors = async (p: RealPoint, n: number) => {
     setPickSay({ text: "Keeping it", bad: false });
-    const r = await setRealFloors(p.id, n);
+    const r = await setRealFloors(p.id, n).catch(notSaved);
     if (!r.ok) {
       setPickSay({ text: r.problem, bad: true });
       return;
@@ -458,7 +468,7 @@ export default function RealMap({ settings, points, title, missing, unplaced = [
 
   const changeRoof = async (p: RealPoint, form: "flat" | "pitched" | "sawtooth") => {
     setPickSay({ text: "Keeping it", bad: false });
-    const r = await setRealRoof(p.id, form);
+    const r = await setRealRoof(p.id, form).catch(notSaved);
     if (!r.ok) {
       setPickSay({ text: r.problem, bad: true });
       return;

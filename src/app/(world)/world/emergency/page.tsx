@@ -48,7 +48,7 @@ export default async function EmergencyPage({ searchParams }: { searchParams: Pr
         <TownHeader town={town.value} view="emergency" links={links} theme={theme} menu />
         {source.notice && !company && <p className="ws-notice">{source.notice}</p>}
         <main className="ws-main">
-          <OnCallScreen key={current.id} view={onCall.value} managerId={current.id} canEdit={canEdit} readOnlyWhy={readOnlyWhy} />
+          <OnCallScreen key={current.id} view={onCall.value} managerId={current.id} zone={town.value.timeZone} canEdit={canEdit} readOnlyWhy={readOnlyWhy} />
           <Suspense fallback={null}>
             <BuildingCardHost town={{ districts: town.value.districts, buildings: town.value.buildings, manager: town.value.manager }} />
           </Suspense>

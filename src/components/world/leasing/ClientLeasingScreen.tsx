@@ -49,6 +49,8 @@ function dayOf(when: string) {
 export function ClientLeasingScreen({ data, canChange = false }: { data: ClientLeasingView; canChange?: boolean }) {
   // What the office saved on this page, on top of what the page loaded with.
   const [saved, setSaved] = useState<Record<string, OfficeView>>({});
+  // Kept here, not in the Team part: that part is taken away when another one opens, and what was saved must stay.
+  const [showing, setShowing] = useState(data.showing);
   const [period, setPeriod] = useState<Period>("all");
   const all = { ...data, prospects: data.prospects.map((p) => (saved[p.key] ? { ...p, office: saved[p.key]! } : p)) };
   // The time filter counts tours and people looking. Who to call back and the homes for rent are about now, so they stay.
@@ -70,7 +72,7 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
   return (
     <div className="wpk wls2">
       <datalist id="wls-showers">
-        {d.showing.people.map((n) => (
+        {showing.people.map((n) => (
           <option key={n} value={n} />
         ))}
       </datalist>
@@ -118,7 +120,7 @@ export function ClientLeasingScreen({ data, canChange = false }: { data: ClientL
         {tab === "homes" && <ForRentBox d={d} />}
         {tab === "team" && (
           <div className="wpk-cols is-even">
-            <TeamBox d={d} />
+            <TeamBox d={d} team={showing} setTeam={setShowing} />
             <FactsBox facts={d.facts} agent={d.agent} />
           </div>
         )}
@@ -232,7 +234,7 @@ function CalledBack({ who, saveAs, seen, onDone }: { who: string; saveAs: string
       const r = await saveLeasingMove(key, "stage", stage, seen).catch(() => null);
       if (!r) return setSaid("That did not save. Check your internet and try again.");
       if (!r.ok) return setSaid(r.problem);
-      onDone(key, r.value, words);
+      onDone(saveAs, r.value, words);
     });
   return (
     <div className="wls-up" role="group" aria-label={`How the call with ${who} went`}>
@@ -411,14 +413,17 @@ function ProspectsBox({ list, span, words, zone, saving, canChange, onSaved }: {
   const [shown, setShown] = useState(PAGE);
   const [q, setQ] = useState("");
   const [stage, setStage] = useState<LeadStatus | "all" | "visit">("all");
+  // The person just updated stays in the list, even when their new stage no longer fits the choice above it.
+  const [kept, setKept] = useState<string | null>(null);
   const canSave = canChange && saving.on && !saving.problem;
   const stages = [...new Set(list.map(stageOf))];
   const visits = list.filter((p) => p.wantsVisit && !p.office.stage).length;
   const needle = q.trim().toLowerCase();
   const shownList = list.filter(
     (p) =>
+      p.key === kept ||
       (stage === "all" || (stage === "visit" ? p.wantsVisit && !p.office.stage : stageOf(p) === stage)) &&
-      (!needle || `${p.name} ${p.address ?? ""} ${p.asked} ${p.phone ?? ""}`.toLowerCase().includes(needle)),
+        (!needle || `${p.name} ${p.address ?? ""} ${p.asked} ${p.phone ?? ""}`.toLowerCase().includes(needle)),
   );
   return (
     <Panel flat
@@ -431,12 +436,12 @@ function ProspectsBox({ list, span, words, zone, saving, canChange, onSaved }: {
       {saving.problem && <p className="wpk-hint">{saving.problem}</p>}
       {list.length > 0 && (
         <div className="wpk-tools">
-          <Search value={q} onChange={setQ} label="Find a person" placeholder="Name, building or phone" />
+          <Search value={q} onChange={(v) => { setKept(null); setQ(v); }} label="Find a person" placeholder="Name, building or phone" />
           {stages.length > 1 || visits ? (
             <Seg
               label="Show"
               value={stage}
-              onChange={setStage}
+              onChange={(s) => { setKept(null); setStage(s); }}
               options={[
                 { key: "all" as const, label: "All", n: list.length },
                 ...(visits ? [{ key: "visit" as const, label: "Wants a visit", n: visits }] : []),
@@ -453,7 +458,7 @@ function ProspectsBox({ list, span, words, zone, saving, canChange, onSaved }: {
       ) : (
         <Rows label="People looking for a home">
           {shownList.slice(0, shown).map((p) => (
-            <Prospect key={p.key} p={p} zone={zone} canSave={canSave} onSaved={(v) => onSaved(p.key, v)} />
+            <Prospect key={p.key} p={p} zone={zone} canSave={canSave} onSaved={(v) => { setKept(p.key); onSaved(p.key, v); }} />
           ))}
         </Rows>
       )}
@@ -627,8 +632,7 @@ function RentHome({ h, twoPrices }: { h: RentalHome; twoPrices: boolean }) {
 }
 
 /** Who works on leasing: the agents in the console (live or not), the people who show homes, and the calendar. */
-function TeamBox({ d }: { d: ClientLeasingView }) {
-  const [team, setTeam] = useState(d.showing);
+function TeamBox({ d, team, setTeam }: { d: ClientLeasingView; team: ShowingTeam; setTeam: (t: ShowingTeam) => void }) {
   const showers = new Map<string, number>();
   for (const p of d.prospects) if (p.office.shownBy) showers.set(p.office.shownBy, (showers.get(p.office.shownBy) ?? 0) + 1);
   const names = [...team.people, ...[...showers.keys()].filter((n) => !team.people.some((x) => x.toLowerCase() === n.toLowerCase()))];
@@ -778,7 +782,7 @@ function TeamEditor({ team, connected, onSaved }: { team: ShowingTeam; connected
   const [add, setAdd] = useState("");
   const [said, setSaid] = useState("");
   const [busy, start] = useTransition();
-  const save = (nextPeople: string[], nextOwner: string | null, done: string) =>
+  const save = (nextPeople: string[], nextOwner: string | null, done: string, after?: () => void) =>
     start(async () => {
       setSaid("Saving…");
       const r = await saveShowingTeam(nextPeople, nextOwner).catch(() => null);
@@ -786,6 +790,7 @@ function TeamEditor({ team, connected, onSaved }: { team: ShowingTeam; connected
       if (!r.ok) return setSaid(r.problem);
       onSaved(r.value);
       setSaid(done);
+      after?.();
     });
   return (
     <details className="wls-else wlt-edit">
@@ -819,12 +824,11 @@ function TeamEditor({ team, connected, onSaved }: { team: ShowingTeam; connected
           e.preventDefault();
           const who = add.trim();
           if (!who) return setSaid("Write the name first.");
-          save([...people, who], owner, `Saved: ${who} shows homes.`);
-          setAdd("");
+          save([...people, who], owner, `Saved: ${who} shows homes.`, () => setAdd(""));
         }}
       >
         <label htmlFor="wlt-add">Add a person who shows homes</label>
-        <input id="wlt-add" className="wls-in" value={add} maxLength={80} autoComplete="off" placeholder="Their name" onChange={(e) => setAdd(e.target.value)} />
+        <input id="wlt-add" className="wls-in" value={add} readOnly={busy} maxLength={80} autoComplete="off" placeholder="Their name" onChange={(e) => setAdd(e.target.value)} />
         <button type="submit" className="wls-save" disabled={busy}>Add</button>
       </form>
       <p className="wls-up-said" role="status">{said}</p>

@@ -184,8 +184,11 @@ describe("resident portal", () => {
     const r = (await residentsOf("pm-5"))[0];
     const refused = await src.residentAsk("demo-org", { residentId: r.id, about: "rent", text: "Please charge my card 4111111111111111" });
     expect(refused.ok).toBe(false);
-    expect(JSON.stringify(await portalOf(r.id))).not.toContain("4111");
-    expect(JSON.stringify(await outbox())).not.toContain("4111");
+    // The whole number and its words: four digits alone also turn up in a random id.
+    for (const kept of [JSON.stringify(await portalOf(r.id)), JSON.stringify(await outbox())]) {
+      expect(kept).not.toMatch(/4111[ -]?1111/);
+      expect(kept).not.toContain("charge my card");
+    }
     expect((await src.residentAsk("demo-org", { residentId: r.id, about: "rent", text: "hi" })).ok).toBe(false);
     expect((await src.residentAsk("demo-org", { residentId: r.id, about: "nope" as "rent", text: "When is rent due?" })).ok).toBe(false);
   });

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AddButtons } from "./add/AddButtons";
 import { signOut } from "@/lib/world/sign-in-actions";
-import { CLIENT_KEYS, type MenuLinks } from "./menu-links";
+import { CLIENT_KEYS, withPm, type MenuLinks } from "./menu-links";
+import { SignOutForm } from "./sign-in/SignOutForm";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
 
 // The office's main menu: always on the left on a wide screen, behind a Menu button on a phone.
@@ -64,6 +65,9 @@ export function WorldShell({ links, theme, add, company = null, children }: { li
   const ghost = (it: Item) => !!company && !CLIENT_KEYS.includes(it.key);
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  const menu = useRef<HTMLElement>(null);
+  // The manager whose town this is, from the board's own link: the portals lead back to it.
+  const pm = new URLSearchParams(links.board.split("?")[1] ?? "").get("pm");
   // The header's Menu button (phones) asks for the menu with an event, so the header can stay on the server.
   useEffect(() => {
     const toggle = () => setOpen((o) => !o);
@@ -72,9 +76,17 @@ export function WorldShell({ links, theme, add, company = null, children }: { li
   }, []);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // Phones: the keyboard goes into the menu, and back to the Menu button when it closes.
+    const box = menu.current;
+    box?.querySelector<HTMLElement>(".wsh-brand")?.focus({ preventScroll: true });
+    // Escape in "Add a building" closes that card, not the menu under it.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open]") && setOpen(false);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      const at = document.activeElement;
+      if (!at || at === document.body || box?.contains(at)) document.querySelector<HTMLElement>(".wsh-menu-btn")?.focus({ preventScroll: true });
+    };
   }, [open]);
   // The company the Pesta team has open is the same for every tab of the browser. When another tab opens a different one,
   // this page would show one company and save to the other, so it moves to the company that is open now.
@@ -115,7 +127,7 @@ export function WorldShell({ links, theme, add, company = null, children }: { li
   const close = () => setOpen(false);
   return (
     <div className={`wsh${open ? " is-open" : ""}${slim ? " is-slim" : ""}`}>
-      <nav className="wsh-menu" id="w-main-menu" aria-label="Main menu">
+      <nav ref={menu} className="wsh-menu" id="w-main-menu" aria-label="Main menu">
         <div className="wsh-top">
         <button type="button" className="wsh-slim" onClick={toggleSlim} aria-expanded={!slim} aria-controls="w-main-menu" aria-label={slim ? "Show the whole menu" : "Make the menu smaller"} title={slim ? "Show the whole menu" : "Make the menu smaller"}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -166,9 +178,7 @@ export function WorldShell({ links, theme, add, company = null, children }: { li
           <ul className="wsh-list wsh-small wsh-co-go">
             <li>
               {company.own ? (
-                <form action={signOut}>
-                  <button type="submit">Sign out</button>
-                </form>
+                <SignOutForm action={signOut} label="Sign out" />
               ) : (
                 <Link href="/world/hq" onClick={close}>
                   <span>Back to Pesta HQ</span>
@@ -182,7 +192,7 @@ export function WorldShell({ links, theme, add, company = null, children }: { li
         <ul className="wsh-list wsh-small">
           {PORTALS.map((p) => (
             <li key={p.href}>
-              <Link href={p.href} aria-current={path === p.href ? "page" : undefined} onClick={close}>
+              <Link href={withPm(p.href, pm)} aria-current={path === p.href ? "page" : undefined} onClick={close}>
                 <span>{p.label}</span>
               </Link>
             </li>

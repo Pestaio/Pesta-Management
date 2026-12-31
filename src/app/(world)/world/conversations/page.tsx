@@ -48,7 +48,7 @@ export default async function ConversationsPage({ searchParams }: { searchParams
         <TownHeader town={town.value} view="conversations" links={links} theme={theme} menu />
         {source.notice && !company && <p className="ws-notice">{source.notice}</p>}
         <main className="ws-main">
-          <ConversationsScreen key={current.id} view={talks.value} managerId={current.id} canChange={canEdit} readOnlyWhy={readOnlyWhy} />
+          <ConversationsScreen key={current.id} view={talks.value} managerId={current.id} zone={town.value.timeZone} canChange={canEdit} readOnlyWhy={readOnlyWhy} />
           <Suspense fallback={null}>
             <BuildingCardHost town={{ districts: town.value.districts, buildings: town.value.buildings, manager: town.value.manager }} />
           </Suspense>

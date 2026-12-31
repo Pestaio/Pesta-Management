@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { isConsoleOrg } from "@/lib/world/console/world";
 import Link from "next/link";
 import { LandlordScreen, PortalHead } from "@/components/world/landlord/LandlordScreen";
+import { withPm } from "@/components/world/menu-links";
 import { Missing } from "@/components/world/Missing";
 import { getCurrentUser } from "@/lib/world/current-user";
 import { countWindows } from "@/lib/world/model";
@@ -16,8 +17,9 @@ import { fmt } from "@/components/world/board/words";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Landlord portal · Pesta World", robots: { index: false } };
 
-export default async function LandlordPage({ searchParams }: { searchParams: Promise<{ as?: string }> }) {
-  const { as } = await searchParams;
+export default async function LandlordPage({ searchParams }: { searchParams: Promise<{ as?: string; pm?: string | string[] }> }) {
+  const { as, pm: asked } = await searchParams;
+  const pm = typeof asked === "string" ? asked : undefined;
   const theme = await themeChoice();
   const source = await getSource();
   // The portals of a real client's World come when its data does; the office there sees its own board.
@@ -30,7 +32,7 @@ export default async function LandlordPage({ searchParams }: { searchParams: Pro
     if (off) return <Missing title="Landlord portal" detail={off} />;
     const portal = await source.ownerPortal(viewer.orgId, viewer.ownerId);
     if (!portal.ok) return <Missing title="Landlord portal" detail={portal.missing} />;
-    return <LandlordScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asOwner: viewer.ownerId } : null} />;
+    return <LandlordScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asOwner: viewer.ownerId, pm } : null} />;
   }
   const gone = await portalGone();
   if (gone) return <Missing title="Landlord portal" detail={gone} />;
@@ -46,6 +48,7 @@ export default async function LandlordPage({ searchParams }: { searchParams: Pro
     if (!t.ok) continue;
     const homes = new Map(t.value.buildings.map((b) => [b.id, countWindows(b.windows).total]));
     towns.push({
+      id: m.id,
       manager: m.name,
       landlords: [...t.value.districts]
         .sort((a, b) => a.name.localeCompare(b.name))
@@ -57,7 +60,7 @@ export default async function LandlordPage({ searchParams }: { searchParams: Pro
       <PortalHead role="Landlord" theme={theme} />
       <p className="ws-notice">
         {source.notice} Pick a landlord to see the portal the way they will. A real landlord signs in with their own link and only ever sees theirs.{" "}
-        <Link href="/world">Back to the property manager</Link>
+        <Link href={withPm("/world", pm)}>Back to the property manager</Link>
       </p>
       <main className="wo-main">
         <section className="wo-hero">
@@ -70,7 +73,7 @@ export default async function LandlordPage({ searchParams }: { searchParams: Pro
             <ul className="wo-pick">
               {t.landlords.map((l) => (
                 <li key={l.id}>
-                  <Link href={`/world/landlord?as=${encodeURIComponent(l.id)}`}>
+                  <Link href={withPm(`/world/landlord?as=${encodeURIComponent(l.id)}`, t.id)}>
                     <b>{l.name}</b>
                     <span>
                       <span className="w-num">{fmt(l.buildings)}</span> {l.buildings === 1 ? "building" : "buildings"}, <span className="w-num">{fmt(l.homes)}</span> {l.homes === 1 ? "home" : "homes"}

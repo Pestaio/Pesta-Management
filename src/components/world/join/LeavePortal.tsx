@@ -1,13 +1,8 @@
 import { leavePortal } from "@/lib/world/portal-actions";
+import { SignOutForm } from "../sign-in/SignOutForm";
 
 // "Sign out on this phone", at the foot of a portal opened with its link. For a shared or lost phone.
 
 export function LeavePortal() {
-  return (
-    <form action={leavePortal} className="wj-leave">
-      <button type="submit" className="wn-other">
-        Sign out on this phone
-      </button>
-    </form>
-  );
+  return <SignOutForm action={leavePortal} className="wj-leave" button="wn-other" label="Sign out on this phone" />;
 }

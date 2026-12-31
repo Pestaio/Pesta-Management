@@ -21,7 +21,8 @@ const KINDS: { kind: PropertyKind; hint: string }[] = [
 const STEPS = ["Where is it?", "Whose is it?", "What is it?", "Check and add"] as const;
 const STEP_FIELDS: string[][] = [["address", "city", "state", "zip"], ["landlord"], ["kind", "homes", "rented", "yearBuilt"], []];
 
-function Modal({ open, onClose, label, children }: { open: boolean; onClose: () => void; label: string; children: React.ReactNode }) {
+/** busy: a save is on its way, so the card stays until it is known how it went. */
+function Modal({ open, busy, onClose, label, children }: { open: boolean; busy: boolean; onClose: () => void; label: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -30,7 +31,7 @@ function Modal({ open, onClose, label, children }: { open: boolean; onClose: () 
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className="wa" aria-label={label} onClose={onClose} onCancel={onClose}>
+    <dialog ref={ref} className="wa" aria-label={label} onClose={onClose} onCancel={(e) => (busy ? e.preventDefault() : onClose())}>
       {open && children}
     </dialog>
   );
@@ -39,6 +40,7 @@ function Modal({ open, onClose, label, children }: { open: boolean; onClose: () 
 export function AddButtons({ managerId, landlords }: { managerId: string; landlords: Landlord[] }) {
   const [open, setOpen] = useState<"building" | "landlord" | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   return (
     <div className="wa-buttons">
       <button type="button" className="wt-btn" onClick={() => setOpen("building")}>
@@ -48,21 +50,25 @@ export function AddButtons({ managerId, landlords }: { managerId: string; landlo
         Add a landlord
       </button>
       <p className="wa-done" role="status">{done}</p>
-      <Modal open={open === "building"} onClose={() => setOpen(null)} label="Add a building">
-        <AddBuilding managerId={managerId} landlords={landlords} onDone={(msg) => { setOpen(null); setDone(msg); }} onCancel={() => setOpen(null)} />
+      <Modal open={open === "building"} busy={busy} onClose={() => setOpen(null)} label="Add a building">
+        <AddBuilding managerId={managerId} landlords={landlords} onDone={(msg) => { setOpen(null); setDone(msg); }} onCancel={() => setOpen(null)} onBusy={setBusy} />
       </Modal>
-      <Modal open={open === "landlord"} onClose={() => setOpen(null)} label="Add a landlord">
-        <AddLandlord managerId={managerId} onDone={(msg) => { setOpen(null); setDone(msg); }} onCancel={() => setOpen(null)} />
+      <Modal open={open === "landlord"} busy={busy} onClose={() => setOpen(null)} label="Add a landlord">
+        <AddLandlord managerId={managerId} onDone={(msg) => { setOpen(null); setDone(msg); }} onCancel={() => setOpen(null)} onBusy={setBusy} />
       </Modal>
     </div>
   );
 }
 
-function AddLandlord({ managerId, onDone, onCancel }: { managerId: string; onDone: (msg: string) => void; onCancel: () => void }) {
+function AddLandlord({ managerId, onDone, onCancel, onBusy }: { managerId: string; onDone: (msg: string) => void; onCancel: () => void; onBusy: (b: boolean) => void }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     start(async () => {
@@ -77,7 +83,7 @@ function AddLandlord({ managerId, onDone, onCancel }: { managerId: string; onDon
     <form onSubmit={save} className="wa-form">
       <header className="wa-head">
         <h2 className="w-head">Add a landlord</h2>
-        <button type="button" className="wk-x" onClick={onCancel} aria-label="Close">×</button>
+        <button type="button" className="wk-x" disabled={busy} onClick={onCancel} aria-label="Close">×</button>
       </header>
       <label className="wa-field">
         <span>Landlord name</span>
@@ -85,20 +91,24 @@ function AddLandlord({ managerId, onDone, onCancel }: { managerId: string; onDon
       </label>
       {problem && <p id="wa-l-problem" className="wa-problem" role="alert">{problem}</p>}
       <div className="wa-nav">
-        <button type="button" className="wa-ghost" onClick={onCancel}>Cancel</button>
+        <button type="button" className="wa-ghost" disabled={busy} onClick={onCancel}>Cancel</button>
         <button type="submit" className="wa-go" disabled={busy}>{busy ? "Adding" : "Add the landlord"}</button>
       </div>
     </form>
   );
 }
 
-function AddBuilding({ managerId, landlords, onDone, onCancel }: { managerId: string; landlords: Landlord[]; onDone: (msg: string) => void; onCancel: () => void }) {
+function AddBuilding({ managerId, landlords, onDone, onCancel, onBusy }: { managerId: string; landlords: Landlord[]; onDone: (msg: string) => void; onCancel: () => void; onBusy: (b: boolean) => void }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [f, setF] = useState({ address: "", city: "", state: "", zip: "", kind: "" as PropertyKind | "", homes: "1", rented: "0", yearBuilt: "" });
   const [who, setWho] = useState<{ mode: "pick"; id: string } | { mode: "new"; name: string }>({ mode: "pick", id: "" });
   const [problem, setProblem] = useState<{ text: string; field: string } | null>(null);
   const [busy, start] = useTransition();
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
   const stepRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => stepRef.current?.focus(), [step]);
 
@@ -174,7 +184,7 @@ function AddBuilding({ managerId, landlords, onDone, onCancel }: { managerId: st
           <p className="wa-step">Step <span className="w-num">{step + 1}</span> of <span className="w-num">4</span></p>
           <h2 className="w-head" ref={stepRef} tabIndex={-1}>{STEPS[step]}</h2>
         </div>
-        <button type="button" className="wk-x" onClick={onCancel} aria-label="Close">×</button>
+        <button type="button" className="wk-x" disabled={busy} onClick={onCancel} aria-label="Close">×</button>
       </header>
       <ol className="wa-dots" aria-hidden>
         {STEPS.map((s, i) => <li key={s} className={i <= step ? "on" : undefined} />)}
@@ -277,7 +287,7 @@ function AddBuilding({ managerId, landlords, onDone, onCancel }: { managerId: st
       {problem && <p id="wa-problem" className="wa-problem" role="alert">{problem.text}</p>}
 
       <div className="wa-nav">
-        {step > 0 ? <button type="button" className="wa-ghost" onClick={() => { setProblem(null); setStep(step - 1); }}>Back</button> : <button type="button" className="wa-ghost" onClick={onCancel}>Cancel</button>}
+        {step > 0 ? <button type="button" className="wa-ghost" onClick={() => { setProblem(null); setStep(step - 1); }}>Back</button> : <button type="button" className="wa-ghost" disabled={busy} onClick={onCancel}>Cancel</button>}
         <button type="submit" className="wa-go" disabled={busy}>{step < 3 ? "Next" : busy ? "Adding" : "Add the building"}</button>
       </div>
     </form>

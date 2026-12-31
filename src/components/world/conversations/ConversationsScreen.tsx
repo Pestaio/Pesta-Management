@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { saveFactFix, saveHandoff } from "@/lib/world/actions";
+import { dateFormat } from "@/lib/world/dates";
 import { FIX_MAX, fixProblem, wrongWords, type FactFix } from "@/lib/world/fact-fix";
 import { holderWords, type Conversation, type ConversationsView, type Ticket, type TicketsView } from "@/lib/world/handoff";
 import { CallIcon, Empty, Face, PageHead } from "../kit/Kit";
@@ -17,34 +18,44 @@ const failed = () => ({ ok: false as const, problem: "That did not go through. T
 type Tab = "agents" | "mine" | "fixes" | "tickets";
 const TABS: readonly Tab[] = ["agents", "mine", "fixes", "tickets"];
 
-export function ConversationsScreen({ view, managerId, canChange, readOnlyWhy }: { view: ConversationsView; managerId: string; canChange: boolean; readOnlyWhy: string | null }) {
+export function ConversationsScreen({ view, managerId, zone, canChange, readOnlyWhy }: { view: ConversationsView; managerId: string; zone: string | null; canChange: boolean; readOnlyWhy: string | null }) {
   const [list, setList] = useState(view.list);
   const [said, setSaid] = useState<{ caller: string; words: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [fixes, setFixes] = useState(view.fixes);
+  // What moved: said above the list, because the conversation itself goes to the other tab.
+  const [moved, setMoved] = useState<{ n: number; words: string } | null>(null);
+  // Fixes half written: kept here, so taking the conversation or looking at another tab never loses the words.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // The tab to start on is chosen once, so taking the first conversation does not jump the page to another tab.
+  const [first] = useState<Tab>(() => (view.list.some((c) => c.heldBy) ? "mine" : "agents"));
   const can = canChange && view.canSave;
   const mine = list.filter((c) => c.heldBy);
   const agents = list.filter((c) => !c.heldBy);
-  const [tab, setTab] = useTab(TABS, mine.length ? "mine" : "agents");
+  const [tab, setTab] = useTab(TABS, first);
+  const draftOf = (caller: string, t: string | null) =>
+    setDrafts((all) => Object.fromEntries([...Object.entries(all).filter(([k]) => k !== caller), ...(t === null ? [] : [[caller, t]])]));
   const fixed = (c: Conversation, f: FactFix, done: string) => {
     setFixes((all) => [f, ...all]);
+    setMoved(null);
     setSaid({ caller: c.caller, words: done, bad: false });
   };
 
   const flip = async (c: Conversation) => {
     setBusy(c.caller);
     setSaid(null);
+    setMoved(null);
     const r = await saveHandoff(managerId, c.caller, c.heldBy === null).catch(failed);
     setBusy(null);
     if (!r.ok) return setSaid({ caller: c.caller, words: r.problem, bad: true });
     const m = r.value.move;
     setList((all) => all.map((x) => (x.caller === c.caller ? { ...x, heldBy: m.take ? { name: m.by, since: m.at } : null } : x)));
-    setSaid({ caller: c.caller, words: r.value.done, bad: false });
+    setMoved((x) => ({ n: (x?.n ?? 0) + 1, words: r.value.done }));
   };
 
   const one = (c: Conversation) => (
     <Talk key={c.caller} c={c} can={can} busy={busy === c.caller} said={said?.caller === c.caller ? said : null} onFlip={() => flip(c)}>
-      {can && <FixBox c={c} managerId={managerId} onFixed={(f, done) => fixed(c, f, done)} />}
+      {can && <FixBox c={c} managerId={managerId} draft={drafts[c.caller]} onDraft={(t) => draftOf(c.caller, t)} onFixed={(f, done) => fixed(c, f, done)} />}
     </Talk>
   );
   const nameOf = new Map(list.map((c) => [c.caller, c.name]));
@@ -64,6 +75,11 @@ export function ConversationsScreen({ view, managerId, canChange, readOnlyWhy }:
           ...(view.tickets ? [{ key: "tickets" as const, label: `Tickets in ${view.tickets.system}`, n: view.tickets.filed }] : []),
         ]}
       />
+      {moved && (
+        <p key={moved.n} className="wcv-said wcv-moved" role="status">
+          {moved.words}
+        </p>
+      )}
       <TabPane k={tab}>
         {tab === "tickets" && view.tickets && <Tickets t={view.tickets} />}
         {tab === "mine" &&
@@ -96,7 +112,7 @@ export function ConversationsScreen({ view, managerId, canChange, readOnlyWhy }:
                     <div className="wcv-main">
                       <p className="wcv-top">
                         <b>{f.agent ?? "The agents"} now says</b>
-                        <time dateTime={f.at} suppressHydrationWarning className="w-num wcv-time">{shortWhen(f.at)}</time>
+                        <time dateTime={f.at} className="w-num wcv-time">{shortWhen(f.at, zone)}</time>
                       </p>
                       <p className="wcv-text">{f.right}</p>
                       <p className="wcv-sub">
@@ -116,13 +132,14 @@ export function ConversationsScreen({ view, managerId, canChange, readOnlyWhy }:
   );
 }
 
-const shortWhen = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+/** In the company's own time zone. With no zone known, only the day. */
+const shortWhen = (iso: string, zone: string | null) => dateFormat(zone ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone } : { month: "short", day: "numeric", timeZone: "UTC" })(Date.parse(iso));
 
 /** "Joy got this wrong": the fact the agent answered from, and a box to write what is right. */
-function FixBox({ c, managerId, onFixed }: { c: Conversation; managerId: string; onFixed: (f: FactFix, done: string) => void }) {
+function FixBox({ c, managerId, draft, onDraft, onFixed }: { c: Conversation; managerId: string; draft?: string; onDraft: (t: string | null) => void; onFixed: (f: FactFix, done: string) => void }) {
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const [right, setRight] = useState(c.fact?.line ?? "");
+  const [open, setOpen] = useState(draft !== undefined);
+  const right = draft ?? c.fact?.line ?? "";
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const agent = c.agent ?? "the agent";
@@ -142,6 +159,7 @@ function FixBox({ c, managerId, onFixed }: { c: Conversation; managerId: string;
     setBusy(false);
     if (!r.ok) return setProblem(r.problem);
     setOpen(false);
+    onDraft(null);
     onFixed(r.value.fix, r.value.done);
   };
   return (
@@ -160,13 +178,13 @@ function FixBox({ c, managerId, onFixed }: { c: Conversation; managerId: string;
       <label htmlFor={`${id}-right`} className="wcv-label">
         What is right?
       </label>
-      <textarea id={`${id}-right`} className="wls-in" rows={3} maxLength={FIX_MAX} value={right} placeholder="The pool is closed on Mondays." onChange={(e) => setRight(e.target.value)} />
+      <textarea id={`${id}-right`} className="wls-in" rows={3} maxLength={FIX_MAX} value={right} placeholder="The pool is closed on Mondays." readOnly={busy} onChange={(e) => onDraft(e.target.value)} />
       <p className="wpk-hint">Never write door codes, passwords or bank numbers here.</p>
       <div className="wpk-btns">
         <button type="submit" className="wpk-btn is-main" disabled={busy}>
           {busy ? "Saving" : "Save the fix"}
         </button>
-        <button type="button" className="wpk-btn" disabled={busy} onClick={() => setOpen(false)}>
+        <button type="button" className="wpk-btn" disabled={busy} onClick={() => { setOpen(false); onDraft(null); }}>
           Cancel
         </button>
       </div>

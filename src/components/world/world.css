@@ -1185,12 +1185,14 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wt-head-menu .wt-row-2 { margin-top: 0; }
 @media (max-width: 900px) {
   .wsh { grid-template-columns: minmax(0, 1fr); }
-  .wsh-menu { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-102%); box-shadow: var(--w-shadow); }
-  .wsh.is-open .wsh-menu { transform: none; }
+  /* Closed, it is out of the tab order too, not only out of sight. */
+  .wsh-menu { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-102%); visibility: hidden; box-shadow: var(--w-shadow); }
+  .wsh.is-open .wsh-menu { transform: none; visibility: visible; }
+  .wsh-menu dialog[open] { visibility: visible; }
   .wsh-scrim { display: block; position: fixed; inset: 0; background: rgba(10, 21, 48, 0.4); z-index: 2; }
   .wsh-menu-btn { display: flex; }
 }
-@media (prefers-reduced-motion: no-preference) { .wsh-menu { transition: transform 180ms ease-out; } }
+@media (prefers-reduced-motion: no-preference) { .wsh-menu { transition: transform 180ms ease-out, visibility 0s 180ms; } .wsh.is-open .wsh-menu { transition: transform 180ms ease-out; } }
 
 /* Towns: a big portfolio is more than one board. */
 /* One slim bar over the board: the two looks, then the towns of a big portfolio, then the fold button. */
@@ -2734,3 +2736,14 @@ div.wr-go { cursor: default; } div.wr-go:hover { background: transparent; }
 
 /* Map credits: links are underlined, so they stand out from the words around them without colour. */
 .world .maplibregl-ctrl-attrib a { text-decoration: underline; }
+
+/* Still signed in: said right under the button that could not reach the internet. */
+.wsi-still { margin: 6px 0 0; font-size: 0.86rem; font-weight: 600; color: var(--w-crit); }
+.world[data-theme="dark"] .wsi-still { color: #ff8a80; }
+/* Fingers: every button a thumb uses is at least 44 px tall. */
+@media (max-width: 900px) {
+  .wx-chips button, .wx-clear, .wx-more, .wb-sos-row button, .wb-sos-fold, .wb-sos-open { min-height: 44px; }
+  .wb-sos-fold { min-width: 44px; }
+  .wb-lp-x { width: 44px; height: 44px; }
+  .wsh-list a, .wsh-ghost > span { min-height: 44px; }
+}

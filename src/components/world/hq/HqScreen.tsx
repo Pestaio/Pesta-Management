@@ -3,6 +3,7 @@ import { PortalHead } from "../landlord/LandlordScreen";
 import { PageHead } from "../kit/Kit";
 import { SignOutEveryone } from "./SignOutEveryone";
 import { signOut as signOutAction } from "@/lib/world/sign-in-actions";
+import { SignOutForm } from "../sign-in/SignOutForm";
 
 // Pesta HQ: Pesta's own team, looking after every property management company on the platform. The control center
 // (ControlCenter.tsx): the Demo example World apart, then every real client counted and listed, read live from the
@@ -26,9 +27,7 @@ export function HqScreen({ theme, demo, demoCard, clients, signOut }: { theme: T
         {clients}
         {signOut && <SignOutEveryone />}
         {signOut && (
-          <form action={signOutAction} className="whc-out">
-            <button type="submit" className="wpk-btn">Sign out</button>
-          </form>
+          <SignOutForm action={signOutAction} className="whc-out" button="wpk-btn" label="Sign out" />
         )}
       </main>
     </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { saveOnCall } from "@/lib/world/actions";
+import { dateFormat } from "@/lib/world/dates";
 import { MOST_PEOPLE, NAME_MAX, NEW_LIST, WAIT_CHOICES, WHEN_CHOICES, WHEN_WORDS, checkPerson, onCallSteps, showPhone, telLink, type OnCallList, type OnCallView, type OnCallWhen, type WaitMin } from "@/lib/world/on-call";
 import { Empty, PageHead, Panel } from "../kit/Kit";
 
@@ -16,11 +17,12 @@ interface Row {
 
 const failed = () => ({ ok: false as const, problem: "That did not go through. Try again in a moment." });
 
-function when(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+/** In the company's own time zone. With no zone known, only the day. */
+function when(iso: string, zone: string | null): string {
+  return dateFormat(zone ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone } : { month: "short", day: "numeric", timeZone: "UTC" })(Date.parse(iso));
 }
 
-export function OnCallScreen({ view: first, managerId, canEdit, readOnlyWhy }: { view: OnCallView; managerId: string; canEdit: boolean; readOnlyWhy: string | null }) {
+export function OnCallScreen({ view: first, managerId, zone, canEdit, readOnlyWhy }: { view: OnCallView; managerId: string; zone: string | null; canEdit: boolean; readOnlyWhy: string | null }) {
   const [view, setView] = useState(first);
   const [editing, setEditing] = useState(false);
   const [done, setDone] = useState("");
@@ -106,8 +108,8 @@ export function OnCallScreen({ view: first, managerId, canEdit, readOnlyWhy }: {
                   <>
                     {" "}
                     Saved by {view.saved.by},{" "}
-                    <time dateTime={view.saved.at} suppressHydrationWarning>
-                      {when(view.saved.at)}
+                    <time dateTime={view.saved.at}>
+                      {when(view.saved.at, zone)}
                     </time>
                     .
                   </>

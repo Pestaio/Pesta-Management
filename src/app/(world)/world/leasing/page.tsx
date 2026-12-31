@@ -51,9 +51,9 @@ export default async function LeasingPage({ searchParams }: { searchParams: Prom
         {source.notice && !company && <p className="ws-notice">{source.notice} Nobody is called, texted or booked from here: Sarah does that in the console.</p>}
         <main className="ws-main">
           {clientLeasing ? (
-            clientLeasing.ok ? <ClientLeasingScreen data={clientLeasing.value} canChange={company?.own ?? false} /> : <Missing title="Leasing" detail={clientLeasing.missing} />
+            clientLeasing.ok ? <ClientLeasingScreen key={current.id} data={clientLeasing.value} canChange={company?.own ?? false} /> : <Missing title="Leasing" detail={clientLeasing.missing} />
           ) : leasing?.ok ? (
-            <LeasingScreen data={leasing.value} canAct={source.canWrite} />
+            <LeasingScreen key={current.id} data={leasing.value} canAct={source.canWrite} />
           ) : (
             <Missing title="Leasing" detail={leasing?.missing ?? "Leasing is not in the data yet."} />
           )}

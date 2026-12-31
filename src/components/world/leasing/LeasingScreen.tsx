@@ -164,6 +164,7 @@ function NeedRow({ s, quiet, managerId, canAct, onDone }: { s: ShowingView; quie
           </button>
         ) : undefined
       }
+      alert={problem}
     >
       {!quiet && <p>{s.why}</p>}
       {first?.note && (
@@ -188,7 +189,6 @@ function NeedRow({ s, quiet, managerId, canAct, onDone }: { s: ShowingView; quie
       <div className="wpk-btns">
         <OpenButton id={s.buildingId} address={s.address} />
       </div>
-      {problem && <p className="wpk-problem">{problem}</p>}
     </Row>
   );
 }
@@ -277,9 +277,9 @@ function TodayRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId:
           </span>
         ) : undefined
       }
+      alert={problem}
     >
       <TourFactsBox s={s} managerId={managerId} canAct={canAct} onDone={onDone} />
-      {problem ? <p className="wpk-problem">{problem}</p> : null}
     </Row>
   );
 }
@@ -479,9 +479,8 @@ function AgentRow({ a, managerId, canAct, onDone }: { a: ShowingAgent; managerId
           </button>
         ) : undefined
       }
-    >
-      {problem ? <p className="wpk-problem">{problem}</p> : null}
-    </Row>
+      alert={problem}
+    />
   );
 }
 

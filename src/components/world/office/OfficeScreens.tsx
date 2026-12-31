@@ -4,6 +4,7 @@ import type { ListCopy, RentReminded, RentRoll, RentView, RepairList, RepairRow,
 import { fmt, one } from "../board/words";
 import { Ring } from "../portal-art";
 import { Busy } from "./Busy";
+import { withPm } from "../menu-links";
 import { NudgeButton, RemindButton } from "./RemindButton";
 import { Avatar, Chips, listHref, OfficeTop, Pager, SearchBox, unitOf, type ListPlace } from "./OfficeParts";
 
@@ -69,7 +70,7 @@ function ResidentLine({ r, at, copy }: { r: ResidentRow; at: ListPlace; copy: bo
         )
       ) : (
         <div className="wrp-side wrn-side">
-        <Link className="wof-btn wrs-portal" href={`/world/resident?as=${encodeURIComponent(r.id)}`}>
+        <Link className="wof-btn wrs-portal" href={withPm(`/world/resident?as=${encodeURIComponent(r.id)}`, at.pm)}>
           Their portal
         </Link>
       </div>
@@ -374,6 +375,7 @@ export function RentScreen({ data, at }: { data: RentView; at: ListPlace }) {
           </p>
           {f.homesOwing > 0 && (
             <RemindButton
+              key={f.id}
               managerId={at.pm}
               who={{ kind: "landlord", id: f.id }}
               label={f.homesOwing === 1 ? "Remind them" : `Remind all ${fmt(f.homesOwing)}`}
@@ -469,7 +471,7 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
                     {copy ? (
                       <span className="wrp-open">{v.name}</span>
                     ) : (
-                      <Link className="wrp-open" href={`/world/vendor?as=${encodeURIComponent(v.id)}`}>
+                      <Link className="wrp-open" href={withPm(`/world/vendor?as=${encodeURIComponent(v.id)}`, at.pm)}>
                         {v.name}
                       </Link>
                     )}
@@ -513,7 +515,7 @@ export function VendorsScreen({ data, at }: { data: VendorList; at: ListPlace })
                 </div>
                 {!copy && (
                   <div className="wrp-side wrn-side">
-                    <Link className="wof-btn wrs-portal" href={`/world/vendor?as=${encodeURIComponent(v.id)}`} tabIndex={-1} aria-hidden>
+                    <Link className="wof-btn wrs-portal" href={withPm(`/world/vendor?as=${encodeURIComponent(v.id)}`, at.pm)} tabIndex={-1} aria-hidden>
                       Their portal
                     </Link>
                   </div>

@@ -21,6 +21,7 @@ export function Row({
   snippet,
   aside,
   side,
+  alert,
   children,
   startOpen = false,
 }: {
@@ -31,6 +32,8 @@ export function Row({
   snippet?: ReactNode;
   aside?: ReactNode;
   side?: ReactNode;
+  /** What went wrong with a button on the row: shown whether the row is open or closed. */
+  alert?: ReactNode;
   children?: ReactNode;
   startOpen?: boolean;
 }) {
@@ -62,6 +65,11 @@ export function Row({
         )}
         {side && <div className="wpk-row-side">{side}</div>}
       </div>
+      {alert && (
+        <p className="wpk-problem wpk-row-alert" role="alert">
+          {alert}
+        </p>
+      )}
       {children && open && (
         <div className="wpk-row-body" id={id}>
           {children}

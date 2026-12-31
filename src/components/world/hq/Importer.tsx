@@ -102,15 +102,20 @@ export function Importer({ client, slug }: { client: string; slug: string }) {
   const readLink = async () => {
     if (!link.trim()) return;
     setBusy("Reading the Google Sheet");
-    const r = await readImportSheet(link.trim());
-    if (!r.ok) setFailed((f) => [...f, r.missing]);
-    else if (r.value.kind === "csv") add([sheetFromText(r.value.text, r.value.name)]);
-    else {
-      const bytes = Uint8Array.from(atob(r.value.base64), (c) => c.charCodeAt(0));
-      await readFiles([new File([bytes], r.value.name, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })]);
+    try {
+      const r = await readImportSheet(link.trim());
+      if (!r.ok) return setFailed((f) => [...f, r.missing]);
+      if (r.value.kind === "csv") add([sheetFromText(r.value.text, r.value.name)]);
+      else {
+        const bytes = Uint8Array.from(atob(r.value.base64), (c) => c.charCodeAt(0));
+        await readFiles([new File([bytes], r.value.name, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })]);
+      }
       setLink("");
+    } catch {
+      setFailed((f) => [...f, "The Google Sheet could not be read. Check your internet and try again."]);
+    } finally {
+      setBusy(null);
     }
-    setBusy(null);
   };
 
   const plans: (Plan & { id: string; sig: string })[] = useMemo(

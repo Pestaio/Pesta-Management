@@ -11,7 +11,7 @@ export function PageHelpButton({ help }: { help: PageHelp }) {
   const id = useId();
   return (
     <>
-      <button type="button" className="wt-btn wt-help" onClick={() => box.current?.showModal()} aria-haspopup="dialog" aria-label={`How does ${help.title} work?`}>
+      <button type="button" className="wt-btn wt-help" onClick={() => box.current?.showModal()} aria-haspopup="dialog" aria-label={`How does ${help.title.replace(/^The /, "the ")} work?`}>
         <span className="wt-help-q" aria-hidden>
           ?
         </span>

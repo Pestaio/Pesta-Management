@@ -57,7 +57,7 @@ export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, pe
           <div className="wt-left">
             {menu && <MenuButton />}
             <PmSwitcher options={links.managers} current={town.manager.id} />
-            <NeedsNow managerId={town.manager.id} managerName={town.manager.name} boardHref={view === "map" ? links.board : undefined} hqOrg={hqOrg} />
+            <NeedsNow key={town.manager.id} managerId={town.manager.id} managerName={town.manager.name} boardHref={view === "map" ? links.board : undefined} hqOrg={hqOrg} />
             <PageHelpButton help={helpFor(help ?? view)} />
             {canAdd && !menu && <AddButtons managerId={town.manager.id} landlords={[...town.districts].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ id: d.id, name: d.name }))} />}
             {people && !menu && (

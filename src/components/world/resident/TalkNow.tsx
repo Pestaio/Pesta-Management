@@ -122,6 +122,11 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     withNote(p.key, p.name, startNow(p.talkUrl), setCallSrc);
   };
   const saidRef = useRef<HTMLParagraphElement>(null);
+  // Which live conversation is open right now, for the buttons elsewhere on the page.
+  const live = useRef<string | null>(null);
+  useEffect(() => {
+    live.current = chatting ? `chat ${who}` : calling ? `call ${who}` : null;
+  }, [chatting, calling, who]);
   const sending = useRef(false);
   const cur = picks.find((p) => p.key === who) ?? picks[0]!;
   const kind: ResidentAskKind = cur.urgent && sos ? "emergency" : cur.kind;
@@ -144,6 +149,12 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
       const k = (e as CustomEvent<ResidentAskKind>).detail;
       const want: Kind = k === "emergency" ? "fix" : k;
       const p = picks.find((x) => x.kind === want) ?? (want === "fix" ? picks.find((x) => x.urgent) : undefined) ?? picks[0]!;
+      // Already writing with them: go to that chat, never start it over.
+      if (live.current === `chat ${p.key}`) {
+        setSos(k === "emergency" && p.urgent);
+        show();
+        return;
+      }
       setWho(p.key);
       setSos(k === "emergency" && p.urgent);
       setCalling(false);
@@ -159,6 +170,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     const onTalk = () => {
       const p = picks.find((x) => x.talkUrl && !x.urgent) ?? picks.find((x) => x.talkUrl);
       if (p) {
+        if (live.current === `call ${p.key}`) return show();
         setWho(p.key);
         openCall(p);
         show();
@@ -225,6 +237,36 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
     setCalling(false);
     setChatting(false);
   };
+  // The phone's Back button and Escape close the chat or call, and leave the resident on their page: the open
+  // conversation is one step in the browser's history. A tap on a link inside the page is not a Back.
+  const inTalk = calling || chatting;
+  useEffect(() => {
+    if (!inTalk) return;
+    const mine = () => (window.history.state as { wTalk?: boolean } | null)?.wTalk === true;
+    const at = window.location.href;
+    if (!mine()) window.history.pushState({ wTalk: true }, "", at);
+    let backed = false;
+    const onBack = () => {
+      if (mine() || window.location.href !== at) return;
+      backed = true;
+      endCall();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) endCall();
+    };
+    window.addEventListener("popstate", onBack);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("popstate", onBack);
+      window.removeEventListener("keydown", onKey);
+      if (backed || !mine()) return;
+      // Ended with the button: take the step out again, without letting the browser move the page.
+      const was = window.history.scrollRestoration;
+      window.history.scrollRestoration = "manual";
+      window.addEventListener("popstate", () => (window.history.scrollRestoration = was), { once: true });
+      window.history.back();
+    };
+  }, [inTalk]);
   const send = async () => {
     // One tap sends once: a second tap while it is on its way does nothing.
     if (sending.current) return;
@@ -382,6 +424,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
               rows={3}
               maxLength={600}
               value={text}
+              readOnly={busy}
               placeholder={to ? `Write to ${to}` : "Write to us"}
               onChange={(e) => setText(e.target.value)}
               aria-invalid={problem ? true : undefined}

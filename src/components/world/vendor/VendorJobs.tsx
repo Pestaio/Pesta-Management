@@ -328,6 +328,7 @@ function BillForm({ job: j, off, tap }: { job: VendorJob; off: boolean; tap: Tap
   const [amount, setAmount] = useState("");
   const [invoice, setInvoice] = useState("");
   const photo = useRef<HTMLCanvasElement | null>(null);
+  const sending = useRef(false);
   const send = j.actions.find((a) => a.step === "bill");
   if (!send) return null;
   return (
@@ -335,9 +336,16 @@ function BillForm({ job: j, off, tap }: { job: VendorJob; off: boolean; tap: Tap
       className="wv-billform"
       onSubmit={async (e) => {
         e.preventDefault();
-        const c = photo.current;
-        const blob = c ? await new Promise<Blob | null>((res) => c.toBlob((b) => res(b), "image/jpeg", 0.82)) : null;
-        void tap(j, send, { amount: Number(amount.replace(/[$,\s]/g, "")), invoice: invoice.trim() || undefined, ...(blob ? { photo: blob } : {}) });
+        // One tap sends one bill: getting the photo ready takes a moment, and a second tap in it does nothing.
+        if (sending.current) return;
+        sending.current = true;
+        try {
+          const c = photo.current;
+          const blob = c ? await new Promise<Blob | null>((res) => c.toBlob((b) => res(b), "image/jpeg", 0.82)) : null;
+          await tap(j, send, { amount: Number(amount.replace(/[$,\s]/g, "")), invoice: invoice.trim() || undefined, ...(blob ? { photo: blob } : {}) });
+        } finally {
+          sending.current = false;
+        }
       }}
     >
       <label>

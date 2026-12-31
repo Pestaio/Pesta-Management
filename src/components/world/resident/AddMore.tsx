@@ -75,7 +75,7 @@ export function AddMore({ refKey, asResident, textOnly = false }: { refKey: stri
     >
       <label className="wr-text">
         <span>What do you want to add?</span>
-        <textarea ref={boxRef} rows={2} maxLength={600} value={text} placeholder="Write here" onChange={(e) => setText(e.target.value)} aria-invalid={problem ? true : undefined} />
+        <textarea ref={boxRef} rows={2} maxLength={600} value={text} readOnly={busy} placeholder="Write here" onChange={(e) => setText(e.target.value)} aria-invalid={problem ? true : undefined} />
       </label>
       {!textOnly && <ShowMike asResident={asResident} files={files} setFiles={setFiles} disabled={busy} to={null} />}
       {problem && <p className="wa-problem">{problem}</p>}

@@ -3,6 +3,7 @@ import { isConsoleOrg } from "@/lib/world/console/world";
 import Link from "next/link";
 import { PortalHead } from "@/components/world/landlord/LandlordScreen";
 import { VendorScreen } from "@/components/world/vendor/VendorScreen";
+import { withPm } from "@/components/world/menu-links";
 import { Missing } from "@/components/world/Missing";
 import { getCurrentUser } from "@/lib/world/current-user";
 import { themeChoice } from "@/lib/world/screen";
@@ -15,8 +16,9 @@ import { portalClosed, vendorViewer, portalGone } from "@/lib/world/viewer";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Vendor portal · Pesta World", robots: { index: false } };
 
-export default async function VendorPage({ searchParams }: { searchParams: Promise<{ as?: string }> }) {
-  const { as } = await searchParams;
+export default async function VendorPage({ searchParams }: { searchParams: Promise<{ as?: string; pm?: string | string[] }> }) {
+  const { as, pm: asked } = await searchParams;
+  const pm = typeof asked === "string" ? asked : undefined;
   const theme = await themeChoice();
   const source = await getSource();
   // In a real client's World a vendor signs in with their link (People with access); the office there has no pick list.
@@ -29,7 +31,7 @@ export default async function VendorPage({ searchParams }: { searchParams: Promi
     if (off) return <Missing title="Vendor portal" detail={off} />;
     const portal = await source.vendorPortal(viewer.orgId, viewer.vendorId);
     if (!portal.ok) return <Missing title="Vendor portal" detail={portal.missing} />;
-    return <VendorScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asVendor: viewer.vendorId } : null} />;
+    return <VendorScreen portal={portal.value} theme={theme} demo={viewer.demo ? { notice: source.notice, asVendor: viewer.vendorId, pm } : null} />;
   }
   const gone = await portalGone();
   if (gone) return <Missing title="Vendor portal" detail={gone} />;
@@ -43,14 +45,14 @@ export default async function VendorPage({ searchParams }: { searchParams: Promi
   const towns = managers.value.map((m) => {
     const mine = vendors.value.filter((v) => v.managerId === m.id);
     const cities = [...new Set(mine.map((v) => v.city))];
-    return { manager: m.name, cities: cities.map((c) => ({ city: c, vendors: mine.filter((v) => v.city === c) })) };
+    return { id: m.id, manager: m.name, cities: cities.map((c) => ({ city: c, vendors: mine.filter((v) => v.city === c) })) };
   });
   return (
     <div className="wo">
       <PortalHead role="Vendor" theme={theme} />
       <p className="ws-notice">
         {source.notice} Pick a vendor to see the portal the way they will. A real vendor signs in with their own link and only ever sees their own jobs.{" "}
-        <Link href="/world">Back to the property manager</Link>
+        <Link href={withPm("/world", pm)}>Back to the property manager</Link>
       </p>
       <main className="wo-main">
         <section className="wo-hero">
@@ -66,7 +68,7 @@ export default async function VendorPage({ searchParams }: { searchParams: Promi
               <ul className="wo-pick">
                 {c.vendors.map((v) => (
                   <li key={v.id}>
-                    <Link href={`/world/vendor?as=${encodeURIComponent(v.id)}`}>
+                    <Link href={withPm(`/world/vendor?as=${encodeURIComponent(v.id)}`, t.id)}>
                       <b>{v.name}</b>
                       <span>{v.trade}</span>
                     </Link>

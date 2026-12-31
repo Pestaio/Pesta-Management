@@ -16,6 +16,11 @@ export interface MenuLinks {
   people: string;
 }
 
+/** A link that keeps the property manager being looked at, so the way back leads to the same town. */
+export function withPm(href: string, pm: string | null | undefined): string {
+  return pm ? `${href}${href.includes("?") ? "&" : "?"}pm=${encodeURIComponent(pm)}` : href;
+}
+
 export function menuLinks(pm: string, mapPm: string = pm): MenuLinks {
   const q = `?pm=${encodeURIComponent(pm)}`;
   return {

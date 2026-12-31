@@ -15,6 +15,7 @@ import { TownBar } from "./TownBar";
 import type { ThemeChoice } from "./ThemeToggle";
 import { WorldShell } from "./WorldShell";
 import { signOut } from "@/lib/world/sign-in-actions";
+import { SignOutForm } from "./sign-in/SignOutForm";
 
 /** hq: Pesta HQ is looking at this company's World as its PM sees it, read only. A banner says so, and nothing changes data.
  *  hq.own: the client company itself, signed in with their Pesta login, looking at their own World (/world/mine).
@@ -67,9 +68,7 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
             <b>Your World.</b> Live from your Pesta voice console.
           </span>
           <Link className="wmine-go" href="/world/mine/leasing">Leasing</Link>
-          <form action={signOut}>
-            <button type="submit" className="wmine-out">Sign out</button>
-          </form>
+          <SignOutForm action={signOut} button="wmine-out" label="Sign out" />
         </div>
       ) : hq ? (
         <p className="ws-notice wh-banner" role="note">
@@ -98,12 +97,12 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
         {view === "real" && real ? (
           <>
             {bar}
-            <RealView settings={real.settings} points={real.points} title={`Town of ${town.manager.name}`} missing={real.missing} unplaced={real.unplaced} canPick={real.canPick} />
+            <RealView key={town.manager.id} settings={real.settings} points={real.points} title={`Town of ${town.manager.name}`} missing={real.missing} unplaced={real.unplaced} canPick={real.canPick} />
           </>
         ) : view === "board" ? (
           <>
             {bar}
-            <Board key={part.no} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} managerId={town.manager.id} hqOrg={hq?.orgId} rentKnown={!company} at={boardPoints(shown.buildings)} />
+            <Board key={`${town.manager.id}-${part.no}`} town={{ districts: shown.districts, buildings: shown.buildings }} label={parts.length > 1 ? `Town ${part.no} of ${town.manager.name}` : `Town of ${town.manager.name}`} managerId={town.manager.id} hqOrg={hq?.orgId} rentKnown={!company} at={boardPoints(shown.buildings)} />
           </>
         ) : view === "landlords" ? (
           <LandlordsTable rows={landlordRows(town, parts)} pm={town.manager.id} />

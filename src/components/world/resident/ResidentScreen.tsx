@@ -1,5 +1,6 @@
 import { Files } from "../card/Files";
 import Link from "next/link";
+import { withPm } from "../menu-links";
 import type { ResidentPortal, ResidentRequest } from "@/lib/world/model";
 import { amount } from "@/lib/world/dates";
 import { fmt } from "../board/words";
@@ -32,7 +33,7 @@ function leaseDone(start: string, end: string, daysLeft: number): number | null 
   return Math.max(0, Math.min(100, ((total - daysLeft) / total) * 100));
 }
 
-export function ResidentScreen({ portal: o, theme, demo, agents, look = null }: { portal: ResidentPortal; theme: ThemeChoice; demo: { notice?: string; asResident: string } | null; agents: TalkAgent[]; look?: ResidentLook | null }) {
+export function ResidentScreen({ portal: o, theme, demo, agents, look = null }: { portal: ResidentPortal; theme: ThemeChoice; demo: { notice?: string; asResident: string; pm?: string } | null; agents: TalkAgent[]; look?: ResidentLook | null }) {
   const names = agentNames(agents);
   const h = o.home;
   const where = `${h.address}${h.unit ? `, Unit ${h.unit}` : ""}`;
@@ -44,8 +45,8 @@ export function ResidentScreen({ portal: o, theme, demo, agents, look = null }: 
       <PortalHead role="Resident" theme={theme} />
       {demo && (
         <p className="ws-notice">
-          {demo.notice} This is the resident portal as {o.resident.name} sees it. <Link href="/world/resident">Pick another resident</Link>{" "}
-          or <Link href="/world">go back to the property manager</Link>.
+          {demo.notice} This is the resident portal as {o.resident.name} sees it. <Link href={withPm("/world/resident", demo.pm)}>Pick another resident</Link>{" "}
+          or <Link href={withPm("/world", demo.pm)}>go back to the property manager</Link>.
         </p>
       )}
       <main className="wo-main wr-main wx-main">
