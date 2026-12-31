@@ -1,6 +1,7 @@
 // What people add in the app while it runs on demo data. Kept in this server's memory: it is gone when the app
 // restarts, and the screens say so. New IDs come from nextId, never from "last row + 1".
 import { WINDOW_CODE, type WindowState, type WorldBuilding } from "../model";
+import { streetKey } from "../import/build";
 import type { IdTab, NewOwner, NewProperty, Saved } from "../source";
 import { addedOwner, demoShared, demoTown, unitLabels } from "./portfolio";
 
@@ -28,11 +29,18 @@ export function addOwner(input: NewOwner): Saved<{ id: string }> {
 export function addProperty(input: NewProperty, by: string, now = Date.now()): Saved<{ id: string }> {
   const t = demoTown(input.managerId);
   if (!t) return { ok: false, problem: "That property manager is not in the demo data." };
-  const district = t.town.districts.find((d) => d.id === input.ownerId);
-  if (!district) return { ok: false, problem: "Pick a landlord from this town, or add a new one." };
   const address = clean(input.address);
   const city = clean(input.city);
-  if (t.town.buildings.some((b) => same(b.address, address) && same(b.place.city ?? "", city))) return { ok: false, problem: `${address} in ${city} is already in this town.` };
+  if (t.town.buildings.some((b) => streetKey(b.address) === streetKey(address) && same(b.place.city ?? "", city))) return { ok: false, problem: `${address} in ${city} is already in this town.` };
+  // Everything about the building is checked by now, so a new landlord is never left behind without it.
+  let ownerId = input.ownerId;
+  if (input.newOwner !== undefined) {
+    const added = addOwner({ managerId: input.managerId, name: input.newOwner });
+    if (!added.ok) return added;
+    ownerId = added.value.id;
+  }
+  const district = t.town.districts.find((d) => d.id === ownerId);
+  if (!district) return { ok: false, problem: "Pick a landlord from this town, or add a new one." };
 
   const id = nextId("properties");
   const labels = unitLabels(input.kind, input.homes);

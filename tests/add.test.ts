@@ -51,6 +51,17 @@ describe("adding to the demo town", () => {
     // The same address twice is refused.
     expect(addProperty({ managerId: "pm-2", ownerId: owner.value.id, ...good, kind: "multifamily", state: "TX", city: "Dallas", zip: "75201" }, "Test person")).toMatchObject({ ok: false });
   });
+  it("saves a new landlord together with the building, or neither", () => {
+    const form = { managerId: "pm-3", ownerId: "", newOwner: "Willow Walk Homes", ...good, kind: "multifamily" as const, address: "77 Test Street", city: "Testville", state: "CA", zip: "90012" };
+    const names = () => demoTown("pm-3")!.town.districts.filter((d) => /^Willow Walk/.test(d.name)).map((d) => [d.name, d.buildingIds.length]);
+    expect(addProperty(form, "Test person").ok).toBe(true);
+    // The same address written another way is the same building, and its new landlord is not left behind without one.
+    expect(addProperty({ ...form, newOwner: "Willow Walk Two", address: "77 Test St" }, "Test person")).toMatchObject({ ok: false, problem: "77 Test St in Testville is already in this town." });
+    expect(names()).toEqual([["Willow Walk Homes", 1]]);
+    // A landlord who is there already is said so, and no building is added.
+    expect(addProperty({ ...form, address: "79 Test St" }, "Test person")).toMatchObject({ ok: false, problem: "Willow Walk Homes is already a landlord in this town." });
+    expect(names()).toEqual([["Willow Walk Homes", 1]]);
+  });
   it("never reuses an ID", () => {
     const a = nextId("properties");
     const b = nextId("properties");

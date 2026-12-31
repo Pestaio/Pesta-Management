@@ -35,6 +35,8 @@ export interface NewOwner {
 export interface NewProperty {
   managerId: string;
   ownerId: string;
+  /** A landlord to add together with the building, in place of ownerId: both are saved, or neither. */
+  newOwner?: string;
   address: string;
   city: string;
   /** Two letter state code. */

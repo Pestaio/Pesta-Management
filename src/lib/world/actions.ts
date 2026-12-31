@@ -107,15 +107,13 @@ export async function addBuilding(managerId: string, landlord: LandlordChoice, f
   if ("problem" in r) return { ok: false, problem: r.problem ?? "" };
   const b = checkBuilding(form);
   if (!b.ok) return b;
-  let ownerId: string;
   if (landlord && "newName" in landlord) {
-    const added = await addLandlord(managerId, landlord.newName);
-    if (!added.ok) return { ...added, field: "landlord" };
-    ownerId = added.value.id;
-  } else if (landlord && typeof landlord.id === "string") {
-    ownerId = landlord.id;
-  } else return { ok: false, problem: "Pick a landlord.", field: "landlord" };
-  return r.source.addProperty(r.user.orgId, { managerId: r.managerId, ownerId, ...b.value });
+    const n = checkLandlordName(landlord.newName);
+    if (!n.ok) return { ...n, field: "landlord" };
+    return r.source.addProperty(r.user.orgId, { managerId: r.managerId, ownerId: "", newOwner: n.value, ...b.value });
+  }
+  if (!landlord || typeof landlord.id !== "string") return { ok: false, problem: "Pick a landlord.", field: "landlord" };
+  return r.source.addProperty(r.user.orgId, { managerId: r.managerId, ownerId: landlord.id, ...b.value });
 }
 
 /** Give a job nobody has to one of its choices: the area vendor or the building's tech. The agents send it. */
