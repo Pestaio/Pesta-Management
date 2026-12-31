@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { alertsByBuilding, hazards, looseNeeds } from "@/components/world/board/alerts";
 import { buildingsFromPms } from "@/lib/world/console/pms";
 import { realPositions, realShapes } from "@/lib/world/geo/positions";
-import type { NeedItem } from "@/lib/world/model";
+import { checkMove } from "@/lib/world/leasing-moves";
+import { whose, type NeedItem } from "@/lib/world/model";
 import { Journal, needOf, parseEvent } from "@/lib/world/requests/intake";
 
 // Bugs a big company showed: a flood with no building found raised no alarm, the board waited for the same slow map
@@ -63,4 +64,15 @@ describe("a home's number", () => {
     const [one] = buildingsFromPms([{ data: { Id: 1, IsActive: true, Address: { AddressLine1: "10 Birch St" } } }], [unit(1, "# 5"), unit(2, "Unit 4B"), unit(3, "Garage Studio")]);
     expect(one.units.map((u) => u.number).sort()).toEqual(["4B", "5", "Garage Studio"]);
   });
+});
+
+describe("a leasing note", () => {
+  it("may hold a day and an hour, and never a card or bank number", () => {
+    for (const ok of ["Tour on 12-30-2026 4 pm", "Come back 2026-12-30 10 30", "Wants 2 beds from 1/5/27, call 415 555 0134"]) expect(checkMove("note", ok).ok, ok).toBe(true);
+    for (const bad of ["4111 1111 1111 1111", "12-30-2026 4111 1111 1111 1111", "123-45-6789", "paid 12-30-2026-4111-1111"]) expect(checkMove("note", bad).ok, bad).toBe(false);
+  });
+});
+
+it("says whose it is the way people write it", () => {
+  expect([whose("Maple Homes"), whose("Birch Co")]).toEqual(["Maple Homes'", "Birch Co's"]);
 });

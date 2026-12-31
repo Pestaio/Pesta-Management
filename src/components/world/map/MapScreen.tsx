@@ -4,6 +4,7 @@ import { packPoints, type PortfolioMap } from "@/lib/world/geo/us-map";
 import { TownHeader, type ScreenLinks } from "../TownHeader";
 import type { ThemeChoice } from "../ThemeToggle";
 import { UsMap } from "./UsMap";
+import { whose } from "@/lib/world/model";
 
 /** The Map view: every building on a real map of the United States. State shapes render here, on the server. */
 export function MapScreen({ town, map, links, theme, notice, company, menu = false }: { town: WorldTown; map: PortfolioMap; links: ScreenLinks; theme: ThemeChoice; notice?: string; company: boolean; menu?: boolean }) {
@@ -15,11 +16,11 @@ export function MapScreen({ town, map, links, theme, notice, company, menu = fal
       <TownHeader town={town} view="map" links={links} theme={theme} menu={menu} />
       {notice && <p className="ws-notice">{notice}</p>}
       <main className="ws-main">
-        <h1 className="w-sr">{company ? "Map of the whole company" : `Map of ${town.manager.name}'s buildings`}</h1>
+        <h1 className="w-sr">{company ? "Map of the whole company" : `Map of ${whose(town.manager.name)} buildings`}</h1>
         <UsMap
           points={packPoints(map.points, { geo: street !== null })}
           street={street}
-          label={company ? "Map of the whole company" : `Map of ${town.manager.name}'s buildings`}
+          label={company ? "Map of the whole company" : `Map of ${whose(town.manager.name)} buildings`}
           side={{ states: map.states.map(({ code, name, at, box, buildings, homes, unsure }) => ({ code, name, at, box, buildings, homes, unsure })), noLocation: map.noLocation, outside: map.outside, company }}
         >
           <defs>

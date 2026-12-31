@@ -1,5 +1,6 @@
 import type { AgentReport as Report } from "@/lib/world/model";
 import { fmt } from "../board/words";
+import { whose } from "@/lib/world/model";
 
 // The agents' report on Performance: first the work hours they saved the office (Pesta's value, counted in the open),
 // then each agent from A to Z: how much they handled, what it was about, what came of it, and their own pipeline.
@@ -109,7 +110,7 @@ export function AgentCards({ report, hoursKnown }: { report: Report; hoursKnown:
                 )}
               </p>
               {a.pipeline.length > 0 && (
-                <ol className="wre-pipe" aria-label={`${a.name}'s steps`}>
+                <ol className="wre-pipe" aria-label={`${whose(a.name)} steps`}>
                   {a.pipeline.map((s) => (
                     <li key={s.label}>
                       <span className="wre-pipe-l">{s.label}</span>

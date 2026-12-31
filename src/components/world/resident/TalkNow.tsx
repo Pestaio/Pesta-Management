@@ -8,6 +8,7 @@ import { askAsResident, residentChatNote } from "@/lib/world/actions";
 import { FIX_PROBLEMS, type FixProblem, type ResidentAskKind } from "@/lib/world/model";
 import { whoAnswers, type AgentNames } from "./names";
 import { ShowMike, type MikeFile } from "./ShowMike";
+import { whose } from "@/lib/world/model";
 
 // Talk to us now: one card, one place. Pick who you need (Joy, Sarah or Mike), then Chat or Call: either opens the
 // console's own live conversation page inside the card. Nothing to fill in first, and never a second box. An agent with
@@ -363,7 +364,7 @@ export function TalkNow({ agents, company, asResident, afterHours, names }: { ag
               referrerPolicy="strict-origin-when-cross-origin"
             />
           )}
-          <p className="wr-call-foot">This {chatting ? "chat" : "call"} is saved for {company}&apos;s office.</p>
+          <p className="wr-call-foot">This {chatting ? "chat" : "call"} is saved for {whose(company)} office.</p>
         </div>
       ) : cur.chatUrl ? (
         // The agent takes live chat: two buttons, and either one opens the agent's own chat or call right here.

@@ -8,6 +8,7 @@ import type { ThemeChoice } from "../ThemeToggle";
 import { PortalHead } from "../landlord/LandlordScreen";
 import { VendorJobs } from "./VendorJobs";
 import { LeavePortal } from "../join/LeavePortal";
+import { whose } from "@/lib/world/model";
 
 // The vendor portal. Made for a vendor in a truck, one hand on a phone: their jobs in the order the work happens, then
 // their bills and papers. Only their own; the server builds it for them alone (src/lib/world/viewer.ts).
@@ -138,7 +139,7 @@ function CopyPortal({ portal: o, from, theme }: { portal: VendorPortal; from: No
             My open jobs <span className="w-num wk-count">{fmt(from.open.length)}</span>
           </h2>
           <p className={`wo-hint wv-copy${old ? " is-old" : ""}`}>
-            From {o.company}&apos;s {c.system}
+            From {whose(o.company)} {c.system}
             {c.copied ? <>, as last copied on <span className="w-num">{c.copied}</span></> : null}.
             {old ? " A job you finished since then may still show here." : ""} To update a job, tell {o.company} the way you do today.
           </p>

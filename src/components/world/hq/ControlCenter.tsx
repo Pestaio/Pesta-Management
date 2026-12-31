@@ -6,6 +6,7 @@ import { movesStore } from "@/lib/world/moves-store";
 import { getSource } from "@/lib/world/source";
 import { fmt } from "../board/words";
 import { Chip, type Tone } from "../kit/Kit";
+import { whose } from "@/lib/world/model";
 
 // Pesta HQ's control center (console/hub.ts). Two spaces, kept apart like a demo project and your own projects:
 // the Demo example World, made up, for showing and testing; and Your clients, real, read live from the voice console.
@@ -272,7 +273,7 @@ async function HubRow({ slug, name, status }: { slug: string; name: string | nul
       <td data-label="Messages waiting" className={`is-num${(card.messagesWaiting ?? 0) > 0 ? " is-warn" : ""}`}>{card.problem ? cell(null) : cell(card.messagesWaiting)}</td>
       <td data-label="Needs someone">{reasons.length ? reasons.map((w) => REASON_WORD[w]).join(", ") : <span className="whb-ok">Nothing</span>}</td>
       <td className="whb-open">
-        <a className="wpk-btn is-quiet whb-go" href={openHref(slug)} aria-label={`Open ${shown}'s World`}>Open World</a>
+        <a className="wpk-btn is-quiet whb-go" href={openHref(slug)} aria-label={`Open ${whose(shown)} World`}>Open World</a>
       </td>
     </tr>
   );

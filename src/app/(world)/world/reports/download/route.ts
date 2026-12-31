@@ -8,6 +8,7 @@ import { readReports } from "@/lib/world/report-read";
 import { renderReportPdf } from "@/lib/world/report-pdf";
 import { allReportsFileName, PERIOD_COVER, PERIOD_KINDS, periodAbout, periodOf, REPORT_KINDS, REPORT_WORDS, reportFileName, reportSheet, type ReportKind } from "@/lib/world/reports";
 import { getSource } from "@/lib/world/source";
+import { whose as possessive } from "@/lib/world/model";
 
 // One report as a spreadsheet (src/lib/world/reports.ts), or every ready report in one spreadsheet, one sheet each
 // (r=all). The agents' reports over the period asked for (p). As a clean PDF with f=pdf (report-pdf.ts), in the look of
@@ -54,7 +55,7 @@ export async function GET(request: Request): Promise<Response> {
   const company = await officeCompany(user.orgId);
   const now = Date.now();
   const firm = company ? company.name : "Pesta Property Management";
-  const whose = current.name === firm ? "" : `, ${current.name}'s buildings`;
+  const whose = current.name === firm ? "" : `, ${possessive(current.name)} buildings`;
   // The day where the buildings are, not in London: a report made at 5 PM in California is today's, not tomorrow's.
   const town = await source.town(user.orgId, current.id);
   const zone = (town.ok && town.value.timeZone) || "America/Los_Angeles";
@@ -63,7 +64,7 @@ export async function GET(request: Request): Promise<Response> {
   const day = `${on.year}-${String(on.month).padStart(2, "0")}-${String(on.day).padStart(2, "0")}`;
   if (pdf) {
     const bytes = await renderReportPdf({
-      company: current.name === firm ? firm : `${firm}, ${current.name}'s buildings`,
+      company: current.name === firm ? firm : `${firm}, ${possessive(current.name)} buildings`,
       periodWords: PERIOD_COVER[period],
       made: `Made ${today(now)}`,
       note: company ? null : "Demo data: everything here is made up.",

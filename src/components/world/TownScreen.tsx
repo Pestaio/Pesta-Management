@@ -37,9 +37,9 @@ export function TownScreen({ town, view, links, theme, notice, canAdd = false, h
   // The towns of a big portfolio, in the same slim bar as the two looks.
   const towns =
     view === "board" && parts.length > 1 ? (
-      <nav className="wtn" aria-label="Towns" title={`${town.manager.name}'s buildings are in ${parts.length} towns, so each board stays easy to read.`}>
+      <nav className="wtn" aria-label="Towns" title={`${whose(town.manager.name)} buildings are in ${parts.length} towns, so each board stays easy to read.`}>
         <span className="w-sr">
-          {town.manager.name}&apos;s buildings are in {parts.length} towns, so each board stays easy to read.
+          {whose(town.manager.name)} buildings are in {parts.length} towns, so each board stays easy to read.
         </span>
         <ul>
           {parts.map((p) => (

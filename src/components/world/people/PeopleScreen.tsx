@@ -4,6 +4,7 @@ import { PortalHead } from "../landlord/LandlordScreen";
 import type { ThemeChoice } from "../ThemeToggle";
 import { fmt } from "../board/words";
 import { AccessButton } from "./AccessButton";
+import { whose } from "@/lib/world/model";
 
 // People with access: the PM gives each landlord, vendor and resident their own portal, and can take it back. One list
 // at a time, one button per person, and where each one stands in plain words.
@@ -47,7 +48,7 @@ export function PeopleScreen({ people: p, tab, find, base, townHref, theme, noti
       {notice && <p className="ws-notice">{notice} {links ? "World sends nothing itself: you send each sign-in link from your own phone." : "No invite is sent from here: the agents send them from the console."}</p>}
       <main className="wo-main wp-main">
         <section className="wo-hero">
-          <p className="wo-kicker">{p.manager}&apos;s town</p>
+          <p className="wo-kicker">{whose(p.manager)} town</p>
           <h1 className="w-play">People with access</h1>
           <p className="wh-lede">Give a landlord, vendor or resident their own portal. {links ? "You get a sign-in link to send them" : "The agents send them an invite"}, and they only ever see what is theirs.</p>
           <p className="wp-back">

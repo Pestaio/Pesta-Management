@@ -14,6 +14,7 @@ import { agentNames, namesOf } from "./names";
 import { LeavePortal } from "../join/LeavePortal";
 import { BuildingPicture, MyBuilding } from "./MyBuilding";
 import type { ResidentLook } from "@/lib/world/geo/resident-look";
+import { whose } from "@/lib/world/model";
 
 // The resident portal. Made for a resident on their phone: talk to an agent right now, pay the rent, then send a
 // message or an emergency, their requests with every step, and their home and lease. Only their own; the server builds it
@@ -225,7 +226,7 @@ export function ResidentScreen({ portal: o, theme, demo, agents, look = null }: 
           </ul>
         </section>
 
-        <p className="wo-foot">{namesOf(agents)} are {o.company}&apos;s agents. Everything you write or say here reaches them.</p>
+        <p className="wo-foot">{namesOf(agents)} are {whose(o.company)} agents. Everything you write or say here reaches them.</p>
       </main>
       {!demo && <LeavePortal />}
       <nav className="wx-tabs" aria-label="Go to">
@@ -243,12 +244,12 @@ function PayRent({ url, owe, company }: { url: string | null; owe: boolean; comp
     return (
       <a className={`wn-give wr-pay ${owe ? "" : "is-second"}`} href={url} rel="noopener noreferrer" target="_blank">
         Pay rent
-        <small>Opens {company}&apos;s payment page</small>
+        <small>Opens {whose(company)} payment page</small>
       </a>
     );
   return (
     <p className="wr-nopay">
-      You pay rent on {company}&apos;s own payment page. Its link is not in this data yet. Pesta World never takes payments and never keeps card or bank numbers.
+      You pay rent on {whose(company)} own payment page. Its link is not in this data yet. Pesta World never takes payments and never keeps card or bank numbers.
     </p>
   );
 }

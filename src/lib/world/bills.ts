@@ -2,7 +2,9 @@
 // approval limit (Owner View, APPROVAL LIMIT, in the Operations template); above the limit the landlord has to say
 // yes first. Then it is paid in the bank or the PMS, and World records that it was. World never moves money.
 import { amount, money } from "./dates";
-import type { BillAction, BillStatus, NeedItem } from "./model";
+import { whose, type BillAction, type BillStatus, type NeedItem } from "./model";
+
+export { whose };
 
 export interface Bill {
   /** World's key for the bill. */
@@ -38,7 +40,6 @@ export interface BillPlace {
 }
 
 /** "Harbor Homes' limit", "Dana Brooks' limit", "Cedar Group's limit". */
-export const whose = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
 
 export function overLimit(b: Bill, limit: number | null): boolean {
   return limit === null || b.amount > limit;

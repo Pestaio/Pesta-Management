@@ -2,6 +2,7 @@
 
 import type { ResidentAskKind } from "@/lib/world/model";
 import type { AgentNames } from "./names";
+import { whose } from "@/lib/world/model";
 
 // The four big buttons at the top of the resident portal: the things residents come for, one tap each.
 
@@ -20,7 +21,7 @@ export function QuickActions({ payUrl, owe, company, names }: { payUrl: string |
         <a className={`wx-q is-pay${owe ? " is-due" : ""}`} href={payUrl} rel="noopener noreferrer" target="_blank">
           <Icon d="M3 7h18v10H3zM3 11h18M7 15h3" />
           <b>Pay rent</b>
-          <small>On {company}&apos;s page</small>
+          <small>On {whose(company)} page</small>
         </a>
       ) : (
         <a className="wx-q is-pay" href="#wr-rent">

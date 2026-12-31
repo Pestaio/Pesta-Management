@@ -14,6 +14,7 @@ import { CallIcon, Chip, DateFace, Empty, Face, Facts, PageHead, Panel, type Ton
 import { Row, Rows } from "../kit/Row";
 import { Search, Seg, StatTabs, TabPane, useTab } from "../kit/Tabs";
 import { CallPanel } from "./CallPanel";
+import { whose } from "@/lib/world/model";
 
 // Leasing in a client's World, read live from the voice console: the first page a client sees. Built from the page kit
 // (src/components/world/kit): the numbers at the top are its parts, and one part shows at a time. Who to call back,
@@ -802,7 +803,7 @@ function TeamEditor({ team, connected, onSaved }: { team: ShowingTeam; connected
               <b>{n}</b>
               {connected && (
                 <label className="wlt-pick">
-                  <input type="radio" name="wlt-owner-pick" checked={owner === n} disabled={busy} onChange={() => save(people, n, `Saved: the calendar is ${n}'s.`)} />
+                  <input type="radio" name="wlt-owner-pick" checked={owner === n} disabled={busy} onChange={() => save(people, n, `Saved: the calendar is ${whose(n)}.`)} />
                   Their calendar is the connected one
                 </label>
               )}

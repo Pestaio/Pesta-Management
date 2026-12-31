@@ -98,7 +98,9 @@ const SECRET_CODE =
 export function looksLikeSecretNumber(text: string): boolean {
   if (/\b\d{3}[-\s.]\d{2}[-\s.]\d{4}\b/.test(text)) return true;
   if (/\b(account|acct|routing|card|ssn|social security)\b\D{0,20}\d{4,}/i.test(text)) return true;
-  for (const run of text.match(/\+?\d[\d\s().-]{7,}\d/g) ?? []) {
+  // A date next to an hour ("12-30-2026 4 pm") is not a long number: dates are taken out before counting digits.
+  const undated = text.replace(/\b(?:\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|(?:19|20)\d{2}[-/.]\d{1,2}[-/.]\d{1,2})(?![-/.]?\d)/g, " date ");
+  for (const run of undated.match(/\+?\d[\d\s().-]{7,}\d/g) ?? []) {
     const digits = run.replace(/\D/g, "");
     if (digits.length < 9) continue;
     if (digits.length === 10 || (digits.length === 11 && digits.startsWith("1"))) continue;
