@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useSaving } from "../kit/use-saving";
 import type React from "react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MEDIA_LIMITS } from "@/lib/world/media";
@@ -67,6 +68,7 @@ export function VendorJobs({ portal: o, asVendor }: { portal: VendorPortal; asVe
   const [open, setOpen] = useState<string | null>(null);
   const [said, setSaid] = useState<{ n: number; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const save = useSaving(o);
   const [problem, setProblem] = useState<{ key: string; text: string } | null>(null);
   const [focus, setFocus] = useState<{ n: number; to: "job" | "said" | string } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -140,6 +142,7 @@ export function VendorJobs({ portal: o, asVendor }: { portal: VendorPortal; asVe
       if (r.problem.startsWith("This job changed")) router.refresh();
       return;
     }
+    save.saved();
     setSaid((cur) => ({ n: (cur?.n ?? 0) + 1, text: r.value.done }));
     focusOn("said");
     router.refresh();
@@ -191,7 +194,7 @@ export function VendorJobs({ portal: o, asVendor }: { portal: VendorPortal; asVe
               </span>
             </div>
             {saidLine}
-            <JobView job={job} busy={busy} problem={problem?.key === job.key ? problem.text : null} tap={tap} />
+            <JobView job={job} off={busy !== null || save.busy} problem={problem?.key === job.key ? problem.text : null} tap={tap} />
             {jobs.length > 1 && (
               <div className="wv-flip">
                 <button type="button" className="wv-flip-btn" disabled={at === 0} onClick={() => show(jobs[at - 1].key)}>
@@ -263,8 +266,7 @@ function Steps({ stage }: { stage: VendorStage }) {
   );
 }
 
-function JobView({ job: j, busy, problem, tap }: { job: VendorJob; busy: string | null; problem: string | null; tap: Tap }) {
-  const off = busy !== null;
+function JobView({ job: j, off, problem, tap }: { job: VendorJob; off: boolean; problem: string | null; tap: Tap }) {
   const main = j.actions.filter((a) => a.main);
   const small = j.actions.filter((a) => !a.main);
   return (

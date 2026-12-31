@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useSaving } from "../kit/use-saving";
 import { useEffect, useRef, useState } from "react";
 import { answerAsLandlord } from "@/lib/world/actions";
 import { amount } from "@/lib/world/dates";
@@ -19,6 +20,8 @@ export function AskList({ asks, manager, asOwner }: { asks: OwnerAsk[]; manager:
   const [busy, setBusy] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
+  const save = useSaving(asks);
+  const resting = busy !== null || save.busy;
   const saidRef = useRef<HTMLUListElement>(null);
   const answered = new Set(said.map((s) => s.id));
   const left = asks.filter((a) => !answered.has(a.id));
@@ -33,6 +36,7 @@ export function AskList({ asks, manager, asOwner }: { asks: OwnerAsk[]; manager:
     const r = await answerAsLandlord(asOwner, a.id, how).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
     setBusy(null);
     if (!r.ok) return setProblem({ id: a.id, text: r.problem });
+    if (how === "callMe") save.saved();
     if (how === "yes") {
       setSaid((cur) => [...cur, { id: a.id, text: r.value.done }]);
     }
@@ -70,14 +74,14 @@ export function AskList({ asks, manager, asOwner }: { asks: OwnerAsk[]; manager:
               <p>{a.what}</p>
               <span className="wn-since w-num">{a.since}</span>
               <div className="wo-ask-do">
-                <button type="button" className="wn-give" disabled={busy !== null} onClick={() => answer(a, "yes")}>
+                <button type="button" className="wn-give" disabled={resting} onClick={() => answer(a, "yes")}>
                   Yes, go ahead
                   <small>{a.kind === "bill" ? `${manager} pays ${amount(a.amount)}` : `You OK ${amount(a.amount)} for the repair`}</small>
                 </button>
                 {a.calledFor ? (
                   <p className="wo-called">You asked for a call. {manager} will call you.</p>
                 ) : (
-                  <button type="button" className="wn-other" disabled={busy !== null} onClick={() => answer(a, "callMe")}>
+                  <button type="button" className="wn-other" disabled={resting} onClick={() => answer(a, "callMe")}>
                     Call me first
                   </button>
                 )}

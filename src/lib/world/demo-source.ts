@@ -514,7 +514,7 @@ export class DemoSource implements OpsSource {
     const done: Record<VendorStep, string> = {
       took: "It's yours. It is in your jobs now.",
       cantDo: "OK. The office will give it to someone else.",
-      booked: `Booked for ${visitWords(input.visit ?? now, now, here.zone)}. The agents will tell ${who}.`,
+      booked: `Booked for ${visitWords(input.visit ?? now, now, here.zone).replace(/^To/, "to")}. The agents will tell ${who}.`,
       onTheWay: `Safe trip. The agents will tell ${who} you are on the way.`,
       started: "Started. Tap Finished when you are done.",
       needPart: "Got it. Tap The part is here when you are back.",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useSaving } from "../kit/use-saving";
 import { useEffect, useRef, useState } from "react";
 import { switchPortal } from "@/lib/world/actions";
 import type { PortalKind } from "@/lib/world/model";
@@ -17,7 +18,8 @@ const NAME: Record<PortalKind, { title: string; who: string }> = {
 export function PortalSwitches({ orgId, company, portals }: { orgId: string; company: string; portals: Record<PortalKind, boolean> }) {
   const router = useRouter();
   const [asking, setAsking] = useState<PortalKind | null>(null);
-  const [busy, setBusy] = useState(false);
+  const save = useSaving(portals);
+  const busy = save.busy;
   const [said, setSaid] = useState<{ n: number; text: string; bad: boolean } | null>(null);
   const saidRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -25,9 +27,10 @@ export function PortalSwitches({ orgId, company, portals }: { orgId: string; com
   }, [said]);
 
   const go = async (portal: PortalKind, on: boolean) => {
-    setBusy(true);
+    save.begin();
     const r = await switchPortal(orgId, portal, on).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
-    setBusy(false);
+    if (r.ok) save.saved();
+    else save.failed();
     setAsking(null);
     setSaid((cur) => ({ n: (cur?.n ?? 0) + 1, text: r.ok ? r.value.done : r.problem, bad: !r.ok }));
     router.refresh();

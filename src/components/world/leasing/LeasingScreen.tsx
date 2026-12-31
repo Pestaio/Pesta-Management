@@ -10,6 +10,7 @@ import { fmt } from "../board/words";
 import { openBuilding } from "../card/url";
 import { Chip, Empty, Face, Facts, PageHead, Panel, TimeFace } from "../kit/Kit";
 import { Row, Rows } from "../kit/Row";
+import { useSaving } from "../kit/use-saving";
 import { Search, Seg, StatTabs, TabPane, useTab } from "../kit/Tabs";
 
 // Leasing: people looking for a home reach Sarah from outside (the website chat, the phone line, email, text). Sarah
@@ -133,16 +134,20 @@ function NeedsBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; ma
 }
 
 function NeedRow({ s, quiet, managerId, canAct, onDone }: { s: ShowingView; quiet: boolean; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
-  const [busy, setBusy] = useState(false);
+  const save = useSaving(s);
+  const busy = save.busy;
   const [problem, setProblem] = useState("");
   const choices = canAct ? (s.choices ?? []) : [];
   const give = async (name: string) => {
-    setBusy(true);
+    save.begin();
     setProblem("");
     const r = await actOnShowing(managerId, s.key, "give", name).catch(failed);
-    setBusy(false);
-    if (r.ok) onDone(r.value.done);
-    else setProblem(r.problem);
+    if (!r.ok) {
+      save.failed();
+      return setProblem(r.problem);
+    }
+    save.saved();
+    onDone(r.value.done);
   };
   const first = choices[0];
   return (
@@ -233,16 +238,20 @@ function TodayBox({ list, managerId, canAct, onDone }: { list: ShowingView[]; ma
 }
 
 function TodayRow({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
-  const [busy, setBusy] = useState(false);
+  const save = useSaving(s);
+  const busy = save.busy;
   const [problem, setProblem] = useState("");
   const ask = s.past && s.state === "booked";
   const act = async (action: "came" | "noShow") => {
-    setBusy(true);
+    save.begin();
     setProblem("");
     const r = await actOnShowing(managerId, s.key, action).catch(failed);
-    setBusy(false);
-    if (r.ok) onDone(r.value.done);
-    else setProblem(r.problem);
+    if (!r.ok) {
+      save.failed();
+      return setProblem(r.problem);
+    }
+    save.saved();
+    onDone(r.value.done);
   };
   return (
     <Row
@@ -324,19 +333,23 @@ function FactsChip({ s }: { s: ShowingView }) {
 
 /** The four facts Sarah needs before a tour, and one button to have her find out the missing ones. */
 function TourFactsBox({ s, managerId, canAct, onDone }: { s: ShowingView; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
-  const [busy, setBusy] = useState(false);
+  const save = useSaving(s);
+  const busy = save.busy;
   const [problem, setProblem] = useState("");
   const missing = missingFacts(s.facts);
   const upcoming = !s.past && (s.state === "booked" || s.state === "needsAgent");
   const f = s.facts;
   const not = <span className="wls-nofact">Not known yet</span>;
   const ask = async () => {
-    setBusy(true);
+    save.begin();
     setProblem("");
     const r = await actOnShowing(managerId, s.key, "askFacts").catch(failed);
-    setBusy(false);
-    if (r.ok) onDone(r.value.done);
-    else setProblem(r.problem);
+    if (!r.ok) {
+      save.failed();
+      return setProblem(r.problem);
+    }
+    save.saved();
+    onDone(r.value.done);
   };
   const first = s.prospect.split(" ")[0];
   return (
@@ -446,15 +459,19 @@ function AgentsBox({ list, managerId, canAct, onDone }: { list: ShowingAgent[]; 
 }
 
 function AgentRow({ a, managerId, canAct, onDone }: { a: ShowingAgent; managerId: string; canAct: boolean; onDone: (w: string) => void }) {
-  const [busy, setBusy] = useState(false);
+  const save = useSaving(a);
+  const busy = save.busy;
   const [problem, setProblem] = useState("");
   const ask = async () => {
-    setBusy(true);
+    save.begin();
     setProblem("");
     const r = await askForCalendar(managerId, a.id).catch(failed);
-    setBusy(false);
-    if (r.ok) onDone(r.value.done);
-    else setProblem(r.problem);
+    if (!r.ok) {
+      save.failed();
+      return setProblem(r.problem);
+    }
+    save.saved();
+    onDone(r.value.done);
   };
   const needs = a.calendar.state !== "connected" && canAct;
   return (

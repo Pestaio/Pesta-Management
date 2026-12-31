@@ -92,7 +92,7 @@ describe("vendor portal", () => {
     expect(await step(vid, job.key, "booked", { visit: 123 })).toEqual({ ok: false, problem: "Pick one of the times shown." });
     const slot = now.actions[1];
     const booked = await step(vid, job.key, "booked", { visit: slot.visit });
-    expect(booked.ok && booked.value.done).toContain(`Booked for ${slot.label}.`);
+    expect(booked.ok && booked.value.done).toContain(`Booked for ${slot.label.replace(/^To/, "to")}.`);
     now = (await find(vid, job.key))!;
     expect(now).toMatchObject({ stage: "booked", visit: slot.label });
 

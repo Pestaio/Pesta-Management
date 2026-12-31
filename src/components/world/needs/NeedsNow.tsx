@@ -8,6 +8,7 @@ import { NEED_ORDER, type Assignee, type NeedItem, type NeedKind } from "@/lib/w
 import type { Loaded } from "@/lib/world/source";
 import { fmt } from "../board/words";
 import { openBuilding } from "../card/url";
+import { useSaving } from "../kit/use-saving";
 
 // Needs you now: a whole portfolio boiled down to what a person has to do, so even a kid can run it.
 // Big numbered tiles, one group at a time, one sentence per item, one button to go there.
@@ -280,35 +281,46 @@ function BulkOk({ managerId, bills, onDone }: { managerId: string; bills: NeedIt
 /** One item: what is wrong, and the one thing to do. A job nobody has gets its best choice as one big button; a bill, its next step. */
 function NeedRow({ need: n, managerId, readOnly, onOpen, onDone }: { need: NeedItem; managerId: string; readOnly: boolean; onOpen: () => void; onDone: (words: string) => void }) {
   const [more, setMore] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const save = useSaving(n);
+  const busy = save.busy;
   const [problem, setProblem] = useState("");
   const choices = (n.kind === "nobodyOnIt" || n.kind === "showing") && !readOnly ? (n.choices ?? []) : [];
   const can = readOnly ? null : n.act;
 
   const give = async (c: Assignee) => {
-    setBusy(true);
+    save.begin();
     setProblem("");
     const failed = () => ({ ok: false as const, problem: "That did not go through. Try again in a moment." });
     if (n.kind === "showing") {
       const r = await actOnShowing(managerId, n.id, "give", c.name).catch(failed);
-      setBusy(false);
-      return r.ok ? onDone(r.value.done) : setProblem(r.problem);
+      if (!r.ok) {
+        save.failed();
+        return setProblem(r.problem);
+      }
+      save.saved();
+      return onDone(r.value.done);
     }
     const r = await assignJob(managerId, n.id, { name: c.name, role: c.role }).catch(failed);
-    setBusy(false);
-    if (r.ok) onDone(`${r.value.name} will fix it. The agents send them the job.`);
-    else setProblem(r.problem);
+    if (!r.ok) {
+      save.failed();
+      return setProblem(r.problem);
+    }
+    save.saved();
+    onDone(`${r.value.name} will fix it. The agents send them the job.`);
   };
 
   const act = async () => {
     if (!n.act) return;
-    setBusy(true);
+    save.begin();
     setProblem("");
     const action = n.act.action;
     const failed = () => ({ ok: false as const, problem: "That did not go through. Try again in a moment." });
     const r = action === "nudge" ? await nudgeVendor(managerId, n.id).catch(failed) : await actOnBill(managerId, n.id, action).catch(failed);
-    setBusy(false);
-    if (!r.ok) return setProblem(r.problem);
+    if (!r.ok) {
+      save.failed();
+      return setProblem(r.problem);
+    }
+    save.saved();
     onDone(r.value.done);
   };
 

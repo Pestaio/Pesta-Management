@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { changeAccess, newPortalLink, type LinkToSend } from "@/lib/world/actions";
+import { useSaving } from "../kit/use-saving";
 import { whose, type AccessChange, type AccessState, type PortalKind } from "@/lib/world/model";
 
 // The one next step for one person: give access, take back the invite, turn it off, or give it again. Turning off takes
@@ -12,7 +13,8 @@ import { whose, type AccessChange, type AccessState, type PortalKind } from "@/l
 export function AccessButton({ managerId, portal, id, name, state, closed, links }: { managerId: string; portal: PortalKind; id: string; name: string; state: AccessState; closed: boolean; links: boolean }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const save = useSaving(state);
+  const busy = save.busy;
   const [said, setSaid] = useState<{ n: number; text: string; bad: boolean; link: LinkToSend | null } | null>(null);
   const saidRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -20,9 +22,10 @@ export function AccessButton({ managerId, portal, id, name, state, closed, links
   }, [said]);
 
   const go = async (change: AccessChange | "relink") => {
-    setBusy(true);
+    save.begin();
     const r = await (change === "relink" ? newPortalLink(managerId, portal, id) : changeAccess(managerId, portal, id, change)).catch(() => ({ ok: false as const, problem: "That did not go through. Try again in a moment." }));
-    setBusy(false);
+    if (r.ok && change !== "relink") save.saved();
+    else save.failed();
     setAsking(false);
     setSaid((cur) => ({ n: (cur?.n ?? 0) + 1, text: r.ok ? r.value.done : r.problem, bad: !r.ok, link: r.ok ? r.value.link : null }));
     router.refresh();
