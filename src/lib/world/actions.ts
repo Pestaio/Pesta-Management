@@ -41,6 +41,16 @@ async function readerOrg(): Promise<string | null> {
   return user.portal ? null : user.orgId;
 }
 
+/** A real client's company, for what World itself keeps about it: the company's own office, or the Pesta team setting
+ *  up the client World it has open. Nobody else, a client whose World was switched off included. */
+async function ownOffice(): Promise<{ orgId: string } | null> {
+  const client = await clientViewer();
+  if (client) return { orgId: client.orgId };
+  if (!(await teamSession())) return null;
+  const user = await getCurrentUser();
+  return isConsoleOrg(user.orgId) ? { orgId: user.orgId } : null;
+}
+
 const OFFICE_ONLY = "This is for the office only.";
 
 /** A client company, signed in with their Pesta login, never reaches the portals of the team's own data. */
@@ -311,7 +321,7 @@ async function accessReady(managerId: unknown) {
   if (user.portal) return { problem: OFFICE_ONLY } as const;
   if (!isConsoleOrg(user.orgId)) return ready(managerId);
   const client = await clientViewer();
-  if (client && client.orgId !== user.orgId) return { problem: OFFICE_ONLY } as const;
+  if (client ? client.orgId !== user.orgId : !(await teamSession())) return { problem: OFFICE_ONLY } as const;
   const source = await getSource();
   const managers = await source.managers(user.orgId);
   if (!managers.ok || typeof managerId !== "string" || !managers.value.some((m) => m.id === managerId)) return { problem: "Pick a property manager first." } as const;
@@ -476,12 +486,7 @@ export async function callWords(callId: string): Promise<Loaded<CallWords>> {
 
 /** The company's showing team: who shows homes, and whose calendar the leasing agent books into. Two moves, kept forever. */
 export async function saveShowingTeam(people: string[], calendarOwner: string | null): Promise<Saved<ShowingTeam>> {
-  // The company's own office, or the Pesta team setting up the client World it has open.
-  const client = await clientViewer();
-  const user = client ? null : await getCurrentUser();
-  // Only a Pesta team session opens a client's World from HQ (current-user.ts): a client's own session is read above.
-  const hq = !!user && !user.portal && isConsoleOrg(user.orgId);
-  const me = client ?? (hq ? { orgId: user!.orgId } : null);
+  const me = await ownOffice();
   if (!me) return { ok: false, problem: "Only the company's own office can change this." };
   const store = movesStore();
   if (!store) return { ok: false, problem: "Saving updates is not switched on yet. Ask the Pesta team." };
@@ -522,9 +527,10 @@ export async function saveCompanyManagers(slug: string, managers: CompanyManager
 export async function saveLeasingMove(prospect: string, kind: MoveKind, value: string, seenStageAt: string | null = null): Promise<Saved<OfficeView>> {
   const me = await clientViewer();
   if (!me) return { ok: false, problem: "Only the company's own office can change this." };
+  // The company's showing team and its managers are kept in the same table under names of their own: never by this door.
+  if (!prospectKeyOk(prospect) || [TEAM_PEOPLE, TEAM_CALENDAR, MANAGERS_KEY].includes(prospect)) return { ok: false, problem: "That prospect is not in the list any more. Reload the page." };
   const store = movesStore();
   if (!store) return { ok: false, problem: "Saving updates is not switched on yet. Ask the Pesta team." };
-  if (!prospectKeyOk(prospect)) return { ok: false, problem: "That prospect is not in the list any more. Reload the page." };
   const move = checkMove(kind, value);
   if (!move.ok) return move;
   if (move.kind === "stage") {
@@ -571,10 +577,7 @@ export async function readImportSheet(link: string): Promise<Loaded<SheetFile>> 
  */
 /** The office sets how many floors one of its buildings has, for its shape on the map and the board. */
 export async function setRealFloors(buildingId: string, floors: number): Promise<Saved<{ done: string }>> {
-  const client = await clientViewer();
-  const user = client ? null : await getCurrentUser();
-  const hq = !!user && !user.portal && isConsoleOrg(user.orgId);
-  const me = client ?? (hq ? { orgId: user!.orgId } : null);
+  const me = await ownOffice();
   if (!me) return { ok: false, problem: "Only the company's own office can change this." };
   if (typeof buildingId !== "string" || buildingId.length === 0 || buildingId.length > 200 || typeof floors !== "number") return { ok: false, problem: "Pick a number of floors." };
   const source = await getSource();
@@ -592,10 +595,7 @@ export async function setRealFloors(buildingId: string, floors: number): Promise
 
 /** The office sets the form of one of its building's roofs, for its shape on the board. */
 export async function setRealRoof(buildingId: string, form: RoofForm): Promise<Saved<{ done: string }>> {
-  const client = await clientViewer();
-  const user = client ? null : await getCurrentUser();
-  const hq = !!user && !user.portal && isConsoleOrg(user.orgId);
-  const me = client ?? (hq ? { orgId: user!.orgId } : null);
+  const me = await ownOffice();
   if (!me) return { ok: false, problem: "Only the company's own office can change this." };
   if (typeof buildingId !== "string" || buildingId.length === 0 || buildingId.length > 200 || typeof form !== "string") return { ok: false, problem: "Pick a roof." };
   const source = await getSource();
@@ -614,10 +614,7 @@ export async function setRealRoof(buildingId: string, form: RoofForm): Promise<S
 const ROOF_WORD: Record<RoofForm, string> = { flat: "flat", pitched: "sloped", sawtooth: "sawtooth" };
 
 export async function pickRealBuilding(buildingId: string, outline: Poly, height: number, parts: PickedPart[] = []): Promise<Saved<{ done: string }>> {
-  const client = await clientViewer();
-  const user = client ? null : await getCurrentUser();
-  const hq = !!user && !user.portal && isConsoleOrg(user.orgId);
-  const me = client ?? (hq ? { orgId: user!.orgId } : null);
+  const me = await ownOffice();
   if (!me) return { ok: false, problem: "Only the company's own office can change this." };
   if (typeof buildingId !== "string" || buildingId.length === 0 || buildingId.length > 200 || !Array.isArray(outline) || typeof height !== "number" || !Array.isArray(parts)) return { ok: false, problem: "Tap a building on the map." };
   const source = await getSource();

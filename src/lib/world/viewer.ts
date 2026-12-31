@@ -64,7 +64,9 @@ export interface HqViewer {
 /** Pesta HQ is for Pesta's own team: a platform admin. On demo data anyone may look, labelled demo. A client signed in
  *  with their Pesta login never gets in: they see only their own World (clientViewer). */
 export async function hqViewer(): Promise<HqViewer | null> {
-  if (await clientViewer()) return null;
+  // With the sign-in on, only a Pesta team session. "Not a client" is not enough: a client whose World was switched off
+  // still holds a signed session until it runs out, and must not count as the team.
+  if (signInOn() && !(await teamSession())) return null;
   const user = await getCurrentUser();
   if (user.portal) return null;
   if (user.role === "platform-admin") return { name: user.name, demo: false };

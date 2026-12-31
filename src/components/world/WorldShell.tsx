@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AddButtons } from "./add/AddButtons";
 import { signOut } from "@/lib/world/sign-in-actions";
-import type { MenuLinks } from "./menu-links";
+import { CLIENT_KEYS, type MenuLinks } from "./menu-links";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
 
 // The office's main menu: always on the left on a wide screen, behind a Menu button on a phone.
@@ -36,14 +36,8 @@ const ITEMS: Item[] = [
   { key: "people", path: "/world/people", label: "People with access", icon: I("M15 7a4 4 0 11-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0115 7z") },
 ];
 
-/**
- * A real client's World opens the places its data fills today. The other places of a full portfolio stay in the menu
- * as faint ghosts, in their usual spot, so the client sees the whole World and where it grows. A ghost is no link and
- * says nothing: it lights up when the voice console sends what it needs.
- */
-const CLIENT_KEYS: (keyof MenuLinks)[] = ["board", "conversations", "results", "reports", "list", "landlords", "residents", "repairs", "rent", "vendors", "emergency", "leasing", "map", "people"];
-
 const SLIM_KEY = "w-menu-slim";
+const ORG_KEY = "w-open-company";
 
 function readSlim() {
   try {
@@ -66,7 +60,7 @@ const PORTALS = [
 
 /** company: a real client's World (office-company.ts). Its name sits at the top of the menu, with the way back to Pesta
  *  HQ for the Pesta team, or Sign out for the client itself. */
-export function WorldShell({ links, theme, add, company = null, children }: { links: MenuLinks; theme: ThemeChoice; add?: { managerId: string; landlords: { id: string; name: string }[] }; company?: { name: string; own: boolean } | null; children: React.ReactNode }) {
+export function WorldShell({ links, theme, add, company = null, children }: { links: MenuLinks; theme: ThemeChoice; add?: { managerId: string; landlords: { id: string; name: string }[] }; company?: { id: string; name: string; own: boolean } | null; children: React.ReactNode }) {
   const ghost = (it: Item) => !!company && !CLIENT_KEYS.includes(it.key);
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -82,6 +76,29 @@ export function WorldShell({ links, theme, add, company = null, children }: { li
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+  // The company the Pesta team has open is the same for every tab of the browser. When another tab opens a different one,
+  // this page would show one company and save to the other, so it moves to the company that is open now.
+  const org = company?.id ?? "demo";
+  useEffect(() => {
+    try {
+      localStorage.setItem(ORG_KEY, org);
+    } catch {
+      return; // Storage is off: nothing to compare.
+    }
+    const check = () => {
+      let now: string | null = null;
+      try {
+        now = localStorage.getItem(ORG_KEY);
+      } catch {}
+      if (now && now !== org) window.location.replace("/world");
+    };
+    window.addEventListener("storage", check);
+    window.addEventListener("pageshow", check);
+    return () => {
+      window.removeEventListener("storage", check);
+      window.removeEventListener("pageshow", check);
+    };
+  }, [org]);
   // Wide screens: the menu can shrink to a slim rail of icons, for more room. Remembered on this device.
   const stored = useSyncExternalStore(onSlimChange, readSlim, () => false);
   const [forced, setForced] = useState<boolean | null>(null);

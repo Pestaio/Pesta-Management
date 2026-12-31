@@ -35,3 +35,10 @@ export function menuLinks(pm: string, mapPm: string = pm): MenuLinks {
     people: `/world/people${q}`,
   };
 }
+
+/**
+ * A real client's World opens the places its data fills today. The other places of a full portfolio stay in the menu
+ * as faint ghosts, in their usual spot, so the client sees the whole World and where it grows. A ghost is no link and
+ * says nothing: it lights up when the voice console sends what it needs.
+ */
+export const CLIENT_KEYS: (keyof MenuLinks)[] = ["board", "conversations", "results", "reports", "list", "landlords", "residents", "repairs", "rent", "vendors", "emergency", "leasing", "map", "people"];

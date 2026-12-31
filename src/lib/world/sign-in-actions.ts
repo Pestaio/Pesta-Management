@@ -11,7 +11,7 @@ import { signedOutBefore, signOutEveryone } from "./sign-out-all";
 export async function signIn(_: { problem: string } | null, form: FormData): Promise<{ problem: string } | null> {
   if (!signInOn()) redirect("/world");
   const h = await headers();
-  const who = addressOf(h.get("x-forwarded-for"), h.get("x-real-ip"));
+  const who = addressOf(h.get("x-forwarded-for"), h.get("x-real-ip"), h.get("cf-connecting-ip"));
   const wait = waitMinutes(who);
   if (wait) return { problem: `Too many wrong tries. Try again in ${wait} ${wait === 1 ? "minute" : "minutes"}.` };
   if (!(await passwordOk(form.get("password")))) {

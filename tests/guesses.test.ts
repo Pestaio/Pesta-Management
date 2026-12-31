@@ -18,5 +18,7 @@ describe("wrong password tries", () => {
     expect(addressOf("9.9.9.9, 10.0.0.1", null)).toBe("9.9.9.9");
     expect(addressOf(null, "8.8.8.8")).toBe("8.8.8.8");
     expect(addressOf(null, null)).toBe("unknown");
+    // A guesser who makes up a new first address each time is still one address.
+    expect(addressOf("1.2.3.4, 9.9.9.9", null, "9.9.9.9")).toBe("9.9.9.9");
   });
 });

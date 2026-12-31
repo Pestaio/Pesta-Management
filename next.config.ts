@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // A resident's video may be 40 MB (lib/world/media.ts). Without this, Next keeps only the first 10 MB of anything sent
+  // through the sign-in check, and the video arrives cut off.
+  experimental: { proxyClientMaxBodySize: "41mb" },
   async redirects() {
     return [{ source: "/", destination: "/world", permanent: false }];
   },

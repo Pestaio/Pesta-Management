@@ -27,8 +27,10 @@ export function rightTry(who: string): void {
   tries.delete(who);
 }
 
-/** The address a request came from: the first one the host's proxy (Render) wrote, else one bucket for everyone. */
-export function addressOf(forwarded: string | null, real: string | null): string {
+/** The address a request came from. Cloudflare, in front of Render, writes its own header over anything the sender put
+ *  there, so that one is believed first: the forwarded list can begin with an address the sender made up. */
+export function addressOf(forwarded: string | null, real: string | null, cloudflare: string | null = null): string {
+  if (cloudflare?.trim()) return cloudflare.trim().slice(0, 100);
   const first = forwarded?.split(",")[0]?.trim();
   return (first || real?.trim() || "unknown").slice(0, 100);
 }

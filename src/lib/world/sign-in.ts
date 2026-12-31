@@ -94,7 +94,7 @@ export async function sessionOk(token: string | undefined, now = Date.now(), env
   return (await sessionOf(token, now, env)) !== null;
 }
 
-/** The places a client's own World has in its menu (WorldShell, CLIENT_KEYS). Which company they show comes only from the
+/** The places a client's own World has in its menu (menu-links.ts, CLIENT_KEYS). Which company they show comes only from the
  *  client's signed session (current-user.ts). */
 const CLIENT_PAGES = new Set([
   "/world",
@@ -105,6 +105,11 @@ const CLIENT_PAGES = new Set([
   "/world/reports/download",
   "/world/list",
   "/world/landlords",
+  "/world/residents",
+  "/world/repairs",
+  "/world/rent",
+  "/world/vendors",
+  "/world/people",
   "/world/emergency",
   "/world/leasing",
   "/world/map",
@@ -117,7 +122,7 @@ export function clientMayOpen(path: string): boolean {
 
 /** Where to go after signing in: only a page of World itself, never another site. */
 export function nextPath(raw: unknown): string {
-  return typeof raw === "string" && /^\/world(\/[A-Za-z0-9/_?=&.%-]*)?$/.test(raw) && !raw.startsWith("/world/sign-in") ? raw : "/world";
+  return typeof raw === "string" && /^\/world(\/[A-Za-z0-9/_?=&.%-]*)?$/.test(raw) && !raw.startsWith("/world/sign-in") && !/\/\/|\.\.|%2e|%2f/i.test(raw.split("?")[0]!) ? raw : "/world";
 }
 
 // Portal sign-in (portal-access.ts). A landlord, vendor or resident opens their portal with a one-time link from their

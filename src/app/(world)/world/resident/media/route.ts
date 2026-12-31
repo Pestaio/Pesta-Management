@@ -20,6 +20,8 @@ export async function POST(request: Request): Promise<Response> {
   if (said > MEDIA_LIMITS.videoBytes) return reply(413, { ok: false, problem: `That video is too long. Keep it under ${MEDIA_LIMITS.videoSeconds} seconds.` });
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.length > MEDIA_LIMITS.videoBytes) return reply(413, { ok: false, problem: `That video is too long. Keep it under ${MEDIA_LIMITS.videoSeconds} seconds.` });
+  // Part of it is missing: never keep a cut file as if it were whole.
+  if (said > 0 && bytes.length !== said) return reply(400, { ok: false, problem: "That did not go through. Try again." });
   const source = await getSource();
   const saved = await source.saveResidentMedia(v.orgId, { residentId: v.residentId, bytes });
   if (!saved.ok) return reply(400, { ok: false, problem: saved.problem });

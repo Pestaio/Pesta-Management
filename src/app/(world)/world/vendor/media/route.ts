@@ -18,9 +18,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!v) return reply(401, { ok: false, problem: "Sign in with the link your property manager sent you." });
   const off = await portalClosed(v.orgId, "vendor", v.vendorId);
   if (off) return reply(403, { ok: false, problem: off });
-  if (Number(request.headers.get("content-length") ?? "0") > MEDIA_LIMITS.photoBytes) return reply(413, { ok: false, problem: TOO_BIG });
+  const said = Number(request.headers.get("content-length") ?? "0");
+  if (said > MEDIA_LIMITS.photoBytes) return reply(413, { ok: false, problem: TOO_BIG });
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.length > MEDIA_LIMITS.photoBytes) return reply(413, { ok: false, problem: TOO_BIG });
+  if (said > 0 && bytes.length !== said) return reply(400, { ok: false, problem: "That did not go through. Try again." });
   const source = await getSource();
   const saved = await source.saveVendorMedia(v.orgId, { vendorId: v.vendorId, bytes });
   if (!saved.ok) return reply(400, { ok: false, problem: saved.problem });
