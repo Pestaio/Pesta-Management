@@ -312,13 +312,14 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     (di: number) => {
       if (!size) return;
       const d = layout.districts[di];
+      if (!d.buildings.length) return; // Nothing on the board to look at yet: the view stays where it is.
       // The box around this landlord's buildings themselves.
       const box = d.buildings.reduce<Box>(
         (a, i) => {
           const b = layout.buildings[i].box;
           return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
         },
-        d.buildings.length ? { ...layout.buildings[d.buildings[0]].box } : d.box,
+        { ...layout.buildings[d.buildings[0]].box },
       );
       const left = size.w > 900 ? PANEL_W : 0;
       const w = size.w - left;
@@ -612,6 +613,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     const gap = 6 * s;
     const order = layout.districts.map((_, i) => i).sort((a, b) => layout.districts[b].counts.total - layout.districts[a].counts.total);
     for (const di of order) {
+      if (!layout.districts[di].blocks.length) continue;
       for (const p of cardChoices(layout.districts[di], s)) {
         const [cx, cy] = p.at;
         const r = { x0: cx - (p.w / 2) * p.scale - gap, y0: cy - (p.h / 2) * p.scale - gap, x1: cx + (p.w / 2) * p.scale + gap, y1: cy + (p.h / 2) * p.scale + gap };
@@ -634,6 +636,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     for (const di of order) {
       const d = layout.districts[di];
       const at = layout.blocks[d.blocks[0]];
+      if (!at) continue; // A landlord just added, with no buildings yet: no land, so no sign.
       const [x, y] = iso(at.x + 0.3, at.y + 0.3, 2);
       const w = signWidth(d.name) * s;
       const r = { x0: x - w / 2 - 4 * s, y0: y - 16 * s, x1: x + w / 2 + 16 * s, y1: y + 12 * s };
@@ -653,6 +656,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
     for (const di of signs ?? []) {
       const d = layout.districts[di];
       const at = layout.blocks[d.blocks[0]];
+      if (!at) continue;
       const [x, y] = iso(at.x + 0.3, at.y + 0.3, 2);
       const w = signWidth(d.name) * s;
       taken.push({ x0: x - w / 2 - 4 * s, y0: y - 16 * s, x1: x + w / 2 + 16 * s, y1: y + 12 * s });
@@ -707,7 +711,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
               layout.buildings.map((b) => (live.alerts.get(b.id)?.hazard === "flood" ? <Flood key={`f${b.id}`} b={b} /> : null))}
             {lod === "far" && <IslandNames layout={layout} s={s} />}
             {lod === "far" &&
-              layout.districts.map((d, di) => (
+              layout.districts.map((d, di) => (!d.blocks.length ? null :
                 <g key={`c${d.id}`} className={`wd${d.color}${focusIdx >= 0 && di !== focusIdx ? " wb-dim" : ""}`}>
                   <DistrictCard d={d} di={di} place={cards?.get(di) ?? null} alerts={byDistrict?.[di] ?? null} show={show} />
                 </g>
@@ -732,7 +736,7 @@ export function Board({ town, label, managerId, hqOrg, rentKnown = true, at = nu
               ),
             )}
             {lod !== "far" &&
-              layout.districts.map((d, di) => (!signs?.has(di) && di !== focusIdx ? null :
+              layout.districts.map((d, di) => ((!signs?.has(di) && di !== focusIdx) || !d.blocks.length ? null :
                 <DistrictSign key={d.id} d={d} at={layout.blocks[d.blocks[0]]} di={di} s={s} dim={focusIdx >= 0 && di !== focusIdx} health={live ? landlordHealth[di] : null} waiting={show.needsYou && !pinKinds.includes("needsYou") ? (byDistrict?.[di]?.needsYou ?? 0) : 0} />
               ))}
             {live && (
@@ -1270,6 +1274,7 @@ function LandlordPanel({ d, layout, byId, openId, health }: { d: TownLayout["dis
         <div><dt>For rent</dt><dd className={homeCls(c)}>{homeCount(c, c.forRent)}</dd></div>
       </dl>
       <h3 className="wb-lp-sub">Their properties</h3>
+      {rows.length === 0 && <p className="wb-lp-none">No properties yet. Add one from the menu and it shows up here.</p>}
       <ul className="wb-lp-list">
         {rows.map(({ b, data, h }) => (
           <li key={b.id}>

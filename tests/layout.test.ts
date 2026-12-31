@@ -146,3 +146,12 @@ describe("A small town's fountain", () => {
     expect(L.districts.every((d) => d.fountain === null)).toBe(true);
   });
 });
+
+// A landlord someone just added has no buildings yet. It holds no land, and the board must not look for any.
+it("lays out a town where one landlord has no buildings yet", () => {
+  const T = layoutTown({ ...town, districts: [...town.districts, { ...town.districts[0], id: "just-added", name: "Just Added Homes", buildingIds: [] }] });
+  const d = T.districts.find((x) => x.id === "just-added")!;
+  expect(d.blocks).toEqual([]);
+  expect(d.buildings).toEqual([]);
+  expect(T.buildings).toHaveLength(town.buildings.length);
+});

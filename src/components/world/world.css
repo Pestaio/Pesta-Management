@@ -1227,6 +1227,7 @@ a.wt-btn:focus-visible { outline: 3px solid var(--w-gold); outline-offset: 2px; 
 .wb-lp-sum div { display: flex; flex-direction: column; }
 .wb-lp-sum dt { font-size: 0.68rem; color: var(--w-ink-soft); }
 .wb-lp-sum dd { margin: 0; font-size: 0.95rem; }
+.wb-lp-none { margin: 0; padding: 4px 16px 12px; font-size: 0.86rem; color: var(--w-ink-soft); }
 .wb-lp-sub { margin: 0; padding: 8px 16px 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--w-ink-soft); border-top: 1px solid var(--w-hair); }
 .wb-lp-list { list-style: none; margin: 0; padding: 0 8px; overflow-y: auto; flex: 1; }
 .wb-lp-list button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
