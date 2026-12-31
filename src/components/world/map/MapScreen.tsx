@@ -1,3 +1,4 @@
+import { homesIn, noHomes } from "../board/words";
 import type { WorldTown } from "@/lib/world/model";
 import { streetMapConfig } from "@/lib/world/geo/street-map";
 import { packPoints, type PortfolioMap } from "@/lib/world/geo/us-map";
@@ -30,7 +31,7 @@ export function MapScreen({ town, map, links, theme, notice, company, menu = fal
           <g className="wg-states-g">
             {map.states.map((s) => (
               <path key={s.code} d={s.d} data-state={s.code} className={active.has(s.code) ? "wg-state is-active" : "wg-state"}>
-                <title>{s.buildings > 0 ? `${s.name}: ${s.buildings} ${s.buildings === 1 ? "building" : "buildings"}${s.unsure ? "" : `, ${s.homes} ${s.homes === 1 ? "home" : "homes"}`}` : s.name}</title>
+                <title>{s.buildings > 0 ? `${s.name}: ${s.buildings} ${s.buildings === 1 ? "building" : "buildings"}${noHomes({ total: s.homes, unsure: s.unsure }) ? "" : `, ${homesIn({ total: s.homes, unsure: s.unsure })}`}` : s.name}</title>
               </path>
             ))}
           </g>

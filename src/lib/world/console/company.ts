@@ -55,7 +55,7 @@ async function readWeek(link: ConsoleLink, jobs: Map<string, string | null>, lin
 
 export async function consoleCompany(slug: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<HqClientCompany> {
   const card = await cardOf(slug, env, now);
-  const empty: HqClientCompany = { card, managers: [], managersFrom: null, buildings: null, homes: null, occupied: null, needs: null, week: null };
+  const empty: HqClientCompany = { card, managers: [], managersFrom: null, buildings: null, homes: null, occupied: null, unsure: 0, needs: null, week: null };
   const base = consoleLink(env);
   if (card.problem || !base) return empty;
   const orgId = `console-${slug}`;
@@ -82,16 +82,16 @@ export async function consoleCompany(slug: string, env: NodeJS.ProcessEnv = proc
   const needs = needList.ok ? (Object.fromEntries(NEED_ORDER.map((k) => [k, 0])) as Record<NeedKind, number>) : null;
   if (needs && needList.ok) for (const n of needList.value) needs[n.kind] += 1;
 
-  // Homes: only when every building's homes are known (the copy of the client's property system has them all).
+  // Homes: from the buildings that give theirs. The page says how many buildings do not.
   const buildings = world.town.buildings.length || null;
-  const lists = world.town.buildings.map((b) => world.units.get(b.id) ?? null);
-  const allKnown = lists.length > 0 && lists.every((l) => l !== null && l.length > 0);
-  const homes = allKnown ? lists.reduce((a, l) => a + l!.length, 0) : null;
-  const sure = allKnown && lists.every((l) => l!.every((u) => u.occupied !== null));
-  const occupied = sure ? lists.reduce((a, l) => a + l!.filter((u) => u.occupied).length, 0) : null;
+  const lists = world.town.buildings.map((b) => world.units.get(b.id) ?? []).filter((l) => l.length > 0);
+  const unsure = world.town.buildings.length - lists.length;
+  const homes = lists.length ? lists.reduce((a, l) => a + l.length, 0) : null;
+  const sure = lists.length > 0 && lists.every((l) => l.every((u) => u.occupied !== null));
+  const occupied = sure ? lists.reduce((a, l) => a + l.filter((u) => u.occupied).length, 0) : null;
 
   const saved = moves?.ok ? managersOf(moves.value) : [];
   const system = world.managers.slice(1).map((m) => ({ name: m.name, title: null }));
   const managers = saved.length ? saved : system;
-  return { card, managers, managersFrom: saved.length ? "saved" : system.length ? "system" : null, buildings, homes, occupied, needs, week: weekNow };
+  return { card, managers, managersFrom: saved.length ? "saved" : system.length ? "system" : null, buildings, homes, occupied, unsure, needs, week: weekNow };
 }

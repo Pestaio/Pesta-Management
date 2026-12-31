@@ -1,6 +1,6 @@
 import type { ConsoleClientCard, HqClientCompany, NeedKind } from "@/lib/world/model";
 import { getSource } from "@/lib/world/source";
-import { fmt } from "../board/words";
+import { fmt, homesGap } from "../board/words";
 import { ManagersEditor } from "./ManagersEditor";
 
 // One client company in Pesta HQ's company list: who manages it, its buildings and homes, what needs someone now and
@@ -83,7 +83,7 @@ export function ClientCompanyView({ c, canSave }: { c: HqClientCompany; canSave:
           <dl className="wt-stats wh-stats">
             <div><dt>Managers</dt><dd className="w-num">{fmt(c.managers.length)}</dd></div>
             <Stat label="Buildings" value={c.buildings === null ? null : fmt(c.buildings)} />
-            <Stat label="Homes" value={c.homes === null ? null : fmt(c.homes)} />
+            <Stat label="Homes" value={c.homes === null ? null : fmt(c.homes)} note={homesGap({ total: c.homes ?? 0, unsure: c.unsure })} />
             <Stat label="Occupied" value={c.homes && c.occupied !== null ? pct(c.occupied, c.homes) : null} />
             <Stat label="Landlords" value={null} />
           </dl>
@@ -153,7 +153,7 @@ export function ClientCompanyView({ c, canSave }: { c: HqClientCompany; canSave:
 }
 
 /** A number, or a ghost when the company's World does not have it yet. */
-function Stat({ label, value }: { label: string; value: string | null }) {
+function Stat({ label, value, note }: { label: string; value: string | null; note?: string }) {
   if (value === null)
     return (
       <div className="is-ghost" aria-hidden="true">
@@ -165,6 +165,7 @@ function Stat({ label, value }: { label: string; value: string | null }) {
     <div>
       <dt>{label}</dt>
       <dd className="w-num">{value}</dd>
+      {note && <dd className="wt-gap">{note}</dd>}
     </div>
   );
 }

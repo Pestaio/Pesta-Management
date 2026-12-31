@@ -121,6 +121,14 @@ describe("a client's rent roll", () => {
       { id: "b2", address: "9 Ash Ln", rent: 0, rented: 1, homes: 1 },
     ]);
     expect(r.ending.map((x) => x.home)).toEqual(["1A", "A"]);
+    expect(r.unsure).toBe(0);
+  });
+
+  it("leaves a building with no count of homes out of both numbers, and says so", () => {
+    const gap = { ...world, units: new Map([...world.units].filter(([id]) => id !== "b2")) };
+    // Its rented home is not counted against the homes of the others, so it never says more rented than there are.
+    expect(rentRollFrom(gap, work, "office", ALL, NOW)).toMatchObject({ homes: 3, rented: 2, unsure: 1 });
+    expect(rentRollFrom({ ...world, units: new Map() }, work, "office", ALL, NOW)).toMatchObject({ homes: null, rented: 0, unsure: 2 });
   });
 });
 

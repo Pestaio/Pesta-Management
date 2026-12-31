@@ -16,7 +16,7 @@ import { ParkGround, parkTrees, Person, Walkers } from "./Parks";
 import { loadNeeds, loadNeedsAsHq } from "@/lib/world/actions";
 import { alertsByBuilding, alertTotals, freshEmergencies, hazards, hazardWord, looseNeeds, type AlertKind, type BuildingAlert, type Hazard, type HazardReport } from "./alerts";
 import { healthOf, HEALTH_ORDER, HEALTH_WORD, tally, worst, type BuildingHealth, type Health, type HealthTally } from "./health";
-import { fmt, homeCls, homeCount, homesIn } from "./words";
+import { fmt, homeCls, homeCount, homesGap, homesIn, homesShort, noHomes } from "./words";
 import { buildingLabel, buildingTag } from "@/lib/world/building-name";
 import { splitAngle, turnLayout, turnOf, turnPoint, turnShape } from "@/lib/world/turn";
 
@@ -912,7 +912,7 @@ function DistrictCard({ d, di, place, alerts, show }: { d: { name: string; count
   const yours = show.needsYou ? (alerts?.needsYou ?? 0) : 0;
   const said = [ems ? `${fmt(ems)} ${ems === 1 ? "emergency" : "emergencies"}` : "", yours ? `${fmt(yours)} waiting on you` : ""].filter(Boolean).join(", ");
   return (
-    <g data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homesIn(d.counts)}${d.counts.unsure ? "" : `, ${fmt(d.counts.occupied)} occupied`}.${said ? ` ${said}.` : ""} See their properties`} className="wb-hit">
+    <g data-d={di} tabIndex={0} role="button" aria-label={`${d.name}: ${homesIn(d.counts)}${noHomes(d.counts) ? "" : `, ${fmt(d.counts.occupied)} occupied`}.${said ? ` ${said}.` : ""} See their properties`} className="wb-hit">
       {place && (
         <g transform={`translate(${place.at[0]} ${place.at[1]}) scale(${place.scale})`}>
           <rect x={-place.w / 2} y={small ? -12 : -22} width={place.w} height={small ? 28 : 48} rx={14} className="wb-sign-shadow" />
@@ -920,7 +920,7 @@ function DistrictCard({ d, di, place, alerts, show }: { d: { name: string; count
           <text y={small ? 5 : -5} textAnchor="middle" className="wb-t wb-t-name wb-t-on">{place.label}</text>
           {!small && (
             <text y={14} textAnchor="middle" className="wb-t wb-t-sub wb-t-on">
-              <tspan className="wb-t-num">{fmt(d.buildings.length)}</tspan> {d.buildings.length === 1 ? "building" : "buildings"} · {d.counts.unsure ? "homes not known" : <><tspan className="wb-t-num">{fmt(d.counts.total)}</tspan> homes</>}
+              <tspan className="wb-t-num">{fmt(d.buildings.length)}</tspan> {d.buildings.length === 1 ? "building" : "buildings"} · {homesShort(d.counts)}
             </text>
           )}
           {(ems > 0 || yours > 0) && (
@@ -1269,7 +1269,7 @@ function LandlordPanel({ d, layout, byId, openId, health }: { d: TownLayout["dis
       </div>
       <dl className="wb-lp-sum">
         <div><dt>Buildings</dt><dd className="w-num">{fmt(rows.length)}</dd></div>
-        <div><dt>Homes</dt><dd className={homeCls(c)}>{homeCount(c, c.total)}</dd></div>
+        <div><dt>Homes</dt><dd className={homeCls(c)}>{homeCount(c, c.total)}</dd>{homesGap(c) && <dd className="wt-gap">{homesGap(c)}</dd>}</div>
         <div><dt>Occupied</dt><dd className={homeCls(c)}>{homeCount(c, c.occupied)}</dd></div>
         <div><dt>For rent</dt><dd className={homeCls(c)}>{homeCount(c, c.forRent)}</dd></div>
       </dl>
@@ -1286,7 +1286,7 @@ function LandlordPanel({ d, layout, byId, openId, health }: { d: TownLayout["dis
               {h && h.why.length > 0 && <span className="wb-lp-why">{h.why.join(" · ")}</span>}
               <span className="wb-lp-meta">
                 {data.kind ? `${KIND_LABEL[data.kind]} · ` : ""}
-                <span className="w-num">{fmt(b.counts.total)}</span> {b.counts.total === 1 ? "home" : "homes"}
+                {b.counts.unsure ? (data.kind ? "homes not known" : "Homes not known") : <><span className="w-num">{fmt(b.counts.total)}</span> {b.counts.total === 1 ? "home" : "homes"}</>}
                 {b.counts.forRent > 0 && (
                   <>
                     {" · "}
@@ -1372,7 +1372,7 @@ const Building = memo(function Building({ i, b, data, near, named, selected, s, 
   const glass = b.arch === "highrise";
   const [sideL, sideR] = sh.extraSide ? sh.extraSide.split("|") : ["", ""];
   return (
-    <g data-b={i} tabIndex={0} role="button" aria-label={`${buildingLabel(data)}: ${homesIn(b.counts)}${b.counts.unsure ? "" : `, ${fmt(b.counts.occupied)} occupied`}.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
+    <g data-b={i} tabIndex={0} role="button" aria-label={`${buildingLabel(data)}: ${homesIn(b.counts)}${noHomes(b.counts) ? "" : `, ${fmt(b.counts.occupied)} occupied`}.${health ? ` Health: ${HEALTH_WORD[health.level]}.` : ""}${alert ? ` ${alert}` : ""}`} className={`wb-hit wb-bldg wb-${b.arch} wd${color}${dim ? " wb-dim" : ""}`}>
       {real ? (
         <g className="wb-real" style={realLook(data.realShape)}>
           <path d={real.ground} className="wb-shadow" fillRule="evenodd" transform={`translate(${(0.8 + real.height / 60).toFixed(1)} ${(0.4 + real.height / 120).toFixed(1)})`} />

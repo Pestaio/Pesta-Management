@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { fmt } from "./board/words";
+import { fmt, homesGap } from "./board/words";
 import { Empty, Face, PageHead } from "./kit/Kit";
 import { Search } from "./kit/Tabs";
 
@@ -15,7 +15,7 @@ export interface LandlordRow {
   forRent: number;
   down: number;
   unknown: number;
-  /** Buildings of theirs whose number of homes is not known: then no count of homes is shown as a number. */
+  /** Buildings of theirs whose number of homes is not known: the row says how many it leaves out. */
   unsure: number;
   /** Which town of this manager's board they are in, when there is more than one. */
   town: number | null;
@@ -67,7 +67,8 @@ export function LandlordsTable({ rows, pm }: { rows: LandlordRow[]; pm: string }
         ) : (
           <ul className="wrp-list wrn-list" aria-label="Landlords">
             {shown.map((r) => {
-              const sure = !r.unsure && r.homes > 0;
+              const sure = r.homes > 0;
+              const gap = homesGap({ total: r.homes, unsure: r.unsure });
               const occ = sure ? Math.round((r.occupied / r.homes) * 100) : null;
               const notes = sure && (r.forRent > 0 || r.down > 0 || r.unknown > 0);
               return (
@@ -83,7 +84,7 @@ export function LandlordsTable({ rows, pm }: { rows: LandlordRow[]; pm: string }
                       <span className="w-num">{fmt(r.buildings)}</span> {r.buildings === 1 ? "building" : "buildings"} ·{" "}
                       {sure ? (
                         <>
-                          <span className="w-num">{fmt(r.homes)}</span> {r.homes === 1 ? "home" : "homes"}, <span className="w-num">{occ}%</span> occupied
+                          <span className="w-num">{fmt(r.homes)}</span> {r.homes === 1 ? "home" : "homes"}, <span className="w-num">{occ}%</span> occupied{gap && <> · {gap}</>}
                         </>
                       ) : (
                         "number of homes not known"

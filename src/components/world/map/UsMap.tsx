@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MapState, PackedPoints } from "@/lib/world/geo/us-map";
-import { fmt } from "../board/words";
+import { fmt, homesGapLine, homesShort, noHomes } from "../board/words";
 import type { StreetSettings } from "./StreetMap";
 
 // The street map is a separate download, fetched only when someone opens it.
@@ -180,8 +180,9 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
 
   const pickedPoints = picked?.map((i) => ({ id: i, ...detail(i) })) ?? null;
   const totalHomes = P.homes.reduce((a, h) => a + h, 0);
-  // Buildings with no count of homes in the data: then no total of homes is said as a number.
+  // Buildings with no count of homes in the data are left out of the total, and the line says so.
   const unsureCount = [...(P.unsure ?? "")].filter((c) => c === "1").length;
+  const all = { total: totalHomes, unsure: unsureCount };
   const statesWithHomes = side.states.filter((s) => s.buildings > 0).sort((a, b) => b.homes - a.homes);
   const zipOnly = [...P.zip].filter((c) => c === "1").length;
 
@@ -352,15 +353,9 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
       <aside className="wg-side" aria-label="Where the homes are">
         <h2 className="w-head wg-side-h">Where the homes are</h2>
         <p className="wg-side-sum">
-          {unsureCount === 0 ? (
-            <>
-              <span className="w-num">{fmt(count)}</span> {count === 1 ? "building" : "buildings"} with <span className="w-num">{fmt(totalHomes)}</span> {totalHomes === 1 ? "home" : "homes"} in <span className="w-num">{fmt(statesWithHomes.length)}</span> {statesWithHomes.length === 1 ? "state" : "states"}
-            </>
-          ) : (
-            <>
-              <span className="w-num">{fmt(count)}</span> {count === 1 ? "building" : "buildings"} in <span className="w-num">{fmt(statesWithHomes.length)}</span> {statesWithHomes.length === 1 ? "state" : "states"}. {unsureCount === count ? "The number of homes is not known yet." : "Some have no count of homes yet."}
-            </>
-          )}
+          <span className="w-num">{fmt(count)}</span> {count === 1 ? "building" : "buildings"}
+          {!noHomes(all) && <> with <span className="w-num">{fmt(totalHomes)}</span> {totalHomes === 1 ? "home" : "homes"}</>} in <span className="w-num">{fmt(statesWithHomes.length)}</span> {statesWithHomes.length === 1 ? "state" : "states"}
+          {noHomes(all) ? ". The number of homes is not known yet." : homesGapLine(all) && `. ${homesGapLine(all)}`}
         </p>
         <ol className="wg-states">
           {statesWithHomes.map((s) => (
@@ -369,11 +364,7 @@ export function UsMap({ points: P, side, children, label, street: streetIn }: { 
                 <span className="wg-st-name">{s.name}</span>
                 <span className="wg-st-n">
                   <span className="w-num">{fmt(s.buildings)}</span> bldg
-                  {s.unsure === 0 && (
-                    <>
-                      {" "}· <span className="w-num">{fmt(s.homes)}</span> {s.homes === 1 ? "home" : "homes"}
-                    </>
-                  )}
+                  {!noHomes({ total: s.homes, unsure: s.unsure }) && <> · {homesShort({ total: s.homes, unsure: s.unsure })}</>}
                 </span>
               </button>
             </li>

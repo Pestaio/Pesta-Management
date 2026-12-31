@@ -88,13 +88,12 @@ export function rentRollFrom(world: LeaseWorld, work: PmsWork, managerId: string
   const rows = residentRows(world, work, town.buildings, now).filter((r) => !r.movesIn);
   const per = new Map<string, RollBuilding>();
   let homes = 0;
-  let homesKnown = false;
+  let unsure = 0;
+  let rentedKnown = 0;
   for (const b of town.buildings) {
     const units = world.units.get(b.id);
-    if (units?.length) {
-      homes += units.length;
-      homesKnown = true;
-    }
+    if (units?.length) homes += units.length;
+    else unsure++;
     per.set(b.id, { id: b.id, address: b.address, rent: 0, rented: 0, homes: units?.length ? units.length : null });
   }
   let monthly = 0;
@@ -105,7 +104,11 @@ export function rentRollFrom(world: LeaseWorld, work: PmsWork, managerId: string
   for (const r of rows) {
     const b = per.get(r.buildingId)!;
     const home = `${r.buildingId} ${r.home ?? unitOf.get(r.id) ?? r.id}`;
-    if (!rentedHomes.has(home)) b.rented++;
+    if (!rentedHomes.has(home)) {
+      b.rented++;
+      // Rented of homes only makes sense in the buildings that give their homes.
+      if (b.homes !== null) rentedKnown++;
+    }
     rentedHomes.add(home);
     if (r.rent !== null) {
       b.rent += r.rent;
@@ -123,8 +126,9 @@ export function rentRollFrom(world: LeaseWorld, work: PmsWork, managerId: string
     monthly: Math.round(monthly * 100) / 100,
     withRent,
     leases: rows.length,
-    homes: homesKnown ? homes : null,
-    rented: rentedHomes.size,
+    homes: homes > 0 ? homes : null,
+    rented: rentedKnown,
+    unsure,
     ending,
   };
 }

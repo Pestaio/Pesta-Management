@@ -554,7 +554,7 @@ export function RentRollScreen({ data, at }: { data: RentRoll; at: ListPlace }) 
               <>Homes rented is missing</>
             ) : (
               <>
-                <span className="w-num">{fmt(data.rented)}</span> of <span className="w-num">{fmt(data.homes)}</span> {one(data.homes, "home")} rented
+                <span className="w-num">{fmt(data.rented)}</span> of <span className="w-num">{fmt(data.homes)}</span> {one(data.homes, "home")} rented{data.unsure > 0 && <>, <span className="w-num">{fmt(data.unsure)}</span> {one(data.unsure, "building")} not known</>}
               </>
             )}
           </p>

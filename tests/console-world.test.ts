@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { consoleNeeds, consoleProperty, consoleSlugOf, consoleWorld, EMERGENCY_HOURS, propertyOf, sameAddress } from "@/lib/world/console/world";
 import { consoleAnswer } from "./support/console-answer";
 import { addCounts, countWindows, EMPTY_COUNTS, HOMES_NOT_KNOWN } from "@/lib/world/model";
-import { homeCount, homesIn } from "@/components/world/board/words";
+import { homeCount, homesGap, homesIn, homesShort } from "@/components/world/board/words";
 
 // Made-up settings and a made-up client only.
 const ENV = {
@@ -59,7 +59,16 @@ describe("a client's World from the console", () => {
     expect(c).toEqual({ ...EMPTY_COUNTS, unsure: t.buildings.length });
     expect(homeCount(c, c.total)).toBe("Not known");
     expect(homesIn(c)).toBe("homes not known");
-    expect(homeCount(EMPTY_COUNTS, 12)).toBe("12");
+    expect(homesShort(c)).toBe("homes not known");
+    expect(homesGap(c)).toBe("");
+    expect(homeCount({ total: 12, unsure: 0 }, 12)).toBe("12");
+    // One building with no count does not hide the others: they are counted, and the gap is said.
+    const some = addCounts(c, countWindows("ooor"));
+    expect(homeCount(some, some.total)).toBe("4");
+    expect(homesIn(some)).toBe("4 homes, 2 buildings not known");
+    expect(homesShort(some)).toBe("4+ homes");
+    expect(homesIn({ total: 1, unsure: 1 })).toBe("1 home, 1 building not known");
+    expect(homesIn({ total: 1, unsure: 0 })).toBe("1 home");
     const main = t.buildings[0];
     expect(w.value.journal.forProperty(main.id).map((r) => r.id)).toEqual(["call-k1"]);
     expect(w.value.journal.unmatched().map((r) => r.id)).toEqual(["call-k2"]);

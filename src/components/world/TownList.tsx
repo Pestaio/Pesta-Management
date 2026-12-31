@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { addCounts, countWindows, EMPTY_COUNTS, landlordCount, type WindowCounts, type WorldTown } from "@/lib/world/model";
 import { buildingLabel } from "@/lib/world/building-name";
-import { fmt } from "./board/words";
+import { fmt, homesGapLine, noHomes } from "./board/words";
 import { openBuilding } from "./card/url";
 import { Empty, PageHead } from "./kit/Kit";
 import { Search } from "./kit/Tabs";
@@ -84,9 +84,9 @@ export function TownList({ town }: { town: WorldTown }) {
       />
       <section className="wrv-bills" aria-label="All your buildings">
         <p className="wrv-bills-t">
-          {sum.unsure ? (
+          {noHomes(sum) ? (
             <>
-              <span className="w-num">{fmt(all.length)}</span> {all.length === 1 ? "building" : "buildings"}. Some have no count of homes yet.
+              <span className="w-num">{fmt(all.length)}</span> {all.length === 1 ? "building" : "buildings"}. Their number of homes is not known yet.
             </>
           ) : (
             <>
@@ -97,11 +97,11 @@ export function TownList({ town }: { town: WorldTown }) {
                   , <span className="w-num">{pct(sum.occupied, sum.total)}%</span> occupied
                 </>
               )}
-              .
+              .{homesGapLine(sum) && <> {homesGapLine(sum)}</>}
             </>
           )}
         </p>
-        {!sum.unsure && (sum.forRent > 0 || sum.movingIn > 0 || sum.down > 0) && <Pills c={sum} />}
+        {(sum.forRent > 0 || sum.movingIn > 0 || sum.down > 0) && <Pills c={sum} />}
       </section>
       <section className="wrn-owe" aria-label="Buildings">
         <Search value={q} onChange={setQ} label="Find a building" placeholder="Address or landlord" />

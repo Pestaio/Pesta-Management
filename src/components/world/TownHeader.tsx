@@ -4,7 +4,7 @@ import { AddButtons } from "./add/AddButtons";
 import { NeedsNow } from "./needs/NeedsNow";
 import { PmSwitcher } from "./PmSwitcher";
 import { ThemeToggle, type ThemeChoice } from "./ThemeToggle";
-import { fmt, homeCls, homeCount } from "./board/words";
+import { fmt, homeCls, homeCount, homesGap } from "./board/words";
 import { MenuButton } from "./WorldShell";
 import { PageHelpButton } from "./PageHelpButton";
 import { helpFor, type HelpKey } from "@/lib/world/page-help";
@@ -69,7 +69,7 @@ export function TownHeader({ town, view, links, theme, canAdd = false, hqOrg, pe
           <dl className="wt-stats">
             <div><dt>Landlords</dt>{landlordCount(town.districts) > 0 || town.buildings.length === 0 ? <dd className="w-num">{fmt(landlordCount(town.districts))}</dd> : <dd>Not known</dd>}</div>
             <div><dt>Buildings</dt><dd className="w-num">{fmt(town.buildings.length)}</dd></div>
-            <div><dt>Homes</dt><dd className={homeCls(c)}>{homeCount(c, c.total)}</dd></div>
+            <div><dt>Homes</dt><dd className={homeCls(c)}>{homeCount(c, c.total)}</dd>{homesGap(c) && <dd className="wt-gap">{homesGap(c)}</dd>}</div>
             <div><dt>Occupied</dt><dd className={homeCls(c)}>{homeCount(c, c.occupied)}</dd></div>
           </dl>
         </div>

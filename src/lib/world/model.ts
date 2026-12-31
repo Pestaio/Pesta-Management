@@ -16,7 +16,7 @@ export const WINDOW_CODE: Record<WindowState, string> = { occupied: "o", forRent
 export const CODE_WINDOW: Record<string, WindowState> = { o: "occupied", r: "forRent", m: "movingIn", d: "down", u: "unknown" };
 /**
  * The windows of a building whose number of homes the data does not give (a client's World read from the voice
- * console). The board draws the smallest building; every count that takes it in says the homes are not known.
+ * console). The board draws the smallest building; every count that takes it in says how many buildings it leaves out.
  */
 export const HOMES_NOT_KNOWN = "?";
 
@@ -101,7 +101,7 @@ export interface WorldTown {
   buildings: WorldBuilding[];
 }
 
-/** unsure: buildings counted in whose number of homes is not known. Then no count of homes may be shown as a number. */
+/** unsure: buildings counted in whose number of homes is not known. A count shown must say it leaves them out, and with no homes at all it is not known. */
 export type WindowCounts = Record<WindowState, number> & { total: number; unsure: number };
 
 export function countWindows(windows: string): WindowCounts {
@@ -965,9 +965,11 @@ export interface RentRoll extends Paged<RollBuilding> {
   monthly: number;
   withRent: number;
   leases: number;
-  /** Homes in the copy, and how many of them have a current lease. null: the copy gives no homes. */
+  /** Homes in the buildings that give theirs, and how many of those have a current lease. null: no building gives its homes. */
   homes: number | null;
   rented: number;
+  /** Buildings with no count of homes in the copy: left out of homes and rented. */
+  unsure: number;
   /** Leases that end in the next 60 days, soonest first. */
   ending: ResidentRow[];
 }
@@ -1242,6 +1244,8 @@ export interface HqClientCompany {
   buildings: number | null;
   homes: number | null;
   occupied: number | null;
+  /** Buildings whose number of homes is not known: left out of homes and occupied. */
+  unsure: number;
   /** What needs someone now in the company's World, by kind. null: the latest calls could not be read. */
   needs: Record<NeedKind, number> | null;
   /** The last 7 days, from the console's calls. null: they could not be read. */
