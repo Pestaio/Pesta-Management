@@ -232,6 +232,7 @@ class Book {
   /** Other names a record answers to: its old id, its name, its address. */
   private alias = Object.fromEntries(IMPORT_TABS.map((t) => [t, new Map<string, string>()])) as Record<ImportTab, Map<string, string>>;
   private streets = new Map<string, Rec[]>();
+  private byHome = new Map<string, Rec[]>();
   constructor(private problems: Problems) {}
 
   /** Buildings on this street that nothing says are another one: a name, ZIP or city both have must be the same. */
@@ -248,6 +249,17 @@ class Book {
     return undefined;
   }
 
+  /** The lease another person of this home is already on, when this row is the same lease: same start and end, one rent. */
+  sharedLease(home: string, lv: Record<string, Value>): Rec | undefined {
+    const alike = (x: Value | undefined, y: Value | undefined) => !x || !y || x === y;
+    return (this.byHome.get(home) ?? []).find(
+      (r) =>
+        !r.values["Old system ID"] &&
+        r.values["Start date"] === lv["Start date"] &&
+        (["End date", "Monthly rent ($)", "Status"] as const).every((c) => alike(r.values[c], lv[c])),
+    );
+  }
+
   /** Gives a building its landlord; a second, different landlord is counted, never swapped in. */
   own(building: Rec, owner: Rec, where: Where) {
     if (!building.links.landlord) building.links.landlord = owner.key;
@@ -262,6 +274,7 @@ class Book {
     if (!rec) {
       rec = { tab, key: live[0], values: {}, links: {}, from: where };
       this.records[tab].set(rec.key, rec);
+      if (tab === "Leases" && links.home) this.byHome.set(links.home, [...(this.byHome.get(links.home) ?? []), rec]);
     } else if (watch && !sameRow.has(`${tab}|${rec.key}`) && rec.from.file === where.file && rec.from.sheet === where.sheet) {
       this.problems.add("twice", tab, where, label(rec));
     }
@@ -479,7 +492,18 @@ export function build(plans: Plan[]): Portfolio {
         if (!onLease.length && !lv["Start date"] && !lv["Old system ID"]) return;
         if (onLease.length) lv["Residents on lease"] = text(onLease.join(", "));
         const names = [lv["Old system ID"] ? `id:${lv["Old system ID"]}` : "", `l:${home.key}|${lv["Start date"] ?? ""}|${keys[0] ?? ""}`];
-        book.put("Leases", names, lv, { ...placed, people: keys }, where, sameRow, main === "Leases");
+        // Roommates on rows of their own share one lease: the same home and start, and no second, different rent. Two
+        // leases there would count the rent twice. Rooms rented one by one have their own rents or lease ids, and stay apart.
+        const shared = !book.find("Leases", names) && !lv["Old system ID"] && lv["Start date"] ? book.sharedLease(home.key, lv) : undefined;
+        if (shared) {
+          const had = String(shared.values["Residents on lease"] ?? "");
+          if (onLease.length) shared.values["Residents on lease"] = text([had, ...onLease].filter(Boolean).join(", "));
+          delete lv["Residents on lease"];
+          if (!lv["Monthly rent ($)"]) delete lv["Monthly rent ($)"];
+          else if (!shared.values["Monthly rent ($)"]) delete shared.values["Monthly rent ($)"];
+          names.unshift(shared.key);
+        }
+        book.put("Leases", names, lv, { ...placed, people: keys }, where, sameRow, main === "Leases" && !shared);
       }
     });
   }

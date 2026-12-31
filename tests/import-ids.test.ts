@@ -21,3 +21,17 @@ describe("ids from the old system", () => {
     expect(rows(homes, "Properties").map((v) => [v["Old system ID"], v.State])).toEqual([["100200301", "CA"], ["100200302", "CA"]]);
   });
 });
+
+describe("roommates on rows of their own", () => {
+  const leases = (rows: string) => [...read(`Tenant,Property,Unit,Lease From,Rent,Status\n${rows}`, "tenants.csv").records.Leases.values()].map((r) => [r.values["Residents on lease"], r.values["Monthly rent ($)"], r.links.people?.length]);
+  it("share one lease, so the rent is counted once", () => {
+    expect(leases("Pat Lane,10 Birch St,1,1/1/2026,2000,Current\nSam Reed,10 Birch St,1,1/1/2026,2000,Current\nLee Moss,10 Birch St,1,1/1/2026,,Current\n")).toEqual([["Pat Lane, Sam Reed, Lee Moss", 2000, 3]]);
+    // The roommate with no rent comes first.
+    expect(leases("Sam Reed,10 Birch St,1,1/1/2026,0,Current\nPat Lane,10 Birch St,1,1/1/2026,2000,Current\n")).toEqual([["Sam Reed, Pat Lane", 2000, 2]]);
+  });
+  it("stay apart when each rents a room, or one moved in after the other", () => {
+    expect(leases("Pat Lane,10 Birch St,1,1/1/2026,900,Current\nSam Reed,10 Birch St,1,1/1/2026,1100,Current\n")).toHaveLength(2);
+    expect(leases("Pat Lane,10 Birch St,1,1/1/2025,2000,Past\nSam Reed,10 Birch St,1,1/1/2026,2000,Current\n")).toHaveLength(2);
+    expect(leases("Pat Lane,10 Birch St,1,1/1/2026,2000,Current\nSam Reed,10 Birch St,2,1/1/2026,2000,Current\n")).toHaveLength(2);
+  });
+});
