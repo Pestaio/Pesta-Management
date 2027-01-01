@@ -1,6 +1,7 @@
 import "server-only";
 import { HOMES_NOT_KNOWN, WINDOW_CODE, type PropertyKind, type WorldBuilding } from "../model";
 import { stateCode } from "../validate";
+import { CopyKeeper } from "./copy-keep";
 import { BUSY_WORDS, callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
 
 // A client's own property system, as the voice console copied it (read only, nothing is written to the system):
@@ -187,16 +188,23 @@ export async function exportAll(link: ConsoleLink, kind: PmsKind, most = MOST, p
   return { ok: true, records };
 }
 
+const isBuildings = (v: unknown): v is PmsBuilding[] => Array.isArray(v) && v.every((b) => !!obj(obj(b)?.building) && Array.isArray(obj(b)?.units));
+const shared = globalThis as typeof globalThis & { __pestaWorldBuildingsKeeper?: CopyKeeper<PmsBuilding[]> };
+
+/** A client's buildings and homes, kept in memory and in World's database (copy-keep.ts). */
+export const buildingsKeeper = (shared.__pestaWorldBuildingsKeeper ??= new CopyKeeper<PmsBuilding[]>(
+  "buildings",
+  async (link, { stored }) => {
+    if (!(Number(stored.rental) > 0)) return null;
+    const [rentals, units] = await Promise.all([exportAll(link, "rental"), exportAll(link, "unit")]);
+    if (!rentals.ok || !units.ok) return NOT_READ;
+    return buildingsFromPms(rentals.records, units.records);
+  },
+  isBuildings,
+));
+
 /**
  * The client's buildings from the console's copy of their property system. null when the console has no copy for this
  * client: the World then keeps the console's own property list. NOT_READ when the copy could not be read just now.
  */
-export async function readPmsBuildings(link: ConsoleLink): Promise<PmsBuilding[] | null | typeof NOT_READ> {
-  const status = await callConsoleTool<Rec>(link, "mirror_pms_status");
-  if (!status.ok) return NOT_READ;
-  const stored = obj(status.value.stored);
-  if (!stored || !(Number(stored.rental) > 0)) return null;
-  const [rentals, units] = await Promise.all([exportAll(link, "rental"), exportAll(link, "unit")]);
-  if (!rentals.ok || !units.ok) return NOT_READ;
-  return buildingsFromPms(rentals.records, units.records);
-}
+export const readPmsBuildings = (link: ConsoleLink, now = Date.now()): Promise<PmsBuilding[] | null | typeof NOT_READ> => buildingsKeeper.get(link, now);

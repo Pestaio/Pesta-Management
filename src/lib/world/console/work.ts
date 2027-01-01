@@ -1,6 +1,8 @@
 import "server-only";
 import { redact } from "../redact";
-import { callConsoleTool, NOT_READ, type ConsoleLink } from "./mcp";
+import { clientKey, CopyKeeper, copyState } from "./copy-keep";
+import { copyStore } from "./copy-store";
+import { NOT_READ, type ConsoleLink } from "./mcp";
 import { exportAll, homeNumber, idOf } from "./pms";
 
 // A client's repairs, vendors and leases, from the voice console's read-only copy of their property system (export_pms
@@ -196,7 +198,7 @@ export function workFromPms(tasks: unknown[], orders: unknown[], vendors: unknow
     const ask = text(d.Description, 400);
     out.push({
       id,
-      title: text(d.Title, 120) ?? "A request with no title",
+      title: redact(text(d.Title, 120) ?? "A request with no title"),
       propertyId: idOf(obj(d.Property)?.Id),
       unitId: idOf(d.UnitId),
       status: text(d.TaskStatus, 20) ?? "New",
@@ -223,60 +225,54 @@ export function workFromPms(tasks: unknown[], orders: unknown[], vendors: unknow
   return { copied, tasks: out, vendors: list, leases: [] };
 }
 
-// The copy changes only when Pesta copies the property system again, so its work is read again only when the copy is
-// newer, checked at most every ten minutes. A read that failed is never kept: the last good one stays.
-const CHECK_MS = 10 * 60_000;
 /** Request history entries read at most: a big company's whole history. */
 const HISTORY_MOST = 60_000;
 const shared = globalThis as typeof globalThis & {
-  __pestaWorldPmsWork?: Map<string, { checked: number; copied: number | null; value: PmsWork | null }>;
-  __pestaWorldPmsWorkReading?: Map<string, Promise<PmsWork | null | typeof NOT_READ>>;
+  __pestaWorldWorkKeeper?: CopyKeeper<PmsWork>;
+  __pestaWorldPmsHistory?: Map<string, { copied: number | null; value: HistoryMap | null }>;
 };
-const kept = (shared.__pestaWorldPmsWork ??= new Map());
-const reading = (shared.__pestaWorldPmsWorkReading ??= new Map());
+
+const isWork = (v: unknown): v is PmsWork => {
+  const w = obj(v);
+  return !!w && Array.isArray(w.tasks) && Array.isArray(w.vendors) && Array.isArray(w.leases);
+};
+
+/** A client's requests, vendors and leases, kept in memory and in World's database (copy-keep.ts). */
+export const workKeeper = (shared.__pestaWorldWorkKeeper ??= new CopyKeeper<PmsWork>(
+  "work",
+  async (link, { stored, copied }) => {
+    if (!(Number(stored.task) > 0 || Number(stored.vendor) > 0)) return null;
+    // Two kinds at a time, so the client's other reads from the console still get their turn.
+    const [tasks, orders] = await Promise.all([exportAll(link, "task"), exportAll(link, "work_order")]);
+    if (!tasks.ok || !orders.ok) return NOT_READ;
+    const [vendors, users] = await Promise.all([exportAll(link, "vendor"), exportAll(link, "user")]);
+    if (!vendors.ok || !users.ok) return NOT_READ;
+    const leases: Awaited<ReturnType<typeof exportAll>> = Number(stored.lease) > 0 ? await exportAll(link, "lease") : { ok: true, records: [] };
+    if (!leases.ok) return NOT_READ;
+    return { ...workFromPms(tasks.records, orders.records, vendors.records, users.records, copied), leases: leasesFromPms(leases.records) };
+  },
+  isWork,
+));
 
 /**
  * A client's requests and vendors from the console's copy of their property system. null when the console keeps no
  * copy for this client, NOT_READ when it could not be read just now (and nothing was read before).
  */
-export async function readPmsWork(link: ConsoleLink, now = Date.now()): Promise<PmsWork | null | typeof NOT_READ> {
-  const key = `${link.url} ${link.org ?? ""}`;
-  const hit = kept.get(key);
-  if (hit && now - hit.checked < CHECK_MS) return hit.value;
-  const going = reading.get(key);
-  if (going) return going;
-  const read = (async () => {
-    const status = await callConsoleTool<Rec>(link, "mirror_pms_status");
-    if (!status.ok) return hit ? hit.value : NOT_READ;
-    const stored = obj(status.value.stored);
-    if (!stored || !(Number(stored.task) > 0 || Number(stored.vendor) > 0)) {
-      kept.set(key, { checked: now, copied: null, value: null });
-      return null;
-    }
-    const copied = time(status.value.updated_at) ?? time(obj(status.value.state)?.finishedAt);
-    if (hit?.value && hit.copied === copied) {
-      kept.set(key, { ...hit, checked: now });
-      return hit.value;
-    }
-    // Two kinds at a time, so the client's other reads from the console still get their turn.
-    const [tasks, orders] = await Promise.all([exportAll(link, "task"), exportAll(link, "work_order")]);
-    if (!tasks.ok || !orders.ok) return hit ? hit.value : NOT_READ;
-    const [vendors, users] = await Promise.all([exportAll(link, "vendor"), exportAll(link, "user")]);
-    if (!vendors.ok || !users.ok) return hit ? hit.value : NOT_READ;
-    const leases: Awaited<ReturnType<typeof exportAll>> = Number(stored.lease) > 0 ? await exportAll(link, "lease") : { ok: true, records: [] };
-    if (!leases.ok) return hit ? hit.value : NOT_READ;
-    const value = { ...workFromPms(tasks.records, orders.records, vendors.records, users.records, copied), leases: leasesFromPms(leases.records) };
-    kept.set(key, { checked: now, copied, value });
-    return value;
-  })().finally(() => reading.delete(key));
-  reading.set(key, read);
-  return read;
-}
+export const readPmsWork = (link: ConsoleLink, now = Date.now()): Promise<PmsWork | null | typeof NOT_READ> => workKeeper.get(link, now);
 
 // Each request's history says when the office first answered it and when it was done. It is long (a big company has
 // tens of thousands of entries), so it is read on its own, patiently, once per copy, while the pages show at once.
 export type HistoryMap = Map<string, { staff: number[]; done: number[] }>;
-const histories = (shared as typeof shared & { __pestaWorldPmsHistory?: Map<string, { copied: number | null; value: HistoryMap | null }> }).__pestaWorldPmsHistory ??= new Map();
+const histories = (shared.__pestaWorldPmsHistory ??= new Map());
+
+/** The history as rows, for the database: each request's id, when the office wrote on it and when it was done. */
+type HistoryRow = [string, number[], number[]];
+const isHistory = (v: unknown): v is HistoryRow[] => Array.isArray(v) && v.every((r) => Array.isArray(r) && typeof r[0] === "string" && Array.isArray(r[1]) && Array.isArray(r[2]));
+/** Forgets what is in memory, as a restart does. */
+export function forgetWork() {
+  workKeeper.forget();
+  histories.clear();
+}
 const historyReads = new Map<string, Promise<void>>();
 
 /**
@@ -284,18 +280,32 @@ const historyReads = new Map<string, Promise<void>>();
  * is being read (a first read starts here), null when the copy keeps none or it could not be read.
  */
 export function pmsHistory(link: ConsoleLink, copied: number | null): HistoryMap | "reading" | null {
-  const key = `${link.url} ${link.org ?? ""}`;
+  const key = clientKey(link);
+  const client = link.org ?? "";
   const hit = histories.get(key);
   if (hit && hit.copied === copied) return hit.value;
   if (!historyReads.has(key)) {
     const read = (async () => {
-      const status = await callConsoleTool<Rec>(link, "mirror_pms_status");
-      if (!status.ok) return; // Not an answer either: the next visit asks again.
-      const stored = obj(status.value.stored);
-      if (!stored || !(Number(stored.task_history) > 0)) return void histories.set(key, { copied, value: null });
+      // After a restart, the history World kept: the whole read is only for a newer copy.
+      if (!hit) {
+        const saved = await copyStore()?.read(link.url, client, "history");
+        if (saved && isHistory(saved.value)) {
+          histories.set(key, { copied: saved.copied, value: new Map(saved.value.map(([id, staff, done]) => [id, { staff, done }])) });
+          if (saved.copied === copied) return;
+        }
+      }
+      const state = await copyState(link);
+      if (state === NOT_READ) return; // Not an answer either: the next visit asks again.
+      if (!(Number(state.stored.task_history) > 0)) {
+        histories.set(key, { copied, value: null });
+        return void copyStore()?.drop(link.url, client, "history");
+      }
       const got = await exportAll(link, "task_history", HISTORY_MOST, true);
       // A read that failed is not kept as an answer: the next visit tries again, and the old one stays meanwhile.
-      if (got.ok) histories.set(key, { copied, value: historyFromPms(got.records) });
+      if (!got.ok) return;
+      const value = historyFromPms(got.records);
+      histories.set(key, { copied, value });
+      if (copied !== null) void copyStore()?.save(link.url, client, "history", copied, [...value].map(([id, h]): HistoryRow => [id, h.staff, h.done]));
     })()
       .catch(() => undefined)
       .finally(() => historyReads.delete(key));

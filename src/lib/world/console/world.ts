@@ -11,7 +11,7 @@ import { CONSOLE_ZONE } from "./hours";
 import { consoleStatus } from "./bridge";
 import { readCalls } from "./call-pages";
 import { callConsoleTool, consoleLink, listOf, NOT_READ, type ConsoleLink } from "./mcp";
-import { readPmsBuildings, type PmsBuilding, type PmsUnit } from "./pms";
+import { readPmsBuildings, type PmsUnit } from "./pms";
 import { readFactSheets, sheetBuildings, type FactSheet } from "./knowledge";
 import { lineOwners } from "./legs";
 
@@ -124,23 +124,21 @@ export interface ConsoleWorld {
 
 const shared = globalThis as typeof globalThis & { __pestaWorldConsoleWorlds?: Map<string, ConsoleWorld> };
 const fresh: Map<string, ConsoleWorld> = (shared.__pestaWorldConsoleWorlds ??= new Map());
-// The copy of a client's property system changes only when Pesta copies it again, so it is read at most every ten minutes.
+// A client's fact sheets seldom change, so they are read at most every ten minutes. The copy of their property system
+// is kept by copy-keep.ts.
 // A read that failed (the console did not answer, or World waited too long for its turn) is never kept as "no buildings":
 // the last good read stays, and the next page load after half a minute asks again.
 const PMS_FRESH_MS = 10 * 60_000;
 const PMS_RETRY_MS = 30_000;
-type Known = { pms: PmsBuilding[] | null; sheets: FactSheet[] | null };
+type Known = { sheets: FactSheet[] | null };
 const sharedPms = globalThis as typeof globalThis & {
   __pestaWorldConsoleKnown?: Map<string, { at: number; value: Known }>;
   __pestaWorldConsoleReading?: Map<string, Promise<Loaded<ConsoleWorld>>>;
 };
 const knownKept: Map<string, { at: number; value: Known }> = (sharedPms.__pestaWorldConsoleKnown ??= new Map());
 const readKnown = async (link: Parameters<typeof readPmsBuildings>[0], before: Known | null): Promise<{ value: Known; whole: boolean }> => {
-  const [pms, sheets] = await Promise.all([readPmsBuildings(link), readFactSheets(link)]);
-  return {
-    value: { pms: pms === NOT_READ ? (before?.pms ?? null) : pms, sheets: sheets === NOT_READ ? (before?.sheets ?? null) : sheets },
-    whole: pms !== NOT_READ && sheets !== NOT_READ,
-  };
+  const sheets = await readFactSheets(link);
+  return { value: { sheets: sheets === NOT_READ ? (before?.sheets ?? null) : sheets }, whole: sheets !== NOT_READ };
 };
 // One read of a client at a time: every part of a page asks for the same client's World as it opens, and they all wait
 // for the one read instead of each starting its own (which used up the client's share of the console and failed).
@@ -163,16 +161,18 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
 async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<ReturnType<typeof consoleLink>>, now: number, kept: ConsoleWorld | null): Promise<Loaded<ConsoleWorld>> {
   const hit = knownKept.get(slug);
   const stale = !hit || now - hit.at >= PMS_FRESH_MS;
-  const [c, a, l, got] = await Promise.all([
+  const [c, a, l, got, copy] = await Promise.all([
     callConsoleTool<Record<string, unknown>>(link, "get_client"),
     callConsoleTool<unknown>(link, "list_agents"),
     readCalls(link, CALL_PAGES, now - EMERGENCY_HOURS * 3_600_000),
     stale ? readKnown(link, hit?.value ?? null) : { value: hit.value, whole: true },
+    readPmsBuildings(link, now),
   ]);
   // A whole read is kept ten minutes; a read with a gap only until the next try, half a minute on.
   if (stale) knownKept.set(slug, { at: got.whole ? now : now - PMS_FRESH_MS + PMS_RETRY_MS, value: got.value });
   const known = got.value;
-  const { pms, sheets } = known;
+  const { sheets } = known;
+  const pms = copy === NOT_READ ? null : copy;
   if (!c.ok) return { ok: false, missing: c.problem };
   if (!c.value || typeof c.value !== "object") return { ok: false, missing: "The voice console's answer could not be read." };
   // When the calls or the agents could not be read, the last full read stands in for a few minutes. After that the page
@@ -324,7 +324,7 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
   const hours = typeof c.value.office_hours === "string" && c.value.office_hours.trim() ? c.value.office_hours.trim().slice(0, 120) : null;
   const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, allAgents, units, pmsBuildings, pmsUnits, about, sheets, placeOf, hours, lines: [...lineOwners(c.value.phone_numbers)], at: now, callsProblem, agentsRead: a.ok, emergency: emergencyOf(c.value.emergency_contact) };
   // A read with a gap is not kept, so the next page load asks the console again.
-  if (calls && a.ok && got.whole) fresh.set(slug, world);
+  if (calls && a.ok && got.whole && copy !== NOT_READ) fresh.set(slug, world);
   return { ok: true, value: world };
 }
 

@@ -215,8 +215,12 @@ not switched on yet.
    Set up on 2026-12-18: Pesta's Neon is managed through Vercel, so Neon does not allow a new project from outside it.
    World has its own database, `pesta_world`, inside the existing Neon project (AWS US East 1), next to and apart
    from that project's `neondb`. World only ever makes and uses its own tables there: `world_leasing_moves` (a
-   client's leasing updates), `world_portal_links` (portal sign-in links; only a hash of each link is kept) and
-   `world_settings` (when "Sign out everyone" was last tapped).
+   client's leasing updates), `world_portal_links` (portal sign-in links; only a hash of each link is kept),
+   `world_settings` (when "Sign out everyone" was last tapped) and `world_pms_copy` (below).
+   `world_pms_copy` holds the last copy of each client's property system World read from the voice console, so the
+   first page after a restart does not wait for it to be read again. It has what World already shows: buildings, homes,
+   requests, vendors, and leases with residents by name. It never has phone numbers, emails or birth dates. A copy
+   nobody opened for 30 days is removed. It is safe to empty: World reads it all again.
 2. The database's connection string (it starts with `postgresql://` and ends with `sslmode=require`) is set in
    pesta-world, Environment, as `DATABASE_URL`. Never in chat, email or git.
    Later, a paid Render Postgres in Oregon works the same way with its Internal Database URL.
