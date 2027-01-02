@@ -782,3 +782,13 @@ The short checklist of what to build next (items 31 and 34 to 39) is in `docs/co
    **Done.** First real test after the release (29f7782 live), 2026-12-30 23:35 UTC: the console sent each request within
    half a second and World answered 200. They did not show because of a fault in World, now fixed: the demo's requests
    were filed under the console company that lends the demo its agents. Nothing more is asked of the console here.
+
+53. **A higher read limit for World's own key** (found on 2027-01-02, checking every client's pages right after a release:
+   some pages said the copy could not be read just now). The console lets each key make 120 requests a minute
+   (`API_RATE_PER_MIN`, `src/lib/api-keys.ts`, counted on each server instance). World reads every client with one staff
+   key, so that is 120 a minute for all clients together. Opening one client takes about 6 requests, and an open board
+   asks for about 5 more each minute, so about 20 offices working at the same time already reach it. Asked for: for a
+   staff key, count the limit for each client (`arguments.org`) and not for the whole key, with a much higher ceiling
+   for the key itself. World already holds each client to 90 a minute, 4 at a time, and the whole server to 24 at a
+   time (`src/lib/world/console/limit.ts`). When the limit is hit, World shows the last read or a plain "Try again in a
+   minute", never made-up numbers.
