@@ -15,7 +15,9 @@ import { BUSY, consoleLimiter, type Limiter } from "./limit";
 
 /** A read that failed just now (the console did not answer, or World waited too long for its turn), unlike an answer
  *  that says there is nothing. Kept apart so a failed read is never remembered as "nothing there". */
-export const NOT_READ = Symbol("not read");
+// Symbol.for, not Symbol: the built app holds this file once per kind of page, and what one page keeps in memory
+// another reads. With a plain Symbol each would have its own NOT_READ and take the other's for data.
+export const NOT_READ: unique symbol = Symbol.for("pesta.world.not-read");
 
 export interface ConsoleLink {
   url: string;

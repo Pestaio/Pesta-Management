@@ -19,7 +19,8 @@ export interface LimitRules {
 export const LIMITS: LimitRules = { perClient: 4, everyone: 24, burst: 30, perMinute: 90, maxWaitMs: 8_000 };
 const MAX_KEPT = 20_000;
 
-export const BUSY = Symbol("busy");
+// Symbol.for: the one limiter is shared by every kind of page in the built app (see NOT_READ in mcp.ts).
+export const BUSY: unique symbol = Symbol.for("pesta.world.busy");
 
 export class Limiter {
   private readonly buckets = new Map<string, { n: number; at: number }>();
