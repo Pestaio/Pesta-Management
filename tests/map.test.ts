@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { testTown } from "@/lib/world/dev/synthetic";
 import { locate, zip5 } from "@/lib/world/geo/locate";
 import { portfolioMap } from "@/lib/world/geo/us-map";
+import shapes from "@/lib/world/geo/us-shapes.json";
+import { drawUsShapes } from "@/lib/world/geo/us-shapes-draw";
 import { NO_PLACE } from "@/lib/world/model";
 
 describe("locating a building", () => {
@@ -35,6 +37,11 @@ describe("the portfolio map", () => {
   it("lists exactly the buildings whose data has no usable location", () => {
     const expected = all.filter((b) => !locate(b.place)).map((b) => b.id).sort();
     expect(map.noLocation.map((b) => b.id).sort()).toEqual(expected);
+  });
+
+  it("shows the outline drawn ahead, as it would be drawn now", () => {
+    expect(shapes).toEqual(JSON.parse(JSON.stringify(drawUsShapes())));
+    expect(map.states.length).toBeGreaterThanOrEqual(51);
   });
 
   it("adds up homes per state from the buildings on the map", () => {
