@@ -4,7 +4,7 @@ import { matcher, paged } from "../lists";
 import { REPAIR_SHOWS, type DetailSection, type ListCopy, type ListQuery, type RepairList, type RepairRow, type RepairShow, type VendorList, type VendorRow, type WorldBuilding } from "../model";
 import type { Loaded } from "../source";
 import { NOT_READ } from "./mcp";
-import { consoleLinkOf, consoleWorld, townOf, type ConsoleWorld } from "./world";
+import { consoleLinkOf, quickWorld, townOf, type ConsoleWorld } from "./world";
 import { readPmsWork, type PmsTask, type PmsWork } from "./work";
 
 // A real client's Repairs and Vendors, from the voice console's copy of their own property system (work.ts). The rows
@@ -37,7 +37,7 @@ export function tradeWord(category: string | null): string {
 export async function readBoth(orgId: string): Promise<Loaded<{ world: ConsoleWorld; work: PmsWork }>> {
   const link = await consoleLinkOf(orgId);
   if (!link) return { ok: false, missing: "This client's World is not open in Pesta World." };
-  const [world, work] = await Promise.all([consoleWorld(orgId), readPmsWork(link)]);
+  const [world, work] = await Promise.all([quickWorld(orgId), readPmsWork(link)]);
   if (!world.ok) return world;
   if (work === null) return { ok: false, missing: NO_COPY };
   if (work === NOT_READ) return { ok: false, missing: NOT_NOW };

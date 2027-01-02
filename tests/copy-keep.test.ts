@@ -92,7 +92,8 @@ describe.skipIf(!url)("the copy of a client's property system, kept across resta
     expect(pmsHistory(link, w.copied)).toEqual(h);
     // Nothing was read again: the console said there is nothing newer.
     expect(reads()).toEqual([]);
-    expect(asked.length).toBe(2);
+    // Both parts share one question when they ask at the same moment.
+    expect(asked.length).toBeLessThanOrEqual(2);
   });
 
   it("puts a newer copy in place of the kept one, without holding the page", async () => {

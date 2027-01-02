@@ -12,6 +12,7 @@ import { consoleStatus } from "./bridge";
 import { readCalls } from "./call-pages";
 import { callConsoleTool, consoleLink, listOf, NOT_READ, type ConsoleLink } from "./mcp";
 import { readPmsBuildings, type PmsUnit } from "./pms";
+import { readPmsWork } from "./work";
 import { readFactSheets, sheetBuildings, type FactSheet } from "./knowledge";
 import { lineOwners } from "./legs";
 
@@ -29,6 +30,10 @@ const OFFICE = "office";
 /** A property manager's id in a client's World: this prefix and the manager's id in the client's property system. */
 const MANAGER = "pm-";
 const FRESH_MS = 60_000;
+/** How old a read may be to show buildings, homes and names at once, while a new read runs behind it (quickWorld). */
+const QUICK_MS = 30 * 60_000;
+/** The requests and leases are read this long after the board opened, so Rent and Residents are ready when tapped. */
+const READY_MS = 1_500;
 /** Pages of 100 calls read for the board: enough for a busy day, so an emergency stays its whole 24 hours. */
 const CALL_PAGES = 5;
 /** How old the last full read may be to stand in when the console does not answer. */
@@ -156,6 +161,19 @@ export async function consoleWorld(orgId: string, env: NodeJS.ProcessEnv = proce
   const read = readConsoleWorld(orgId, slug, { ...base, org: slug }, now, kept ?? null).finally(() => reading.delete(key));
   reading.set(key, read);
   return read;
+}
+
+/**
+ * The client's World for a page that only needs its buildings, homes, managers and names: the last read shows at once,
+ * and a new one runs behind it for the next tap. Never for calls, needs or emergencies: those wait for the newest
+ * read (consoleWorld), so a quiet board always means nobody called.
+ */
+export async function quickWorld(orgId: string, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<Loaded<ConsoleWorld>> {
+  const slug = await consoleSlugOf(orgId, env);
+  const kept = slug ? fresh.get(slug) : undefined;
+  if (!kept || now - kept.at >= QUICK_MS) return consoleWorld(orgId, env, now);
+  if (now - kept.at >= FRESH_MS) void consoleWorld(orgId, env, now).catch(() => undefined);
+  return { ok: true, value: kept };
 }
 
 async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<ReturnType<typeof consoleLink>>, now: number, kept: ConsoleWorld | null): Promise<Loaded<ConsoleWorld>> {
@@ -323,6 +341,8 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
   const callsProblem = l.ok ? null : `The latest calls could not be read from the voice console just now, so this list may be missing some. ${l.problem}`;
   const hours = typeof c.value.office_hours === "string" && c.value.office_hours.trim() ? c.value.office_hours.trim().slice(0, 120) : null;
   const world: ConsoleWorld = { name, town, managers, managerOf, journal, zone, agents, allAgents, units, pmsBuildings, pmsUnits, about, sheets, placeOf, hours, lines: [...lineOwners(c.value.phone_numbers)], at: now, callsProblem, agentsRead: a.ok, emergency: emergencyOf(c.value.emergency_contact) };
+  // Most people go on to Rent, Residents or Repairs: their records are read behind the board, once it has shown.
+  if (pms) setTimeout(() => void readPmsWork(link).catch(() => undefined), READY_MS).unref();
   // A read with a gap is not kept, so the next page load asks the console again.
   if (calls && a.ok && got.whole && copy !== NOT_READ) fresh.set(slug, world);
   return { ok: true, value: world };
@@ -330,12 +350,12 @@ async function readConsoleWorld(orgId: string, slug: string, link: NonNullable<R
 
 /** The client company's name, as the voice console has it. */
 export async function consoleCompanyName(orgId: string): Promise<string | null> {
-  const w = await consoleWorld(orgId);
+  const w = await quickWorld(orgId);
   return w.ok ? w.value.name : null;
 }
 
 export async function consoleManagers(orgId: string): Promise<Loaded<WorldManager[]>> {
-  const w = await consoleWorld(orgId);
+  const w = await quickWorld(orgId);
   return w.ok ? { ok: true, value: w.value.managers } : w;
 }
 
@@ -356,7 +376,7 @@ export function townOf(w: Pick<ConsoleWorld, "town" | "managers" | "managerOf">,
 }
 
 export async function consoleTown(orgId: string, managerId: string): Promise<Loaded<WorldTown>> {
-  const w = await consoleWorld(orgId);
+  const w = await quickWorld(orgId);
   if (!w.ok) return w;
   const town = townOf(w.value, managerId);
   return town ? { ok: true, value: town } : { ok: false, missing: NOT_HERE };

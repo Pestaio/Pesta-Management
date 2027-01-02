@@ -55,9 +55,24 @@ export const BUSY_WORDS = "World is reading a lot from the voice console for thi
 /** Calls one of the console's tools. Every failure comes back as one plain sentence, never the key or the raw error.
  *  Each company's reads take turns (limit.ts), so one busy company never slows the console down for the others. */
 export async function callConsoleTool<T>(link: ConsoleLink, name: string, args: Record<string, unknown> = {}, fetcher: typeof fetch = fetch, limiter: Limiter = consoleLimiter()): Promise<ToolAnswer<T>> {
-  const answer = await limiter.run(link.org ?? "", () => askConsole<T>(link, name, args, fetcher));
-  return answer === BUSY ? { ok: false, problem: BUSY_WORDS } : answer;
+  const ask = async (): Promise<ToolAnswer<T>> => {
+    const answer = await limiter.run(link.org ?? "", () => askConsole<T>(link, name, args, fetcher));
+    return answer === BUSY ? { ok: false, problem: BUSY_WORDS } : answer;
+  };
+  if (!SHARED.has(name) || fetcher !== fetch || Object.keys(args).length > 0) return ask();
+  const key = `${link.url} ${link.key} ${link.org ?? ""} ${name}`;
+  const going = asking.get(key) as Promise<ToolAnswer<T>> | undefined;
+  if (going) return going;
+  const answer = ask().finally(() => asking.delete(key));
+  asking.set(key, answer);
+  return answer;
 }
+
+/** Short reads that several parts of World ask for at the same moment (the company list, the board, the copy's day):
+ *  while one is on its way, the others wait for its answer instead of using up the company's share of the console.
+ *  Nothing is kept once it has come. Whoever reads an answer never changes it. */
+const SHARED = new Set(["get_client", "list_agents", "mirror_pms_status"]);
+const asking = new Map<string, Promise<ToolAnswer<unknown>>>();
 
 async function askConsole<T>(link: ConsoleLink, name: string, args: Record<string, unknown>, fetcher: typeof fetch): Promise<ToolAnswer<T>> {
   const body = { jsonrpc: "2.0", id: nextId++, method: "tools/call", params: { name, arguments: link.org ? { ...args, org: link.org } : args } };
